@@ -1,12 +1,12 @@
-# Formato de lista do Saimo
+# Formato de lista do Ovion
 
 Este documento descreve, arquivo por arquivo, como montar **a sua própria lista de
-canais e de filmes e séries** para o Saimo reconhecer. É o mesmo formato que os
+canais e de filmes e séries** para o Ovion reconhecer. É o mesmo formato que os
 apps (Mac, Windows, Linux, Android, TV Box, Samsung e LG) e o site leem. O **Roku**
 lê os mesmos arquivos para tocar o vídeo, mas monta as telas a partir de uma pasta
 própria, mais leve (`roku/`, item 5.12).
 
-> O Saimo é um reprodutor. Ele não traz nem hospeda conteúdo: só abre o que está
+> O Ovion é um reprodutor. Ele não traz nem hospeda conteúdo: só abre o que está
 > na lista que **você** informa. Use apenas endereços de conteúdo que você tem
 > direito de acessar.
 
@@ -29,9 +29,9 @@ própria, mais leve (`roku/`, item 5.12).
 |---|---|---|
 | **Link M3U** | Você já tem uma lista `.m3u` | Só o link (em *Minhas listas*) |
 | **Servidor + usuário + senha (Xtream)** | Seu provedor entrega esses dados | Servidor, usuário e senha (usuário e senha só se o provedor exigir) |
-| **Formato Saimo** *(este documento)* | Você quer controlar tudo: várias fontes por canal, reserva automática, capas, fileiras, séries por temporada | Dois endereços: um de **canais** e um de **filmes e séries** (em *Ajustes → Listas*) |
+| **Formato Ovion** *(este documento)* | Você quer controlar tudo: várias fontes por canal, reserva automática, capas, fileiras, séries por temporada | Dois endereços: um de **canais** e um de **filmes e séries** (em *Ajustes → Listas*) |
 
-M3U e Xtream entram por *Minhas listas* e trazem **canais ao vivo**. O formato Saimo
+M3U e Xtream entram por *Minhas listas* e trazem **canais ao vivo**. O formato Ovion
 é o único que entrega o acervo completo de **filmes e séries** (navegação por letra,
 busca, destaques, temporadas). Tudo abaixo é sobre ele.
 

@@ -278,7 +278,7 @@ export class Addons {
 
   /**
    * Monta fileiras de catálogos dos addons habilitados + Descoberta TMDB
-   * para desbloquear Início e On Demand quando não há listas M3U/Saimo configuradas.
+   * para desbloquear Início e On Demand quando não há listas M3U/Ovion configuradas.
    */
   static async discoverRails(): Promise<DestaqueFila[]> {
     const addons = this.enabledList();

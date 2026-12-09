@@ -1,10 +1,10 @@
 // Lista com usuário e senha (o formato "Xtream Codes" que a maioria dos
 // provedores de IPTV usa). Sem dependência do React Native: roda em Node nos
-// testes. Mesmo comportamento dos outros apps Saimo.
+// testes. Mesmo comportamento dos outros apps Ovion.
 //
 // Uma conta Xtream é guardada como um link M3U comum
 // (http://servidor:porta/get.php?username=…&password=…&type=m3u_plus): assim ela
-// viaja pelo Saimo Connect e entra em "Minhas listas" como qualquer outra. Quem
+// viaja pelo Ovion Connect e entra em "Minhas listas" como qualquer outra. Quem
 // cola esse link direto, ou digita servidor + usuário + senha, cai no mesmo
 // caminho: o app lê os canais pela API do servidor (player_api.php), que é mais
 // leve e traz as categorias. Se a API não responde, vale o M3U do get.php.

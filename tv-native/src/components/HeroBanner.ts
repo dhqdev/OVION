@@ -19,7 +19,7 @@ export class HeroBanner {
 
     this.element.innerHTML = `
       <img class="tv-hero-bg" id="hero-bg" src="" alt="" />
-      <div class="tv-hero-title" id="hero-title">Saimo TV</div>
+      <div class="tv-hero-title" id="hero-title">Ovion</div>
       <div class="tv-hero-meta" id="hero-meta">Filmes · Séries · Ao Vivo</div>
       <div class="tv-hero-synopsis" id="hero-synopsis">Selecione um título para ver os detalhes e reproduzir.</div>
     `;

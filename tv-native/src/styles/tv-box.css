@@ -197,7 +197,7 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-video-2 { display: none; position: absolute; left: 960px; top: 270px; width: 960px; height: 540px; z-index: 2; background: #000; object-fit: contain; }
 .tv-multi-aviso { position: absolute; left: 0; top: 860px; width: 1920px; text-align: center; font-size: 30px; color: #D5DCE5; }
 
-/* ===== Apoie o Saimo TV ===== */
+/* ===== Apoie o Ovion ===== */
 .tv-menu-tab.destaque { background: linear-gradient(90deg, #ff4d8d, #a855f7, #3b82f6, #14b8a6, #f59e0b, #ff4d8d); background-size: 300% 100%; color: #fff; animation: tv-apoie-cores 4s linear infinite, tv-apoie-pulso 1.6s ease-in-out infinite; }
 .tv-menu-tab.destaque.active { background: linear-gradient(90deg, #ff4d8d, #a855f7, #3b82f6, #14b8a6, #f59e0b, #ff4d8d) !important; background-size: 300% 100% !important; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
 .tv-menu-tab.destaque.nav-focused { background: #fff !important; color: #0e7490 !important; animation: none; }
@@ -325,7 +325,7 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-campo:-webkit-autofill, .tv-campo:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px #1f2937 inset; box-shadow: 0 0 0 1000px #1f2937 inset; -webkit-text-fill-color: #fff;
 }
-/* Conta Saimo */
+/* Conta Ovion */
 .tv-conta { display: flex; align-items: center; justify-content: center; gap: 70px; padding: 110px 80px 40px; }
 .tv-conta-qr { flex: none; width: 320px; height: 320px; padding: 10px; border-radius: 18px; background: #fff; }
 .tv-conta-qr:empty { background: rgba(255,255,255,.08); }
@@ -355,7 +355,7 @@ html.tizen.tizen-mse-ativo, html.tizen.tizen-mse-ativo body, html.tizen.tizen-ms
 .tv-boasvindas .tv-btn { margin-top: 46px; }
 .tv-boasvindas .tv-perfis-sub + .tv-perfis-sub + .tv-btn { margin-top: 66px; }
 
-/* Conta Saimo ainda não aberta: primeira linha de Ajustes em destaque */
+/* Conta Ovion ainda não aberta: primeira linha de Ajustes em destaque */
 .tv-settings-item.destaque-conta { box-shadow: inset 0 0 0 4px #4fe3d0; background: rgba(79,227,208,.12); }
 
 /* Boas-vindas: o QR da conta embutido à esquerda */

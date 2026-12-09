@@ -1,4 +1,4 @@
-/* Páginas institucionais do Saimo: página inicial, privacidade, termos, suporte. */
+/* Páginas institucionais do Ovion: página inicial, privacidade, termos, suporte. */
 .landing, .legal {
   --bg: #060814;
   --bg2: #0a0f2a;
@@ -368,7 +368,7 @@
 .arte-embreve { position: absolute; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(255, 180, 84, 0.16); color: var(--ouro); font-weight: 800; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid rgba(255, 180, 84, 0.4); }
 .arte-embreve i, .embreve-selo i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulso 1.6s infinite; }
 
-/* ── Saimo Connect ── */
+/* ── Ovion Connect ── */
 .connect { background: linear-gradient(180deg, var(--bg), #0a0b26 50%, var(--bg)); }
 .connect-cena { display: grid; grid-template-columns: 1.5fr 0.5fr 0.62fr; align-items: center; gap: 0; margin-top: 60px; }
 .connect-tv { position: relative; }
@@ -616,7 +616,7 @@ body:has(.landing) nav.navegacao-mobile, body:has(.legal) nav.navegacao-mobile {
 .perfis-lp-avatares img { border-radius: 14px; }
 @media (max-width: 920px) { .perfis-lp-palco { grid-template-columns: 1fr; } }
 
-/* Números ao vivo da Conta Saimo (herói) */
+/* Números ao vivo da Conta Ovion (herói) */
 .ao-vivo {
   display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px;
   margin-top: 26px; padding: 14px 20px; border-radius: 16px;

@@ -39,3 +39,13 @@ dist-tv/
 catalogo.txt
 canais.txt
 restritos.txt
+
+# Ovion
+.env
+backend/.venv/
+backend/data/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db

@@ -83,7 +83,7 @@ function Contador({ ate, sufixo = '', duracao = 1400 }: { ate: number; sufixo?: 
   return <span ref={ref}>{valor}{sufixo}</span>;
 }
 
-/* ───────────────────────────── números ao vivo (Conta Saimo) ───────────────────────────── */
+/* ───────────────────────────── números ao vivo (Conta Ovion) ───────────────────────────── */
 
 /** Arquivo estático publicado de hora em hora (SaimoConta/scripts/publicar_numeros.sh): ler não custa nada. */
 const NUMEROS_URL = 'https://saimo-numeros.pages.dev/numeros.json';
@@ -114,7 +114,7 @@ function NumeroVivo({ valor }: { valor: number }) {
 }
 
 /**
- * Quantas pessoas já têm a Conta Saimo, ao vivo. Lê um arquivo estático (sem
+ * Quantas pessoas já têm a Conta Ovion, ao vivo. Lê um arquivo estático (sem
  * pedido ao servidor da conta) ao abrir e a cada 10 min com a página à vista.
  */
 function NumerosAoVivo() {
@@ -148,8 +148,7 @@ function NumerosAoVivo() {
 /* ───────────────────────────── ícones ───────────────────────────── */
 
 type IconeProps = { nome: string; tamanho?: number };
-const GITHUB = 'https://github.com/SaimoTV';
-const DISCORD = 'https://discord.gg/avdjBaUCGr';
+const GITHUB = 'https://github.com/dhqdev/OVION';
 
 /* ───────────────────────────── código aberto e comunidade ───────────────────────────── */
 
@@ -160,23 +159,14 @@ function Comunidade() {
         <span className="eyebrow rv"><i /> Feito em conjunto</span>
         <h2 className="titulo-grande rv d1">Código aberto.<br /><span className="grad">Comunidade de verdade.</span></h2>
         <p className="comunidade-texto rv d2">
-          O código de todos os apps do Saimo (TV Box, celular, Mac, Windows, Linux, Roku, Samsung, LG e este site)
+          O código de todos os apps do Ovion (TV Box, celular, Mac, Windows, Linux, Roku, Samsung, LG e este site)
           fica aberto no GitHub: qualquer um pode ver o que o app faz, conferir que nada é coletado sem você saber e
-          sugerir melhorias. Dúvidas, ideias e problemas: a comunidade no Discord responde rápido.
+          sugerir melhorias.
         </p>
       <div className="comunidade-grade rv d3">
         <a className="comunidade-cartao grande" href={GITHUB} target="_blank" rel="noreferrer noopener">
           <Icone nome="codigo" tamanho={34} />
-          <span><strong>Ver o código no GitHub</strong><small>github.com/SaimoTV · abra uma issue ou mande sua melhoria</small></span>
-        </a>
-        <a className="comunidade-cartao grande discord destaque-novo" href={DISCORD} target="_blank" rel="noreferrer noopener">
-          <Icone nome="chat" tamanho={34} />
-          <span>
-            <strong style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              Entrar no Discord Oficial <span className="tag-discord-novo">NOVO LINK</span>
-            </strong>
-            <small>Servidor e link atualizados! Entre para suporte, novidades e avisos em primeira mão</small>
-          </span>
+          <span><strong>Ver o código no GitHub</strong><small>github.com/dhqdev/OVION · abra uma issue ou mande sua melhoria</small></span>
         </a>
       </div>
       </div>
@@ -272,7 +262,7 @@ function Dispositivos() {
       <div className="dev-aura" aria-hidden="true" />
       <div className="dev dev-tv"><TelaDoApp /></div>
       <div className="dev dev-cel" aria-hidden="true"><CelularDoApp /></div>
-      <span className="dev-nota">Lista de demonstração · o Saimo vem vazio</span>
+      <span className="dev-nota">Lista de demonstração · o Ovion vem vazio</span>
     </div>
   );
 }
@@ -301,7 +291,7 @@ function Heroi() {
             Um só lugar.
           </h1>
           <p className="rv d2">
-            O Saimo é um <strong>player</strong>, não um catálogo. Você traz a sua lista
+            O Ovion é um <strong>player</strong>, não um catálogo. Você traz a sua lista
             (M3U, usuário e senha) e ele a organiza e reproduz: ao vivo com guia, <strong>dois canais na mesma tela</strong>,
             o <strong>som da TV no fone do celular</strong>, pular abertura e legendas nos vídeos da sua lista, rádios e os
             jogos do dia, em 10 tipos de tela.
@@ -314,15 +304,6 @@ function Heroi() {
             <a className="comunidade-cartao" href={GITHUB} target="_blank" rel="noreferrer noopener">
               <Icone nome="codigo" tamanho={26} />
               <span><strong>Código aberto</strong><small>Todo o código dos apps no GitHub</small></span>
-            </a>
-            <a className="comunidade-cartao discord destaque-novo" href={DISCORD} target="_blank" rel="noreferrer noopener">
-              <Icone nome="chat" tamanho={26} />
-              <span>
-                <strong style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  Comunidade no Discord <span className="tag-discord-novo">LINK NOVO</span>
-                </strong>
-                <small>Servidor atualizado · tirar dúvidas, suporte e avisos</small>
-              </span>
             </a>
           </div>
           <ul className="selos rv d4">
@@ -375,22 +356,22 @@ function Manifesto() {
   return (
     <section className="secao manifesto" id="sobre">
       <div className="miolo">
-        <span className="eyebrow rv"><i /> O que é o Saimo</span>
+        <span className="eyebrow rv"><i /> O que é o Ovion</span>
         <h2 className="titulo-grande rv d1">
           Um <span className="grad">ecossistema</span> para você assistir
           o que é seu, do seu jeito.
         </h2>
         <p className="lead rv d2">
           Muita gente já tem as próprias listas e links, de assinaturas, provedores ou arquivos seus, e acaba
-          espalhada em um monte de aplicativos diferentes, cada um com um jeito de usar. O Saimo abre essas listas numa
+          espalhada em um monte de aplicativos diferentes, cada um com um jeito de usar. O Ovion abre essas listas numa
           experiência só, bonita e igual em todas as telas. <strong>Nós não vendemos, não hospedamos e não distribuímos
           nenhum conteúdo.</strong> O aplicativo vem vazio: quem coloca a lista é você.
         </p>
         <div className="pilares">
           <Pilar n={1} icone="link" titulo="Você traz a sua lista" texto="Cole o link de uma lista M3U ou entre com servidor, usuário e senha, se o seu provedor pedir. Só isso." />
-          <Pilar n={2} icone="shield" titulo="A gente não hospeda nada" texto="O Saimo é só o player. Nenhum canal, filme ou série vem com o aplicativo, e nada passa pelos nossos servidores." />
+          <Pilar n={2} icone="shield" titulo="A gente não hospeda nada" texto="O Ovion é só o player. Nenhum canal, filme ou série vem com o aplicativo, e nada passa pelos nossos servidores." />
           <Pilar n={3} icone="lock" titulo="Seus dados são seus" texto="Sem conta, sem anúncios, sem rastreio. Favoritos, progresso e listas ficam guardados no seu aparelho." />
-          <Pilar n={4} icone="usuario" titulo="Responsabilidade é de quem usa" texto="Use o Saimo com conteúdo que você tem direito de assistir. Respeitamos os direitos autorais e esperamos o mesmo de você." />
+          <Pilar n={4} icone="usuario" titulo="Responsabilidade é de quem usa" texto="Use o Ovion com conteúdo que você tem direito de assistir. Respeitamos os direitos autorais e esperamos o mesmo de você." />
         </div>
         <div className="numeros rv">
           <div><strong><Contador ate={10} /></strong><span>tipos de tela</span></div>
@@ -461,7 +442,7 @@ function Demo() {
   const comecar = () => { setAutomatico(false); setDigitado(''); setPasso(1); };
   const assistir = (i: number) => { setAutomatico(false); setEscolhido(i); setPasso(4); };
 
-  const etapas = ['Adicione sua lista', 'O Saimo organiza tudo', 'Escolha e assista'];
+  const etapas = ['Adicione sua lista', 'O Ovion organiza tudo', 'Escolha e assista'];
   const etapaAtiva = passo <= 1 ? 0 : passo <= 3 ? 1 : 2;
 
   return (
@@ -488,12 +469,12 @@ function Demo() {
           </ol>
 
           <div className="janela rv d3" ref={raiz}>
-            <div className="janela-barra"><i /><i /><i /><span>Saimo</span></div>
+            <div className="janela-barra"><i /><i /><i /><span>Ovion</span></div>
             <div className="janela-corpo">
               {passo === 0 && (
                 <div className="demo-vazio">
                   <div className="demo-vazio-ic"><Icone nome="tv" tamanho={34} /></div>
-                  <h4>Bem-vindo ao Saimo!</h4>
+                  <h4>Bem-vindo ao Ovion!</h4>
                   <p>Para começar, adicione uma lista M3U (só o link já basta) ou uma lista com usuário e senha.</p>
                   <button type="button" className="botao botao-principal" onClick={comecar}><Icone nome="mais" tamanho={16} /> Adicionar lista</button>
                 </div>
@@ -557,7 +538,7 @@ type Ouvir = 'nenhuma' | 0 | 1 | 'as-duas';
 
 /**
  * Dois canais lado a lado, como na TV Box: a metade com contorno é a que tem
- * som. O celular, pelo Saimo Connect, toca o som de uma tela ou das duas,
+ * som. O celular, pelo Ovion Connect, toca o som de uma tela ou das duas,
  * acertado com a imagem — é por isso que dá para ver o jogo na sala e ouvir o
  * filme no fone.
  */
@@ -614,7 +595,7 @@ function MultiTelaSom() {
         <h2 className="titulo-grande rv d1">Dois canais na mesma tela.<br /><span className="grad">Cada som onde você quiser.</span></h2>
         <p className="lead rv d2">
           O jogo na tela 1 para a sala, o filme na tela 2 no seu fone. Com a <strong>multi tela</strong> você assiste dois canais
-          lado a lado e escolhe qual tem som. Com o <strong>som no celular</strong>, o Saimo Connect manda o áudio de uma tela,
+          lado a lado e escolhe qual tem som. Com o <strong>som no celular</strong>, o Ovion Connect manda o áudio de uma tela,
           ou das duas, para o seu celular, acertado com a imagem da TV, até com a tela do celular apagada.
         </p>
 
@@ -661,7 +642,7 @@ function MultiTelaSom() {
           <div className="mt-cel">
             <div className="mt-cel-tela">
               <div className="ccel-entalhe" />
-              <div className="mt-cel-cab"><Icone nome="wifi" tamanho={13} /> TV da sala · Saimo Connect</div>
+              <div className="mt-cel-cab"><Icone nome="wifi" tamanho={13} /> TV da sala · Ovion Connect</div>
               <div className={`mt-cel-fone ${ouvir === 'nenhuma' ? '' : 'tocando'}`}>
                 <span className="mt-anel" /><span className="mt-anel" />
                 <Icone nome="fone" tamanho={42} />
@@ -688,7 +669,7 @@ function MultiTelaSom() {
           <li><Icone nome="fone" tamanho={22} /><div><strong>O som da TV no seu fone</strong><span>Ouça a tela 1, a tela 2 ou as duas no celular, colado na imagem, com a tela apagada e o app em segundo plano.</span></div></li>
           <li><Icone nome="sync" tamanho={22} /><div><strong>Afinado no milissegundo</strong><span>O celular acompanha a TV o tempo todo, e um ajuste fino compensa o atraso do fone Bluetooth.</span></div></li>
           <li><Icone nome="raio" tamanho={22} /><div><strong>Fonte reserva nas duas</strong><span>Se o sinal de uma metade cai, ela troca de fonte sozinha, sem mexer na outra.</span></div></li>
-          <li><Icone nome="controle" tamanho={22} /><div><strong>Comanda do celular</strong><span>Ligue e desligue a multi tela, escolha a metade e troque o canal de cada uma pelo Saimo Connect.</span></div></li>
+          <li><Icone nome="controle" tamanho={22} /><div><strong>Comanda do celular</strong><span>Ligue e desligue a multi tela, escolha a metade e troque o canal de cada uma pelo Ovion Connect.</span></div></li>
         </ul>
         <p className="mt-onde rv">Multi tela na TV Box e Android TV, Samsung, LG, Mac, Windows, Linux e navegador. Som no celular com a TV Box, o Mac, o Windows e o Linux.</p>
       </div>
@@ -739,12 +720,12 @@ function Perfis() {
             <p className="perfis-lp-linha" key={ativo}>{pessoas[ativo].linha}</p>
           </div>
           <ul className="perfis-lp-lista">
-            <li><Icone nome="usuario" tamanho={22} /><div><strong>Até 10 perfis com avatar</strong><span>21 avatares desenhados para o Saimo, iguais em todos os aparelhos.</span></div></li>
+            <li><Icone nome="usuario" tamanho={22} /><div><strong>Até 10 perfis com avatar</strong><span>21 avatares desenhados para o Ovion, iguais em todos os aparelhos.</span></div></li>
             <li><Icone nome="heart" tamanho={22} /><div><strong>Cada um com o seu</strong><span>Favoritos, continuar assistindo, último canal e recentes separados por pessoa.</span></div></li>
-            <li><Icone nome="sync" tamanho={22} /><div><strong>Os mesmos perfis na TV e no celular</strong><span>O Saimo Connect leva os perfis e os dados de cada um entre os seus aparelhos.</span></div></li>
+            <li><Icone nome="sync" tamanho={22} /><div><strong>Os mesmos perfis na TV e no celular</strong><span>O Ovion Connect leva os perfis e os dados de cada um entre os seus aparelhos.</span></div></li>
             <li><Icone nome="shield" tamanho={22} /><div><strong>Perfil Kids com código</strong><span>Só títulos classificados até 12 anos. Sair do Kids e abrir os Ajustes pedem um código de 4 números.</span></div></li>
             <li><Icone nome="lock" tamanho={22} /><div><strong>Controle parental à vista</strong><span>No fim dos Ajustes, com senha que você troca. No Kids, nada adulto aparece nem com a senha.</span></div></li>
-            <li><Icone nome="check" tamanho={22} /><div><strong>Ninguém perde nada</strong><span>Quem já usava o Saimo vira o perfil principal, com todos os favoritos e o progresso de antes.</span></div></li>
+            <li><Icone nome="check" tamanho={22} /><div><strong>Ninguém perde nada</strong><span>Quem já usava o Ovion vira o perfil principal, com todos os favoritos e o progresso de antes.</span></div></li>
           </ul>
         </div>
         <div className="perfis-lp-avatares rv" aria-hidden="true">
@@ -806,7 +787,7 @@ function Recursos() {
         <span className="eyebrow rv"><i /> Recursos</span>
         <h2 className="titulo-grande rv d1">Tudo o que você <span className="grad">espera</span>,<br />e um pouco mais.</h2>
         <div className="recursos-grade rv d2">
-          <div className="recursos-abas" role="tablist" aria-label="Recursos do Saimo">
+          <div className="recursos-abas" role="tablist" aria-label="Recursos do Ovion">
             {RECURSOS.map((r) => (
               <button key={r.id} role="tab" aria-selected={ativo === r.id} className={ativo === r.id ? 'ativa' : ''}
                 onClick={() => setAtivo(r.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setAtivo(r.id); }}>
@@ -857,7 +838,7 @@ const TUDO: { g: Grupo; ic: string; t: string; d: string }[] = [
   { g: 'acervo', ic: 'anime', t: 'Animes e doramas', d: 'Seções próprias, dublados ou legendados, com coleções.' },
   { g: 'acervo', ic: 'voz', t: 'Busca por voz', d: 'Canais, filmes, séries e atores numa busca só, que entende erro de digitação.' },
   { g: 'acervo', ic: 'baixar', t: 'Baixar para ver sem internet', d: 'No celular, filmes e episódios ficam guardados para a viagem, baixados por várias conexões ao mesmo tempo.' },
-  { g: 'acervo', ic: 'peca', t: 'Addons', d: 'Conecte os addons e as contas que você já usa. O Saimo vem sem nenhum.' },
+  { g: 'acervo', ic: 'peca', t: 'Addons', d: 'Conecte os addons e as contas que você já usa. O Ovion vem sem nenhum.' },
   { g: 'acervo', ic: 'play', t: 'Torrent dos addons sem Debrid', d: 'Na TV Box, no celular e no computador, a fonte torrent toca enquanto baixa. Com Debrid, abre ainda mais rápido.' },
   { g: 'acervo', ic: 'series', t: 'Episódios sem sair do vídeo', d: 'Temporadas em pílulas e episódios com imagem e progresso, com o vídeo tocando por trás.' },
   { g: 'acervo', ic: 'sync', t: 'Troca de fonte sem perder o ponto', d: 'Escolha outra versão ou servidor e o vídeo continua do mesmo minuto.' },
@@ -870,7 +851,7 @@ const TUDO: { g: Grupo; ic: string; t: string; d: string }[] = [
   { g: 'imagem', ic: 'legenda', t: 'Áudio e legenda à sua escolha', d: 'Dublado ou original, faixa de áudio, legenda e qualidade no mesmo painel.' },
   { g: 'imagem', ic: 'film', t: 'Abre formatos difíceis', d: 'No Mac, um conversor embutido abre DASH e HEVC, que o player da Apple recusa.' },
   { g: 'imagem', ic: 'tv', t: 'Decodificador da própria TV', d: 'Na Samsung e na LG, se o player comum não abre, o app tenta o da TV.' },
-  { g: 'conectado', ic: 'controle', t: 'Celular vira controle', d: 'Setas, OK, voltar e volume da TV direto do celular, pelo Saimo Connect.' },
+  { g: 'conectado', ic: 'controle', t: 'Celular vira controle', d: 'Setas, OK, voltar e volume da TV direto do celular, pelo Ovion Connect.' },
   { g: 'conectado', ic: 'link', t: 'Digite no celular', d: 'Links de lista e buscas sem sofrer com o teclado da TV.' },
   { g: 'conectado', ic: 'sync', t: 'Tudo sincronizado', d: 'Favoritos, onde você parou e suas listas passam de um aparelho para o outro.' },
   { g: 'conectado', ic: 'cast', t: 'Chromecast e AirPlay', d: 'Mande o vídeo do celular, do Mac ou do navegador para a TV.' },
@@ -952,7 +933,7 @@ const APPS: AppDetalhe[] = [
       'Legendas em português, inglês e espanhol, com ajuste de sincronia',
       'Continuar assistindo e busca do Google TV, e links saimo://',
       'Lista por link ou arquivo do aparelho, até 10 listas',
-      'Manda o som da TV para o celular pelo Saimo Connect',
+      'Manda o som da TV para o celular pelo Ovion Connect',
     ],
     instalar: 'No app Downloader, digite saimo-tv.com.br/tvbox e instale.',
   },
@@ -999,7 +980,7 @@ const APPS: AppDetalhe[] = [
       'Lista de canais ao lado, sem sair do canal, e cadeado de tela',
       'Downloads rápidos para ver sem internet, que continuam se o app fechar',
       'Torrent dos addons sem precisar de Debrid',
-      'Chromecast que confere o canal antes e avisa o que não dá para transmitir, ou mande para a TV pelo Saimo Connect',
+      'Chromecast que confere o canal antes e avisa o que não dá para transmitir, ou mande para a TV pelo Ovion Connect',
       'Controle remoto da TV e teclado para digitar nela',
       'Som da TV no fone, com a tela apagada e ajuste do Bluetooth',
       'Onde parou, favoritos e listas sincronizados entre aparelhos',
@@ -1020,9 +1001,9 @@ const APPS: AppDetalhe[] = [
       'Painel de episódios ao lado, com o vídeo tocando por trás',
       'O que toca aparece na Central de Controle, com logo e programa',
       'Atualização baixada por trás, retomada se a rede cair e conferida',
-      'Manda o som para o celular pelo Saimo Connect',
+      'Manda o som para o celular pelo Ovion Connect',
     ],
-    instalar: 'Baixe o DMG e arraste o Saimo TV para Aplicativos.',
+    instalar: 'Baixe o DMG e arraste o Ovion para Aplicativos.',
   },
   {
     id: 'pc', nome: 'Windows e Linux', icone: 'laptop',
@@ -1034,16 +1015,16 @@ const APPS: AppDetalhe[] = [
       'Até 10 listas de até 20 mil canais cada, por link ou arquivo',
       'O que toca aparece no quadro de mídia do Windows e na tela de bloqueio',
       'Multi tela e janelinha',
-      'Controle pelo celular e som no fone pelo Saimo Connect',
+      'Controle pelo celular e som no fone pelo Ovion Connect',
       'A mesma tela no Windows e no Linux',
       'Torrent dos addons sem Debrid',
     ],
-    instalar: 'Windows em zip, sem instalador: extraia e abra o Saimo TV.exe. No Linux, AppImage para qualquer distribuição recente ou .deb.',
+    instalar: 'Windows em zip, sem instalador: extraia e abra o Ovion.exe. No Linux, AppImage para qualquer distribuição recente ou .deb.',
   },
   {
     id: 'web', nome: 'Navegador', icone: 'globo',
     requisitos: 'Computador, celular ou TV com navegador atual',
-    resumo: 'Sem instalar nada. Bom para conhecer o Saimo e para usar em qualquer lugar.',
+    resumo: 'Sem instalar nada. Bom para conhecer o Ovion e para usar em qualquer lugar.',
     destaques: [
       'Até 10 perfis com avatar, perfil Kids e controle parental',
       'Funciona no computador, no celular e no navegador da TV',
@@ -1065,11 +1046,11 @@ function AppPorApp() {
         <span className="eyebrow rv"><i /> App por app</span>
         <h2 className="titulo-grande rv d1">Um app para cada tela,<br /><span className="grad">cada um com o seu forte.</span></h2>
         <p className="lead rv d2">
-          A base é a mesma em todos: as suas listas, guia, fonte reserva, favoritos e o Saimo Connect. Mas cada
+          A base é a mesma em todos: as suas listas, guia, fonte reserva, favoritos e o Ovion Connect. Mas cada
           aparelho ganhou o que faz sentido nele. Veja o que cada um faz e do que precisa.
         </p>
         <div className="porapp-grade rv d3">
-          <div className="porapp-abas" role="tablist" aria-label="Apps do Saimo">
+          <div className="porapp-abas" role="tablist" aria-label="Apps do Ovion">
             {APPS.map((x, n) => (
               <button key={x.id} type="button" role="tab" aria-selected={n === i} className={n === i ? 'ativa' : ''} onClick={() => setI(n)}>
                 <Icone nome={x.icone} tamanho={20} /><span>{x.nome}</span>
@@ -1146,7 +1127,7 @@ function Controle() {
           <ul className="controle-notas">
             <li><Icone nome="play" tamanho={20} /><div><strong>Filmes e séries</strong><span>Esquerda e direita avançam e voltam (segurar acelera), OK mostra os controles, VOLTAR sai guardando o ponto.</span></div></li>
             <li><Icone nome="voz" tamanho={20} /><div><strong>Busca por voz</strong><span>Canais e vídeos da sua lista numa busca só, que entende erro de digitação.</span></div></li>
-            <li><Icone nome="phone" tamanho={20} /><div><strong>Ou use o celular</strong><span>Pelo Saimo Connect, o celular vira controle e teclado da TV.</span></div></li>
+            <li><Icone nome="phone" tamanho={20} /><div><strong>Ou use o celular</strong><span>Pelo Ovion Connect, o celular vira controle e teclado da TV.</span></div></li>
           </ul>
         </div>
       </div>
@@ -1171,7 +1152,7 @@ function Leve() {
         <span className="eyebrow rv"><i /> Leve de verdade</span>
         <h2 className="titulo-grande rv d1">Roda bem até no <span className="grad">TV Box mais simples.</span></h2>
         <p className="lead rv d2">
-          Muito TV Box tem só 1 GB de memória e fecha o app sem aviso quando ela aperta. O Saimo foi medido e ajustado
+          Muito TV Box tem só 1 GB de memória e fecha o app sem aviso quando ela aperta. O Ovion foi medido e ajustado
           num aparelho assim: o guia é lido aos poucos, o vídeo tem limite de memória e, fora da tela, o app solta o que
           não está usando.
         </p>
@@ -1206,7 +1187,7 @@ const APARELHOS: Aparelho[] = [
   { id: 'linux', nome: 'Linux', icone: 'laptop', detalhe: 'O mesmo app do Windows, com a mesma tela: AppImage para qualquer distribuição recente ou .deb para Ubuntu, Debian e Mint, no PC comum e no ARM.', estado: 'disponivel', para: '/app' },
   { id: 'vr', nome: 'Óculos VR', icone: 'oculos', detalhe: 'O app da TV Box reconhece óculos Android, como Meta Quest, Pico e Android XR, e funciona com o olhar e a pinça: uma tela de cinema onde você estiver.', estado: 'disponivel', para: '/app' },
   { id: 'ios', nome: 'iPhone e iPad', icone: 'phone', detalhe: 'O aplicativo para iPhone e iPad está a caminho da App Store.', estado: 'embreve', para: '/app' },
-  { id: 'web', nome: 'Navegador', icone: 'globo', detalhe: 'Sem instalar nada: abra o Saimo no navegador do computador, do celular ou da TV.', estado: 'disponivel', para: '/' },
+  { id: 'web', nome: 'Navegador', icone: 'globo', detalhe: 'Sem instalar nada: abra o Ovion no navegador do computador, do celular ou da TV.', estado: 'disponivel', para: '/' },
 ];
 
 function Aparelhos() {
@@ -1249,7 +1230,7 @@ function Aparelhos() {
 }
 const n = (i: number) => i % 4;
 
-/* ───────────────────────────── Saimo Connect ───────────────────────────── */
+/* ───────────────────────────── Ovion Connect ───────────────────────────── */
 
 const TILES_CONNECT = [
   ['Ao vivo', 'tv'], ['Filmes', 'film'], ['Séries', 'series'], ['Animes', 'anime'], ['Rádios', 'radio'], ['Jogos', 'bola'],
@@ -1283,17 +1264,17 @@ function Connect() {
   return (
     <section className={`secao connect ${pareado ? 'pareado' : ''}`} id="connect" ref={raiz}>
       <div className="miolo">
-        <span className="eyebrow rv"><i /> Saimo Connect</span>
+        <span className="eyebrow rv"><i /> Ovion Connect</span>
         <h2 className="titulo-grande rv d1">Seu celular vira o <span className="grad">controle remoto.</span></h2>
         <p className="lead rv d2">
-          O Saimo Connect liga os seus aparelhos pela própria rede da sua casa. Sem conta, sem nuvem e sem servidor nosso no meio.
+          O Ovion Connect liga os seus aparelhos pela própria rede da sua casa. Sem conta, sem nuvem e sem servidor nosso no meio.
           Use o celular para navegar na TV, digitar links sem sofrer com o controle, escolher a fonte, o áudio e a legenda numa lista, ligar o timer,
           ouvir o som da TV no seu fone e levar o que você assistia de um aparelho para outro. Funciona com a TV Box, o Mac, o Windows e o Linux.
         </p>
         <div className="connect-cena rv d3">
           <div className="connect-tv">
             <div className="ctv-tela">
-              <div className="ctv-topo"><b>Saimo</b><div className="ctv-busca"><Icone nome="globo" tamanho={13} /> <span>{texto || 'Buscar…'}</span></div></div>
+              <div className="ctv-topo"><b>Ovion</b><div className="ctv-busca"><Icone nome="globo" tamanho={13} /> <span>{texto || 'Buscar…'}</span></div></div>
               {tocando === null ? (
                 <div className="ctv-grade">
                   {TILES_CONNECT.map(([nome, ic], i) => (
@@ -1361,7 +1342,7 @@ function Privacidade() {
         <div className="cadeado-flutua rv"><Icone nome="shield" tamanho={44} /></div>
         <h2 className="titulo-grande rv d1">Seus dados ficam <span className="grad">com você.</span></h2>
         <p className="lead rv d2">
-          O Saimo não pede conta, não mostra anúncios e não usa ferramentas de rastreio. Seus favoritos, o ponto em que você parou,
+          O Ovion não pede conta, não mostra anúncios e não usa ferramentas de rastreio. Seus favoritos, o ponto em que você parou,
           o código parental e as listas que você adicionou ficam guardados no seu aparelho, e só nele.
         </p>
         <div className="cartoes-priv">
@@ -1404,7 +1385,7 @@ function Baixar() {
           </div>
         </div>
         <p className="baixar-nota rv">
-          O Saimo é grátis e vem sem nenhum conteúdo. Para assistir, você adiciona a sua própria lista.
+          O Ovion é grátis e vem sem nenhum conteúdo. Para assistir, você adiciona a sua própria lista.
           Quer ajudar a manter o projeto no ar? Veja a página de <Link to="/app">apoio e downloads</Link>.
         </p>
       </div>
@@ -1415,23 +1396,23 @@ function Baixar() {
 /* ───────────────────────────── perguntas ───────────────────────────── */
 
 const PERGUNTAS: [string, string][] = [
-  ['O Saimo tem canais, filmes ou séries?', 'Não. O Saimo é um reprodutor: ele não traz, não hospeda e não distribui nenhum conteúdo. Você adiciona a sua própria lista (M3U ou usuário e senha) e o app a organiza e reproduz.'],
-  ['Isso é pirataria?', 'Não. O Saimo é uma ferramenta, como um reprodutor de mídia. O que você assiste depende da lista que você mesmo coloca, e usar conteúdo sem ter direito a ele é de responsabilidade de quem usa, e contra os nossos Termos de Uso.'],
+  ['O Ovion tem canais, filmes ou séries?', 'Não. O Ovion é um reprodutor: ele não traz, não hospeda e não distribui nenhum conteúdo. Você adiciona a sua própria lista (M3U ou usuário e senha) e o app a organiza e reproduz.'],
+  ['Isso é pirataria?', 'Não. O Ovion é uma ferramenta, como um reprodutor de mídia. O que você assiste depende da lista que você mesmo coloca, e usar conteúdo sem ter direito a ele é de responsabilidade de quem usa, e contra os nossos Termos de Uso.'],
   ['Preciso criar conta?', 'Não. Não existe cadastro, login nem e-mail. Abrir e usar.'],
-  ['O que é uma lista M3U ou "usuário e senha"?', 'M3U é um arquivo (ou link) com a relação de canais ou vídeos que você tem direito a assistir. Alguns provedores entregam servidor, usuário e senha (formato Xtream) em vez de um link. O Saimo aceita os dois, e só pede usuário e senha se a sua lista exigir.'],
+  ['O que é uma lista M3U ou "usuário e senha"?', 'M3U é um arquivo (ou link) com a relação de canais ou vídeos que você tem direito a assistir. Alguns provedores entregam servidor, usuário e senha (formato Xtream) em vez de um link. O Ovion aceita os dois, e só pede usuário e senha se a sua lista exigir.'],
   ['Meus dados vão para algum servidor?', 'Seus favoritos, progresso e listas ficam no seu aparelho. Para tocar um vídeo, o app se conecta ao servidor da sua própria lista. Detalhes completos na Política de Privacidade.'],
-  ['O que é o Saimo Connect?', 'É a ponte entre os seus aparelhos dentro da sua rede doméstica: o celular vira controle remoto da TV, digita links por você e sincroniza favoritos e progresso. Não usa nuvem.'],
+  ['O que é o Ovion Connect?', 'É a ponte entre os seus aparelhos dentro da sua rede doméstica: o celular vira controle remoto da TV, digita links por você e sincroniza favoritos e progresso. Não usa nuvem.'],
   ['Dá para ver dois canais ao mesmo tempo?', 'Sim, com a multi tela: dois canais lado a lado na TV Box, nas TVs Samsung e LG, no computador e no navegador. Você escolhe qual metade tem som, e cada uma troca de fonte sozinha se o sinal cair.'],
-  ['Posso ouvir o som da TV no celular?', 'Pode. Com o Saimo Connect, o celular toca o som da TV acertado com a imagem, no fone ou no alto-falante, até com a tela apagada. Na multi tela, você escolhe ouvir a tela 1, a tela 2 ou as duas, e um ajuste compensa o atraso do fone Bluetooth.'],
+  ['Posso ouvir o som da TV no celular?', 'Pode. Com o Ovion Connect, o celular toca o som da TV acertado com a imagem, no fone ou no alto-falante, até com a tela apagada. Na multi tela, você escolhe ouvir a tela 1, a tela 2 ou as duas, e um ajuste compensa o atraso do fone Bluetooth.'],
   ['Funciona no Linux e em óculos VR?', 'Sim. No Linux há o AppImage, que roda em qualquer distribuição recente, e o .deb para Ubuntu, Debian e Mint. O app da TV Box também roda em óculos Android, como o Meta Quest.'],
-  ['Tem app para iPhone?', 'Está a caminho da App Store. Enquanto isso, o Saimo funciona no navegador do iPhone: no Safari, toque em Compartilhar › Adicionar à Tela de Início.'],
+  ['Tem app para iPhone?', 'Está a caminho da App Store. Enquanto isso, o Ovion funciona no navegador do iPhone: no Safari, toque em Compartilhar › Adicionar à Tela de Início.'],
   ['Como instalo na TV Box ou no Fire TV?', 'Instale o app Downloader pela loja do aparelho, abra e digite saimo-tv.com.br/tvbox. O download começa e é só confirmar a instalação.'],
   ['Quantas listas posso adicionar?', 'Até 10 na TV Box, no celular e no computador, cada uma podendo ser ligada e desligada. As de link se atualizam sozinhas a cada 12 horas e abrem mesmo sem internet.'],
   ['Por que um canal abre no app e não no navegador?', 'Alguns servidores só entregam o vídeo com um acesso que o navegador não consegue fazer, ou usam endereço http, que uma página segura não toca. Os apps falam direto com o servidor e abrem esses canais normalmente.'],
   ['Funciona em aparelho fraco?', 'Sim. O app da TV Box foi ajustado num aparelho de 1 GB de memória, e o de Roku foi pensado para sticks de 512 MB.'],
   ['Como fico sabendo de versão nova?', 'O próprio app avisa, sem loja no meio. Na TV Box e no celular ele baixa e o Android pede para confirmar. No Mac ele baixa por trás e abre o DMG para você arrastar. No Windows e no Linux abre o download, e na Samsung, na LG e no Roku mostra onde baixar o pacote novo.'],
   ['Tem legenda?', 'Para filmes e séries da sua lista, o app busca legendas em português, inglês e espanhol, com ajuste de sincronia, sem cadastro.'],
-  ['Dá para ter um perfil para cada pessoa?', 'Sim. São até 10 perfis, cada um com avatar, os seus favoritos, o que está assistindo e os recentes. As listas e os ajustes valem para todos, e o Saimo Connect leva os perfis entre a TV e o celular. Quem já usava o app vira o perfil principal, sem perder nada.'],
+  ['Dá para ter um perfil para cada pessoa?', 'Sim. São até 10 perfis, cada um com avatar, os seus favoritos, o que está assistindo e os recentes. As listas e os ajustes valem para todos, e o Ovion Connect leva os perfis entre a TV e o celular. Quem já usava o app vira o perfil principal, sem perder nada.'],
   ['O que é o perfil Kids?', 'Um perfil para crianças: mostra só filmes e séries com classificação indicativa até 12 anos, esconde o que não tem classificação e nunca mostra conteúdo adulto. Para sair do Kids ou abrir os Ajustes nele, o app pede um código de 4 números escolhido por você.'],
   ['É grátis?', 'Sim, sem anúncios. O projeto é mantido por apoio voluntário de quem quer ajudar, e isso nunca é obrigatório.'],
 ];
@@ -1473,7 +1454,7 @@ export function Landing() {
     document.title = `${SITE.nomeCompleto} — o player das suas listas, em todas as telas`;
     const meta = document.querySelector('meta[name="description"]');
     const anterior = meta?.getAttribute('content') ?? null;
-    meta?.setAttribute('content', 'O Saimo TV é um player para as listas e os links que você mesmo adiciona (M3U ou usuário e senha): guia de programação, multi tela, som da TV no celular, pular abertura e legendas, rádios e jogos do dia, em TV Box, Samsung, LG, Roku, celular, Mac, Windows, Linux e navegador. Sem anúncios, sem cadastro e sem conteúdo embutido.');
+    meta?.setAttribute('content', 'O Ovion é um player para as listas e os links que você mesmo adiciona (M3U ou usuário e senha): guia de programação, multi tela, som da TV no celular, pular abertura e legendas, rádios e jogos do dia, em TV Box, Samsung, LG, Roku, celular, Mac, Windows, Linux e navegador. Sem anúncios, sem cadastro e sem conteúdo embutido.');
     return () => {
       document.title = tituloAnterior.includes('em todas as telas') ? SITE.nomeCompleto : tituloAnterior;
       if (anterior !== null) meta?.setAttribute('content', anterior);
@@ -1481,17 +1462,6 @@ export function Landing() {
   }, []);
   return (
     <div className="landing" ref={raiz}>
-      <aside className="banner-discord-aviso" role="alert">
-        <div className="banner-discord-conteudo">
-          <span className="banner-discord-selo">📢 SERVIDOR ATUALIZADO</span>
-          <span className="banner-discord-texto">
-            O link da comunidade oficial no Discord mudou! Se você estava no servidor anterior, entre no novo link para continuar recebendo avisos e suporte.
-          </span>
-          <a className="banner-discord-botao" href={DISCORD} target="_blank" rel="noreferrer noopener">
-            Entrar no Novo Discord →
-          </a>
-        </div>
-      </aside>
       <Cabecalho ancoras />
       <main>
         <Heroi />

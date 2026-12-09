@@ -61,10 +61,10 @@ export function DoacaoConteudo({ tituloId = 'doacao-titulo' }: { tituloId?: stri
     <div className="saimo-doacao-cabecalho">
       <div className="saimo-doacao-tag">
         <span className="saimo-doacao-tag-ponto" />
-        <span>Comunidade Saimo TV</span>
+        <span>Comunidade Ovion</span>
       </div>
       <h2 id={tituloId} className="saimo-doacao-titulo">
-        Ajude a manter o Saimo TV <span className="saimo-doacao-destaque">100% gratuito</span>
+        Ajude a manter o Ovion <span className="saimo-doacao-destaque">100% gratuito</span>
       </h2>
       <p className="saimo-doacao-subtitulo">
         Sem anúncios e sem mensalidade.
@@ -73,7 +73,7 @@ export function DoacaoConteudo({ tituloId = 'doacao-titulo' }: { tituloId?: stri
 
     <div className="saimo-doacao-historia">
       <p>
-        O <strong>Saimo TV</strong> é um player: ele toca as listas e os links que você mesmo adiciona. O app e o site não trazem nenhum canal, filme ou série dentro; o que você assiste vem das suas próprias listas.
+        O <strong>Ovion</strong> é um player: ele toca as listas e os links que você mesmo adiciona. O app e o site não trazem nenhum canal, filme ou série dentro; o que você assiste vem das suas próprias listas.
       </p>
       <p>
         O desenvolvimento, as atualizações e a hospedagem do site custam dinheiro todo mês.
@@ -87,7 +87,7 @@ export function DoacaoConteudo({ tituloId = 'doacao-titulo' }: { tituloId?: stri
           </IconeSvg>
         </span>
         <p>
-          <strong>Quem puder ajudar com qualquer valor</strong> faz uma diferença enorme para o Saimo TV continuar gratuito, atualizado e sem anúncios.
+          <strong>Quem puder ajudar com qualquer valor</strong> faz uma diferença enorme para o Ovion continuar gratuito, atualizado e sem anúncios.
         </p>
       </div>
     </div>
@@ -136,7 +136,7 @@ export function DoacaoConteudo({ tituloId = 'doacao-titulo' }: { tituloId?: stri
       <img
         className="saimo-doacao-pix-qr"
         src="/doacao-pix-qr.png"
-        alt="QR code do Pix direto para Gabriel Saimo Ferreira"
+        alt="QR code do Pix direto para Gabriel Ovion Ferreira"
         width={200}
         height={200}
       />
@@ -175,7 +175,7 @@ export function DoacaoConteudo({ tituloId = 'doacao-titulo' }: { tituloId?: stri
     </div>
 
     <div className="saimo-doacao-rodape">
-      <span>Pix direto para Gabriel Saimo Ferreira, feito no app do seu banco. Nenhum dado de pagamento passa pelo Saimo TV.</span>
+      <span>Pix direto para Gabriel Ovion Ferreira, feito no app do seu banco. Nenhum dado de pagamento passa pelo Ovion.</span>
       <span className="saimo-doacao-agradecimento">
         Muito obrigado a cada um que apoia o projeto!
       </span>

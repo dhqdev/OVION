@@ -524,7 +524,7 @@ export class OnDemandScreen {
       this.renderCategoryChips();
     }
     const allFilas = Api.getCachedDestaquesSync();
-    // Sem catálogo do Saimo, mas com filmes/séries na lista do usuário: abre neles.
+    // Sem catálogo do Ovion, mas com filmes/séries na lista do usuário: abre neles.
     if (allFilas.length === 0 && this.currentFilter === 'todos' && ListaVod.temAlgo()) {
       this.mostrarListas();
       return;

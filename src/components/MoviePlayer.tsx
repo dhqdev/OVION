@@ -362,7 +362,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
     const carregarProgresso = () => {
       if (!atual()) return;
-      // Sem o ponto deste vídeo: o que veio de outro aparelho (Conta Saimo), pelo título.
+      // Sem o ponto deste vídeo: o que veio de outro aparelho (Conta Ovion), pelo título.
       const salvo = Number(localStorage.getItem(`movie-progress-${movie.id}`))
         || posicaoDoAndamento(movie.origem, movie.seasonNumber, movie.episodeNumber);
       if (Number.isFinite(salvo) && salvo > 0 && Number.isFinite(video.duration) && salvo < video.duration - 5) {
@@ -1320,7 +1320,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
   useMediaSession({
     titulo: movie?.name,
-    subtitulo: seriesInfo?.seriesName ?? 'Saimo TV',
+    subtitulo: seriesInfo?.seriesName ?? 'Ovion',
     capa: movie?.origem?.capa || undefined,
     aoTocar: () => { void videoRef.current?.play(); },
     aoPausar: () => videoRef.current?.pause(),
@@ -1592,7 +1592,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 <div>
                   <strong>No aplicativo, isso nem aparece.</strong>
                   <span>
-                    No Saimo TV para Windows, Mac, Android e TV Box o vídeo abre direto, em
+                    No Ovion para Windows, Mac, Android e TV Box o vídeo abre direto, em
                     qualquer fonte, sem essa volta — e os filmes em 4K tocam na maior resolução.
                   </span>
                 </div>
@@ -1673,7 +1673,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               {soNosApps && (
                 <div className="aviso-app" style={{ margin: '16px auto', maxWidth: '520px', textAlign: 'left' }}>
                   <div>
-                    <strong>Disponível nos aplicativos do Saimo TV</strong>
+                    <strong>Disponível nos aplicativos do Ovion</strong>
                     <span>
                       Este título utiliza fontes que os navegadores bloqueiam. Nos aplicativos para TV Box, Celular, Windows e Mac ele abre normalmente.
                     </span>

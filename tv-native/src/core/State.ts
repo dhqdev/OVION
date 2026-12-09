@@ -1,6 +1,6 @@
 import { conferirSenha } from '../../../src/perfis/parental';
 /**
- * Gerenciador de Estado Reativo Global do Saimo TV.
+ * Gerenciador de Estado Reativo Global do Ovion.
  */
 
 import { Channel, VODItem, Novelinha } from './Api';

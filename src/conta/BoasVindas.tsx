@@ -3,7 +3,7 @@
  * criar a conta, à direita seguir sem login. A conta é opcional.
  *
  * Quem escolhe "sem login" não vê esta tela de novo (a escolha fica guardada);
- * a Conta Saimo continua sendo a primeira opção em Ajustes.
+ * a Conta Ovion continua sendo a primeira opção em Ajustes.
  */
 import { useState } from 'react';
 import { useConta } from './ContaSaimo';
@@ -27,7 +27,7 @@ export function BoasVindas() {
   };
 
   return (
-    <div className="boasvindas-fundo" data-testid="boas-vindas" role="dialog" aria-label="Bem-vindo ao Saimo TV">
+    <div className="boasvindas-fundo" data-testid="boas-vindas" role="dialog" aria-label="Bem-vindo ao Ovion">
       <div className="boasvindas-caixa">
         <section className="boasvindas-lado boasvindas-conta">
           <h1>Entrar ou criar conta</h1>
@@ -42,10 +42,10 @@ export function BoasVindas() {
         <section className="boasvindas-lado boasvindas-sem">
           <h1>Entrar sem login</h1>
           <p>
-            <strong>A conta não é obrigatória.</strong> Dá para usar o Saimo TV inteiro sem entrar:
+            <strong>A conta não é obrigatória.</strong> Dá para usar o Ovion inteiro sem entrar:
             tudo fica guardado só neste aparelho.
           </p>
-          <p>Você pode criar a conta quando quiser, em Ajustes &gt; Conta Saimo.</p>
+          <p>Você pode criar a conta quando quiser, em Ajustes &gt; Conta Ovion.</p>
           <button className="ajustes-botao destaque boasvindas-botao" onClick={semLogin} data-testid="boas-vindas-sem-login" autoFocus>
             Entrar sem login
           </button>

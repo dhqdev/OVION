@@ -704,7 +704,7 @@ function isValidDebridProvider(p: unknown): p is DebridProviderId {
 }
 
 /**
- * Mescla payloads `{ t: "dados", addons?, debrid? }` vindos do Saimo Connect / JSON import.
+ * Mescla payloads `{ t: "dados", addons?, debrid? }` vindos do Ovion Connect / JSON import.
  * Retrocompatível: payloads `{ t: "dados" }` sem `addons` ou `debrid` não alteram nada e não lançam erro.
  */
 export function applyDadosSyncMerge(

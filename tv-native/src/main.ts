@@ -1,5 +1,5 @@
 /**
- * Ponto de Entrada Principal do Saimo TV Nativo (Tizen & webOS).
+ * Ponto de Entrada Principal do Ovion Nativo (Tizen & webOS).
  * Orquestra o ciclo de vida, roteador de telas, controle remoto e aceleração de vídeo.
  */
 
@@ -68,7 +68,7 @@ class SaimoTVApp {
     setTimeout(() => ajustarEscalaTv(window), 3000);
     SpatialNav.init();
     iniciarBrilho();
-    // Conta Saimo (opcional): sem login, não faz nada.
+    // Conta Ovion (opcional): sem login, não faz nada.
     iniciarConta(adaptadorDaTv);
     if (Platform.isTizen) document.documentElement.classList.add('tizen');
 
@@ -137,7 +137,7 @@ class SaimoTVApp {
     window.addEventListener('keydown', (e) => this.handleGlobalKeyDown(e), true);
 
     iniciarTema();
-    // Saimo Connect: o celular manda abrir o Saimo na TV e a TV se liga a ele.
+    // Ovion Connect: o celular manda abrir o Ovion na TV e a TV se liga a ele.
     iniciarConnectTv();
     this.boot();
   }
@@ -210,7 +210,7 @@ class SaimoTVApp {
       } else if (current === 'novelinha') {
         State.setScreen('ondemand');
       } else if (current === 'settings' && document.querySelector('.tv-conta')) {
-        // Caixa da Conta Saimo aberta: VOLTAR fecha só ela.
+        // Caixa da Conta Ovion aberta: VOLTAR fecha só ela.
         document.querySelector<HTMLElement>('.tv-conta [data-acao="voltar"]')?.click();
       } else if (current === 'minhas' || current === 'addons') {
         State.setScreen('settings');
@@ -253,7 +253,7 @@ function iniciarApp() {
     aviso.style.cssText =
       'position:fixed;inset:0;background:#0d0e12;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;padding:48px;z-index:99999;text-align:center;';
     aviso.innerHTML =
-      '<h1 style="font-size:40px;margin-bottom:16px;color:#e50914;">Saimo TV</h1>' +
+      '<h1 style="font-size:40px;margin-bottom:16px;color:#e50914;">Ovion</h1>' +
       '<p style="font-size:26px;opacity:0.85;">Erro ao inicializar aplicativo na TV.</p>' +
       '<pre style="margin-top:20px;font-size:20px;color:#f87171;white-space:pre-wrap;">' +
       String(err?.message || err || 'Erro desconhecido') +

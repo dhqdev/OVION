@@ -1,0 +1,131 @@
+"""Tabelas do Ovion. Datas em milissegundos desde 1970 (UTC), como no front."""
+from __future__ import annotations
+
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base, agora_ms
+
+PAPEIS = ("usuario", "admin", "superadmin")
+STATUS_ASSINATURA = ("ativa", "suspensa", "cancelada")
+
+
+class Usuario(Base):
+    __tablename__ = "usuarios"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    nome: Mapped[str] = mapped_column(String(120), default="")
+    senha_hash: Mapped[str] = mapped_column(String(255), default="")
+    papel: Mapped[str] = mapped_column(String(20), default="usuario")
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    telefone: Mapped[str] = mapped_column(String(40), default="")
+    observacao: Mapped[str] = mapped_column(Text, default="")
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    ultimo_acesso_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+    assinaturas: Mapped[list["Assinatura"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
+    sessoes: Mapped[list["Sessao"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
+
+    @property
+    def eh_admin(self) -> bool:
+        return self.papel in ("admin", "superadmin")
+
+
+class Plano(Base):
+    __tablename__ = "planos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    descricao: Mapped[str] = mapped_column(Text, default="")
+    preco_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    duracao_dias: Mapped[int] = mapped_column(Integer, default=30)
+    max_aparelhos: Mapped[int] = mapped_column(Integer, default=2)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+
+
+class Assinatura(Base):
+    __tablename__ = "assinaturas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    plano_id: Mapped[int | None] = mapped_column(ForeignKey("planos.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="ativa")
+    inicio_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    # None = sem vencimento (vitalícia).
+    expira_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    valor_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    observacao: Mapped[str] = mapped_column(Text, default="")
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    atualizado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, onupdate=agora_ms)
+
+    usuario: Mapped[Usuario] = relationship(back_populates="assinaturas")
+    plano: Mapped[Plano | None] = relationship()
+
+    def vigente(self, agora: int) -> bool:
+        return self.status == "ativa" and self.inicio_em <= agora and (self.expira_em is None or self.expira_em > agora)
+
+
+class Sessao(Base):
+    __tablename__ = "sessoes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    aparelho: Mapped[str] = mapped_column(String(80), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    agente: Mapped[str] = mapped_column(String(300), default="")
+    criada_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    vista_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+
+    usuario: Mapped[Usuario] = relationship(back_populates="sessoes")
+
+
+class Acesso(Base):
+    """Registro de cada tentativa de entrar (certa ou errada)."""
+    __tablename__ = "acessos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True, index=True)
+    email: Mapped[str] = mapped_column(String(254), default="")
+    sucesso: Mapped[bool] = mapped_column(Boolean, default=False)
+    metodo: Mapped[str] = mapped_column(String(20), default="senha")
+    motivo: Mapped[str] = mapped_column(String(120), default="")
+    aparelho: Mapped[str] = mapped_column(String(80), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    agente: Mapped[str] = mapped_column(String(300), default="")
+    em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
+
+
+class DadosDaConta(Base):
+    """O pacote sincronizado do app (perfis, favoritos, onde parou, listas)."""
+    __tablename__ = "dados_da_conta"
+
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True)
+    dados: Mapped[str] = mapped_column(Text, default="{}")
+    atualizado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+
+
+class PedidoTv(Base):
+    """Uma TV mostrando o QR e esperando um celular logado aprovar."""
+    __tablename__ = "pedidos_tv"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    aparelho_codigo: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    codigo: Mapped[str] = mapped_column(String(16), index=True)
+    aparelho: Mapped[str] = mapped_column(String(80), default="TV")
+    estado: Mapped[str] = mapped_column(String(20), default="pendente")
+    token: Mapped[str] = mapped_column(String(128), default="")
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=True)
+    expira_em: Mapped[int] = mapped_column(BigInteger)
+
+
+class CodigoEmail(Base):
+    __tablename__ = "codigos_email"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    codigo_hash: Mapped[str] = mapped_column(String(64))
+    tentativas: Mapped[int] = mapped_column(Integer, default=0)
+    expira_em: Mapped[int] = mapped_column(BigInteger)

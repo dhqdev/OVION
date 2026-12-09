@@ -4,7 +4,7 @@ import { ehKids } from '../perfis/kids';
  *
  * - Começa 100% vazio (zero addons pré-instalados).
  * - Toda requisição vai direto do navegador/aparelho ao addon/TMDB (sem proxy Cloudflare).
- * - Sincroniza via `{ t: "dados", addons?, debrid? }` retrocompatível com Saimo Connect.
+ * - Sincroniza via `{ t: "dados", addons?, debrid? }` retrocompatível com Ovion Connect.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -168,7 +168,7 @@ export function testAddon(addon: AddonRecord): Promise<AddonTestResult> {
   return testAddonRecord(addon);
 }
 
-/** Aplica payload `{ t: "dados", addons?, debrid? }` recebido via Saimo Connect ou importação manual. */
+/** Aplica payload `{ t: "dados", addons?, debrid? }` recebido via Ovion Connect ou importação manual. */
 export function aplicarDadosConnect(dados: unknown): { addonsUpdated: number; debridUpdated: number } {
   const res = applyConnectDadosPayload(dados, () => {
     // Chegou (já com o manifesto buscado) um add-on que veio só com o endereço.
@@ -304,7 +304,7 @@ export async function resolveAddonStreamsForTitle(params: {
   };
 }
 
-/** Converte um item TMDB ou StremioMetaPreview para o formato `ItemDestaque` usado no Saimo Web. */
+/** Converte um item TMDB ou StremioMetaPreview para o formato `ItemDestaque` usado no Ovion Web. */
 export function discoveryToItemDestaque(item: TmdbDiscoveryItem): AddonItemDestaque {
   const firstChar = item.title.trim().charAt(0).toUpperCase();
   return {

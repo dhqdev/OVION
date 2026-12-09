@@ -1,5 +1,5 @@
 /**
- * Como o site lê e grava os seus dados no pacote da Conta Saimo (./conta.ts).
+ * Como o site lê e grava os seus dados no pacote da Conta Ovion (./conta.ts).
  *
  * - Onde parou: `saimo-continuar` (um por título; a série guarda o último
  *   episódio). O ponto em ms (`pos`/`dur`) entrou na 3.3; o que é mais antigo

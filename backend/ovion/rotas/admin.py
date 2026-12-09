@@ -1,0 +1,476 @@
+"""/api/admin/*: painel do super admin (usuários, planos, assinaturas, acessos)."""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.orm import Session
+
+from ..db import agora_ms, obter_db
+from ..deps import Erro, admin_atual
+from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, Plano, Sessao, Usuario
+from ..seguranca import hash_senha, senha_fraca
+from ..servicos import (DIA_MS, assinatura_json, assinatura_vigente, email_valido, liberado, normalizar_email,
+                        plano_json, ultima_assinatura)
+
+rotas = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+# ───────────── modelos de entrada ─────────────
+
+class NovoUsuario(BaseModel):
+    email: str
+    nome: str = ""
+    senha: str
+    papel: str = "usuario"
+    telefone: str = ""
+    observacao: str = ""
+    planoId: int | None = None
+    dias: int | None = None
+
+
+class EditarUsuario(BaseModel):
+    email: str | None = None
+    nome: str | None = None
+    senha: str | None = None
+    papel: str | None = None
+    ativo: bool | None = None
+    telefone: str | None = None
+    observacao: str | None = None
+
+
+class DadosPlano(BaseModel):
+    nome: str = Field(min_length=1, max_length=80)
+    descricao: str = ""
+    precoCentavos: int = Field(ge=0, default=0)
+    duracaoDias: int = Field(ge=0, default=30)
+    maxAparelhos: int = Field(ge=0, default=2)
+    ativo: bool = True
+
+
+class EditarPlano(BaseModel):
+    nome: str | None = None
+    descricao: str | None = None
+    precoCentavos: int | None = Field(default=None, ge=0)
+    duracaoDias: int | None = Field(default=None, ge=0)
+    maxAparelhos: int | None = Field(default=None, ge=0)
+    ativo: bool | None = None
+
+
+class NovaAssinatura(BaseModel):
+    usuarioId: int
+    planoId: int | None = None
+    inicioEm: int | None = None
+    dias: int | None = None
+    expiraEm: int | None = None
+    vitalicia: bool = False
+    valorCentavos: int | None = None
+    observacao: str = ""
+
+
+class EditarAssinatura(BaseModel):
+    status: str | None = None
+    planoId: int | None = None
+    inicioEm: int | None = None
+    expiraEm: int | None = None
+    vitalicia: bool | None = None
+    valorCentavos: int | None = None
+    observacao: str | None = None
+
+
+class Renovar(BaseModel):
+    dias: int | None = None
+
+
+# ───────────── ajudantes ─────────────
+
+def _usuario_json(db: Session, u: Usuario, agora: int) -> dict[str, Any]:
+    vig = assinatura_vigente(db, u, agora)
+    sessoes = db.scalar(select(func.count()).select_from(Sessao).where(Sessao.usuario_id == u.id)) or 0
+    return {
+        "id": u.id, "email": u.email, "nome": u.nome, "papel": u.papel, "ativo": u.ativo, "telefone": u.telefone,
+        "observacao": u.observacao, "criadoEm": u.criado_em, "ultimoAcessoEm": u.ultimo_acesso_em,
+        "liberado": liberado(db, u), "sessoes": sessoes,
+        "assinatura": assinatura_json(vig or ultima_assinatura(db, u), agora),
+    }
+
+
+def _pode_mexer(quem: Usuario, alvo: Usuario) -> None:
+    """Admin comum não mexe em admins nem no super admin."""
+    if quem.papel != "superadmin" and alvo.eh_admin and alvo.id != quem.id:
+        raise Erro(403, "Só o super admin altera administradores", "permissao")
+
+
+def _papel_valido(quem: Usuario, papel: str) -> None:
+    if papel not in PAPEIS:
+        raise Erro(400, "Papel inválido", "papel")
+    if papel != "usuario" and quem.papel != "superadmin":
+        raise Erro(403, "Só o super admin cria administradores", "permissao")
+
+
+def _plano(db: Session, plano_id: int | None) -> Plano | None:
+    if plano_id is None:
+        return None
+    p = db.get(Plano, plano_id)
+    if p is None:
+        raise Erro(404, "Plano não encontrado", "plano")
+    return p
+
+
+# ───────────── painel ─────────────
+
+@rotas.get("/resumo")
+def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    agora = agora_ms()
+    usuarios = list(db.scalars(select(Usuario)))
+    ativas = [a for a in db.scalars(select(Assinatura).where(Assinatura.status == "ativa")) if a.vigente(agora)]
+    vencendo = [a for a in ativas if a.expira_em is not None and a.expira_em - agora <= 7 * DIA_MS]
+    receita_mensal = 0.0
+    for a in ativas:
+        dias = a.plano.duracao_dias if a.plano and a.plano.duracao_dias else 0
+        valor = a.valor_centavos or (a.plano.preco_centavos if a.plano else 0)
+        if dias:
+            receita_mensal += valor * 30 / dias
+    logins_24h = db.scalar(select(func.count()).select_from(Acesso).where(Acesso.em > agora - DIA_MS, Acesso.sucesso.is_(True))) or 0
+    falhas_24h = db.scalar(select(func.count()).select_from(Acesso).where(Acesso.em > agora - DIA_MS, Acesso.sucesso.is_(False))) or 0
+    online = db.scalar(select(func.count(func.distinct(Sessao.usuario_id))).where(Sessao.vista_em > agora - 15 * 60_000)) or 0
+    novos_30d = sum(1 for u in usuarios if u.criado_em > agora - 30 * DIA_MS)
+    com_assinatura = {a.usuario_id for a in ativas}
+    clientes = [u for u in usuarios if not u.eh_admin]
+    ultimos = db.scalars(select(Acesso).order_by(Acesso.em.desc()).limit(8)).all()
+    return {
+        "usuarios": len(clientes), "admins": len(usuarios) - len(clientes),
+        "bloqueados": sum(1 for u in usuarios if not u.ativo),
+        "assinaturasAtivas": len(ativas), "semAssinatura": sum(1 for u in clientes if u.id not in com_assinatura),
+        "vencendoEm7Dias": len(vencendo), "receitaMensalCentavos": round(receita_mensal),
+        "logins24h": logins_24h, "falhas24h": falhas_24h, "online": online, "novos30Dias": novos_30d,
+        "vencendo": [assinatura_json(a, agora) | {"email": a.usuario.email, "nome": a.usuario.nome}
+                     for a in sorted(vencendo, key=lambda a: a.expira_em or 0)[:10]],
+        "ultimosAcessos": [_acesso_json(x) for x in ultimos],
+    }
+
+
+# ───────────── usuários ─────────────
+
+@rotas.get("/usuarios")
+def listar_usuarios(q: str = "", situacao: str = "", _: Usuario = Depends(admin_atual),
+                    db: Session = Depends(obter_db)) -> dict:
+    agora = agora_ms()
+    consulta = select(Usuario).order_by(Usuario.criado_em.desc())
+    if q.strip():
+        termo = f"%{q.strip().lower()}%"
+        consulta = consulta.where(or_(func.lower(Usuario.email).like(termo), func.lower(Usuario.nome).like(termo),
+                                      Usuario.telefone.like(termo)))
+    lista = [_usuario_json(db, u, agora) for u in db.scalars(consulta)]
+    if situacao == "ativos":
+        lista = [x for x in lista if x["liberado"]]
+    elif situacao == "sem-assinatura":
+        lista = [x for x in lista if not x["liberado"] and x["papel"] == "usuario"]
+    elif situacao == "bloqueados":
+        lista = [x for x in lista if not x["ativo"]]
+    elif situacao == "admins":
+        lista = [x for x in lista if x["papel"] != "usuario"]
+    return {"usuarios": lista}
+
+
+@rotas.post("/usuarios")
+def criar_usuario(d: NovoUsuario, quem: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    email = normalizar_email(d.email)
+    if not email_valido(email):
+        raise Erro(400, "E-mail inválido", "email")
+    if (fraca := senha_fraca(d.senha)):
+        raise Erro(400, fraca, "senha")
+    _papel_valido(quem, d.papel)
+    if db.scalars(select(Usuario).where(Usuario.email == email)).first():
+        raise Erro(409, "Já existe um usuário com este e-mail", "existe")
+    u = Usuario(email=email, nome=d.nome[:120], senha_hash=hash_senha(d.senha), papel=d.papel,
+                telefone=d.telefone[:40], observacao=d.observacao)
+    db.add(u)
+    db.flush()
+    if d.planoId is not None:
+        p = _plano(db, d.planoId)
+        agora = agora_ms()
+        dias = d.dias if d.dias is not None else (p.duracao_dias if p else 30)
+        db.add(Assinatura(usuario_id=u.id, plano_id=p.id if p else None, inicio_em=agora,
+                          expira_em=agora + dias * DIA_MS if dias else None,
+                          valor_centavos=p.preco_centavos if p else 0))
+    db.commit()
+    return {"usuario": _usuario_json(db, u, agora_ms())}
+
+
+@rotas.get("/usuarios/{uid}")
+def ver_usuario(uid: int, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    u = db.get(Usuario, uid)
+    if u is None:
+        raise Erro(404, "Usuário não encontrado", "usuario")
+    agora = agora_ms()
+    assinaturas = db.scalars(select(Assinatura).where(Assinatura.usuario_id == uid).order_by(Assinatura.criado_em.desc()))
+    sessoes = db.scalars(select(Sessao).where(Sessao.usuario_id == uid).order_by(Sessao.vista_em.desc()))
+    acessos = db.scalars(select(Acesso).where(Acesso.usuario_id == uid).order_by(Acesso.em.desc()).limit(50))
+    return {
+        "usuario": _usuario_json(db, u, agora),
+        "assinaturas": [assinatura_json(a, agora) for a in assinaturas],
+        "sessoes": [_sessao_json(s) for s in sessoes],
+        "acessos": [_acesso_json(a) for a in acessos],
+    }
+
+
+@rotas.patch("/usuarios/{uid}")
+def editar_usuario(uid: int, d: EditarUsuario, quem: Usuario = Depends(admin_atual),
+                   db: Session = Depends(obter_db)) -> dict:
+    u = db.get(Usuario, uid)
+    if u is None:
+        raise Erro(404, "Usuário não encontrado", "usuario")
+    _pode_mexer(quem, u)
+    if d.email is not None:
+        email = normalizar_email(d.email)
+        if not email_valido(email):
+            raise Erro(400, "E-mail inválido", "email")
+        outro = db.scalars(select(Usuario).where(Usuario.email == email, Usuario.id != uid)).first()
+        if outro:
+            raise Erro(409, "Outro usuário já usa este e-mail", "existe")
+        u.email = email
+    if d.nome is not None:
+        u.nome = d.nome[:120]
+    if d.telefone is not None:
+        u.telefone = d.telefone[:40]
+    if d.observacao is not None:
+        u.observacao = d.observacao
+    if d.papel is not None and d.papel != u.papel:
+        _papel_valido(quem, d.papel)
+        if u.id == quem.id:
+            raise Erro(400, "Você não pode mudar o seu próprio papel", "papel")
+        u.papel = d.papel
+    if d.ativo is not None and d.ativo != u.ativo:
+        if u.id == quem.id:
+            raise Erro(400, "Você não pode bloquear a si mesmo", "ativo")
+        u.ativo = d.ativo
+        if not d.ativo:
+            db.execute(delete(Sessao).where(Sessao.usuario_id == u.id))
+    if d.senha:
+        if (fraca := senha_fraca(d.senha)):
+            raise Erro(400, fraca, "senha")
+        u.senha_hash = hash_senha(d.senha)
+        db.execute(delete(Sessao).where(Sessao.usuario_id == u.id))
+    db.commit()
+    return {"usuario": _usuario_json(db, u, agora_ms())}
+
+
+@rotas.delete("/usuarios/{uid}")
+def apagar_usuario(uid: int, quem: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    u = db.get(Usuario, uid)
+    if u is None:
+        raise Erro(404, "Usuário não encontrado", "usuario")
+    if u.id == quem.id:
+        raise Erro(400, "Você não pode apagar a si mesmo", "usuario")
+    _pode_mexer(quem, u)
+    if u.papel == "superadmin":
+        raise Erro(400, "O super admin não pode ser apagado", "superadmin")
+    db.delete(u)
+    db.commit()
+    return {"ok": True}
+
+
+@rotas.post("/usuarios/{uid}/encerrar-sessoes")
+def encerrar_sessoes(uid: int, quem: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    u = db.get(Usuario, uid)
+    if u is None:
+        raise Erro(404, "Usuário não encontrado", "usuario")
+    _pode_mexer(quem, u)
+    n = db.execute(delete(Sessao).where(Sessao.usuario_id == uid)).rowcount
+    db.commit()
+    return {"ok": True, "encerradas": n}
+
+
+# ───────────── planos ─────────────
+
+@rotas.get("/planos")
+def listar_planos(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    agora = agora_ms()
+    saida = []
+    for p in db.scalars(select(Plano).order_by(Plano.preco_centavos)):
+        n = sum(1 for a in db.scalars(select(Assinatura).where(Assinatura.plano_id == p.id)) if a.vigente(agora))
+        saida.append((plano_json(p) or {}) | {"assinantes": n})
+    return {"planos": saida}
+
+
+@rotas.post("/planos")
+def criar_plano(d: DadosPlano, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    p = Plano(nome=d.nome, descricao=d.descricao, preco_centavos=d.precoCentavos, duracao_dias=d.duracaoDias,
+              max_aparelhos=d.maxAparelhos, ativo=d.ativo)
+    db.add(p)
+    db.commit()
+    return {"plano": plano_json(p)}
+
+
+@rotas.patch("/planos/{pid}")
+def editar_plano(pid: int, d: EditarPlano, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    p = _plano(db, pid)
+    assert p is not None
+    for campo, attr in (("nome", "nome"), ("descricao", "descricao"), ("precoCentavos", "preco_centavos"),
+                        ("duracaoDias", "duracao_dias"), ("maxAparelhos", "max_aparelhos"), ("ativo", "ativo")):
+        v = getattr(d, campo)
+        if v is not None:
+            setattr(p, attr, v)
+    db.commit()
+    return {"plano": plano_json(p)}
+
+
+@rotas.delete("/planos/{pid}")
+def apagar_plano(pid: int, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    p = _plano(db, pid)
+    em_uso = db.scalar(select(func.count()).select_from(Assinatura).where(Assinatura.plano_id == pid)) or 0
+    if em_uso:
+        # Com histórico: só desativa, para não perder de qual plano era cada assinatura.
+        assert p is not None
+        p.ativo = False
+        db.commit()
+        return {"ok": True, "desativado": True}
+    db.delete(p)
+    db.commit()
+    return {"ok": True}
+
+
+# ───────────── assinaturas ─────────────
+
+@rotas.get("/assinaturas")
+def listar_assinaturas(situacao: str = "", usuarioId: int | None = None, _: Usuario = Depends(admin_atual),
+                       db: Session = Depends(obter_db)) -> dict:
+    agora = agora_ms()
+    consulta = select(Assinatura).order_by(Assinatura.criado_em.desc())
+    if usuarioId is not None:
+        consulta = consulta.where(Assinatura.usuario_id == usuarioId)
+    lista = []
+    for a in db.scalars(consulta):
+        j = assinatura_json(a, agora) or {}
+        if situacao and j["situacao"] != situacao and not (situacao == "vencendo" and j["vigente"]
+                                                            and a.expira_em and a.expira_em - agora <= 7 * DIA_MS):
+            continue
+        lista.append(j | {"email": a.usuario.email, "nome": a.usuario.nome})
+    return {"assinaturas": lista}
+
+
+@rotas.post("/assinaturas")
+def criar_assinatura(d: NovaAssinatura, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    u = db.get(Usuario, d.usuarioId)
+    if u is None:
+        raise Erro(404, "Usuário não encontrado", "usuario")
+    p = _plano(db, d.planoId)
+    inicio = d.inicioEm or agora_ms()
+    if d.vitalicia:
+        expira = None
+    elif d.expiraEm:
+        expira = d.expiraEm
+    else:
+        dias = d.dias if d.dias is not None else (p.duracao_dias if p else 30)
+        expira = inicio + dias * DIA_MS if dias else None
+    if expira is not None and expira <= inicio:
+        raise Erro(400, "O vencimento precisa ser depois do início", "datas")
+    valor = d.valorCentavos if d.valorCentavos is not None else (p.preco_centavos if p else 0)
+    a = Assinatura(usuario_id=u.id, plano_id=p.id if p else None, inicio_em=inicio, expira_em=expira,
+                   valor_centavos=valor, observacao=d.observacao)
+    db.add(a)
+    db.commit()
+    return {"assinatura": assinatura_json(a)}
+
+
+@rotas.patch("/assinaturas/{aid}")
+def editar_assinatura(aid: int, d: EditarAssinatura, _: Usuario = Depends(admin_atual),
+                      db: Session = Depends(obter_db)) -> dict:
+    a = db.get(Assinatura, aid)
+    if a is None:
+        raise Erro(404, "Assinatura não encontrada", "assinatura")
+    if d.status is not None:
+        if d.status not in STATUS_ASSINATURA:
+            raise Erro(400, "Status inválido", "status")
+        a.status = d.status
+    if d.planoId is not None:
+        p = _plano(db, d.planoId)
+        a.plano_id = p.id if p else None
+    if d.inicioEm is not None:
+        a.inicio_em = d.inicioEm
+    if d.vitalicia:
+        a.expira_em = None
+    elif d.expiraEm is not None:
+        a.expira_em = d.expiraEm
+    if d.valorCentavos is not None:
+        a.valor_centavos = d.valorCentavos
+    if d.observacao is not None:
+        a.observacao = d.observacao
+    if a.expira_em is not None and a.expira_em <= a.inicio_em:
+        raise Erro(400, "O vencimento precisa ser depois do início", "datas")
+    a.atualizado_em = agora_ms()
+    db.commit()
+    return {"assinatura": assinatura_json(a)}
+
+
+@rotas.post("/assinaturas/{aid}/renovar")
+def renovar_assinatura(aid: int, d: Renovar, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    a = db.get(Assinatura, aid)
+    if a is None:
+        raise Erro(404, "Assinatura não encontrada", "assinatura")
+    dias = d.dias if d.dias is not None else (a.plano.duracao_dias if a.plano and a.plano.duracao_dias else 30)
+    if dias <= 0:
+        raise Erro(400, "Informe quantos dias", "dias")
+    agora = agora_ms()
+    if a.expira_em is not None:
+        a.expira_em = max(a.expira_em, agora) + dias * DIA_MS
+    a.status = "ativa"
+    a.atualizado_em = agora
+    db.commit()
+    return {"assinatura": assinatura_json(a)}
+
+
+@rotas.delete("/assinaturas/{aid}")
+def apagar_assinatura(aid: int, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    a = db.get(Assinatura, aid)
+    if a is None:
+        raise Erro(404, "Assinatura não encontrada", "assinatura")
+    db.delete(a)
+    db.commit()
+    return {"ok": True}
+
+
+# ───────────── sessões e acessos ─────────────
+
+def _sessao_json(s: Sessao) -> dict:
+    return {"id": s.id, "usuarioId": s.usuario_id, "email": s.usuario.email, "aparelho": s.aparelho, "ip": s.ip,
+            "agente": s.agente, "criadaEm": s.criada_em, "vistaEm": s.vista_em}
+
+
+def _acesso_json(a: Acesso) -> dict:
+    return {"id": a.id, "usuarioId": a.usuario_id, "email": a.email, "sucesso": a.sucesso, "metodo": a.metodo,
+            "motivo": a.motivo, "aparelho": a.aparelho, "ip": a.ip, "agente": a.agente, "em": a.em}
+
+
+@rotas.get("/sessoes")
+def listar_sessoes(usuarioId: int | None = None, _: Usuario = Depends(admin_atual),
+                   db: Session = Depends(obter_db)) -> dict:
+    consulta = select(Sessao).order_by(Sessao.vista_em.desc()).limit(500)
+    if usuarioId is not None:
+        consulta = consulta.where(Sessao.usuario_id == usuarioId)
+    return {"sessoes": [_sessao_json(s) for s in db.scalars(consulta)]}
+
+
+@rotas.delete("/sessoes/{sid}")
+def encerrar_sessao(sid: int, quem: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    s = db.get(Sessao, sid)
+    if s is None:
+        raise Erro(404, "Sessão não encontrada", "sessao")
+    _pode_mexer(quem, s.usuario)
+    db.delete(s)
+    db.commit()
+    return {"ok": True}
+
+
+@rotas.get("/acessos")
+def listar_acessos(usuarioId: int | None = None, falhas: bool = False, limite: int = Query(200, le=1000),
+                   _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    consulta = select(Acesso).order_by(Acesso.em.desc()).limit(limite)
+    if usuarioId is not None:
+        consulta = consulta.where(Acesso.usuario_id == usuarioId)
+    if falhas:
+        consulta = consulta.where(Acesso.sucesso.is_(False))
+    return {"acessos": [_acesso_json(a) for a in db.scalars(consulta)]}

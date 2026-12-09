@@ -31,9 +31,9 @@ import type { Movie, SeriesEpisodeInfo } from './types/movie';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { DpadNavigationProvider } from './contexts/DpadContext';
 import { useControleTv } from './hooks/useControleTv';
-import { DoacaoModal } from './components/DoacaoModal';
 import './App.css';
 import { IconeMaterial } from './components/IconeMaterial';
+import { Portao } from './ovion/Portao';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -54,7 +54,7 @@ const VodCatalog = lazy(() => import('./components/VodCatalog').then(m => ({ def
 const StreamTester = lazy(() => import('./components/StreamTester').then(m => ({ default: m.StreamTester })));
 const Conectar = lazy(() => import('./conta/Conectar'));
 const AppDownload = lazy(() => import('./components/AppDownload').then(m => ({ default: m.AppDownload })));
-const ApoiePagina = lazy(() => import('./components/ApoiePagina').then(m => ({ default: m.ApoiePagina })));
+const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
 const Novidades = lazy(() => import('./components/Novidades').then(m => ({ default: m.Novidades })));
 
 // Loading fallback
@@ -122,7 +122,7 @@ function TVPage() {
   // A grade vem do endereço de canais que a pessoa informou (ver `useCanais`).
   const channels = useCanais();
   const listas = useListas();
-  // Sem endereço do Saimo mas com lista própria (M3U ou usuário e senha), o Ao vivo funciona.
+  // Sem endereço do Ovion mas com lista própria (M3U ou usuário e senha), o Ao vivo funciona.
   const temMinhas = useTemMinhasListas();
   const temCanais = !!listas.canais || temMinhas;
 
@@ -640,22 +640,23 @@ function ehTelaDoApp(caminho: string): boolean {
 
 // Layout principal que gerencia scroll e título/canonical de SEO por rota
 const TITULOS_POR_ROTA: Record<string, string> = {
-  '/': 'Saimo TV — Player para Navegador, TV Box, Celular, PC e Roku',
-  '/home': 'Início · Saimo TV',
-  '/tv': 'TV ao Vivo · Saimo TV',
-  '/movies': 'Filmes, Séries, Animes e Doramas · Saimo TV',
-  '/app': 'Baixar Aplicativo Saimo TV (TV Box, Android, Windows, Mac, Linux e Roku)',
-  '/radios': 'Rádios ao Vivo · Saimo TV',
-  '/eventos': 'Jogos e Eventos ao Vivo · Saimo TV',
-  '/busca': 'Buscar Canais, Filmes e Séries · Saimo TV',
-  '/favoritos': 'Favoritos · Saimo TV',
-  '/ajustes': 'Ajustes e Listas · Saimo TV',
-  '/formato': 'Formato de Listas e Catálogo · Saimo TV',
-  '/suporte': 'Suporte e Ajuda · Saimo TV',
-  '/sobre': 'Sobre o Saimo TV',
-  '/privacidade': 'Política de Privacidade · Saimo TV',
-  '/termos': 'Termos de Uso · Saimo TV',
-  '/conteudo': 'Política de Conteúdo e DMCA · Saimo TV',
+  '/': 'Ovion — Player para Navegador, TV Box, Celular, PC e Roku',
+  '/home': 'Início · Ovion',
+  '/tv': 'TV ao Vivo · Ovion',
+  '/movies': 'Filmes, Séries, Animes e Doramas · Ovion',
+  '/app': 'Baixar Aplicativo Ovion (TV Box, Android, Windows, Mac, Linux e Roku)',
+  '/radios': 'Rádios ao Vivo · Ovion',
+  '/eventos': 'Jogos e Eventos ao Vivo · Ovion',
+  '/busca': 'Buscar Canais, Filmes e Séries · Ovion',
+  '/favoritos': 'Favoritos · Ovion',
+  '/ajustes': 'Ajustes e Listas · Ovion',
+  '/formato': 'Formato de Listas e Catálogo · Ovion',
+  '/suporte': 'Suporte e Ajuda · Ovion',
+  '/sobre': 'Sobre o Ovion',
+  '/privacidade': 'Política de Privacidade · Ovion',
+  '/termos': 'Termos de Uso · Ovion',
+  '/conteudo': 'Política de Conteúdo e DMCA · Ovion',
+  '/admin': 'Painel · Ovion',
 };
 
 function AppLayout() {
@@ -665,11 +666,11 @@ function AppLayout() {
   useEffect(() => {
     window.scrollTo(0, 0);
     const p = location.pathname;
-    const titulo = TITULOS_POR_ROTA[p] || (p.startsWith('/tv/') ? 'TV ao Vivo · Saimo TV' : 'Saimo TV');
+    const titulo = TITULOS_POR_ROTA[p] || (p.startsWith('/tv/') ? 'TV ao Vivo · Ovion' : 'Ovion');
     document.title = titulo;
     const linkCanonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (linkCanonical) {
-      linkCanonical.href = `https://saimo-tv.com.br${p === '/' ? '/' : p}`;
+      linkCanonical.href = `${window.location.origin}${p === '/' ? '/' : p}`;
     }
   }, [location.pathname]);
 
@@ -678,9 +679,15 @@ function AppLayout() {
   const { canais, filmes } = useListas();
   const chave = `${canais}|${filmes}`;
 
-  return (
+  // Telas do app exigem conta com assinatura ativa (backend em Python). Páginas
+  // institucionais e o /admin (que tem a própria entrada) ficam fora do portão.
+  const protegido = ehTelaDoApp(location.pathname) && import.meta.env.VITE_OVION_SEM_LOGIN !== '1';
+  const semMoldura = location.pathname === '/apoie' || location.pathname.startsWith('/admin');
+
+  const conteudo = (
     <>
     <Routes>
+      <Route path="/admin" element={<Suspense fallback={<LoadingFallback />}><AdminOvion /></Suspense>} />
       {/* Página institucional (só para quem ainda não abriu o app no navegador; TVs e PWA vão direto ao app). */}
       <Route path="/" element={<RaizDoSite app={<Inicio key={chave} />} />} />
       <Route path="/home" element={<Inicio key={chave} />} />
@@ -705,12 +712,6 @@ function AppLayout() {
           <AppDownload />
         </Suspense>
       } />
-      {/* Doação por Pix direto, em página própria para mandar o endereço. Sem link em lugar nenhum. */}
-      <Route path="/apoie" element={
-        <Suspense fallback={<LoadingFallback />}>
-          <ApoiePagina />
-        </Suspense>
-      } />
       {/* O que cada rodada da atualização trouxe. Sem link em lugar nenhum. */}
       <Route path="/novidades" element={
         <Suspense fallback={<LoadingFallback />}>
@@ -730,10 +731,10 @@ function AppLayout() {
     {ehTelaDoApp(location.pathname) && <EscolhaPerfil />}
     {ehTelaDoApp(location.pathname) && <BoasVindas />}
     {/* A página /apoie é só o conteúdo: sem a barra do celular e sem o botão flutuante. */}
-    {location.pathname !== '/apoie' && <NavegacaoMobile />}
-    {location.pathname !== '/apoie' && <DoacaoModal />}
+    {!semMoldura && <NavegacaoMobile />}
     </>
   );
+  return protegido ? <Portao>{conteudo}</Portao> : conteudo;
 }
 
 // Provedor de contexto adulto

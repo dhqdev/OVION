@@ -1,10 +1,10 @@
 /**
- * Conta Saimo (opcional) no site e no app da Samsung e da LG (tv-native).
+ * Conta Ovion (opcional) no site e no app da Samsung e da LG (tv-native).
  *
  * Sem conta, nada muda: os dados ficam no aparelho. Com conta, perfis, onde
  * parou, favoritos, listas e addons vão para o servidor (SaimoConta, um
  * Cloudflare Worker) e voltam em qualquer aparelho. O que viaja é o mesmo
- * pacote do Saimo Connect (`{t:"dados"}`, SaimoPlayer/docs/perfis.md); cada app
+ * pacote do Ovion Connect (`{t:"dados"}`, SaimoPlayer/docs/perfis.md); cada app
  * diz como ler e gravar os seus dados por um `Adaptador` (site: ./site.ts;
  * Samsung e LG: tv-native/src/core/ContaTv.ts).
  *
@@ -15,7 +15,9 @@ import { MAX_PERFIS, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, ty
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
 const DO_BUILD = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_CONTA_API;
-export const CONTA_API = (DO_BUILD || 'https://conta.saimo-tv.com.br').replace(/\/$/, '');
+// Sem endereço no build, a conta é o próprio servidor do Ovion (backend em Python, mesma origem).
+const DA_PAGINA = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin : '';
+export const CONTA_API = (DO_BUILD || DA_PAGINA || 'http://localhost:8000').replace(/\/$/, '');
 
 const CHAVE = 'saimo-conta-v1';
 /** Conferência periódica com a página aberta (abrir e voltar à aba já sincronizam na hora). */
@@ -31,7 +33,7 @@ export interface DadosDoPerfil {
 
 /** O que cada app sabe fazer com os seus dados. */
 export interface Adaptador {
-  /** Nome que aparece na lista de aparelhos da conta ("Saimo no Chrome"). */
+  /** Nome que aparece na lista de aparelhos da conta ("Ovion no Chrome"). */
   nomeDoAparelho(): string;
   dadosDoPerfil(id: string): DadosDoPerfil;
   /** Junta progresso e favoritos que vieram da conta aos de um perfil daqui. */
@@ -92,7 +94,7 @@ async function api(metodo: string, rota: string, corpo?: unknown, token: string 
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
-    throw new ErroConta('Sem conexão com a conta Saimo agora');
+    throw new ErroConta('Sem conexão com a conta Ovion agora');
   }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && token) {
@@ -104,7 +106,7 @@ async function api(metodo: string, rota: string, corpo?: unknown, token: string 
   return j;
 }
 
-const nome = () => (adaptador?.nomeDoAparelho() || 'Saimo').slice(0, 60);
+const nome = () => (adaptador?.nomeDoAparelho() || 'Ovion').slice(0, 60);
 
 /* ───────────── entrar e sair ───────────── */
 
@@ -346,4 +348,37 @@ export function iniciarConta(a: Adaptador): void {
   window.addEventListener('pagehide', enviarAoSair);
   setInterval(() => { if (document.visibilityState !== 'hidden') void sincronizar(); }, PERIODICO);
   if (estado.token) setTimeout(() => void sincronizar(), 3000);
+}
+
+/* ───────────── Ovion: assinatura e painel ───────────── */
+
+/** Chamada livre à API do servidor (painel do admin). Usa o token da sessão. */
+export function chamarConta<T = any>(metodo: string, rota: string, corpo?: unknown): Promise<T> {
+  return api(metodo, rota, corpo);
+}
+
+export interface AssinaturaOvion {
+  id: number; status: string; situacao: string; vigente: boolean;
+  inicioEm: number; expiraEm: number | null; diasRestantes: number | null;
+  plano: { id: number; nome: string; maxAparelhos: number; duracaoDias: number; precoCentavos: number } | null;
+}
+export interface ContaOvion {
+  id: number; email: string; nome: string; papel: 'usuario' | 'admin' | 'superadmin'; ativo: boolean;
+  liberado: boolean; assinatura: AssinaturaOvion | null;
+}
+
+/** Quem está logado e se a assinatura libera o app (null sem sessão). */
+export async function minhaConta(): Promise<ContaOvion | null> {
+  if (!estado.token) return null;
+  const j = await api('GET', '/v1/eu');
+  return (j?.conta ?? null) as ContaOvion | null;
+}
+
+/** O que o servidor oferece na entrada (cadastro aberto, código por e-mail). */
+export async function infoDoServidor(): Promise<{ cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number }> {
+  try {
+    const r = await fetch(CONTA_API + '/v1/info');
+    if (r.ok) return await r.json();
+  } catch { /* servidor fora: tela simples */ }
+  return { cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 };
 }

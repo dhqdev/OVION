@@ -4,7 +4,7 @@ import { codigoDoQr } from './conta';
 import './conta.css';
 
 /**
- * /conectar?c=ABCD2345: aonde leva o QR da TV. Com o app Saimo no celular, o
+ * /conectar?c=ABCD2345: aonde leva o QR da TV. Com o app Ovion no celular, o
  * link abre o app; sem o app, abre aqui. Logado: um toque aprova a TV. Sem
  * conta: entra com o e-mail aqui mesmo e aprova em seguida.
  */
@@ -18,7 +18,7 @@ export default function Conectar() {
 
   return (
     <main className="conectar">
-      <h1>Entrar na TV com a Conta Saimo</h1>
+      <h1>Entrar na TV com a Conta Ovion</h1>
       {legivel && <p className="conectar-codigo">{legivel}</p>}
       {!conta.token ? (
         <>
@@ -32,8 +32,8 @@ export default function Conectar() {
         </>
       )}
       <p className="conectar-rodape">
-        No celular com o app Saimo: Ajustes &gt; Conta Saimo &gt; Entrar numa TV.
-        {' '}<button className="ajustes-botao" onClick={() => navigate('/home')}>Ir para o Saimo</button>
+        No celular com o app Ovion: Ajustes &gt; Conta Ovion &gt; Entrar numa TV.
+        {' '}<button className="ajustes-botao" onClick={() => navigate('/home')}>Ir para o Ovion</button>
       </p>
     </main>
   );

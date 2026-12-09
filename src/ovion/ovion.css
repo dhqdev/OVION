@@ -1,0 +1,111 @@
+/* Tela de entrada e de assinatura do Ovion. */
+.ovion-tela {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  color: #fff;
+  background:
+    radial-gradient(60% 50% at 15% 20%, rgba(79, 227, 208, 0.16), transparent 70%),
+    radial-gradient(55% 45% at 85% 85%, rgba(139, 92, 246, 0.22), transparent 70%),
+    linear-gradient(160deg, #10153a, #080b20 60%);
+}
+
+.ovion-cartao {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 28px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.ovion-cartao h1 { margin: 4px 0 4px; font-size: 1.35rem; font-weight: 700; }
+.ovion-nome { font-weight: 800; letter-spacing: 0.22em; font-size: 0.95rem; color: #c9d4f5; margin-top: -4px; }
+.ovion-sub { margin: 0; color: #b6c0dc; line-height: 1.45; }
+.ovion-quem { margin: 4px 0; color: #94a0c0; font-size: 0.9rem; }
+.ovion-dica { margin: 6px 0 0; color: #8892b0; font-size: 0.82rem; }
+
+.ovion-rotulo {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  font-size: 0.85rem;
+  color: #b6c0dc;
+}
+
+.ovion-campo {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font-size: 16px;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ovion-campo:focus {
+  outline: none;
+  border-color: #4fe3d0;
+  box-shadow: 0 0 0 3px rgba(79, 227, 208, 0.2);
+}
+
+.ovion-botao {
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: inherit;
+  color: #071018;
+  background: linear-gradient(120deg, #4fe3d0, #8b5cf6);
+  cursor: pointer;
+  transition: transform 120ms ease, filter 150ms ease;
+}
+
+.ovion-botao:hover { filter: brightness(1.08); }
+.ovion-botao:active { transform: scale(0.98); }
+.ovion-botao:disabled { opacity: 0.6; cursor: default; }
+.ovion-botao:focus-visible, .ovion-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.ovion-link {
+  background: none;
+  border: 0;
+  padding: 6px 8px;
+  color: #8fe9dd;
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.ovion-link:hover { text-decoration: underline; }
+.ovion-opcoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
+.ovion-erro { margin: 0; color: #fca5a5; font-size: 0.9rem; }
+.ovion-ok { margin: 0; color: #86efac; font-size: 0.9rem; }
+.ovion-qr { width: 100%; text-align: left; }
+
+.ovion-pulsa { animation: ovion-pulsa 1.2s ease-in-out infinite; }
+@keyframes ovion-pulsa { 50% { opacity: 0.45; transform: scale(0.94); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ovion-pulsa { animation: none; }
+}

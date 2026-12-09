@@ -1,4 +1,4 @@
-/* Réplica da interface do Saimo na apresentação. Tudo medido em cqw (largura da
+/* Réplica da interface do Ovion na apresentação. Tudo medido em cqw (largura da
    tela), então o desenho encolhe inteiro junto com a página, sem quebrar linha. */
 
 .ta { position: relative; width: 100%; container-type: inline-size; }

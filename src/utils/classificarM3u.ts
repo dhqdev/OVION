@@ -2,8 +2,8 @@
  * Classificação de itens de listas .m3u / Xtream do usuário:
  *   1. Separa canais ao vivo de filmes e episódios de séries (nunca mistura VOD nos canais).
  *   2. Agrupa filmes (com versões dub/leg) e séries (com temporadas e episódios) para o On Demand.
- *   3. Resolve a categoria certa de cada canal ao vivo: usa as categorias do Saimo quando existem
- *      e aproveita as categorias da própria lista quando o Saimo não tem aquela categoria.
+ *   3. Resolve a categoria certa de cada canal ao vivo: usa as categorias do Ovion quando existem
+ *      e aproveita as categorias da própria lista quando o Ovion não tem aquela categoria.
  */
 
 import { chaveDoNome, ehRestrito, type CanalLido } from './leitorM3u.ts';
@@ -673,8 +673,8 @@ export function montarAcervoDaLista(itens: ItemVodM3u[]): AcervoDaLista {
 // ───────────────────── categorias inteligentes para canais ao vivo ─────────────────────
 
 /**
- * Mapeia o nome de um grupo para uma categoria padrão do Saimo APENAS quando o
- * grupo representa de fato aquela categoria padrão. Grupos próprios que o Saimo
+ * Mapeia o nome de um grupo para uma categoria padrão do Ovion APENAS quando o
+ * grupo representa de fato aquela categoria padrão. Grupos próprios que o Ovion
  * não tem (ex.: "Religiosos", "Músicas", "Reality Show", "Portugal", "4K UHD",
  * "Agronegócio", "Culinária") retornam `null` para que a categoria da lista seja
  * preservada!
@@ -702,7 +702,7 @@ export function canonizarGrupoPadraoSaimo(grupoLimpo: string): string | null {
   return null;
 }
 
-/** Infere a categoria padrão do Saimo pelo nome do canal (quando o canal é conhecido ou sem grupo). */
+/** Infere a categoria padrão do Ovion pelo nome do canal (quando o canal é conhecido ou sem grupo). */
 export function inferirCategoriaPorNome(nome: string): string | null {
   const n = ` ${dobrar(nome).replace(/[^a-z0-9]+/g, ' ').trim()} `;
   if (n.length <= 2) return null;
@@ -758,10 +758,10 @@ export function inferirCategoriaPorNome(nome: string): string | null {
 /**
  * Decide a categoria final de um canal vindo de uma lista .m3u:
  *  1. Conteúdo restrito -> "Adulto".
- *  2. Se o canal já existe no catálogo do Saimo (`categoriasSaimoPorCanal`), usa a categoria dele no Saimo.
+ *  2. Se o canal já existe no catálogo do Ovion (`categoriasSaimoPorCanal`), usa a categoria dele no Ovion.
  *  3. Se a lista traz `grupo`:
- *     - Se equivale a uma categoria padrão do Saimo (ex.: "CANAIS | ESPORTES" -> "Esportes"), usa a do Saimo;
- *     - Se é uma categoria que o Saimo NÃO tem (ex.: "Religiosos", "Músicas", "Portugal", "Reality Show",
+ *     - Se equivale a uma categoria padrão do Ovion (ex.: "CANAIS | ESPORTES" -> "Esportes"), usa a do Ovion;
+ *     - Se é uma categoria que o Ovion NÃO tem (ex.: "Religiosos", "Músicas", "Portugal", "Reality Show",
  *       "Premiere", "4K UHD"), usa a categoria limpa da própria lista!
  *  4. Se a lista NÃO trouxe grupo para o canal, infere pela tabela de canais conhecidos ou cai em "Outros".
  */

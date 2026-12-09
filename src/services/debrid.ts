@@ -2,7 +2,7 @@
  * Serviço de contas Debrid cliente-direto (TorBox, Real-Debrid, AllDebrid, Premiumize).
  *
  * Chaves ficam exclusivamente no `localStorage` deste aparelho (`saimo_debrid_v1`),
- * sem passar por proxy ou servidor do Saimo.
+ * sem passar por proxy ou servidor do Ovion.
  */
 
 import { useSyncExternalStore } from 'react';

@@ -1,5 +1,5 @@
 /**
- * Os dois endereços (no formato do Saimo) de onde o site lê a lista de canais e
+ * Os dois endereços (no formato do Ovion) de onde o site lê a lista de canais e
  * a de filmes e séries. O site não traz endereço nenhum: a pessoa informa em
  * Ajustes > Listas (ou adiciona uma lista M3U / com usuário e senha em "Minhas
  * listas"). Quem já usava um endereço o tem gravado e continua com ele.

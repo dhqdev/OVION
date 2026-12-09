@@ -1,5 +1,5 @@
 /**
- * Ajustes > Conta Saimo na TV da Samsung e da LG. Sem conta: o QR (e o código
+ * Ajustes > Conta Ovion na TV da Samsung e da LG. Sem conta: o QR (e o código
  * curto) para entrar pelo celular, que já está logado; a TV pergunta ao
  * servidor a cada 5 s e pede outro código quando vence. Com conta: e-mail,
  * última sincronização, sincronizar agora e sair.
@@ -24,7 +24,7 @@ function haQuanto(ms: number): string {
 export function resumoDaConta(): string {
   const e = estadoConta();
   if (!e.token) return 'Entrar pelo celular (QR)';
-  return `${e.email ?? 'Conta Saimo'} · ${e.erro ?? haQuanto(e.sincronizadaEm)}`;
+  return `${e.email ?? 'Conta Ovion'} · ${e.erro ?? haQuanto(e.sincronizadaEm)}`;
 }
 
 const espera = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
@@ -38,7 +38,7 @@ export function caixaDaConta(fechar: () => void): HTMLElement {
   if (e.token) {
     caixa.classList.add('logada');
     caixa.innerHTML = `
-      <div class="tv-perfis-titulo">Conta Saimo</div>
+      <div class="tv-perfis-titulo">Conta Ovion</div>
       <div class="tv-perfis-sub">${esc(e.email ?? '')}</div>
       <div class="tv-perfis-sub tv-conta-situacao">${esc(e.erro ?? haQuanto(e.sincronizadaEm))}</div>
       <div class="tv-perfis-acoes">
@@ -61,8 +61,8 @@ export function caixaDaConta(fechar: () => void): HTMLElement {
   caixa.innerHTML = `
     <div class="tv-conta-qr"></div>
     <div class="tv-conta-texto">
-      <div class="tv-perfis-titulo">Entrar na Conta Saimo</div>
-      <div class="tv-perfis-sub">No celular com o Saimo e a sua conta, leia o QR com a câmera. Ou abra Ajustes &gt; Conta Saimo &gt; Entrar numa TV e digite o código:</div>
+      <div class="tv-perfis-titulo">Entrar na Conta Ovion</div>
+      <div class="tv-perfis-sub">No celular com o Ovion e a sua conta, leia o QR com a câmera. Ou abra Ajustes &gt; Conta Ovion &gt; Entrar numa TV e digite o código:</div>
       <div class="tv-conta-codigo">…</div>
       <div class="tv-perfis-sub tv-conta-situacao">Pedindo um código…</div>
       <div class="tv-perfis-acoes">
@@ -145,7 +145,7 @@ function caixaDeSenha(fechar: () => void, voltarAoQr?: () => void): HTMLElement 
   const caixa = document.createElement('div');
   caixa.className = 'tv-conta logada';
   caixa.innerHTML = `
-    <div class="tv-perfis-titulo">Entrar na Conta Saimo</div>
+    <div class="tv-perfis-titulo">Entrar na Conta Ovion</div>
     <div class="tv-perfis-sub">Entre com o e-mail e a senha da sua conta, ou crie uma conta agora (senha com 8 ou mais).</div>
     <input class="tv-campo tv-conta-campo nav-focusable" data-nav="true" type="email" autocomplete="username" placeholder="Seu e-mail" />
     <input class="tv-campo tv-conta-campo nav-focusable" data-nav="true" type="password" autocomplete="current-password" placeholder="Senha" />

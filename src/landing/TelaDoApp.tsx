@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import './tela-app.css';
 
 /**
- * Réplica da interface real do Saimo (a mesma barra, as mesmas telas e a mesma
+ * Réplica da interface real do Ovion (a mesma barra, as mesmas telas e a mesma
  * disposição dos apps de TV, computador e site), preenchida com uma lista de
  * demonstração: nomes inventados, logotipos de letra e capas só de cor. Nada de
- * marca, canal ou título de terceiros, porque o Saimo vem vazio.
+ * marca, canal ou título de terceiros, porque o Ovion vem vazio.
  */
 
 type Aba = 'inicio' | 'aovivo' | 'ondemand';

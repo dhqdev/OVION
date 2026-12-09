@@ -10,13 +10,13 @@ import { idAtivo } from '../../../src/perfis/perfis';
 /** Tipo e ano de um título favorito (a lista de favoritos guarda só o nome). */
 export interface InfoTitulo { tipo: 'f' | 's'; ano: string }
 
-/** A letra do título no formato do Saimo: a primeira, sem acento, em maiúscula; o resto em `#`. */
+/** A letra do título no formato do Ovion: a primeira, sem acento, em maiúscula; o resto em `#`. */
 export function letraDoTitulo(titulo: string): string {
   const c = String(titulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().charAt(0).toUpperCase();
   return /[A-Z]/.test(c) ? c : '#';
 }
 
-/** Anota no registro do perfil ativo o que saiu daqui (para a Conta Saimo não trazer de volta). */
+/** Anota no registro do perfil ativo o que saiu daqui (para a Conta Ovion não trazer de volta). */
 function anotar(f: (r: ReturnType<typeof lerRegistro>, agora: number) => void): void {
   try {
     const id = idAtivo();
@@ -213,7 +213,7 @@ export class Storage {
       }
       prog.percent = Math.round((prog.position / prog.duration) * 100);
       prog.updatedAt = Date.now();
-      // Ano e letra que vieram da Conta Saimo ficam quando o player não os traz.
+      // Ano e letra que vieram da Conta Ovion ficam quando o player não os traz.
       const antes = all[prog.title] as VODProgress | undefined;
       all[prog.title] = {
         ...(antes?.ano ? { ano: antes.ano } : {}), ...(antes?.letra ? { letra: antes.letra } : {}), ...(antes?.tipo ? { tipo: antes.tipo } : {}),

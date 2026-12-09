@@ -1,0 +1,88 @@
+"""Aplicação FastAPI do Ovion.
+
+Rodar local:  uvicorn ovion.main:app --reload  (dentro de backend/)
+"""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import __version__, db
+from . import config as cfg
+from .rotas import admin, conta, proxy
+from .servicos import garantir_planos_iniciais, garantir_super_admin
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("ovion")
+
+
+def preparar_banco() -> None:
+    db.iniciar()
+    s = db.sessao()
+    try:
+        garantir_super_admin(s)
+        garantir_planos_iniciais(s)
+    finally:
+        s.close()
+
+
+@asynccontextmanager
+async def ciclo(_: FastAPI):
+    preparar_banco()
+    log.info("Ovion %s no ar", __version__)
+    yield
+    await proxy.fechar_cliente()
+
+
+def criar_app() -> FastAPI:
+    c = cfg.config
+    app = FastAPI(title="Ovion API", version=__version__, lifespan=ciclo, docs_url="/docs", redoc_url=None)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=c.cors or ["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Range"],
+        allow_credentials="*" not in c.cors,
+    )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _erro_http(_: Request, e: StarletteHTTPException) -> JSONResponse:
+        corpo = e.detail if isinstance(e.detail, dict) else {"erro": "http", "mensagem": str(e.detail)}
+        return JSONResponse(corpo, status_code=e.status_code, headers=getattr(e, "headers", None))
+
+    @app.exception_handler(RequestValidationError)
+    async def _erro_validacao(_: Request, e: RequestValidationError) -> JSONResponse:
+        primeiro = e.errors()[0] if e.errors() else {}
+        campo = ".".join(str(x) for x in primeiro.get("loc", [])[1:])
+        return JSONResponse({"erro": "validacao", "mensagem": f"Campo inválido: {campo or 'pedido'}",
+                             "detalhes": e.errors()}, status_code=422)
+
+    @app.get("/api/saude", tags=["sistema"])
+    def saude() -> dict:
+        return {"ok": True, "versao": __version__}
+
+    @app.get("/api/versao", tags=["sistema"])
+    def versao() -> dict:
+        return {"versao": __version__, "nome": "Ovion"}
+
+    app.include_router(conta.rotas)
+    app.include_router(admin.rotas)
+    app.include_router(proxy.rotas)
+
+    from pathlib import Path
+    if c.static_dir and Path(c.static_dir).exists():
+        from .estatico import montar
+        montar(app, c.static_dir)
+    else:
+        log.warning("Pasta do front não encontrada (%s): servindo só a API.", c.static_dir)
+    return app
+
+
+app = criar_app()

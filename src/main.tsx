@@ -28,7 +28,7 @@ try {
   iniciarTema()
   aplicarEstiloDeLegenda()
   iniciarTelemetria()
-  // Conta Saimo (opcional): sem login, não faz nada.
+  // Conta Ovion (opcional): sem login, não faz nada.
   iniciarConta(adaptadorDoSite)
   iniciarNovosEpisodios()
   createRoot(document.getElementById('root')!).render(

@@ -97,7 +97,7 @@ export class AddonsScreen {
       <div id="ad-lista" class="tv-minhas-lista"></div>
 
       <div class="tv-minhas-titulo tv-minhas-sub">Debrid Client-Side (Torrents on-demand)</div>
-      <div class="tv-minhas-ajuda">Resolução direta no aparelho (TorBox, Real-Debrid, AllDebrid, Premiumize) sem enviar API key ao servidor do Saimo.</div>
+      <div class="tv-minhas-ajuda">Resolução direta no aparelho (TorBox, Real-Debrid, AllDebrid, Premiumize) sem enviar API key ao servidor do Ovion.</div>
       <div class="tv-addons-prov-row">${providersHtml}</div>
       <input id="ad-deb-key" class="tv-campo nav-focusable tv-addons-campo" data-nav="true" type="password" placeholder="Cole sua API Key do provedor selecionado" />
       <div class="tv-addons-btn-row">

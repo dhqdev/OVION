@@ -1,5 +1,5 @@
 /*
- * Carregador do Saimo TV nas TVs Samsung (Tizen) e LG (webOS).
+ * Carregador do Ovion nas TVs Samsung (Tizen) e LG (webOS).
  *
  * O pacote instalado na TV guarda uma cópia do app em app/ e este carregador. Ao abrir:
  *   1. pergunta ao site qual é a versão atual (manifesto.json);
@@ -60,7 +60,7 @@
     var s = Math.round((new Date().getTime() - inicio) / 1000);
     if (s >= 60) {
       clearInterval(vigia);
-      aviso('O Saimo TV não conseguiu abrir nesta TV.' + (erros.length ? ' Detalhe: ' + erros[0] : ' Tente desligar e ligar a TV.'));
+      aviso('O Ovion não conseguiu abrir nesta TV.' + (erros.length ? ' Detalhe: ' + erros[0] : ' Tente desligar e ligar a TV.'));
       relatar();
     } else if (s >= 10) {
       aviso('Ainda abrindo… TVs mais simples podem levar até um minuto (' + s + ' s)');
@@ -84,7 +84,7 @@
 
   function local() {
     carregarCss('app/saimo.css');
-    carregarJs('app/saimo.js', function () {}, function () { aviso('Não foi possível abrir o Saimo TV.'); });
+    carregarJs('app/saimo.js', function () {}, function () { aviso('Não foi possível abrir o Ovion.'); });
   }
 
   function remoto(m) {

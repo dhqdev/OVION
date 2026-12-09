@@ -1,0 +1,90 @@
+name: Release
+
+# Ao criar uma tag vX.Y.Z: compila, empacota e publica a release no GitHub.
+#   git tag v1.0.1 && git push origin v1.0.1
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag a publicar (ex.: v1.0.1). A tag precisa existir."
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Versão
+        id: v
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "versao=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testes do backend
+        working-directory: backend
+        run: pip install -r requirements-dev.txt && python -m pytest -q
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Build do front
+        run: npm ci --no-audit --no-fund && npx tsc -b && npx vite build
+
+      - name: Empacotar
+        run: |
+          V="${{ steps.v.outputs.versao }}"
+          PASTA="ovion-$V"
+          mkdir -p "$PASTA"
+          cp -r dist "$PASTA/dist"
+          mkdir -p "$PASTA/backend"
+          cp -r backend/ovion backend/requirements.txt "$PASTA/backend/"
+          cp docker-compose.yml .env.example install.sh README.md LICENSE Dockerfile "$PASTA/"
+          find "$PASTA" -name __pycache__ -type d -prune -exec rm -rf {} +
+          tar -czf "ovion-$V.tar.gz" "$PASTA"
+          (cd "$PASTA" && zip -qr "../ovion-$V.zip" .)
+          sha256sum "ovion-$V.tar.gz" "ovion-$V.zip" > SHA256SUMS.txt
+
+      - name: Notas da release
+        run: |
+          ANTERIOR="$(git describe --tags --abbrev=0 "${{ steps.v.outputs.tag }}^" 2>/dev/null || true)"
+          {
+            echo "## Ovion ${{ steps.v.outputs.tag }}"
+            echo
+            echo "### Instalar ou atualizar"
+            echo '```bash'
+            echo "curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${{ steps.v.outputs.tag }}/install.sh | sudo OVION_VERSAO=${{ steps.v.outputs.tag }} bash"
+            echo '```'
+            echo
+            echo "Imagem Docker: \`ghcr.io/${GITHUB_REPOSITORY,,}:${{ steps.v.outputs.versao }}\`"
+            echo
+            echo "### Mudanças"
+            if [ -n "$ANTERIOR" ]; then
+              git log --pretty='- %s' "$ANTERIOR..${{ steps.v.outputs.tag }}" | grep -v -i '^- chore' | head -60
+            else
+              echo "- Primeira release do Ovion."
+            fi
+          } > NOTAS.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          name: Ovion ${{ steps.v.outputs.tag }}
+          body_path: NOTAS.md
+          files: |
+            ovion-${{ steps.v.outputs.versao }}.tar.gz
+            ovion-${{ steps.v.outputs.versao }}.zip
+            SHA256SUMS.txt

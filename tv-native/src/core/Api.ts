@@ -163,7 +163,7 @@ export class Api {
   /** Sem endereço, os pedidos falham na hora (".invalid" nunca resolve) e as telas ficam vazias. */
   private static readonly SEM_ENDERECO = 'https://sem-lista.invalid/';
 
-  /** O endereço (no formato do Saimo) que a pessoa informou, ou '' se não há. */
+  /** O endereço (no formato do Ovion) que a pessoa informou, ou '' se não há. */
   static enderecoSaimo(type: 'canais' | 'filmes'): string {
     if (LOJA) return '';
     const prefs = Storage.getPrefs();
@@ -174,7 +174,7 @@ export class Api {
     return this.enderecoSaimo(type) || this.SEM_ENDERECO;
   }
 
-  /** Ainda não há lista ou fonte alguma: nem endereço do Saimo, nem lista própria, nem addons. */
+  /** Ainda não há lista ou fonte alguma: nem endereço do Ovion, nem lista própria, nem addons. */
   static semListas(): boolean {
     return (
       !this.enderecoSaimo('canais') &&
@@ -225,7 +225,7 @@ export class Api {
       this.channelsCache = this.soOQueATvAbre(cached);
     }
 
-    // Sem endereço do Saimo: os canais são só os das listas da própria pessoa.
+    // Sem endereço do Ovion: os canais são só os das listas da própria pessoa.
     if (!this.enderecoSaimo('canais')) {
       const minhas = await MinhasListas.canais().catch(() => []);
       minhas.forEach((c, i) => { c.number = i + 1; });
@@ -1258,7 +1258,7 @@ export class Api {
   // ===== EVENTOS ESPORTIVOS =====
   static async fetchSportsEvents(): Promise<SportsEvent[]> {
     try {
-      // Agenda do Saimo (nenhum site de streaming de terceiros é consultado).
+      // Agenda do Ovion (nenhum site de streaming de terceiros é consultado).
       const res = await fetch('https://saimo-tv.pages.dev/eventos-extra.json');
       if (!res.ok) return [];
       const json = await res.json();

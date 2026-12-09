@@ -14,7 +14,7 @@ export interface Andamento {
   rotulo: string;
   fracao: number;
   quando: number;
-  /** Ponto e duração em milissegundos (para a Conta Saimo e para retomar em outro aparelho). */
+  /** Ponto e duração em milissegundos (para a Conta Ovion e para retomar em outro aparelho). */
   pos?: number;
   dur?: number;
   temporada?: number;
@@ -49,7 +49,7 @@ export function registrar(origem: ItemDestaque, rotulo: string, tempo: number, d
 
 /**
  * Onde parou neste título (segundos), quando não há o ponto guardado pelo id do
- * vídeo: o que veio de outro aparelho pela Conta Saimo. Série: só o mesmo episódio.
+ * vídeo: o que veio de outro aparelho pela Conta Ovion. Série: só o mesmo episódio.
  */
 export function posicao(origem: ItemDestaque | undefined, temporada?: number, episodio?: number): number {
   if (!origem?.titulo) return 0;

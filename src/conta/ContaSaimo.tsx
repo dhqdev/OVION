@@ -186,7 +186,7 @@ export function AprovarTv({ inicial = '', aoAprovar }: { inicial?: string; aoApr
 }
 
 /**
- * Ajustes > Conta Saimo (opcional). Sem conta: entrar com o e-mail. Com conta:
+ * Ajustes > Conta Ovion (opcional). Sem conta: entrar com o e-mail. Com conta:
  * sincroniza perfis, onde parou, favoritos, listas e addons, e aprova TVs.
  */
 export function ContaSaimo() {
@@ -199,7 +199,7 @@ export function ContaSaimo() {
   return (
     <div className="conta-caixa" data-testid="conta-logada">
       <div className="conta-quem">
-        <strong>{conta.email ?? 'Conta Saimo'}</strong>
+        <strong>{conta.email ?? 'Conta Ovion'}</strong>
         <span>{conta.sincronizando ? 'sincronizando…' : conta.erro ?? haQuanto(conta.sincronizadaEm)}</span>
       </div>
       <div className="ajustes-botoes">
@@ -215,7 +215,7 @@ export function ContaSaimo() {
       )}
 
       <h3>Entrar numa TV</h3>
-      <p>Na TV, abra Ajustes &gt; Conta Saimo e digite aqui o código que aparece nela (ou leia o QR com o celular).</p>
+      <p>Na TV, abra Ajustes &gt; Conta Ovion e digite aqui o código que aparece nela (ou leia o QR com o celular).</p>
       <AprovarTv />
 
       <div className="ajustes-botoes conta-fim">

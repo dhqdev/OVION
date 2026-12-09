@@ -324,7 +324,7 @@ export function gravarNoPerfil(chave: string, id: string, valor: string): void {
 }
 
 /**
- * Junta os perfis que vieram de outro aparelho (Saimo Connect ou Conta Saimo),
+ * Junta os perfis que vieram de outro aparelho (Ovion Connect ou Conta Ovion),
  * com as regras de SaimoPlayer/docs/perfis.md: remoção mais nova que o perfil
  * apaga; perfil novo entra se houver vaga; nome, avatar e Kids ficam com o `em`
  * maior. Devolve os ids que existem aqui depois de juntar.

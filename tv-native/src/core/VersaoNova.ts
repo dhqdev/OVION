@@ -60,7 +60,7 @@ async function conferir() {
   }
   const onde = Platform.isTizen ? 'saimo-tv.com.br/samsung' : 'saimo-tv.com.br/lg';
   escolha.abrir(
-    `Saimo TV ${nova} disponível (você tem a ${__VERSAO_APP__}). Para atualizar, baixe em ${onde} e instale por cima, como da primeira vez: favoritos, listas e perfis continuam.`,
+    `Ovion ${nova} disponível (você tem a ${__VERSAO_APP__}). Para atualizar, baixe em ${onde} e instale por cima, como da primeira vez: favoritos, listas e perfis continuam.`,
     [
       { rotulo: 'Entendi', marcada: true, aoEscolher: () => {} },
       {

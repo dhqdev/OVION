@@ -906,7 +906,7 @@ export const VideoPlayer = memo(function VideoPlayer({
 
   useMediaSession({
     titulo: channel?.name,
-    subtitulo: 'Ao vivo · Saimo TV',
+    subtitulo: 'Ao vivo · Ovion',
     capa: channel?.logo,
     aoTocar: retomar,
     // Pausar pelos fones ou pela tela de bloqueio também não para o ao vivo.
@@ -1206,7 +1206,7 @@ export const VideoPlayer = memo(function VideoPlayer({
                 <div>
                   <strong>No aplicativo, este canal abre normalmente.</strong>
                   <span>
-                    O Saimo TV para Windows, Mac, Android e TV Box fala direto com o servidor do
+                    O Ovion para Windows, Mac, Android e TV Box fala direto com o servidor do
                     canal, então não esbarra no bloqueio que existe aqui dentro do navegador.
                   </span>
                 </div>
@@ -1264,7 +1264,7 @@ export const VideoPlayer = memo(function VideoPlayer({
                   <div>
                     <strong>No aplicativo, este canal pode abrir normalmente.</strong>
                     <span>
-                      O Saimo TV para Windows, Mac, Android e TV Box fala direto com o servidor do
+                      O Ovion para Windows, Mac, Android e TV Box fala direto com o servidor do
                       canal, sem os bloqueios que existem aqui dentro do navegador.
                     </span>
                   </div>

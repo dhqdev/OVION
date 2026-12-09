@@ -152,8 +152,8 @@ export default function Formato() {
       <main className="legal-miolo">
         <header className="legal-topo">
           <span className="eyebrow"><i /> {SITE.nomeCompleto}</span>
-          <h1>Formato de lista do Saimo</h1>
-          <p className="legal-resumo">Como montar a sua própria lista de canais e de filmes e séries para o Saimo reconhecer, com exemplos prontos e um validador.</p>
+          <h1>Formato de lista do Ovion</h1>
+          <p className="legal-resumo">Como montar a sua própria lista de canais e de filmes e séries para o Ovion reconhecer, com exemplos prontos e um validador.</p>
         </header>
         <div className="legal-corpo">
           <nav className="legal-indice" aria-label="Neste documento">

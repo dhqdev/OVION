@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PAGINAS_LEGAIS, SITE } from './config';
 
-/** Marca do Saimo (ícone do app + nome). */
+/** Marca do Ovion (ícone do app + nome). */
 function Marca() {
   return (
-    <Link to="/sobre" className="marca" aria-label="Saimo TV, página inicial">
+    <Link to="/sobre" className="marca" aria-label="Ovion, página inicial">
       <img src="/icons/icon-192.png" alt="" width="34" height="34" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-      <span>Saimo<b>TV</b></span>
+      <span>Ovion</span>
     </Link>
   );
 }
@@ -42,14 +42,14 @@ export function Cabecalho({ ancoras = false }: { ancoras?: boolean }) {
               <a href="#multitela" onClick={fechar}>Multi tela</a>
               <a href="#tudo" onClick={fechar}>Recursos</a>
               <a href="#cada-app" onClick={fechar}>Cada app</a>
-              <a href="#connect" onClick={fechar}>Saimo Connect</a>
+              <a href="#connect" onClick={fechar}>Ovion Connect</a>
               <a href="#aparelhos" onClick={fechar}>Aparelhos</a>
               <a href="#comunidade" onClick={fechar}>Comunidade</a>
             </>
           ) : (
             <>
               <a href={ancora('sobre')}>Sobre</a>
-              <a href={ancora('connect')}>Saimo Connect</a>
+              <a href={ancora('connect')}>Ovion Connect</a>
               <Link to="/suporte">Suporte</Link>
             </>
           )}
@@ -72,7 +72,7 @@ export function Rodape() {
         <div>
           <Marca />
           <p className="rodape-texto">
-            Player para as listas e os links que você adiciona. O Saimo é só o reprodutor:
+            Player para as listas e os links que você adiciona. O Ovion é só o reprodutor:
             não fornece, não hospeda e não distribui canais, filmes ou séries.
           </p>
           <p className="rodape-selo">Feito no Brasil · v{SITE.versaoDoTexto} dos textos legais</p>
@@ -91,7 +91,7 @@ export function Rodape() {
       </div>
       <div className="miolo rodape-fim">
         <span>© {new Date().getFullYear()} {SITE.nomeCompleto}. Todos os direitos reservados.</span>
-        <span>Nomes de marcas citados pertencem aos seus respectivos donos. O Saimo não tem relação com eles.</span>
+        <span>Nomes de marcas citados pertencem aos seus respectivos donos. O Ovion não tem relação com eles.</span>
       </div>
     </footer>
   );

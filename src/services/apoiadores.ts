@@ -1,5 +1,5 @@
 /**
- * Serviço de carregamento e estilização dos Apoiadores do Saimo TV.
+ * Serviço de carregamento e estilização dos Apoiadores do Ovion.
  *
  * Regra de 3 (proporcional): o maior apoiador da lista vira a referência (100%)
  * e recebe o teto de tamanho/cor; todos os outros ficam proporcionais a ele.

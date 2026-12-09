@@ -2,7 +2,7 @@
  * Os jogos de hoje e dos próximos dias que passam em algum canal da lista,
  * com a mesma lógica da tela de Eventos do TV Box e do app de celular.
  *
- * Duas fontes: a agenda do Saimo diz em que canal cada jogo passa; os
+ * Duas fontes: a agenda do Ovion diz em que canal cada jogo passa; os
  * placares da ESPN dizem se já começou, o placar e o tempo de jogo, e trazem
  * escudos melhores. Nenhum site de streaming de terceiros é consultado. Só entra jogo que tem canal (sem canal não há o que
  * assistir), e jogo encerrado sai.

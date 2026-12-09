@@ -1,0 +1,74 @@
+"""Configuração lida das variáveis de ambiente (ver .env.example na raiz)."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _bool(nome: str, padrao: bool = False) -> bool:
+    v = os.getenv(nome)
+    if v is None or v.strip() == "":
+        return padrao
+    return v.strip().lower() in {"1", "true", "sim", "yes", "on"}
+
+
+def _int(nome: str, padrao: int) -> int:
+    try:
+        return int(os.getenv(nome, "").strip() or padrao)
+    except ValueError:
+        return padrao
+
+
+@dataclass
+class Config:
+    # Banco: SQLite no volume por padrão; Postgres com postgresql+psycopg://...
+    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./data/ovion.db"))
+    # Pasta do front já compilado (npm run build -> dist). Vazia: só a API.
+    static_dir: str = field(default_factory=lambda: os.getenv("OVION_STATIC_DIR", str(Path(__file__).resolve().parents[2] / "dist")))
+    # Endereço público (para o link do QR das TVs). Vazio: usa o do próprio pedido.
+    url_publica: str = field(default_factory=lambda: os.getenv("OVION_URL_PUBLICA", "").rstrip("/"))
+
+    # Super admin criado (ou atualizado) ao subir o servidor.
+    admin_email: str = field(default_factory=lambda: os.getenv("OVION_ADMIN_EMAIL", "").strip().lower())
+    admin_senha: str = field(default_factory=lambda: os.getenv("OVION_ADMIN_SENHA", ""))
+    admin_nome: str = field(default_factory=lambda: os.getenv("OVION_ADMIN_NOME", "Super Admin"))
+
+    # Qualquer pessoa pode criar conta pela tela de entrada?
+    cadastro_aberto: bool = field(default_factory=lambda: _bool("OVION_CADASTRO_ABERTO", False))
+    # Dias de teste para quem se cadastra sozinho (0 = sem teste; precisa de assinatura do admin).
+    dias_de_teste: int = field(default_factory=lambda: _int("OVION_DIAS_DE_TESTE", 0))
+    # Quanto tempo uma sessão vale sem uso (dias).
+    sessao_dias: int = field(default_factory=lambda: _int("OVION_SESSAO_DIAS", 30))
+
+    # Proxy de vídeo: exige sessão com assinatura ativa (recomendado) ou fica aberto.
+    proxy_aberto: bool = field(default_factory=lambda: _bool("OVION_PROXY_ABERTO", False))
+    # Deixa o proxy chamar endereços da rede interna (127.0.0.1, 192.168.x.x...).
+    proxy_rede_interna: bool = field(default_factory=lambda: _bool("OVION_PROXY_REDE_INTERNA", False))
+
+    # E-mail (opcional): habilita entrar com código e recuperar senha.
+    smtp_host: str = field(default_factory=lambda: os.getenv("SMTP_HOST", ""))
+    smtp_porta: int = field(default_factory=lambda: _int("SMTP_PORTA", 587))
+    smtp_usuario: str = field(default_factory=lambda: os.getenv("SMTP_USUARIO", ""))
+    smtp_senha: str = field(default_factory=lambda: os.getenv("SMTP_SENHA", ""))
+    smtp_remetente: str = field(default_factory=lambda: os.getenv("SMTP_REMETENTE", ""))
+    smtp_tls: bool = field(default_factory=lambda: _bool("SMTP_TLS", True))
+
+    # Origens extras que podem chamar a API pelo navegador (separadas por vírgula). "*" libera todas.
+    cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
+    # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
+    dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))
+
+    @property
+    def tem_smtp(self) -> bool:
+        return bool(self.smtp_host and self.smtp_remetente)
+
+
+config = Config()
+
+
+def recarregar() -> Config:
+    """Relê as variáveis (usado nos testes)."""
+    global config
+    config = Config()
+    return config

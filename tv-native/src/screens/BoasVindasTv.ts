@@ -2,7 +2,7 @@ import { LOJA } from '../loja';
 /**
  * Primeira tela para quem ainda não entrou numa conta: à esquerda entrar ou
  * criar a conta, à direita seguir sem login. A conta é opcional. Quem escolhe
- * "sem login" não vê esta tela de novo; a Conta Saimo segue como primeira
+ * "sem login" não vê esta tela de novo; a Conta Ovion segue como primeira
  * opção em Ajustes.
  */
 import { estadoConta } from '../../../src/conta/conta';
@@ -36,8 +36,8 @@ export function mostrarBoasVindas(aoTerminar: () => void): void {
       </div>
       <div class="tv-boasvindas-lado direita">
         <div class="tv-perfis-titulo">Entrar sem login</div>
-        <div class="tv-perfis-sub"><b>A conta não é obrigatória.</b> Dá para usar o Saimo TV inteiro sem entrar: tudo fica guardado só nesta TV.</div>
-        <div class="tv-perfis-sub">Crie a conta quando quiser, em Ajustes &gt; Conta Saimo.</div>
+        <div class="tv-perfis-sub"><b>A conta não é obrigatória.</b> Dá para usar o Ovion inteiro sem entrar: tudo fica guardado só nesta TV.</div>
+        <div class="tv-perfis-sub">Crie a conta quando quiser, em Ajustes &gt; Conta Ovion.</div>
         <div class="tv-btn nav-focusable" data-nav="true" data-acao="sem">Entrar sem login</div>
       </div>`;
     fundo.querySelector('[data-acao="sem"]')!.addEventListener('click', () => {

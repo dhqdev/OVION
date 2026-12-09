@@ -11,7 +11,7 @@ import './ApoiePagina.css';
 
 export function ApoiePagina() {
   useEffect(() => {
-    document.title = 'Apoie o Saimo TV';
+    document.title = 'Apoie o Ovion';
   }, []);
 
   return (

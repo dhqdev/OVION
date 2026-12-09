@@ -188,7 +188,7 @@ export class SettingsScreen {
     const g = this.grupo;
     if (g === null) {
       if (!perfilAtivo().kids) {
-        addOption('conta', 'Conta Saimo', resumoDaConta(), () => {
+        addOption('conta', 'Conta Ovion', resumoDaConta(), () => {
           this.mostrarCaixa(caixaDaConta(() => {
             this.mostrarCaixa(null);
             this.renderSettings();

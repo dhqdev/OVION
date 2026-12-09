@@ -1,6 +1,6 @@
 /**
  * Modal de gerenciamento de Addons (protocolo Stremio), Debrid cliente-direto e sync `{t: "dados"}`.
- * Começa 100% vazio; nenhuma requisição de vídeo ou API Debrid passa pelo servidor do Saimo.
+ * Começa 100% vazio; nenhuma requisição de vídeo ou API Debrid passa pelo servidor do Ovion.
  */
 
 import { useEffect, useState } from 'react';
@@ -193,7 +193,7 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
 
   const importarDadosConnect = () => {
     if (!jsonImport.trim()) {
-      setAviso({ tipo: 'erro', texto: 'Cole o JSON recebido pelo Saimo Connect.' });
+      setAviso({ tipo: 'erro', texto: 'Cole o JSON recebido pelo Ovion Connect.' });
       return;
     }
     try {
@@ -268,7 +268,7 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
               <p className="addons-nota">
                 Cole a URL de um manifesto Stremio (<code>https://.../manifest.json</code> ou{' '}
                 <code>stremio://...</code>). As chamadas são feitas diretamente do seu aparelho para o
-                addon, sem passar pelos servidores do Saimo.
+                addon, sem passar pelos servidores do Ovion.
               </p>
 
               <form className="addons-form-linha" onSubmit={instalar}>
@@ -289,7 +289,7 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
                 <div className="addons-vazio">
                   <strong>Nenhum addon instalado.</strong>
                   <br />
-                  O Saimo começa 100% vazio de fontes de terceiros. Instale um addon compatível com o
+                  O Ovion começa 100% vazio de fontes de terceiros. Instale um addon compatível com o
                   protocolo Stremio acima para buscar streams, catálogos e legendas extras.
                 </div>
               ) : (
@@ -450,7 +450,7 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
           {aba === 'connect' && (
             <>
               <p className="addons-nota">
-                Exporte seus addons no formato <code>{'{ "t": "dados" }'}</code> do Saimo Connect ou cole
+                Exporte seus addons no formato <code>{'{ "t": "dados" }'}</code> do Ovion Connect ou cole
                 aqui um pacote vindo de outro aparelho. Chaves Debrid só entram se você marcar a opção
                 opt-in na aba Debrid.
               </p>

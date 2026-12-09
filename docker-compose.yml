@@ -1,0 +1,29 @@
+# Ovion: docker compose up -d
+# Configuração no arquivo .env (copie de .env.example).
+services:
+  ovion:
+    image: ${OVION_IMAGEM:-ghcr.io/dhqdev/ovion:latest}
+    container_name: ovion
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${OVION_PORTA:-8000}:8000"
+    volumes:
+      - ovion-dados:/data
+
+  # Opcional: Postgres no lugar do SQLite. Rode com `docker compose --profile postgres up -d`
+  # e ponha no .env: DATABASE_URL=postgresql+psycopg://ovion:SENHA@postgres:5432/ovion
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ovion
+      POSTGRES_PASSWORD: ${POSTGRES_SENHA:-troque-esta-senha}
+      POSTGRES_DB: ovion
+    volumes:
+      - ovion-postgres:/var/lib/postgresql/data
+
+volumes:
+  ovion-dados:
+  ovion-postgres:

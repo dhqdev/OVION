@@ -1,8 +1,8 @@
 /**
- * Saimo Connect na TV Samsung e LG (app nativo).
+ * Ovion Connect na TV Samsung e LG (app nativo).
  *
  * O app de TV não pode abrir porta; então é o celular que abre a 8999 e a TV se
- * liga a ele (ws://<celular>:8999/tv). O celular abre o Saimo na TV pelo controle
+ * liga a ele (ws://<celular>:8999/tv). O celular abre o Ovion na TV pelo controle
  * oficial da marca (LG: SSAP; Samsung: controle remoto por WebSocket) mandando
  * `saimoConnect=<ip>:<porta>` (LG: launchParams; Samsung: AppControl). Depois é a
  * conversa de sempre do Connect: hello/welcome, ping/pong, state e os comandos

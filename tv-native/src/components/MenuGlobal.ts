@@ -1,6 +1,6 @@
 import { LOJA } from '../loja';
 /**
- * Menu Global do Topo do Saimo TV.
+ * Menu Global do Topo do Ovion.
  * Abas: Buscar, Início, Ao Vivo, Eventos, On Demand, Favoritos, Rádios, Extras, Ajustes + Relógio.
  */
 
@@ -23,7 +23,7 @@ export class MenuGlobal {
 
     this.element.innerHTML = `
       <div class="tv-menu-logo">
-        <img src="img/icone.png" alt="Saimo TV" />
+        <img src="img/icone.png" alt="Ovion" />
       </div>
       <nav class="tv-menu-tabs" id="tv-menu-tabs"></nav>
       <div class="tv-menu-clock" id="tv-menu-clock">00:00</div>

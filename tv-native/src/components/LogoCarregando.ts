@@ -14,7 +14,7 @@ export class LogoCarregando {
     const el = document.createElement('div');
     el.className = 'tv-logo-carregando';
     el.innerHTML = `<img class="base" src="${imagem.replace(/"/g, '&quot;')}" alt=""><div class="cor"><img src="${imagem.replace(/"/g, '&quot;')}" alt=""></div>`;
-    // Troca para a logo do Saimo se a do canal/filme não carregar.
+    // Troca para a logo do Ovion se a do canal/filme não carregar.
     el.querySelectorAll('img').forEach((i) => { i.onerror = () => { i.onerror = null; i.src = '/icons/icon-192.png'; }; });
     document.body.appendChild(el);
     this.el = el;

@@ -1,5 +1,5 @@
 /**
- * Saimo Connect nas TVs Samsung e LG.
+ * Ovion Connect nas TVs Samsung e LG.
  *
  * Na TV Box, no Mac e no Windows a TV abre a porta 8999 e o celular entra. App
  * web de TV não pode abrir porta, então aqui é ao contrário: o celular abre a
@@ -9,7 +9,7 @@
  * `pong` e `state`.
  *
  * Como a TV sabe o endereço do celular:
- * - o celular abre o Saimo na TV pelo controle oficial da marca (LG: protocolo
+ * - o celular abre o Ovion na TV pelo controle oficial da marca (LG: protocolo
  *   SSAP; Samsung: controle remoto por WebSocket) e manda junto
  *   `saimoConnect=<ip>:<porta>`; a TV lê na abertura (ou ao ser reaberta);
  * - o último celular fica guardado: ao abrir de novo, a TV tenta ele primeiro.
@@ -94,7 +94,7 @@ function idDaTv(): string {
 
 function nomeDaTv(): string {
   const marca = marcaTv();
-  return marca === 'webos' ? 'TV LG' : marca === 'tizen' ? 'TV Samsung' : 'Saimo TV';
+  return marca === 'webos' ? 'TV LG' : marca === 'tizen' ? 'TV Samsung' : 'Ovion';
 }
 
 /** Tecla como o controle da TV mandaria (o D-pad do app trata igual). */

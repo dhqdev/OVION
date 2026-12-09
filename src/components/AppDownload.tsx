@@ -13,7 +13,7 @@ import './AppDownload.css';
  * moram. Sem o arquivo, o botão vira "Tentar novamente" em vez de ficar morto.
  */
 
-/** Código do Saimo TV no app Downloader (AFTVnews): digitar no lugar do endereço. */
+/** Código do Ovion no app Downloader (AFTVnews): digitar no lugar do endereço. */
 const CODIGO_DOWNLOADER = '1506768';
 
 type AppId = 'tvbox' | 'cell' | 'roku' | 'samsung' | 'lg' | 'windows' | 'linux' | 'mac' | 'ios';
@@ -37,7 +37,7 @@ const APPS: App[] = [
   {
     id: 'ios',
     aba: 'iPhone',
-    titulo: 'Saimo para iPhone e iPad',
+    titulo: 'Ovion para iPhone e iPad',
     subtitulo: 'Em breve na App Store',
     arquivo: '',
     atalho: '/app',
@@ -49,7 +49,7 @@ const APPS: App[] = [
   {
     id: 'tvbox',
     aba: 'TV Box',
-    titulo: 'Saimo TV para TV Box',
+    titulo: 'Ovion para TV Box',
     subtitulo: 'Android TV, Fire TV Stick, Mi Box, Chromecast com Google TV e TV Box Android',
     arquivo: 'SaimoTV.apk',
     atalho: '/tvbox',
@@ -59,13 +59,13 @@ const APPS: App[] = [
       { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
       { titulo: 'Digite o código ou o endereço', texto: `Abra o Downloader e digite o código ${CODIGO_DOWNLOADER} (ou o endereço curto mostrado acima). O download começa sozinho.` },
       { titulo: 'Permita a instalação', texto: 'Se o aparelho pedir, ative “Instalar apps desconhecidos” para o Downloader.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Saimo TV. As próximas versões são oferecidas dentro do próprio app.' },
+      { titulo: 'Pronto', texto: 'Instale e abra o Ovion. As próximas versões são oferecidas dentro do próprio app.' },
     ],
   },
   {
     id: 'cell',
     aba: 'Celular',
-    titulo: 'Saimo TV para celular',
+    titulo: 'Ovion para celular',
     subtitulo: 'Celulares e tablets Android',
     arquivo: 'SaimoCell.apk',
     atalho: '/celular',
@@ -75,13 +75,13 @@ const APPS: App[] = [
       { titulo: 'Baixe o APK', texto: 'Toque no botão acima. O navegador pode avisar que o arquivo é um app: confirme o download.' },
       { titulo: 'Abra o arquivo', texto: 'Toque na notificação de download concluído, ou abra o arquivo pela pasta Downloads.' },
       { titulo: 'Permita a instalação', texto: 'Se o Android pedir, ative “Permitir desta fonte” para o navegador e volte.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Saimo TV. As próximas versões são oferecidas dentro do próprio app.' },
+      { titulo: 'Pronto', texto: 'Instale e abra o Ovion. As próximas versões são oferecidas dentro do próprio app.' },
     ],
   },
   {
     id: 'roku',
     aba: 'Roku',
-    titulo: 'Saimo TV para Roku',
+    titulo: 'Ovion para Roku',
     subtitulo: 'TVs Roku (TCL, AOC, Philips, Philco, Semp…) e aparelhos Roku Express / Premiere / Streaming Stick',
     arquivo: 'SaimoTV-Roku.zip',
     atalho: '/roku',
@@ -91,13 +91,13 @@ const APPS: App[] = [
       { titulo: 'Ative o modo desenvolvedor na TV', texto: 'No controle da TV, aperte a sequência: Home 3x › Cima 2x › Direita 1x › Esquerda 1x › Direita 1x › Esquerda 1x › Direita 1x. Ative o Developer Mode, defina uma senha e anote o IP exibido na tela.' },
       { titulo: 'Baixe o pacote do canal', texto: 'Clique no botão acima para baixar o arquivo SaimoTV-Roku.zip no computador ou celular.' },
       { titulo: 'Acesse o instalador da TV', texto: 'No navegador do computador ou celular na mesma rede Wi-Fi, acesse http://IP-DA-TV (ex: http://192.168.1.50). Digite o usuário rokudev e a senha que você definiu.' },
-      { titulo: 'Envie e instale', texto: 'Na página do Roku, clique em “Upload”, selecione o SaimoTV-Roku.zip e clique em “Install”. O Saimo TV abrirá instantaneamente na sua TV!' },
+      { titulo: 'Envie e instale', texto: 'Na página do Roku, clique em “Upload”, selecione o SaimoTV-Roku.zip e clique em “Install”. O Ovion abrirá instantaneamente na sua TV!' },
     ],
   },
   {
     id: 'windows',
     aba: 'Windows',
-    titulo: 'Saimo TV para Windows',
+    titulo: 'Ovion para Windows',
     subtitulo: 'PC e notebook com Windows 10 ou 11 (64 bits)',
     arquivo: 'SaimoTV-Windows.zip',
     atalho: '/windows',
@@ -106,14 +106,14 @@ const APPS: App[] = [
     passos: [
       { titulo: 'Baixe o arquivo', texto: 'Clique no botão acima. É um .zip, sem instalador. Se o navegador avisar que o arquivo é pouco baixado, mande manter.' },
       { titulo: 'Extraia', texto: 'Botão direito no “SaimoTV-Windows.zip” > Extrair tudo, numa pasta sua (por exemplo Documentos). Não abra o app de dentro do zip.' },
-      { titulo: 'Abra o Saimo TV', texto: 'Dê um duplo clique em “Saimo TV.exe” na pasta extraída. Se o Windows mostrar “O Windows protegeu o computador”, clique em “Mais informações” e “Executar assim mesmo”.' },
-      { titulo: 'Atalho e atualização', texto: 'Para criar um atalho: botão direito no Saimo TV.exe > Enviar para > Área de trabalho. Quando sair versão nova, o app avisa: baixe o zip novo e extraia por cima da mesma pasta.' },
+      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique em “Ovion.exe” na pasta extraída. Se o Windows mostrar “O Windows protegeu o computador”, clique em “Mais informações” e “Executar assim mesmo”.' },
+      { titulo: 'Atalho e atualização', texto: 'Para criar um atalho: botão direito no Ovion.exe > Enviar para > Área de trabalho. Quando sair versão nova, o app avisa: baixe o zip novo e extraia por cima da mesma pasta.' },
     ],
   },
   {
     id: 'linux',
     aba: 'Linux',
-    titulo: 'Saimo TV para Linux',
+    titulo: 'Ovion para Linux',
     subtitulo: 'PC e notebook com Linux: o mesmo app do Windows, com a mesma tela',
     arquivo: 'SaimoTV-Linux-x86_64.AppImage',
     atalho: '/linux',
@@ -122,14 +122,14 @@ const APPS: App[] = [
     passos: [
       { titulo: 'Baixe o AppImage', texto: 'Clique no botão acima. Ele roda em qualquer distribuição e já traz o reprodutor de vídeo junto.' },
       { titulo: 'Permita executar', texto: 'Clique com o botão direito no arquivo › Propriedades › marque “Permitir executar como programa”. No terminal: chmod +x SaimoTV-Linux-x86_64.AppImage' },
-      { titulo: 'Abra o Saimo TV', texto: 'Dê um duplo clique no arquivo. O app avisa quando sair versão nova e abre o download no navegador.' },
+      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique no arquivo. O app avisa quando sair versão nova e abre o download no navegador.' },
       { titulo: 'Prefere instalar?', texto: 'No Ubuntu, Debian, Mint e Pop!_OS, baixe o .deb (link abaixo do botão) e abra com a Central de Programas, ou: sudo apt install ./SaimoTV-Linux-amd64.deb' },
     ],
   },
   {
     id: 'mac',
     aba: 'Mac',
-    titulo: 'Saimo TV para Mac',
+    titulo: 'Ovion para Mac',
     subtitulo: 'Macs com chip Apple (M1, M2, M3, M4…)',
     arquivo: 'SaimoTV.dmg',
     atalho: '/mac',
@@ -137,7 +137,7 @@ const APPS: App[] = [
     requisitos: ['macOS 15 Sequoia ou mais novo', 'Mac com chip Apple (não roda em Mac Intel)', 'Conexão com a internet'],
     passos: [
       { titulo: 'Baixe o DMG', texto: 'Clique no botão acima. O arquivo vai para a pasta Downloads.' },
-      { titulo: 'Arraste para Aplicativos', texto: 'Abra o SaimoTV.dmg e arraste o Saimo TV para a pasta Aplicativos, substituindo o antigo se houver.' },
+      { titulo: 'Arraste para Aplicativos', texto: 'Abra o SaimoTV.dmg e arraste o Ovion para a pasta Aplicativos, substituindo o antigo se houver.' },
       { titulo: 'Libere na primeira abertura', texto: 'Se o macOS disser que não pode verificar o app, vá em Ajustes do Sistema › Privacidade e Segurança e clique em “Abrir Mesmo Assim”.' },
       { titulo: 'Pronto', texto: 'O app avisa quando sair versão nova, baixa por trás e abre o DMG: é só arrastar por cima, como da primeira vez.' },
     ],
@@ -145,7 +145,7 @@ const APPS: App[] = [
   {
     id: 'samsung',
     aba: 'Samsung',
-    titulo: 'Saimo TV para TV Samsung',
+    titulo: 'Ovion para TV Samsung',
     subtitulo: 'Smart TVs Samsung (Tizen) de 2020 em diante',
     arquivo: 'SaimoTV-Samsung.wgt',
     atalho: '/samsung',
@@ -155,13 +155,13 @@ const APPS: App[] = [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
       { titulo: 'Baixe o arquivo', texto: 'Baixe o SaimoTV-Samsung.wgt no computador pelo botão acima.' },
       { titulo: 'Assine e instale', texto: 'No Tizen Studio (ou em um instalador de .wgt), gere o certificado Samsung com o ID da sua TV, assine o pacote e instale pelo sdb: sdb connect IP-DA-TV e tizen install -n SaimoTV-Samsung.wgt -t NOME-DA-TV.' },
-      { titulo: 'Pronto', texto: 'Abra o Saimo TV em Apps. Quando sair versão nova, o app avisa e diz onde baixar: é só instalar o pacote novo por cima, do mesmo jeito.' },
+      { titulo: 'Pronto', texto: 'Abra o Ovion em Apps. Quando sair versão nova, o app avisa e diz onde baixar: é só instalar o pacote novo por cima, do mesmo jeito.' },
     ],
   },
   {
     id: 'lg',
     aba: 'LG',
-    titulo: 'Saimo TV para TV LG',
+    titulo: 'Ovion para TV LG',
     subtitulo: 'Smart TVs LG (webOS) de 2020 em diante',
     arquivo: 'SaimoTV-LG.ipk',
     atalho: '/lg',
@@ -171,7 +171,7 @@ const APPS: App[] = [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store, entre com a conta LG e ligue “Dev Mode Status” e “Key Server”.' },
       { titulo: 'Baixe o arquivo', texto: 'Baixe o SaimoTV-LG.ipk no computador pelo botão acima.' },
       { titulo: 'Instale', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV SaimoTV-LG.ipk.' },
-      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Saimo TV instalado. Quando sair versão nova, o app avisa e diz onde baixar.' },
+      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Ovion instalado. Quando sair versão nova, o app avisa e diz onde baixar.' },
     ],
   },
 ];
@@ -213,7 +213,7 @@ function detectar(): Deteccao {
   }
   if (/Roku/i.test(ua)) {
     return { recomendado: 'roku', aparelho,
-      aviso: 'Para instalar o canal Saimo TV no Roku é preciso um computador ou celular na mesma rede para ativar o modo desenvolvedor (passos abaixo).' };
+      aviso: 'Para instalar o canal Ovion no Roku é preciso um computador ou celular na mesma rede para ativar o modo desenvolvedor (passos abaixo).' };
   }
   if (deviceType === 'tv') return { recomendado: 'tvbox', aparelho, aviso: null };
   // Navegador de TV Box Android costuma se anunciar como tablet ("Android 9; X96",
@@ -336,7 +336,7 @@ export function AppDownload() {
 
       <main className="download-main">
         <section className="download-hero">
-          <h1>Baixe o Saimo<span>TV</span></h1>
+          <h1>Baixe o Ovion</h1>
           <p>Grátis e sem cadastro. Escolha onde vai assistir.</p>
           <p className="download-detected">Você está em: <strong>{deteccao.aparelho}</strong></p>
           {deteccao.aviso && <p className="download-aviso">{deteccao.aviso}</p>}
@@ -372,8 +372,8 @@ export function AppDownload() {
           {app.emBreve ? (
             <div className="download-embreve" role="status">
               <span className="download-embreve-selo"><i aria-hidden="true" /> Em breve</span>
-              <p>O Saimo para iPhone e iPad está a caminho da App Store. Quando sair, o botão de download aparece aqui.</p>
-              <p className="download-embreve-dica">Enquanto isso, o Saimo funciona direto no navegador: no Safari, toque em Compartilhar › Adicionar à Tela de Início.</p>
+              <p>O Ovion para iPhone e iPad está a caminho da App Store. Quando sair, o botão de download aparece aqui.</p>
+              <p className="download-embreve-dica">Enquanto isso, o Ovion funciona direto no navegador: no Safari, toque em Compartilhar › Adicionar à Tela de Início.</p>
             </div>
           ) : arquivo ? (
             <a

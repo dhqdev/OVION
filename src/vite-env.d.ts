@@ -3,6 +3,9 @@
 interface ImportMetaEnv {
   /** Proxy de streaming fora da Cloudflare; vazio usa a própria origem. */
   readonly VITE_PROXY_BASE?: string;
+  /** '1' desliga a tela de entrada do Ovion (só para desenvolvimento). */
+  readonly VITE_OVION_SEM_LOGIN?: string;
+  readonly VITE_CONTA_API?: string;
 }
 
 interface ImportMeta {

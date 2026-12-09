@@ -1,6 +1,6 @@
 /**
  * Entrar na conta: fora do celular mostra já o QR (e o código) para o celular
- * com o Saimo aprovar; um botão troca o QR pelo e-mail e senha, e outro volta.
+ * com o Ovion aprovar; um botão troca o QR pelo e-mail e senha, e outro volta.
  * No celular (tela pequena e toque) vai direto para o e-mail e senha.
  */
 import { useEffect, useState } from 'react';
@@ -63,7 +63,7 @@ function PorQr({ aoUsarEmail }: { aoUsarEmail: () => void }) {
 
   return (
     <div className="conta-caixa" data-testid="conta-qr">
-      <p>No celular com o Saimo e a sua conta, leia o QR com a câmera. Ou abra Ajustes &gt; Conta Saimo &gt; Entrar numa TV e digite o código:</p>
+      <p>No celular com o Ovion e a sua conta, leia o QR com a câmera. Ou abra Ajustes &gt; Conta Ovion &gt; Entrar numa TV e digite o código:</p>
       <div className="conta-qr-linha">
         {qr && !vencido ? <div className="conta-qr" dangerouslySetInnerHTML={{ __html: qr }} /> : <div className="conta-qr" />}
         <div>

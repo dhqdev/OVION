@@ -28,7 +28,7 @@ export function useMediaSession(opcoes: {
       try {
         ms.metadata = new MediaMetadata({
           title: titulo,
-          artist: subtitulo ?? 'Saimo TV',
+          artist: subtitulo ?? 'Ovion',
           artwork: capa ? [{ src: capa, sizes: '512x512' }] : [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
         });
       } catch { /* sem suporte completo */ }

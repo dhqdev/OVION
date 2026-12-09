@@ -1,0 +1,168 @@
+"""Testes da API: python -m pytest (dentro de backend/)."""
+from __future__ import annotations
+
+import importlib
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+ADMIN = ("admin@ovion.test", "SenhaDoAdmin123")
+
+
+@pytest.fixture()
+def cliente(tmp_path):
+    os.environ.update({
+        "DATABASE_URL": f"sqlite:///{tmp_path}/teste.db",
+        "OVION_ADMIN_EMAIL": ADMIN[0],
+        "OVION_ADMIN_SENHA": ADMIN[1],
+        "OVION_STATIC_DIR": str(tmp_path / "sem-front"),
+        "OVION_CADASTRO_ABERTO": "1",
+        "OVION_DIAS_DE_TESTE": "0",
+        "OVION_DEV": "1",
+    })
+    from ovion import config
+    config.recarregar()
+    from ovion.seguranca import limite_login
+    limite_login.zerar()
+    import ovion.main
+    importlib.reload(ovion.main)
+    with TestClient(ovion.main.app) as c:
+        yield c
+
+
+def entrar(c: TestClient, email: str, senha: str) -> str:
+    r = c.post("/v1/senha/entrar", json={"email": email, "senha": senha, "aparelho": "teste"})
+    assert r.status_code == 200, r.text
+    return r.json()["token"]
+
+
+def h(token: str) -> dict:
+    return {"authorization": f"Bearer {token}"}
+
+
+def test_saude(cliente):
+    assert cliente.get("/api/saude").json()["ok"] is True
+
+
+def test_super_admin_criado_e_planos_iniciais(cliente):
+    t = entrar(cliente, *ADMIN)
+    eu = cliente.get("/v1/eu", headers=h(t)).json()["conta"]
+    assert eu["papel"] == "superadmin" and eu["liberado"] is True
+    planos = cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]
+    assert {p["nome"] for p in planos} == {"Mensal", "Trimestral", "Anual"}
+
+
+def test_senha_errada_e_registro_de_acesso(cliente):
+    r = cliente.post("/v1/senha/entrar", json={"email": ADMIN[0], "senha": "errada"})
+    assert r.status_code == 401 and r.json()["mensagem"]
+    t = entrar(cliente, *ADMIN)
+    acessos = cliente.get("/api/admin/acessos?falhas=true", headers=h(t)).json()["acessos"]
+    assert acessos and acessos[0]["sucesso"] is False
+
+
+def test_fluxo_de_assinatura(cliente):
+    adm = entrar(cliente, *ADMIN)
+    # Usuário se cadastra: entra, mas sem assinatura não está liberado.
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "ana@exemplo.com", "senha": "senha-boa-1"})
+    assert r.status_code == 200
+    tok = r.json()["token"]
+    assert r.json()["conta"]["liberado"] is False
+    assert cliente.get("/api/proxy?url=https://exemplo.com/a.m3u8", headers=h(tok)).status_code == 402
+    # Usuário comum não acessa o painel.
+    assert cliente.get("/api/admin/resumo", headers=h(tok)).status_code == 403
+
+    uid = r.json()["conta"]["id"]
+    plano = cliente.get("/api/admin/planos", headers=h(adm)).json()["planos"][0]
+    a = cliente.post("/api/admin/assinaturas", headers=h(adm), json={"usuarioId": uid, "planoId": plano["id"]})
+    assert a.status_code == 200, a.text
+    assinatura = a.json()["assinatura"]
+    assert assinatura["vigente"] and assinatura["diasRestantes"] == plano["duracaoDias"]
+
+    assert cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["liberado"] is True
+
+    # Renovar soma a duração ao vencimento.
+    ren = cliente.post(f"/api/admin/assinaturas/{assinatura['id']}/renovar", headers=h(adm), json={"dias": 10})
+    assert ren.json()["assinatura"]["diasRestantes"] == plano["duracaoDias"] + 10
+
+    # Suspender corta o acesso.
+    cliente.patch(f"/api/admin/assinaturas/{assinatura['id']}", headers=h(adm), json={"status": "suspensa"})
+    assert cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["liberado"] is False
+
+    resumo = cliente.get("/api/admin/resumo", headers=h(adm)).json()
+    assert resumo["usuarios"] == 1 and resumo["assinaturasAtivas"] == 0
+
+
+def test_bloquear_usuario_encerra_sessoes(cliente):
+    adm = entrar(cliente, *ADMIN)
+    r = cliente.post("/api/admin/usuarios", headers=h(adm),
+                     json={"email": "bia@exemplo.com", "senha": "senha-boa-2", "planoId": 1})
+    assert r.status_code == 200, r.text
+    u = r.json()["usuario"]
+    assert u["liberado"] is True
+    tok = entrar(cliente, "bia@exemplo.com", "senha-boa-2")
+    cliente.patch(f"/api/admin/usuarios/{u['id']}", headers=h(adm), json={"ativo": False})
+    assert cliente.get("/v1/eu", headers=h(tok)).status_code == 401
+    r = cliente.post("/v1/senha/entrar", json={"email": "bia@exemplo.com", "senha": "senha-boa-2"})
+    assert r.status_code == 403
+
+
+def test_limite_de_aparelhos(cliente):
+    adm = entrar(cliente, *ADMIN)
+    plano = cliente.post("/api/admin/planos", headers=h(adm),
+                         json={"nome": "Um aparelho", "duracaoDias": 30, "maxAparelhos": 1}).json()["plano"]
+    cliente.post("/api/admin/usuarios", headers=h(adm),
+                 json={"email": "caio@exemplo.com", "senha": "senha-boa-3", "planoId": plano["id"]})
+    t1 = entrar(cliente, "caio@exemplo.com", "senha-boa-3")
+    t2 = entrar(cliente, "caio@exemplo.com", "senha-boa-3")
+    assert cliente.get("/v1/eu", headers=h(t1)).status_code == 401
+    assert cliente.get("/v1/eu", headers=h(t2)).status_code == 200
+
+
+def test_admin_comum_nao_mexe_em_admin(cliente):
+    sup = entrar(cliente, *ADMIN)
+    r = cliente.post("/api/admin/usuarios", headers=h(sup),
+                     json={"email": "op@exemplo.com", "senha": "senha-boa-4", "papel": "admin"})
+    assert r.status_code == 200
+    op = entrar(cliente, "op@exemplo.com", "senha-boa-4")
+    sup_id = cliente.get("/v1/eu", headers=h(sup)).json()["conta"]["id"]
+    assert cliente.patch(f"/api/admin/usuarios/{sup_id}", headers=h(op), json={"ativo": False}).status_code == 403
+    assert cliente.post("/api/admin/usuarios", headers=h(op),
+                        json={"email": "x@exemplo.com", "senha": "senha-boa-5", "papel": "admin"}).status_code == 403
+
+
+def test_sincronizar_dados_junta_aparelhos(cliente):
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "dani@exemplo.com", "senha": "senha-boa-6"}).json()["token"]
+    a = {"t": "dados", "favCanais": ["globo"], "perfis": [{"id": "p1", "nome": "Dani", "em": 1, "progresso": [{"id": "f1", "em": 5}]}]}
+    b = {"t": "dados", "favCanais": ["sbt"], "perfis": [{"id": "p1", "nome": "Dani", "em": 1, "progresso": [{"id": "f2", "em": 6}]}]}
+    cliente.put("/v1/dados", headers=h(tok), json={"dados": a})
+    junto = cliente.put("/v1/dados", headers=h(tok), json={"dados": b}).json()["dados"]
+    assert set(junto["favCanais"]) == {"globo", "sbt"}
+    assert {x["id"] for x in junto["perfis"][0]["progresso"]} == {"f1", "f2"}
+    assert cliente.get("/v1/dados", headers=h(tok)).json()["dados"]["favCanais"]
+
+
+def test_tv_entra_pelo_qr(cliente):
+    adm = entrar(cliente, *ADMIN)
+    p = cliente.post("/v1/tv/pedir", content='{"aparelho":"TV da sala"}').json()
+    assert cliente.post("/v1/tv/estado", json={"aparelhoCodigo": p["aparelhoCodigo"]}).json()["estado"] == "pendente"
+    r = cliente.post("/v1/tv/aprovar", headers=h(adm), json={"codigo": p["codigo"]})
+    assert r.json()["aparelho"] == "TV da sala"
+    e = cliente.post("/v1/tv/estado", json={"aparelhoCodigo": p["aparelhoCodigo"]}).json()
+    assert e["estado"] == "aprovado" and e["token"]
+    assert cliente.get("/v1/eu", headers=h(e["token"])).status_code == 200
+
+
+def test_proxy_recusa_rede_interna(cliente):
+    adm = entrar(cliente, *ADMIN)
+    r = cliente.get("/api/proxy?url=http://127.0.0.1:9/x.m3u8", headers=h(adm))
+    assert r.status_code == 403
+
+
+def test_reescrever_playlist():
+    from ovion.rotas.proxy import reescrever_playlist
+    texto = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"chave.key\"\nseg1.ts\nhttps://cdn.x/seg2.ts\n"
+    saida = reescrever_playlist(texto, "https://origem.tv/live/index.m3u8", "https://origem.tv/", "")
+    assert "/api/proxy?url=https%3A%2F%2Forigem.tv%2Flive%2Fchave.key&referer=" in saida
+    assert "/api/proxy?url=https%3A%2F%2Forigem.tv%2Flive%2Fseg1.ts" in saida
+    assert "/api/proxy?url=https%3A%2F%2Fcdn.x%2Fseg2.ts" in saida

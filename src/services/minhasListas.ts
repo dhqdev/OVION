@@ -2,8 +2,8 @@
  * Minhas listas: o usuário cola o link de uma lista .m3u comum (ou escolhe um
  * arquivo):
  *  - Os canais ao vivo entram no Ao vivo divididos nas categorias certas (usa
- *    as categorias do Saimo quando existem, ou as da própria lista quando o
- *    Saimo não tiver aquela categoria).
+ *    as categorias do Ovion quando existem, ou as da própria lista quando o
+ *    Ovion não tiver aquela categoria).
  *  - Os filmes e episódios de séries NUNCA entram nos canais: vão separados
  *    direto para o On Demand (Filmes e Séries).
  *
@@ -106,8 +106,8 @@ async function buscarTexto(url: string, prazo = 20_000): Promise<string> {
     }
   }
   throw new ErroDeLista(direto
-    ? 'Essa lista não abre no navegador (o servidor dela bloqueia). Use o app do Saimo no celular, TV ou computador.'
-    : 'Lista http não abre no site (só https). Use o app do Saimo no celular, TV ou computador.');
+    ? 'Essa lista não abre no navegador (o servidor dela bloqueia). Use o app do Ovion no celular, TV ou computador.'
+    : 'Lista http não abre no site (só https). Use o app do Ovion no celular, TV ou computador.');
 }
 
 export async function baixarLista(link: string): Promise<ConteudoDaLista> {

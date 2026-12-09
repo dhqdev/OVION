@@ -646,7 +646,7 @@ export function VodCatalog({
     [abrirItem],
   );
 
-  // Carregamento principal (catálogo Saimo + listas M3U + trilhos de Addons / TMDB Discovery)
+  // Carregamento principal (catálogo Ovion + listas M3U + trilhos de Addons / TMDB Discovery)
   const addons = useAddons();
   const temAddons = useTemAddons();
   const temListaFilmes = temSaimoFilmes || temVodListas;

@@ -114,15 +114,15 @@
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <meta name="description" content="Saimo TV: player leve e gratuito para assistir TV ao vivo, filmes, séries, animes, doramas e rádios com as suas listas M3U e addons — direto no navegador, Android TV, TV Box, Celular, Windows, Mac, Linux e Roku." />
-    <meta name="keywords" content="Saimo TV, saimo-tv, player M3U, player IPTV, TV ao vivo no navegador, aplicativo Saimo TV, Android TV, TV Box, Roku, Smart TV Samsung LG, player de listas" />
-    <meta name="author" content="Saimo TV" />
-    <meta name="application-name" content="Saimo TV" />
-    <meta name="apple-mobile-web-app-title" content="Saimo TV" />
+    <meta name="description" content="Ovion: player leve e gratuito para assistir TV ao vivo, filmes, séries, animes, doramas e rádios com as suas listas M3U e addons — direto no navegador, Android TV, TV Box, Celular, Windows, Mac, Linux e Roku." />
+    <meta name="keywords" content="Ovion, saimo-tv, player M3U, player IPTV, TV ao vivo no navegador, aplicativo Ovion, Android TV, TV Box, Roku, Smart TV Samsung LG, player de listas" />
+    <meta name="author" content="Ovion" />
+    <meta name="application-name" content="Ovion" />
+    <meta name="apple-mobile-web-app-title" content="Ovion" />
     <!-- Prévia do link no WhatsApp e redes sociais. -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Saimo TV" />
-    <meta property="og:title" content="Saimo TV — Player para Navegador, TV Box, Celular, PC e Roku" />
+    <meta property="og:site_name" content="Ovion" />
+    <meta property="og:title" content="Ovion — Player para Navegador, TV Box, Celular, PC e Roku" />
     <meta property="og:description" content="Um player rápido e gratuito para as listas e os links que você mesmo adiciona — no navegador, na TV, no celular e no computador." />
     <meta property="og:url" content="https://saimo-tv.com.br/" />
     <!-- Absoluto: WhatsApp e redes sociais não resolvem caminho relativo. -->
@@ -131,7 +131,7 @@
     <meta property="og:image:height" content="512" />
     <meta property="og:locale" content="pt_BR" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Saimo TV — Player para Navegador, TV Box, Celular, PC e Roku" />
+    <meta name="twitter:title" content="Ovion — Player para Navegador, TV Box, Celular, PC e Roku" />
     <meta name="twitter:description" content="Um player rápido e gratuito para as listas e os links que você mesmo adiciona — no navegador, na TV, no celular e no computador." />
     <meta name="twitter:image" content="https://saimo-tv.com.br/icons/icon-512.png" />
     <link rel="canonical" href="https://saimo-tv.com.br/" />
@@ -145,7 +145,7 @@
             "@type": "WebSite",
             "@id": "https://saimo-tv.com.br/#website",
             "url": "https://saimo-tv.com.br/",
-            "name": "Saimo TV",
+            "name": "Ovion",
             "alternateName": ["SaimoTV", "saimo-tv.com.br"],
             "description": "Player multiplataforma para listas M3U, canais ao vivo, filmes, séries e rádios no navegador, Android TV, TV Box, celular, Windows, macOS, Linux e Roku.",
             "inLanguage": "pt-BR"
@@ -153,7 +153,7 @@
           {
             "@type": "SoftwareApplication",
             "@id": "https://saimo-tv.com.br/#app",
-            "name": "Saimo TV",
+            "name": "Ovion",
             "url": "https://saimo-tv.com.br/app",
             "applicationCategory": "MultimediaApplication",
             "operatingSystem": "Web, Android TV, Android, Windows, macOS, Linux, Roku, Tizen, webOS",
@@ -172,7 +172,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <!-- O SDK do Chromecast só é baixado quando alguém usa o player (castService). -->
-    <title>Saimo TV — Player para Navegador, TV Box, Celular, PC e Roku</title>
+    <title>Ovion — Player para Navegador, TV Box, Celular, PC e Roku</title>
     <!-- Rede de segurança: se o app quebrar antes de desenhar (dado velho no
          navegador, módulo que não carregou), mostra o erro e como limpar, em vez
          de tela preta. -->
@@ -185,7 +185,7 @@
           var raiz = document.getElementById('root');
           if (!raiz || raiz.childElementCount > 0) return;
           raiz.innerHTML = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;background:#0a0a0a;color:#fff;font-family:system-ui,sans-serif;text-align:center">' +
-            '<h1 style="font-size:24px;margin:0">O Saimo TV não conseguiu abrir</h1>' +
+            '<h1 style="font-size:24px;margin:0">O Ovion não conseguiu abrir</h1>' +
             '<p style="max-width:560px;opacity:.8;margin:0;line-height:1.5">Algum dado guardado por uma versão anterior pode estar atrapalhando. Limpar os dados deste site resolve.</p>' +
             '<pre id="saimo-erro" style="max-width:90vw;white-space:pre-wrap;font-size:12px;opacity:.6;background:#16161c;padding:12px;border-radius:8px;text-align:left"></pre>' +
             '<div><button id="saimo-limpar" style="padding:12px 18px;border-radius:10px;border:0;background:#4fe3d0;color:#071311;font-weight:700;cursor:pointer">Limpar os dados do site e recarregar</button> ' +
@@ -208,14 +208,14 @@
     <div id="root"></div>
     <noscript>
       <main style="padding:32px;max-width:720px;margin:0 auto;font-family:system-ui,sans-serif;color:#fff;background:#0a0a0a">
-        <h1>Saimo TV — Player para Navegador, TV Box, Celular, PC e Roku</h1>
-        <p>O Saimo TV é um reprodutor multiplataforma para listas M3U, canais ao vivo, filmes, séries e rádios que você mesmo adiciona.</p>
+        <h1>Ovion — Player para Navegador, TV Box, Celular, PC e Roku</h1>
+        <p>O Ovion é um reprodutor multiplataforma para listas M3U, canais ao vivo, filmes, séries e rádios que você mesmo adiciona.</p>
         <nav>
           <ul>
-            <li><a href="https://saimo-tv.com.br/home">Abrir Saimo TV no Navegador</a></li>
+            <li><a href="https://saimo-tv.com.br/home">Abrir Ovion no Navegador</a></li>
             <li><a href="https://saimo-tv.com.br/tv">Canais de TV ao Vivo</a></li>
             <li><a href="https://saimo-tv.com.br/movies">Catálogo de Filmes e Séries</a></li>
-            <li><a href="https://saimo-tv.com.br/app">Baixar Aplicativo Saimo TV (Android TV, TV Box, Celular, Windows, Mac, Linux e Roku)</a></li>
+            <li><a href="https://saimo-tv.com.br/app">Baixar Aplicativo Ovion (Android TV, TV Box, Celular, Windows, Mac, Linux e Roku)</a></li>
             <li><a href="https://saimo-tv.com.br/radios">Rádios ao Vivo</a></li>
             <li><a href="https://saimo-tv.com.br/suporte">Suporte e Ajuda</a></li>
           </ul>

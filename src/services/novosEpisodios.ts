@@ -129,7 +129,7 @@ export async function verificar(): Promise<void> {
       for (const a of criados.slice(0, 3)) {
         try {
           new Notification(`${a.item.titulo}: ${a.novos} ${a.novos === 1 ? 'episódio novo' : 'episódios novos'}`, {
-            body: 'Abra o Saimo TV para assistir.', tag: chaveDe(a.item), icon: '/icons/icon-192.png',
+            body: 'Abra o Ovion para assistir.', tag: chaveDe(a.item), icon: '/icons/icon-192.png',
           });
         } catch { /* o navegador recusou */ }
       }

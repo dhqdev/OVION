@@ -33,8 +33,8 @@ export class MinhasListasScreen {
       </div>
       <div id="ml-aviso" class="tv-minhas-aviso"></div>
       <div id="ml-corpo"></div>
-${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do Saimo (opcional)</div>
-      <div class="tv-minhas-ajuda">Para quem tem uma lista no formato do Saimo: o endereço da lista de canais e o da lista de filmes e séries.</div>
+${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do Ovion (opcional)</div>
+      <div class="tv-minhas-ajuda">Para quem tem uma lista no formato do Ovion: o endereço da lista de canais e o da lista de filmes e séries.</div>
       <input id="ml-url-canais" class="tv-campo nav-focusable" data-nav="true" type="text" placeholder="Endereço da lista de canais" />
       <input id="ml-url-filmes" class="tv-campo nav-focusable" data-nav="true" type="text" placeholder="Endereço da lista de filmes e séries" />
       <div id="ml-url-salvar" class="tv-btn nav-focusable" data-nav="true">Salvar endereços</div>`}
@@ -90,7 +90,7 @@ ${LOJA ? '' : `      <div class="tv-minhas-titulo tv-minhas-sub">Endereços do S
     this.desenhar();
   }
 
-  /** Os dois endereços no formato do Saimo (em branco = lista desligada). */
+  /** Os dois endereços no formato do Ovion (em branco = lista desligada). */
   private salvarEnderecos() {
     const c = this.element.querySelector<HTMLInputElement>('#ml-url-canais')!.value.trim();
     const f = this.element.querySelector<HTMLInputElement>('#ml-url-filmes')!.value.trim();

@@ -26,7 +26,6 @@ import type { Channel } from '../types/channel';
 import './Ajustes.css';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
-import { abrirModalDoacao } from '../services/doacaoService';
 import { ContaSaimo, useConta } from '../conta/ContaSaimo';
 import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
@@ -69,7 +68,7 @@ type IdGrupo = 'conta' | 'listas' | 'reproducao' | 'legendas' | 'aparencia' | 'p
 
 /** Os grupos da tela de Ajustes: ela abre com a lista deles e cada um tem a própria página (#grupo). */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean }[] = [
-  { id: 'conta', nome: 'Conta Saimo', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'pessoa', semKids: true },
+  { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'pessoa', semKids: true },
   { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista' },
   { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao iniciar, nitidez, volume e atraso do ao vivo', icone: 'reproducao' },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
@@ -267,7 +266,7 @@ function AjustesConteudo() {
                   <h2>Addons &amp; Debrid (Protocolo Stremio)</h2>
                   <p>
                     Instale addons compatíveis com o protocolo Stremio e configure contas Debrid (TorBox, Real-Debrid,
-                    AllDebrid, Premiumize) diretamente neste navegador, sem passar pelos servidores do Saimo.
+                    AllDebrid, Premiumize) diretamente neste navegador, sem passar pelos servidores do Ovion.
                   </p>
                   <p style={{ fontSize: '0.84rem', color: 'rgba(255,255,255,0.72)' }}>
                     {addons.filter((a) => a.enabled).length} addon(s) ativo(s) ·{' '}
@@ -283,7 +282,7 @@ function AjustesConteudo() {
                 <AddonsModal aberta={addonsAberto} aoFechar={() => setAddonsAberto(false)} />
                 <section className="ajustes-bloco">
                   <h2>Exportar canais e importar catálogo (.txt)</h2>
-                  <p>Exporte seus canais favoritos em .m3u, ou importe um catálogo .txt no formato do Saimo. Para uma lista .m3u use "Minhas listas".</p>
+                  <p>Exporte seus canais favoritos em .m3u, ou importe um catálogo .txt no formato do Ovion. Para uma lista .m3u use "Minhas listas".</p>
                   <div className="ajustes-botoes">
                     <button className="ajustes-botao" onClick={handleExportarTodos}>Exportar todos os canais (M3U)</button>
                     <button className="ajustes-botao" onClick={handleExportarFavoritos}>Exportar favoritos (M3U)</button>
@@ -422,16 +421,6 @@ function AjustesConteudo() {
                   <div className="ajustes-botoes">
                     <button className="ajustes-botao" onClick={() => navigate('/app')}>Baixar o app (TV Box, Roku, Smart TVs, celular, PC/Mac)</button>
                     <button className="ajustes-botao" onClick={() => navigate('/novidades')}>Novidades</button>
-                    <button type="button" className="ajustes-botao destaque" onClick={abrirModalDoacao}>Apoiar o projeto ❤️</button>
-                    <a
-                      className="ajustes-botao destaque-discord"
-                      href="https://discord.gg/avdjBaUCGr"
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      title="Link oficial e atualizado do servidor no Discord"
-                    >
-                      💬 Comunidade no Discord <span className="tag-discord-ajustes">NOVO LINK</span>
-                    </a>
                     {listas.canais && (
                       <a className="ajustes-botao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">Lista de canais (texto)</a>
                     )}

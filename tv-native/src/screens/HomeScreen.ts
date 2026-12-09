@@ -51,9 +51,9 @@ export class HomeScreen {
     this.boasVindas = document.createElement('div');
     this.boasVindas.className = 'tv-boas-vindas hidden';
     this.boasVindas.innerHTML = `
-      <div class="tv-boas-vindas-t">Bem-vindo ao Saimo!</div>
+      <div class="tv-boas-vindas-t">Bem-vindo ao Ovion!</div>
       <div class="tv-boas-vindas-p">${LOJA
-        ? 'O Saimo é um player: para começar, adicione a sua lista M3U ou uma lista com usuário e senha (Xtream) em Minhas listas.'
+        ? 'O Ovion é um player: para começar, adicione a sua lista M3U ou uma lista com usuário e senha (Xtream) em Minhas listas.'
         : 'Para começar, adicione uma lista M3U / Xtream em Minhas listas ou configure Addons (Stremio) + Debrid em Ajustes.'}</div>
       <div style="display:flex;align-items:center;justify-content:center">
         <div id="bv-add" class="tv-btn nav-focusable" data-nav="true">Adicionar lista</div>
@@ -81,7 +81,7 @@ export class HomeScreen {
     };
     State.on('minhas-listas-mudou', recarregarHome);
     State.on('listas-mudaram', recarregarHome);
-    // A Conta Saimo trouxe (ou tirou) o que foi visto em outro aparelho: a fileira acompanha na hora.
+    // A Conta Ovion trouxe (ou tirou) o que foi visto em outro aparelho: a fileira acompanha na hora.
     State.on('conta-sincronizou', () => { this.renderContinueWatching(); });
   }
 

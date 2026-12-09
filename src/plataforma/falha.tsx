@@ -29,16 +29,16 @@ function textoDoErro(erro: unknown): string {
 /** Desenha a tela de falha direto no DOM (serve antes do React existir). */
 // eslint-disable-next-line react-refresh/only-export-components -- usada antes do React existir
 export function mostrarFalha(erro: unknown): void {
-  console.error('[Saimo] falha ao abrir:', erro);
+  console.error('[Ovion] falha ao abrir:', erro);
   const raiz = document.getElementById('root') || document.body;
   raiz.innerHTML = '';
   const caixa = document.createElement('div');
   caixa.style.cssText = 'min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;background:#0a0a0a;color:#fff;font-family:Inter,system-ui,sans-serif;text-align:center;';
   const titulo = document.createElement('h1');
-  titulo.textContent = 'O Saimo TV não conseguiu abrir';
+  titulo.textContent = 'O Ovion não conseguiu abrir';
   titulo.style.cssText = 'font-size:24px;margin:0;';
   const texto = document.createElement('p');
-  texto.textContent = 'Algum dado guardado por uma versão anterior pode estar atrapalhando. Limpar os dados deste site resolve; as listas e favoritos guardados na Conta Saimo voltam ao entrar de novo.';
+  texto.textContent = 'Algum dado guardado por uma versão anterior pode estar atrapalhando. Limpar os dados deste site resolve; as listas e favoritos guardados na Conta Ovion voltam ao entrar de novo.';
   texto.style.cssText = 'max-width:560px;opacity:.8;margin:0;line-height:1.5;';
   const detalhe = document.createElement('pre');
   detalhe.textContent = textoDoErro(erro);

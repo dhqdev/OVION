@@ -1,5 +1,5 @@
 /**
- * Conta Saimo no app da Samsung e da LG: como esta TV lê e grava os seus dados
+ * Conta Ovion no app da Samsung e da LG: como esta TV lê e grava os seus dados
  * no pacote da conta (núcleo em src/conta/conta.ts, o mesmo do site).
  *
  * - Onde parou: `saimo_tv_vod_progress` (por título, em segundos).
@@ -222,7 +222,7 @@ async function aplicarListas(l: Obj): Promise<void> {
 }
 
 function nomeDoAparelho(): string {
-  return Platform.isTizen ? 'Saimo na TV Samsung' : Platform.isWebOS ? 'Saimo na TV LG' : 'Saimo na TV (navegador)';
+  return Platform.isTizen ? 'Ovion na TV Samsung' : Platform.isWebOS ? 'Ovion na TV LG' : 'Ovion na TV (navegador)';
 }
 
 function aoMudarLocal(f: () => void): void {
