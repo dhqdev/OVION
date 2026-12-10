@@ -451,10 +451,13 @@ def test_validacao_sem_detalhes_fora_do_dev(cliente, monkeypatch):
     assert r.status_code == 422 and "detalhes" not in r.json()
 
 
-def test_limite_de_pedidos_por_ip(cliente):
+def test_limite_de_pedidos_por_ip(cliente, monkeypatch):
     from ovion.protecao import taxa
     taxa.zerar()
-    codigos = [cliente.get("/v1/info").status_code for _ in range(605)]
+    # Limite pequeno: com 600 pedidos a janela de 1 minuto podia virar no meio do teste.
+    monkeypatch.setattr(taxa, "maximo", 5)
+    monkeypatch.setattr("ovion.protecao.time.time", lambda: 1_000_000.0)
+    codigos = [cliente.get("/v1/info").status_code for _ in range(6)]
     assert codigos[0] == 200 and codigos[-1] == 429
     assert cliente.get("/api/saude").status_code == 200  # saúde fica de fora
     taxa.zerar()
