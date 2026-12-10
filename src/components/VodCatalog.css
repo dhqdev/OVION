@@ -1859,3 +1859,181 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-grade-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
   .vod-conteudo-grade { padding: 0 12px; }
 }
+
+/* Nome da seção aberta ao lado do Voltar (as pílulas de seção saíram: ficam só os cartões). */
+.vod-sub-secao-atual {
+  align-self: center;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.vod-sub-barra-pills { align-items: center; }
+
+/* Toque: sem efeito de "passar por cima" que pede um segundo toque no iPhone. */
+@media (hover: none) {
+  .vod-card-poster:hover .vod-card-poster-thumb { transform: none; filter: none; }
+  .vod-card-secao:hover { transform: none; }
+}
+
+/* ── Ficha do filme/série: maior, imagens nítidas, elenco em cartões ─────── */
+
+.vod-modal-alca { display: none; }
+
+.vod-modal-janela {
+  width: min(1240px, 96vw);
+  max-height: 94vh;
+  border-radius: 22px;
+  overscroll-behavior: contain;
+}
+
+.vod-ficha-hero {
+  min-height: clamp(420px, 58vh, 560px);
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: 22px 22px 0 0;
+}
+.vod-ficha-hero-corpo { width: 100%; align-items: flex-end; gap: clamp(20px, 3vw, 40px); }
+.vod-ficha-hero-veu {
+  background:
+    linear-gradient(90deg, rgba(13, 16, 26, 0.95) 0%, rgba(13, 16, 26, 0.72) 38%, rgba(13, 16, 26, 0.12) 78%),
+    linear-gradient(0deg, #0d101a 0%, rgba(13, 16, 26, 0.4) 30%, transparent 60%);
+}
+.vod-ficha-hero-fundo.borrado { filter: blur(40px) saturate(1.35); transform: scale(1.35); opacity: 0.55; }
+.vod-ficha-hero-capa { width: 250px; height: 375px; border-radius: 14px; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.7); }
+.vod-ficha-titulo { font-size: clamp(2rem, 4.2vw, 3.2rem); text-wrap: balance; }
+.vod-ficha-sinopse { font-size: 1rem; line-height: 1.65; max-width: 760px; color: rgba(255, 255, 255, 0.9); }
+.vod-ficha-generos-linha { color: rgba(255, 255, 255, 0.72); }
+
+/* Elenco: cartões em pé com o rosto, nome e personagem. */
+.vod-ficha-elenco { margin-top: 0.4rem; }
+.vod-ficha-elenco h3 { font-size: 1.2rem; letter-spacing: -0.01em; }
+.vod-ficha-elenco ul { gap: 14px; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 6px; }
+.vod-ficha-elenco ul::-webkit-scrollbar { display: none; }
+.vod-ficha-elenco li { scroll-snap-align: start; flex-shrink: 0; }
+.vod-ficha-elenco li button { width: 124px; align-items: stretch; text-align: left; gap: 4px; }
+.vod-ficha-elenco li button:hover { transform: translateY(-3px); }
+.vod-ficha-elenco img,
+.vod-ficha-sem-foto {
+  width: 124px;
+  height: 158px;
+  border-radius: 12px;
+  margin-bottom: 4px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.vod-ficha-elenco strong { font-size: 0.84rem; font-weight: 600; }
+.vod-ficha-elenco small { font-size: 0.74rem; color: rgba(255, 255, 255, 0.5); }
+
+@keyframes vod-folha-sobe {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Celular: a ficha é uma folha que sobe de baixo e ocupa quase a tela toda. */
+@media (max-width: 768px) {
+  .vod-modal-backdrop {
+    padding: 0;
+    align-items: end;
+    justify-items: stretch;
+    background: rgba(4, 5, 10, 0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .vod-modal-janela {
+    width: 100%;
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - 10px);
+    max-height: none;
+    border-radius: 22px 22px 0 0;
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    animation: vod-folha-sobe 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-overflow-scrolling: touch;
+  }
+  .vod-modal-alca {
+    display: flex;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    height: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .vod-modal-alca i {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin-top: 8px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  }
+  .vod-btn-fechar {
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .vod-ficha-hero {
+    display: block;
+    min-height: 0;
+    padding: 2.8rem 1.1rem 1rem;
+    border-radius: 22px 22px 0 0;
+  }
+  /* Com fundo largo: a imagem em cima, inteira na largura, e o texto embaixo dela. */
+  .vod-ficha-hero.com-fundo { padding-top: 0; }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-fundo {
+    position: relative;
+    inset: auto;
+    display: block;
+    width: calc(100% + 2.2rem);
+    max-width: none;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    margin: 0 -1.1rem;
+    object-position: center 30%;
+  }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-veu {
+    bottom: auto;
+    height: calc((100vw) * 10 / 16 + 2px);
+    background:
+      linear-gradient(180deg, rgba(13, 16, 26, 0.45) 0%, transparent 30%),
+      linear-gradient(0deg, #0d101a 0%, rgba(13, 16, 26, 0.55) 22%, transparent 55%);
+  }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-corpo { margin-top: -56px; }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-capa { display: none; }
+  .vod-ficha-hero:not(.com-fundo) .vod-ficha-hero-veu {
+    background: linear-gradient(0deg, #0d101a 0%, rgba(13, 16, 26, 0.6) 45%, rgba(13, 16, 26, 0.3) 100%);
+  }
+
+  .vod-ficha-hero-corpo {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+    gap: 14px;
+  }
+  .vod-ficha-hero-capa { width: 132px; height: 198px; align-self: center; border-radius: 12px; }
+  .vod-ficha-tag-tipo { font-size: 0.7rem; letter-spacing: 1.6px; }
+  .vod-ficha-titulo { font-size: clamp(1.65rem, 7.4vw, 2.2rem); margin-bottom: 6px; }
+  .vod-ficha-frase { font-size: 0.88rem; }
+  .vod-ficha-selos { justify-content: flex-start; gap: 6px; }
+  .vod-selo, .vod-selo-nota { font-size: 0.74rem; padding: 3px 9px; }
+  .vod-ficha-generos-linha { font-size: 0.82rem; margin-bottom: 14px; }
+  .vod-ficha-botoes { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+  .vod-btn-assistir,
+  .vod-btn-fav { width: 100%; justify-content: center; padding: 14px 18px; border-radius: 12px; font-size: 1rem; }
+  .vod-btn-assistir:hover:not(:disabled) { transform: none; }
+  .vod-ficha-sinopse { font-size: 0.92rem; line-height: 1.6; }
+  .vod-ficha-creditos { font-size: 0.8rem; }
+
+  .vod-ficha-corpo { padding: 0.4rem 1.1rem calc(2rem + env(safe-area-inset-bottom, 0px)); }
+  .vod-ficha-elenco li button { width: 100px; }
+  .vod-ficha-elenco img,
+  .vod-ficha-sem-foto { width: 100px; height: 128px; }
+}

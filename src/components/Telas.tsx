@@ -4,6 +4,7 @@
  * cartões. É a mesma linguagem visual do Mac e da TV Box, feita para o mouse.
  */
 import { ImagemLazy } from './ImagemLazy';
+import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Telas.css';
@@ -19,10 +20,37 @@ export interface Destaque {
 
 export function Heroi({ item }: { item: Destaque | null }) {
   if (!item) return <div className="heroi heroi-vazio" />;
-  const imagem = item.fundo || item.capa;
+  const fundo = item.fundo || null;
+  // A capa vem pequena das fileiras (w342): no destaque ela vai na maior.
+  const capa = item.capa ? tmdbNoTamanho(item.capa, 'w780') : null;
   return (
-    <section className="heroi">
-      {imagem && <img key={imagem} className={`heroi-fundo ${item.fundo ? '' : 'borrado'}`} src={imagem} alt="" referrerPolicy="no-referrer" />}
+    <section className={`heroi${fundo ? '' : ' heroi-so-capa'}`}>
+      {fundo ? (
+        <img
+          key={fundo}
+          className="heroi-fundo"
+          src={tmdbNoTamanho(fundo, 'w1280')}
+          srcSet={srcsetFundo(fundo)}
+          sizes="100vw"
+          alt=""
+          decoding="async"
+          referrerPolicy="no-referrer"
+        />
+      ) : capa ? (
+        <>
+          <img key={`f${capa}`} className="heroi-fundo borrado" src={tmdbNoTamanho(capa, 'w342')} alt="" referrerPolicy="no-referrer" />
+          <img
+            key={capa}
+            className="heroi-capa"
+            src={capa}
+            srcSet={srcsetCapa(capa)}
+            sizes="(max-width: 768px) 116px, 220px"
+            alt=""
+            decoding="async"
+            referrerPolicy="no-referrer"
+          />
+        </>
+      ) : null}
       <div className="heroi-vinheta" />
       <div className="heroi-texto">
         {!!item.selos?.length && (
@@ -89,7 +117,15 @@ export function CartaoCapa({ titulo, capa, rotulo, progresso, aoAbrir, aoPassar,
   extra?: ReactNode;
 }) {
   const card = (
-    <button className="cartao-capa" onClick={aoAbrir} onMouseEnter={aoPassar} onFocus={aoPassar} title={titulo}>
+    <button
+      className="cartao-capa"
+      onClick={aoAbrir}
+      // Só o mouse de verdade troca o destaque: no iPhone o "mouseenter" simulado
+      // mudava o topo da tela e o filme só abria no segundo toque.
+      onPointerEnter={aoPassar ? (e) => { if (e.pointerType === 'mouse') aoPassar(); } : undefined}
+      onFocus={aoPassar}
+      title={titulo}
+    >
       <div className="cartao-capa-img">
         {capa
           ? <ImagemLazy src={capa} alt="" referrerPolicy="no-referrer" />

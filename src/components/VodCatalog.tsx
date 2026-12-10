@@ -83,6 +83,9 @@ import {
   creditosDe,
   perfil as buscarPerfil,
   episodiosDaTemporada,
+  srcsetCapa,
+  srcsetFundo,
+  tmdbNoTamanho,
   type Ficha,
   type Pessoa,
   type Perfil,
@@ -204,6 +207,11 @@ const ORDEM_GENEROS = [
   'Action & Adventure',
 ];
 
+
+/** Tela de toque (celular/tablet): sem mouse para passar por cima dos cartões. */
+function semPonteiroFino(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: none)').matches;
+}
 
 function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]+/g, '').toLowerCase();
@@ -358,6 +366,9 @@ export function VodCatalog({
   const timerLimparMouse = useRef<number | null>(null);
 
   const passarItem = useCallback((item: ItemDestaque | null) => {
+    // No toque não há "passar por cima": trocar o fundo no mouseenter que o
+    // iPhone simula fazia o primeiro toque só "passar" e o filme abrir no segundo.
+    if (semPonteiroFino()) return;
     if (timerLimparMouse.current) {
       window.clearTimeout(timerLimparMouse.current);
       timerLimparMouse.current = null;
@@ -1237,6 +1248,47 @@ export function VodCatalog({
   useVoltarFecha(!!aberto, fecharModal);
   useVoltarFecha(!!ator, fecharAtor);
 
+  // Celular: a ficha sobe de baixo como uma folha; arrastar para baixo (com ela
+  // no topo) fecha, como nos apps do iPhone.
+  const arrasto = useRef<{ y: number; x: number; dy: number; ativo: boolean } | null>(null);
+  const aoTocarFicha = useCallback((e: React.TouchEvent) => {
+    const el = janelaRef.current;
+    if (!el || el.scrollTop > 2 || window.innerWidth > 768) { arrasto.current = null; return; }
+    const t = e.touches[0];
+    arrasto.current = { y: t.clientY, x: t.clientX, dy: 0, ativo: false };
+  }, []);
+  const aoArrastarFicha = useCallback((e: React.TouchEvent) => {
+    const a = arrasto.current;
+    const el = janelaRef.current;
+    if (!a || !el) return;
+    const t = e.touches[0];
+    const dy = t.clientY - a.y;
+    if (!a.ativo) {
+      // Só vale o gesto vertical para baixo: a lista de episódios corre para o lado.
+      if (Math.abs(t.clientX - a.x) > Math.abs(dy) || dy <= 6) { if (dy < 0 || Math.abs(t.clientX - a.x) > 10) arrasto.current = null; return; }
+      a.ativo = true;
+    }
+    a.dy = Math.max(0, dy);
+    el.style.transition = 'none';
+    el.style.transform = `translateY(${a.dy}px)`;
+  }, []);
+  const aoSoltarFicha = useCallback(() => {
+    const a = arrasto.current;
+    const el = janelaRef.current;
+    arrasto.current = null;
+    if (!a || !el || !a.ativo) return;
+    el.style.transition = 'transform 0.22s ease';
+    if (a.dy > 110) {
+      el.style.transform = 'translateY(100%)';
+      window.setTimeout(() => {
+        fecharModal();
+        if (janelaRef.current) { janelaRef.current.style.transform = ''; janelaRef.current.style.transition = ''; }
+      }, 200);
+    } else {
+      el.style.transform = '';
+    }
+  }, [fecharModal]);
+
   // Reproduzir filme
   const tocarFilme = useCallback(
     (titulo: string, fontes: MovieSource[], escolhida?: string) => {
@@ -1642,6 +1694,7 @@ export function VodCatalog({
           </label>
         </div>
 
+        {(secao !== null || modo === 'explorar' || isAdultUnlocked) && (
         <div className="vod-sub-barra-pills" ref={subBarraPillsRef}>
           {(secao !== null || modo === 'explorar') ? (
             <button
@@ -1655,68 +1708,10 @@ export function VodCatalog({
             >
               ‹ Voltar
             </button>
-          ) : (
-            <button
-              className="vod-sub-pill vod-sub-pill-voltar"
-              onClick={onBack}
-              title="Voltar ao início"
-            >
-              ‹ Início
-            </button>
-          )}
-          <button
-            className={`vod-sub-pill${secao === null ? ' ativa' : ''}`}
-            onClick={() => { setSecao(null); setModo('fileiras'); }}
-          >
-            On Demand
-          </button>
-          <button
-            className={`vod-sub-pill${secao === 'filmes' ? ' ativa' : ''}`}
-            onClick={() => { setSecao('filmes'); setModo('fileiras'); }}
-          >
-            Filmes
-          </button>
-          <button
-            className={`vod-sub-pill${secao === 'series' ? ' ativa' : ''}`}
-            onClick={() => { setSecao('series'); setModo('fileiras'); }}
-          >
-            Séries
-          </button>
-          <button
-            className={`vod-sub-pill${secao === 'animes' ? ' ativa' : ''}`}
-            onClick={() => { setSecao('animes'); setModo('fileiras'); }}
-          >
-            Animes
-          </button>
-          <button
-            className={`vod-sub-pill${secao === 'doramas' ? ' ativa' : ''}`}
-            onClick={() => { setSecao('doramas'); setModo('fileiras'); }}
-          >
-            Doramas
-          </button>
-          {contagens.novelas > 0 && (
-            <button
-              className={`vod-sub-pill${secao === 'novelas' ? ' ativa' : ''}`}
-              onClick={() => { setSecao('novelas'); setModo('fileiras'); }}
-            >
-              Novelas
-            </button>
-          )}
-          {contagens.kids > 0 && (
-            <button
-              className={`vod-sub-pill${secao === 'kids' ? ' ativa' : ''}`}
-              onClick={() => { setSecao('kids'); setModo('fileiras'); }}
-            >
-              Kids
-            </button>
-          )}
-          {contagens.novelinhas > 0 && (
-            <button
-              className={`vod-sub-pill${secao === 'novelinhas' ? ' ativa' : ''}`}
-              onClick={() => { setSecao('novelinhas'); setModo('fileiras'); }}
-            >
-              Novelinhas
-            </button>
+          ) : null}
+          {/* As seções (Filmes, Séries, Animes…) ficam só nos cartões de Categorias abaixo. */}
+          {secao !== null && secao !== 'extra' && (
+            <span className="vod-sub-secao-atual">{NOME_SECAO[secao]}</span>
           )}
           {isAdultUnlocked && (
             <button
@@ -1727,6 +1722,7 @@ export function VodCatalog({
             </button>
           )}
         </div>
+        )}
 
       </nav>
 
@@ -2205,7 +2201,12 @@ export function VodCatalog({
             role="dialog"
             aria-modal="true"
             onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={aoTocarFicha}
+            onTouchMove={aoArrastarFicha}
+            onTouchEnd={aoSoltarFicha}
+            onTouchCancel={aoSoltarFicha}
           >
+            <div className="vod-modal-alca" aria-hidden="true"><i /></div>
             {ator ? (
               /* Ator / Filmografia (AtorTela) */
               <div className="vod-ator-tela">
@@ -2263,20 +2264,36 @@ export function VodCatalog({
             ) : (
               /* Ficha do Filme ou Série */
               <>
-                <div className="vod-ficha-hero">
-                  {ficha?.fundo && (
-                    <img className="vod-ficha-hero-fundo" src={ficha.fundo} alt="" referrerPolicy="no-referrer" />
-                  )}
+                {(() => {
+                  const capaFicha = ficha?.capa || aberto.capa || (generos ? capaDaFicha(generos, aberto.titulo, aberto.serie) : null) || null;
+                  return (
+                <div className={`vod-ficha-hero${ficha?.fundo ? ' com-fundo' : ''}`}>
+                  {ficha?.fundo ? (
+                    <img
+                      className="vod-ficha-hero-fundo"
+                      src={ficha.fundo}
+                      srcSet={srcsetFundo(ficha.fundo)}
+                      sizes="(max-width: 768px) 100vw, min(1240px, 96vw)"
+                      alt=""
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : capaFicha ? (
+                    <img className="vod-ficha-hero-fundo borrado" src={tmdbNoTamanho(capaFicha, 'w342')} alt="" referrerPolicy="no-referrer" />
+                  ) : null}
                   <div className="vod-ficha-hero-veu" />
                   <button className="vod-btn-fechar" onClick={fecharModal} aria-label="Fechar">×</button>
 
                   <div className="vod-ficha-hero-corpo">
                     {/* Capa Vertical */}
                     <div className="vod-ficha-hero-capa">
-                      {ficha?.capa || aberto.capa || (generos ? capaDaFicha(generos, aberto.titulo, aberto.serie) : null) ? (
+                      {capaFicha ? (
                         <img
-                          src={ficha?.capa || aberto.capa || capaDaFicha(generos!, aberto.titulo, aberto.serie) || ''}
+                          src={tmdbNoTamanho(capaFicha, 'w500')}
+                          srcSet={srcsetCapa(capaFicha)}
+                          sizes="(max-width: 768px) 120px, 250px"
                           alt=""
+                          decoding="async"
                           referrerPolicy="no-referrer"
                         />
                       ) : (
@@ -2398,6 +2415,8 @@ export function VodCatalog({
                     </div>
                   </div>
                 </div>
+                  );
+                })()}
 
                 {/* Conteúdo Inferior: Episódios de Série, Fontes e Elenco */}
                 <div className="vod-ficha-corpo">

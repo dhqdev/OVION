@@ -19,7 +19,7 @@ import {
   useTemAddons,
 } from '../services/addons';
 import {
-  buscar, capaDaFicha, colecao, generos as lerGeneros, semAno, todos as listarTudo, tituloDoId,
+  buscar, capaDaFicha, colecao, generos as lerGeneros, notaBusca, semAno, todos as listarTudo, tituloDoId,
   type Achado, type Generos, type ItemDestaque, type SerieColecao,
 } from '../services/vodService';
 import { buscarPessoas, creditosDe, type PessoaAchada } from '../services/tmdbService';
@@ -159,15 +159,23 @@ export function Busca() {
   const canaisAchados = useMemo(() => {
     if (t.length < 2) return [];
     const q = chave(t);
-    return canais.filter((c) => chave(c.name).includes(q)).slice(0, 40);
+    // Primeiro o que contém o termo; depois o que se parece (erro de digitação).
+    return canais
+      .map((c) => ({ c, nota: chave(c.name).includes(q) ? 200 : notaBusca(c.name, t) }))
+      .filter((x) => x.nota > 0)
+      .sort((a, b) => b.nota - a.nota)
+      .slice(0, 40)
+      .map((x) => x.c);
   }, [t, canais]);
 
   const daColecao = useMemo(() => {
     if (t.length < 2 || !colecoes) return { animes: [], doramas: [] };
     const q = chave(t);
     const pega = (l: SerieColecao[], tipo: string): ItemDestaque[] => l
-      .filter((s) => chave(s.titulo).includes(q))
-      .slice(0, 40).map((s) => ({ tipo, titulo: s.titulo, letra: '', ano: s.ano, capa: '' }));
+      .map((s) => ({ s, nota: chave(s.titulo).includes(q) ? 200 : notaBusca(s.titulo, t) }))
+      .filter((x) => x.nota > 0)
+      .sort((a, b) => b.nota - a.nota)
+      .slice(0, 40).map(({ s }) => ({ tipo, titulo: s.titulo, letra: '', ano: s.ano, capa: '' }));
     return { animes: pega(colecoes.animes, 'a'), doramas: pega(colecoes.doramas, 'd') };
   }, [t, colecoes]);
 

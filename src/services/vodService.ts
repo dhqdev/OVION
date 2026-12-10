@@ -402,45 +402,96 @@ function normalizar(texto: string): string {
 /** Palavras que não ajudam a achar o título ("o", "de", "the"…). */
 const PALAVRAS_VAZIAS = new Set(['o', 'a', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'um', 'uma', 'the', 'of', 'and']);
 
-/** Distância de edição (Levenshtein) com teto: para cedo quando passa de `max`. */
+/**
+ * Distância de edição com teto (Damerau/OSA): troca, falta, sobra e duas letras
+ * invertidas ("vingadroes") contam um erro cada. Para cedo quando passa de `max`.
+ */
 function distancia(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
+  let antes: number[] = [];
   let anterior = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const atual = [i];
     let menor = i;
     for (let j = 1; j <= b.length; j++) {
-      const v = Math.min(anterior[j] + 1, atual[j - 1] + 1, anterior[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      let v = Math.min(anterior[j] + 1, atual[j - 1] + 1, anterior[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, antes[j - 2] + 1);
       atual.push(v);
       if (v < menor) menor = v;
     }
     if (menor > max) return max + 1;
+    antes = anterior;
     anterior = atual;
   }
   return anterior[b.length];
 }
 
-/** Erros de digitação aceitos numa palavra: nenhum nas curtas, 1 nas médias, 2 nas longas. */
+/** Erros de digitação aceitos numa palavra: nenhum nas curtas, e mais quanto maior ela for. */
 function tolerancia(palavra: string): number {
-  return palavra.length < 4 ? 0 : palavra.length < 7 ? 1 : 2;
+  return palavra.length < 4 ? 0 : palavra.length < 6 ? 1 : palavra.length < 10 ? 2 : 3;
+}
+
+/**
+ * A palavra como se fala: junta as grafias que soam igual, para "xerloque"
+ * achar "sherlock", "rarri poter" achar "harry potter" e "sinderela" achar
+ * "cinderela".
+ */
+const foneticaGuardada = new Map<string, string>();
+function fonetica(palavra: string): string {
+  const pronta = foneticaGuardada.get(palavra);
+  if (pronta !== undefined) return pronta;
+  const som = palavra
+    .replace(/ph/g, 'f')
+    .replace(/th/g, 't')
+    .replace(/sh|ch/g, 'x')
+    .replace(/lh/g, 'li')
+    .replace(/nh/g, 'ni')
+    .replace(/ck|qu|q|k/g, 'K')
+    .replace(/gu(?=[ei])/g, 'G')
+    .replace(/c(?=[ei])/g, 's')
+    .replace(/g(?=[ei])/g, 'j')
+    .replace(/K/g, 'c')
+    .replace(/G/g, 'g')
+    .replace(/ss|z/g, 's')
+    .replace(/w/g, 'v')
+    .replace(/y/g, 'i')
+    .replace(/h/g, '')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/m$/, 'n');
+  if (foneticaGuardada.size > 60000) foneticaGuardada.clear();
+  foneticaGuardada.set(palavra, som);
+  return som;
 }
 
 /** A palavra digitada bate com a do título: igual, começo dela, ou com poucos erros. */
 function palavraCasa(titulo: string, digitada: string): 'exata' | 'comeco' | 'perto' | null {
   if (titulo === digitada) return 'exata';
   if (titulo.startsWith(digitada)) return 'comeco';
+  if (digitada.length < 3) return null;
   const max = tolerancia(digitada);
-  if (!max) return null;
-  if (distancia(titulo, digitada, max) <= max) return 'perto';
-  // Palavra ainda pela metade e com erro ("vingadr" → "vingadores").
-  if (titulo.length > digitada.length && distancia(titulo.slice(0, digitada.length), digitada, max) <= max) return 'perto';
+  if (max) {
+    if (distancia(titulo, digitada, max) <= max) return 'perto';
+    // Palavra ainda pela metade e com erro ("vingadr" → "vingadores").
+    if (titulo.length > digitada.length && distancia(titulo.slice(0, digitada.length), digitada, max) <= max) return 'perto';
+  }
+  // Mesmo som, grafia diferente ("rarri" e "harry", "xerloque" e "sherlock").
+  const ft = fonetica(titulo);
+  const fd = fonetica(digitada);
+  if (fd.length < 2) return null;
+  if (ft === fd || (fd.length >= 3 && ft.startsWith(fd))) return 'perto';
+  const maxF = tolerancia(digitada);
+  if (maxF && fd.length >= 3 && distancia(ft, fd, maxF) <= maxF) return 'perto';
   return null;
 }
+
+const casasDaBusca: { alvo: string; mapa: Map<string, 'exata' | 'comeco' | 'perto' | null> } = { alvo: '', mapa: new Map() };
 
 /**
  * Nota de quanto o título combina com a busca (0 = não combina). Ignora acento,
  * maiúscula e pontuação; aceita palavras em qualquer ordem, pela metade, juntas
- * ("spiderman" acha "Spider-Man") e com erro de digitação.
+ * ("spiderman" acha "Spider-Man"), separadas ("bat man" acha "Batman"), com erro
+ * de digitação, com a grafia pelo som e até com uma palavra a mais ou errada
+ * demais quando a busca tem três palavras ou mais.
  */
 function notaDaBusca(tituloNorm: string, alvo: string, palavras: string[]): number {
   if (!alvo) return 0;
@@ -449,21 +500,51 @@ function notaDaBusca(tituloNorm: string, alvo: string, palavras: string[]): numb
   if (` ${tituloNorm}`.includes(` ${alvo}`)) return 75;
   if (tituloNorm.includes(alvo)) return 60;
   const compacto = alvo.replace(/ /g, '');
-  if (compacto.length >= 4 && tituloNorm.replace(/ /g, '').includes(compacto)) return 55;
+  const tituloCompacto = tituloNorm.replace(/ /g, '');
+  if (compacto.length >= 4 && tituloCompacto.includes(compacto)) return 55;
   if (!palavras.length) return 0;
   const doTitulo = tituloNorm.split(' ').filter(Boolean);
+  // As mesmas palavras se repetem em milhares de títulos: a comparação de cada
+  // par fica guardada enquanto a busca for a mesma.
+  if (casasDaBusca.alvo !== alvo) { casasDaBusca.alvo = alvo; casasDaBusca.mapa.clear(); }
   let perto = 0;
+  let faltando = 0;
   for (const p of palavras) {
     let melhor: 'exata' | 'comeco' | 'perto' | null = null;
     for (const t of doTitulo) {
-      const c = palavraCasa(t, p);
+      const par = `${p}|${t}`;
+      let c = casasDaBusca.mapa.get(par);
+      if (c === undefined) {
+        c = palavraCasa(t, p);
+        if (casasDaBusca.mapa.size < 200000) casasDaBusca.mapa.set(par, c);
+      }
       if (c === 'exata' || c === 'comeco') { melhor = c; break; }
       if (c) melhor = c;
     }
-    if (!melhor) return 0;
-    if (melhor === 'perto') perto++;
+    if (!melhor) faltando++;
+    else if (melhor === 'perto') perto++;
   }
-  return perto ? 30 - Math.min(10, perto * 3) : 45;
+  if (!faltando) return perto ? 30 - Math.min(10, perto * 3) : 45;
+  // Uma palavra sem par numa busca longa ("o senhor dos aneis a sociedade do anel").
+  if (faltando === 1 && palavras.length >= 3) return 15;
+  // Tudo junto e com erro: "homemaranha", "starwars", "senhordosaneis".
+  if (compacto.length >= 6) {
+    const max = tolerancia(compacto);
+    if (tituloCompacto[0] === compacto[0] && distancia(tituloCompacto.slice(0, compacto.length), compacto, max) <= max) return 25;
+  }
+  return 0;
+}
+
+/**
+ * Nota de busca para qualquer lista (canais, coleções): o mesmo jeito tolerante
+ * do acervo. 0 = não combina.
+ */
+export function notaBusca(titulo: string, termo: string): number {
+  const alvo = normalizar(termo);
+  if (alvo.length < 2) return 0;
+  const todasPalavras = alvo.split(' ').filter(Boolean);
+  const uteis = todasPalavras.filter((p) => !PALAVRAS_VAZIAS.has(p));
+  return notaDaBusca(normalizar(titulo.replace(/\s*\(\d{4}\)\s*$/, '')), alvo, uteis.length ? uteis : todasPalavras);
 }
 
 /**

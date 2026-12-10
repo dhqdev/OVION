@@ -204,6 +204,27 @@ export async function melhorMatch(nome: string, tipoPrincipal: TmdbTipo): Promis
   return { resultado: melhor, tipo: tipoEncontrado, pontuacao: melhorPontos };
 }
 
+/** A mesma imagem do TMDB noutra largura (w780, w1280, original…). Outras imagens ficam como estão. */
+export function tmdbNoTamanho(url: string, largura: string): string {
+  return url.replace(/(image\.tmdb\.org\/t\/p\/)[a-z0-9_]+\//, `$1${largura}/`);
+}
+
+function ehTmdb(url: string | null | undefined): url is string {
+  return !!url && /image\.tmdb\.org\/t\/p\//.test(url);
+}
+
+/** srcset de um fundo 16:9 do TMDB: o navegador escolhe pela largura e densidade da tela. */
+export function srcsetFundo(url: string | null | undefined): string | undefined {
+  if (!ehTmdb(url)) return undefined;
+  return `${tmdbNoTamanho(url, 'w780')} 780w, ${tmdbNoTamanho(url, 'w1280')} 1280w, ${tmdbNoTamanho(url, 'original')} 1920w`;
+}
+
+/** srcset de uma capa em pé do TMDB. */
+export function srcsetCapa(url: string | null | undefined): string | undefined {
+  if (!ehTmdb(url)) return undefined;
+  return `${tmdbNoTamanho(url, 'w342')} 342w, ${tmdbNoTamanho(url, 'w500')} 500w, ${tmdbNoTamanho(url, 'w780')} 780w`;
+}
+
 /** URL do pôster num tamanho bom para grade de cartões. */
 export function posterUrl(path: string | null | undefined, largura: 'w185' | 'w342' | 'w500' = 'w342'): string | null {
   return path ? `https://image.tmdb.org/t/p/${largura}${path}` : null;
@@ -350,7 +371,8 @@ export function ficha(id: number, serie: boolean): Promise<Ficha | null> {
           id: p.id,
           nome: p.name ?? '',
           papel: p.character ?? '',
-          foto: posterUrl(p.profile_path, 'w185'),
+          // Recorte do rosto em boa resolução para os cartões do elenco.
+          foto: p.profile_path ? `https://image.tmdb.org/t/p/w276_and_h350_face${p.profile_path}` : null,
         })),
         capa: posterUrl(json?.poster_path, 'w500'),
         // w1280: o fundo ocupa a largura inteira do modal, e em tela de alta
