@@ -107,6 +107,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const progressRef = useRef<HTMLDivElement>(null);
   /** Geração da reprodução: qualquer callback antigo vira no-op ao trocar rápido de episódio/fonte. */
   const loadGenerationRef = useRef(0);
+  /** Fontes já tentadas neste título: a troca automática nunca volta a uma que falhou. */
+  const tentadasRef = useRef<{ fontes: unknown; set: Set<number> }>({ fontes: null, set: new Set() });
+  /** A fonte atual já começou a tocar (o relógio muda de "não abriu" para "travou"). */
+  const tocouRef = useRef(false);
   
   const [isPlaying, setIsPlaying] = useState(false);
   const [showNextEpisodeButton, setShowNextEpisodeButton] = useState(false);
@@ -317,19 +321,51 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
   // Desktop e TV são apps instalados: não têm a barreira de conteúdo misto da página https.
   const noDesktop = !(globalThis as { __SAIMO_DESKTOP__?: boolean }).__SAIMO_DESKTOP__ && !ehAppDaTv();
-  const soHttp = noDesktop && !!urlAtiva && urlAtiva.startsWith('http://');
+  // Com o proxy do servidor Ovion (só assinantes), http passa por ele na mesma origem https
+  // e toca dentro do player: o aviso de página separada só sobra para o site sem servidor.
+  const soHttp = noDesktop && !!urlAtiva && urlAtiva.startsWith('http://') && !proxyDeVideoLiberado();
 
-  // Troca de fonte após 8s travado no Carregando
+  /** Fontes já tentadas neste título (zera quando a lista de fontes muda). */
+  const tentadas = useCallback(() => {
+    if (tentadasRef.current.fontes !== fontes) tentadasRef.current = { fontes, set: new Set() };
+    return tentadasRef.current.set;
+  }, [fontes]);
+
+  /** Próxima fonte ainda não tentada, em volta a partir da atual; -1 quando todas já foram. */
+  const proximaNaoTentada = useCallback((desde: number, aceita: (f: MovieSource) => boolean = () => true) => {
+    const ja = tentadas();
+    for (let passo = 1; passo < fontes.length; passo++) {
+      const i = (desde + passo) % fontes.length;
+      if (!ja.has(i) && aceita(fontes[i])) return i;
+    }
+    return -1;
+  }, [fontes, tentadas]);
+
+  // Troca automática: fonte que não abre (ou que trava no meio) cede lugar à próxima
+  // sem aviso. O tempo é maior pelo proxy (um salto a mais) e maior ainda depois de
+  // já ter tocado, para um engasgo de rede não trocar de fonte à toa. A posição
+  // volta sozinha: o progresso é salvo ao trocar e lido pela fonte nova.
   useEffect(() => {
-    if (resolvendo || !isLoading || fontes.length <= 1) return;
-
+    if (resolvendo || !isLoading || error || fontes.length <= 1) return;
+    const viaProxy = needsProxy(urlAtiva) && proxyDeVideoLiberado();
+    const espera = tocouRef.current ? 20000 : viaProxy ? 15000 : 10000;
     const timeout = setTimeout(() => {
-      console.log('Video demorou 8s para carregar, tentando próxima fonte automaticamente...');
-      setFonteIdx((prev) => (prev + 1) % fontes.length);
-    }, 8000);
+      const proxima = proximaNaoTentada(fonteIdx);
+      if (proxima === -1) {
+        // Todas já foram tentadas: a atual segue tentando, e o aviso mínimo aparece
+        // só se ela também não abrir (o "playing" limpa o aviso se abrir depois).
+        if (!tocouRef.current) {
+          setIsLoading(false);
+          setError('Não foi possível reproduzir este vídeo nas fontes disponíveis.');
+        }
+        return;
+      }
+      console.info(`fonte ${fonteIdx + 1} sem resposta em ${espera / 1000}s; trocando para a ${proxima + 1}`);
+      setFonteIdx(proxima);
+    }, espera);
 
     return () => clearTimeout(timeout);
-  }, [resolvendo, isLoading, fonteIdx, fontes.length]);
+  }, [resolvendo, isLoading, error, fonteIdx, fontes.length, urlAtiva, proximaNaoTentada]);
 
   // Carregar vídeo quando movie/fonte mudar.
   //
@@ -349,6 +385,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     barraEmFocoNaSeta = false;
     const atual = () => loadGenerationRef.current === geracao;
     const video = videoRef.current;
+    tentadas().add(fonteIdx);
+    tocouRef.current = false;
     const abortador = new AbortController();
     let hlsDaVez: Hls | null = null;
     let onLoadedMetadata: (() => void) | null = null;
@@ -399,8 +437,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     localStorage.setItem('current-movie-id', movie.id);
 
     if (soHttp) {
-      // Se houver uma fonte HTTPS disponível nas alternativas, pula direto para ela sem travar com aviso
-      const proximaValida = fontes.findIndex((f, idx) => idx > fonteIdx && !f.url.startsWith('http://'));
+      // Site sem o servidor Ovion (sem proxy): pula em silêncio para uma fonte https ainda
+      // não tentada. O aviso de página separada é o último recurso, sem nenhuma outra.
+      const proximaValida = proximaNaoTentada(fonteIdx, (f) => !f.url.startsWith('http://'));
       if (proximaValida !== -1) {
         setFonteIdx(proximaValida);
         return;
@@ -452,14 +491,16 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     };
 
     const tentarProximaFonte = (detalhe: string): boolean => {
-      if (!atual() || fonteIdx >= fontes.length - 1) return false;
-      console.info(`fonte ${fonteIdx + 1} de ${fontes.length} falhou (${detalhe}); tentando a seguinte`);
+      if (!atual()) return false;
+      const proxima = proximaNaoTentada(fonteIdx);
+      if (proxima === -1) return false;
+      console.info(`fonte ${fonteIdx + 1} de ${fontes.length} falhou (${detalhe}); tentando a ${proxima + 1}`);
       // Falha de uma origem não derruba o título: tenta a próxima em silêncio.
       // Só a última fonte esgotada vira erro/telemetria de indisponibilidade.
       setError(null);
       setIsProxyBlocked(false);
       setIsLoading(true);
-      setFonteIdx((indice) => indice === fonteIdx ? indice + 1 : indice);
+      setFonteIdx((indice) => indice === fonteIdx ? proxima : indice);
       return true;
     };
 
@@ -518,22 +559,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         case 2: message = 'Erro de rede ao carregar as fontes disponíveis.'; break;
         case 3: message = 'O vídeo não pôde ser decodificado.'; break;
         case 4:
-          if (!ehExternaAddon && needsProxy(urlAtiva) && proxyDeVideoLiberado()) {
-            fetch(getProxiedUrl(urlAtiva), { method: 'HEAD', signal: abortador.signal })
-              .then((resposta) => seguro(() => {
-                if (resposta.status === 403) {
-                  setIsProxyBlocked(true);
-                  setError('O servidor recusou esta fonte. Tente outra fonte ou um player externo.');
-                } else {
-                  setError('Não foi possível reproduzir este vídeo nas fontes disponíveis.');
-                }
-              }))
-              .catch((erro: unknown) => {
-                if ((erro as { name?: string })?.name === 'AbortError') return;
-                seguro(() => setError('Não foi possível reproduzir este vídeo nas fontes disponíveis.'));
-              });
-            return;
-          }
+          // Pelo proxy, todas as fontes já foram tentadas: só o aviso mínimo, sem página separada.
+          if (!ehExternaAddon && needsProxy(urlAtiva) && proxyDeVideoLiberado()) break;
           message = ehExternaAddon
             ? (fonteObj?.webAviso === 'Requer app nativo / CORS'
               ? 'Esta fonte de addon requer aplicativo nativo ou formato compatível (ex.: MKV/CORS).'
@@ -632,6 +659,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         // A fonte que de fato abriu vira a preferida do próximo episódio da série.
         lembrarFonte(serieDe(movie), fontes, fonteIdx);
       }
+      tocouRef.current = true;
+      setError(null);
       setIsLoading(false);
       setIsPlaying(true);
     });
@@ -662,7 +691,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       video.removeEventListener('canplay', handleCanPlay);
       window.removeEventListener('beforeunload', salvarProgresso);
     };
-  }, [resolvendo, movie, soHttp, urlAtiva, fonteIdx, fontes, fontes.length, seriesInfo?.seriesName, bloqueado]);
+  }, [resolvendo, movie, soHttp, urlAtiva, fonteIdx, fontes, fontes.length, seriesInfo?.seriesName, bloqueado]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   const episodeIndex = useMemo(() => {
@@ -1547,7 +1576,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setFonteIdx((prev) => (prev + 1) % fontes.length);
+                const proxima = proximaNaoTentada(fonteIdx);
+                if (proxima === -1) tentadas().clear();
+                setFonteIdx(proxima === -1 ? (fonteIdx + 1) % fontes.length : proxima);
               }}
               style={{
                 background: 'rgba(255, 255, 255, 0.15)',
@@ -1863,6 +1894,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                     key={`${f.url}-${pos}`}
                     className={`cast-option ${pos === fonteIdx ? 'active' : ''}`}
                     onClick={() => {
+                      // Escolha manual recomeça a rodada automática a partir dela.
+                      tentadas().clear();
                       setFonteIdx(pos);
                       setShowSources(false);
                       setIsLoading(true);
