@@ -6,6 +6,9 @@
 # - Postgres só na rede interna da stack (não aparece na network_public nem na internet).
 # - Imagem multi-arquitetura: o Swarm baixa a amd64 ou a arm64 conforme o servidor.
 # - Atualizar: Portainer > Stacks > ovion > Update the stack com "Re-pull image" ligado.
+# - ovion-limpeza: quando o app novo fica saudável (depois de cada atualização, e uma vez por dia),
+#   apaga containers parados, imagens sem uso, cache de build, redes sem uso e volumes anônimos soltos.
+#   Volumes com nome (ovion_dados, ovion_postgres e os de outras stacks) nunca são apagados.
 # - A senha do super admin volta para OVION_ADMIN_SENHA a cada reinício; troque-a aqui, não no painel.
 version: "3.7"
 
@@ -98,6 +101,59 @@ services:
       restart_policy:
         condition: any
         delay: 5s
+
+  # Limpa as sobras do Docker depois de cada atualização, só com o app novo saudável.
+  # Falha na limpeza não derruba nada: o serviço só registra e tenta de novo depois.
+  ovion-limpeza:
+    image: docker:cli
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - ovion_interna
+    command:
+      - sh
+      - -c
+      - |
+        limpar() {
+          docker container prune -f
+          docker image prune -af
+          docker builder prune -af
+          docker network prune -f
+          # Só volumes anônimos (nome de 64 letras hex) sem container. Com nome = dados: ficam.
+          for v in $$(docker volume ls -q --filter dangling=true); do
+            if echo "$$v" | grep -Eq '^[0-9a-f]{64}$$'; then docker volume rm "$$v"; fi
+          done
+        }
+        ultima=""
+        ultima_limpeza=0
+        while true; do
+          sleep 300
+          # Imagem do app que está rodando e saudável; espera se algum ainda está subindo.
+          atual=$$(docker ps --filter health=healthy --format '{{.Image}}' | grep 'dhqdev/ovion' | sort -u | tr '\n' ' ')
+          [ -n "$$atual" ] || continue
+          if docker ps --filter health=starting --format '{{.Image}}' | grep -q 'dhqdev/ovion'; then continue; fi
+          if docker ps --filter health=unhealthy --format '{{.Image}}' | grep -q 'dhqdev/ovion'; then continue; fi
+          agora=$$(date +%s)
+          if [ "$$atual" != "$$ultima" ] || [ $$((agora - ultima_limpeza)) -ge 86400 ]; then
+            echo "$$(date) limpando sobras do Docker"
+            limpar >/dev/null 2>&1 || echo "a limpeza falhou em algum passo; tento de novo depois"
+            docker system df || true
+            ultima="$$atual"
+            ultima_limpeza=$$agora
+          fi
+        done
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: any
+        delay: 30s
+      resources:
+        limits:
+          memory: 64M
 
 volumes:
   ovion_dados:
