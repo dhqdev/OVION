@@ -96,18 +96,24 @@
 /* O painel de resultados: logo abaixo da barra, por cima da tela. */
 html.busca-aberta, html.busca-aberta body { overflow: hidden; }
 .barra-topo.buscando { z-index: 960; }
+/* Com a busca aberta no computador, o resto da tela (destaque, fileiras) some por
+   trás da barra: a faixa acima do painel fica com o fundo liso, sem a imagem. */
+html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo) { visibility: hidden; }
 .busca-painel {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 950;
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  background: rgba(11, 10, 18, 0.97);
+  background: var(--saimo-fundo);
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
   animation: busca-painel-entra 0.22s ease-out both;
 }
 .busca-painel-miolo { max-width: 1240px; margin: 0 auto; padding-top: 6px; }
 @keyframes busca-painel-entra {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
+/* O conteúdo dos resultados é que desliza; o fundo já entra no lugar. */
+.busca-painel-miolo { animation: busca-miolo-entra 0.24s ease-out both; }
+@keyframes busca-miolo-entra { from { transform: translateY(-6px); } }
 .busca-miolo { max-width: 760px; margin: 0 auto; }
 .busca-dica { color: rgba(255, 255, 255, 0.5); font-size: 0.92rem; margin: 0.6rem 0 1rem; }
 @media (max-width: 768px) {
@@ -115,7 +121,7 @@ html.busca-aberta, html.busca-aberta body { overflow: hidden; }
   .busca-painel .tela-miolo { padding-left: 16px; padding-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .busca-painel, .barra-topo.buscando .busca-universal-lugar.bu-topo, .inicio-topo.buscando .busca-universal-lugar.bu-tela { animation: none; }
+  .busca-painel, .busca-painel-miolo, .barra-topo.buscando .busca-universal-lugar.bu-topo, .inicio-topo.buscando .busca-universal-lugar.bu-tela { animation: none; }
 }
 
 /* O campo da tela /busca. */
