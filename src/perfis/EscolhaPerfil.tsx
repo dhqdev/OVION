@@ -7,12 +7,16 @@
  * código de 4 dígitos. Qualquer perfil com PIN pede o PIN para entrar, editar e
  * apagar. Kids escolhe a faixa etária (Livre, 10, 12, 14, 16).
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AVATARES, MAX_NOME, PRINCIPAL, limitePerfis, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar,
   entrar, idAtivo, marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
 } from './perfis';
 import { PedirCodigo } from './PedirCodigo';
+import { estadoConta } from '../conta/conta';
+import { MarcaOvion } from '../ovion/Logo';
+import { onboardingPendente } from '../onboarding/estado';
+import { useDestaque, useVitrine } from './vitrine';
 import './perfis.css';
 
 export function Avatar({ perfil, tamanho = 96 }: { perfil: Pick<Perfil, 'nome' | 'avatar'>; tamanho?: number }) {
@@ -34,7 +38,10 @@ type Modo =
 
 export function EscolhaPerfil() {
   useSyncExternalStore(assinar, versaoAtual);
-  const [aberto, setAberto] = useState(deveEscolherAoAbrir);
+  // Logado na conta: pergunta quem está assistindo ao entrar, mesmo com um perfil só (menos durante o onboarding).
+  const [aberto, setAberto] = useState(() => !onboardingPendente() && deveEscolherAoAbrir(!!estadoConta().token));
+  // Perfil escolhido: o avatar cresce e a tela some antes de entrar.
+  const [saindo, setSaindo] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>('escolher');
   // Aberta sozinha ao entrar: sem perfil escolhido, não dá para fechar sem escolher.
   const [obrigatoria, setObrigatoria] = useState(aberto);
@@ -101,10 +108,15 @@ export function EscolhaPerfil() {
 
   const escolher = (p: Perfil) => {
     const ir = () => {
-      setObrigatoria(false);
-      marcarEscolhido();
-      if (p.id === atual) { setAberto(false); setModo('escolher'); }
-      entrar(p.id);
+      setModo('escolher');
+      setSaindo(p.id);
+      const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.setTimeout(() => {
+        setObrigatoria(false);
+        marcarEscolhido();
+        if (p.id === atual) { setAberto(false); setSaindo(null); }
+        entrar(p.id);
+      }, reduzido ? 0 : 520);
     };
     // Sair do Kids pede o código dele; entrar em perfil com PIN pede o PIN.
     const entrarNo = () => comCodigo(p, `Para entrar no perfil ${p.nome}, digite o PIN.`, ir, 'escolher', true);
@@ -121,13 +133,71 @@ export function EscolhaPerfil() {
   if (typeof modo === 'object' && 'codigo' in modo) {
     return (
       <div className="perfis-fundo" role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
+        <FundoVitrine apagado />
         <PedirCodigo perfil={modo.codigo} motivo={modo.motivo} aoConfirmar={modo.depois} aoCancelar={() => setModo(modo.voltar)} />
+      </div>
+    );
+  }
+
+  if (modo === 'escolher') {
+    return (
+      <div className={`perfis-fundo perfis-vitrine ${saindo ? 'saindo' : ''}`} role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
+        <FundoVitrine comInfo />
+        <div className="perfis-topo-marca"><MarcaOvion tamanho={34} /><span>OVION</span></div>
+        <div className="perfis-folha">
+          <h1 id="perfis-titulo">Quem está assistindo?</h1>
+          <p className="perfis-folha-sub">Escolha o seu perfil</p>
+          <ul className="perfis-grade vitrine">
+            {lista.map((p, i) => (
+              <li key={p.id} style={{ '--i': i } as React.CSSProperties}>
+                <button
+                  type="button"
+                  className={`perfis-item ${p.id === atual ? 'atual' : ''} ${saindo === p.id ? 'escolhido' : ''}`}
+                  data-focusable="true"
+                  autoFocus={p.id === atual}
+                  disabled={!!saindo}
+                  onClick={() => escolher(p)}
+                >
+                  <span className="perfis-moldura">
+                    <Avatar perfil={p} tamanho={120} />
+                    {p.kids && <span className="perfis-selo-kids">KIDS</span>}
+                    {temPin(p) && !p.kids && <span className="perfis-selo-pin" aria-label="Com PIN"><IconeCadeado /></span>}
+                  </span>
+                  <span className="perfis-nome">{p.nome}</span>
+                </button>
+              </li>
+            ))}
+            {lista.length < limitePerfis() && !perfilAtual.kids && (
+              <li style={{ '--i': lista.length } as React.CSSProperties}>
+                <button type="button" className="perfis-item perfis-novo" data-focusable="true" disabled={!!saindo}
+                  onClick={() => setModo({ editar: null })}>
+                  <span className="perfis-moldura">
+                    <span className="perfis-mais" aria-hidden="true">
+                      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
+                    </span>
+                  </span>
+                  <span className="perfis-nome">Adicionar</span>
+                </button>
+              </li>
+            )}
+            <li style={{ '--i': lista.length + 1 } as React.CSSProperties}>
+              <button type="button" className="perfis-item perfis-editar-atalho" data-focusable="true" disabled={!!saindo} onClick={irGerenciar}>
+                <span className="perfis-moldura"><span className="perfis-mais"><IconeLapis /></span></span>
+                <span className="perfis-nome">Editar</span>
+              </button>
+            </li>
+          </ul>
+          {!obrigatoria && (
+            <button type="button" className="perfis-botao discreto perfis-fechar" data-focusable="true" onClick={fechar}>Fechar</button>
+          )}
+        </div>
       </div>
     );
   }
 
   return (
     <div className="perfis-fundo" role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
+      <FundoVitrine apagado />
       {typeof modo === 'object' ? (
         <EditarPerfil
           perfil={modo.editar}
@@ -136,36 +206,31 @@ export function EscolhaPerfil() {
         />
       ) : (
         <div className="perfis-caixa">
-          <h1 id="perfis-titulo">{modo === 'gerenciar' ? 'Gerenciar perfis' : 'Quem está assistindo?'}</h1>
-          {modo === 'gerenciar' && <p className="perfis-sub">Toque num perfil para editar</p>}
-          <ul className={`perfis-grade ${modo === 'gerenciar' ? 'gerenciando' : ''}`}>
+          <h1 id="perfis-titulo">Gerenciar perfis</h1>
+          <p className="perfis-sub">Toque num perfil para editar</p>
+          <ul className="perfis-grade gerenciando">
             {lista.map((p, i) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className={`perfis-item ${p.id === atual ? 'atual' : ''} ${modo === 'gerenciar' ? 'editando' : ''}`}
+                  className={`perfis-item editando ${p.id === atual ? 'atual' : ''}`}
                   data-focusable="true"
-                  autoFocus={modo === 'escolher' ? p.id === atual : i === 0}
-                  onClick={() => (modo === 'gerenciar' ? irEditar(p) : escolher(p))}
+                  autoFocus={i === 0}
+                  onClick={() => irEditar(p)}
                 >
                   <span className="perfis-moldura">
                     <Avatar perfil={p} tamanho={120} />
                     {p.kids && <span className="perfis-selo-kids">KIDS</span>}
-                    {temPin(p) && !p.kids && <span className="perfis-selo-pin" aria-label="Com PIN">PIN</span>}
-                    {modo === 'gerenciar' && (
-                      <span className="perfis-lapis" aria-hidden="true">
-                        <IconeLapis />
-                      </span>
-                    )}
+                    {temPin(p) && !p.kids && <span className="perfis-selo-pin" aria-label="Com PIN"><IconeCadeado /></span>}
+                    <span className="perfis-lapis" aria-hidden="true"><IconeLapis /></span>
                   </span>
                   <span className="perfis-nome">{p.nome}</span>
                 </button>
               </li>
             ))}
-            {lista.length < limitePerfis() && (modo === 'gerenciar' || !perfilAtual.kids) && (
+            {lista.length < limitePerfis() && (
               <li>
-                <button type="button" className="perfis-item perfis-novo" data-focusable="true"
-                  onClick={() => (modo === 'gerenciar' ? irEditar(null) : comCodigo(perfilAtual, 'Para criar um perfil, digite o código deste perfil Kids.', () => setModo({ editar: null }), 'escolher'))}>
+                <button type="button" className="perfis-item perfis-novo" data-focusable="true" onClick={() => irEditar(null)}>
                   <span className="perfis-moldura">
                     <span className="perfis-mais" aria-hidden="true">
                       <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
@@ -176,24 +241,47 @@ export function EscolhaPerfil() {
               </li>
             )}
           </ul>
-          {modo === 'gerenciar' && lista.length >= limitePerfis() && limitePerfis() < 10 && (
+          {lista.length >= limitePerfis() && limitePerfis() < 10 && (
             <p className="perfis-limite">Seu plano tem {limitePerfis()} perfis. Cada perfil a mais custa R$ 10: fale com o administrador.</p>
           )}
+          <p className="perfis-ligados">Todos os perfis ficam ligados à conta{estadoConta().email ? <> <strong>{estadoConta().email}</strong></> : null}.</p>
           <div className="perfis-acoes">
-            {modo === 'gerenciar' ? (
-              <button type="button" className="perfis-botao principal" data-focusable="true" onClick={() => setModo('escolher')}>Pronto</button>
-            ) : (
-              <>
-                <button type="button" className="perfis-botao" data-focusable="true" onClick={irGerenciar}>
-                  <IconeLapis /> Gerenciar perfis
-                </button>
-                {!obrigatoria && <button type="button" className="perfis-botao discreto" data-focusable="true" onClick={fechar}>Fechar</button>}
-              </>
-            )}
+            <button type="button" className="perfis-botao principal" data-focusable="true" onClick={() => setModo('escolher')}>Pronto</button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A imagem de um título em alta atrás da escolha (pôster no celular em pé, cena
+ * larga no resto). Com `comInfo`, o nome do título vem logo acima dos perfis.
+ */
+export function FundoVitrine({ apagado = false, comInfo = false }: { apagado?: boolean; comInfo?: boolean }) {
+  const itens = useVitrine();
+  const d = useDestaque(itens);
+  const [carregou, setCarregou] = useState('');
+  return (
+    <>
+      <div className={`perfis-cena ${apagado ? 'apagado' : ''}`} aria-hidden="true">
+        {d && (
+          <picture key={d.fundo}>
+            <source media="(max-width: 640px), (max-aspect-ratio: 4/5)" srcSet={d.cartaz.replace('/w500/', '/w780/')} />
+            <img src={d.fundo} alt="" className={carregou === d.fundo ? 'pronta' : ''} onLoad={() => setCarregou(d.fundo)} draggable={false} />
+          </picture>
+        )}
+      </div>
+      {comInfo && (
+        <div className={`perfis-cena-info ${d && carregou === d.fundo ? 'pronta' : ''}`} aria-hidden="true">
+          {d && <>
+            <span className="perfis-cena-selo">Em alta no Ovion</span>
+            <strong>{d.titulo}</strong>
+            <span>{d.tipo === 'f' ? 'Filme' : 'Série'}{d.ano ? ` · ${d.ano}` : ''}</span>
+          </>}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -330,6 +418,12 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
         )}
       </div>
     </div>
+  );
+}
+
+function IconeCadeado() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z" /></svg>
   );
 }
 

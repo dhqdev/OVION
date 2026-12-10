@@ -24,6 +24,7 @@ import { useTemVodDeListas } from './services/minhasListas';
 import { RaizDoSite, raizAbreOApp } from './landing/RaizDoSite';
 import { EscolhaPerfil } from './perfis/EscolhaPerfil';
 import { BoasVindas } from './conta/BoasVindas';
+import { PortaOnboarding } from './onboarding/Porta';
 import { ehKids } from './perfis/kids';
 import { Landing } from './landing/Landing';
 import { Privacidade, Termos, Conteudo, Exclusao, Suporte } from './landing/Legal';
@@ -773,6 +774,7 @@ function AppLayout() {
     {/* Perfis: só nas telas do app, nunca na apresentação nem nas páginas legais. */}
     {ehTelaDoApp(location.pathname) && <EscolhaPerfil />}
     {ehTelaDoApp(location.pathname) && <BoasVindas />}
+    {ehTelaDoApp(location.pathname) && <PortaOnboarding />}
     {/* A página /apoie é só o conteúdo: sem a barra do celular e sem o botão flutuante. */}
     {!semMoldura && <NavegacaoMobile />}
     {!semMoldura && <TravaDeTela />}

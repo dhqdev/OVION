@@ -298,3 +298,157 @@
 }
 .perfis-idades button:hover, .perfis-idades button:focus-visible, .perfis-idades button.focused { border-color: #4ff3e0; }
 .perfis-idades button.on { background: #4ff3e0; border-color: #4ff3e0; color: #04141a; }
+
+/* ───────────── "Quem está assistindo?" com um título em alta ao fundo ───────────── */
+.perfis-selo-pin { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; }
+.perfis-selo-pin svg { width: 14px; height: 14px; fill: #0a1a24; }
+
+.perfis-cena { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #07080f; pointer-events: none; }
+.perfis-cena picture, .perfis-cena img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.perfis-cena img {
+  object-fit: cover;
+  object-position: center 22%;
+  opacity: 0;
+  transform: scale(1.08);
+  transition: opacity 0.9s ease, transform 8s ease-out;
+}
+.perfis-cena img.pronta { opacity: 1; transform: scale(1); }
+.perfis-cena::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(7, 8, 15, 0.55) 0%, rgba(7, 8, 15, 0) 22%, rgba(7, 8, 15, 0) 42%, rgba(7, 8, 15, 0.85) 72%, #07080f 100%),
+    linear-gradient(90deg, rgba(7, 8, 15, 0.35), transparent 30%, transparent 70%, rgba(7, 8, 15, 0.35));
+}
+.perfis-cena.apagado img { filter: blur(26px) saturate(1.2); transform: scale(1.15); }
+.perfis-cena.apagado::after { background: rgba(7, 8, 15, 0.78); }
+.perfis-fundo > :not(.perfis-cena) { position: relative; z-index: 1; }
+.perfis-fundo:has(.perfis-cena) { background: #07080f; }
+
+.perfis-cena-info {
+  display: grid;
+  margin-bottom: 4px;
+  justify-items: center;
+  gap: 4px;
+  padding: 0 24px;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.8s 0.2s ease, transform 0.8s 0.2s ease;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
+}
+.perfis-cena-info.pronta { opacity: 1; transform: none; }
+.perfis-cena-selo {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #4ff3e0, #a35cf0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+.perfis-cena-info strong { font-size: clamp(26px, 4.4vw, 52px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; color: #fff; max-width: 900px; }
+.perfis-cena-info span:last-child { font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+
+.perfis-vitrine { flex-direction: column; justify-content: flex-end; padding: 0 0 4vh; overflow: hidden; }
+.perfis-topo-marca {
+  position: absolute !important;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.16em;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.6));
+}
+
+.perfis-folha {
+  width: 100%;
+  padding: 26px 18px max(26px, env(safe-area-inset-bottom));
+  text-align: center;
+  color: #fff;
+  box-sizing: border-box;
+  animation: perfis-folha-sobe 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes perfis-folha-sobe { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+.perfis-folha h1 { margin: 0; font-size: clamp(28px, 3.4vw, 46px); font-weight: 800; letter-spacing: -0.03em; }
+.perfis-folha-sub { display: none; margin: 0; color: rgba(255, 255, 255, 0.72); font-size: 15px; font-weight: 500; }
+
+.perfis-grade.vitrine { margin-top: 28px; gap: 22px 26px; }
+.perfis-grade.vitrine li { animation: perfis-tile 0.5s calc(0.15s + var(--i, 0) * 60ms) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes perfis-tile { from { opacity: 0; transform: translateY(18px) scale(0.92); } to { opacity: 1; transform: none; } }
+.perfis-vitrine .perfis-item { --lado: clamp(96px, 9.5vw, 148px); color: rgba(255, 255, 255, 0.82); }
+.perfis-vitrine .perfis-moldura { border-radius: 14%; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55); }
+.perfis-vitrine .perfis-moldura .perfil-avatar { border-radius: 14%; }
+.perfis-vitrine .perfis-mais {
+  border: 0;
+  border-radius: 14%;
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.perfis-vitrine .perfis-mais svg { width: 34%; height: 34%; fill: #fff; }
+.perfis-vitrine .perfis-item.atual .perfis-nome::after { display: none; }
+.perfis-vitrine .perfis-item:disabled { cursor: default; }
+.perfis-fechar { margin-top: 18px; }
+
+/* Ao escolher: o avatar cresce, os outros somem e a tela apaga. */
+.perfis-vitrine.saindo .perfis-item:not(.escolhido) { opacity: 0; transform: scale(0.9); transition: opacity 0.3s, transform 0.3s; }
+.perfis-vitrine.saindo .perfis-item.escolhido .perfis-moldura {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 3px #fff, 0 24px 60px rgba(0, 0, 0, 0.6);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
+}
+.perfis-vitrine.saindo .perfis-folha h1, .perfis-vitrine.saindo .perfis-folha-sub, .perfis-vitrine.saindo .perfis-cena-info, .perfis-vitrine.saindo .perfis-fechar { opacity: 0; transition: opacity 0.25s; }
+.perfis-vitrine.saindo { animation: perfis-apaga 0.52s ease-in both; }
+@keyframes perfis-apaga { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+
+.perfis-ligados { max-width: 460px; margin: 22px auto 0; color: rgba(255, 255, 255, 0.6); font-size: 14px; }
+.perfis-ligados strong { color: #fff; word-break: break-all; }
+
+/* Celular: a cena em pé e a folha arredondada embaixo, com os perfis em 3 colunas. */
+@media (max-width: 640px), (max-aspect-ratio: 4/5) {
+  .perfis-vitrine { padding-bottom: 0; }
+  .perfis-cena img { object-position: center top; }
+  .perfis-cena::after { background: linear-gradient(180deg, rgba(7, 8, 15, 0.45) 0%, rgba(7, 8, 15, 0) 18%, rgba(7, 8, 15, 0) 50%, rgba(7, 8, 15, 0.7) 66%, #07080f 82%); }
+  .perfis-cena-info { margin-bottom: 14px; }
+  .perfis-cena-info strong { font-size: clamp(24px, 7vw, 34px); }
+  .perfis-folha {
+    position: relative;
+    padding-top: 30px;
+    background: linear-gradient(180deg, rgba(22, 20, 30, 0.86), #0b0b12 70%);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border-radius: 50% 50% 0 0 / 34px 34px 0 0;
+  }
+  .perfis-folha h1 { display: none; }
+  .perfis-folha-sub { display: block; }
+  .perfis-grade.vitrine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; margin: 18px auto 0; max-width: 360px; }
+  .perfis-vitrine .perfis-item { --lado: min(100px, 26vw); width: 100%; gap: 9px; }
+  .perfis-vitrine .perfis-nome { font-size: 14px; font-weight: 600; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .perfis-cena img { transition: opacity 0.3s; transform: none; }
+  .perfis-grade.vitrine li, .perfis-folha { animation: none; }
+}
+/* Computador: o título em alta fica à esquerda, como um destaque, e os perfis no centro embaixo. */
+@media (min-width: 641px) and (min-aspect-ratio: 4/5) {
+  .perfis-cena-info {
+    position: absolute !important;
+    top: 20vh;
+    left: 6vw;
+    justify-items: start;
+    max-width: 44vw;
+    padding: 0;
+    text-align: left;
+  }
+  .perfis-cena-info strong { font-size: clamp(34px, 4.2vw, 64px); }
+  .perfis-cena-info span:last-child { font-size: 16px; }
+}

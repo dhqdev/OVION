@@ -11,6 +11,7 @@
  * Site: entra com o e-mail (código de 6 números) e aprova TVs pelo código do QR.
  * TV: mostra o QR (pedirCodigoDaTv) e espera o celular aprovar (conferirAprovacao).
  */
+import { marcarOnboarding } from '../onboarding/estado';
 import { MAX_PERFIS, definirLimitePerfis, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
@@ -141,9 +142,12 @@ export async function definirSenha(email: string, codigo: string, senha: string)
 }
 
 /** Criar a conta com e-mail e senha (o e-mail não é verificado: é só o login). */
-export async function cadastrar(email: string, senha: string): Promise<void> {
-  const j = await api('POST', '/v1/senha/cadastrar', { email: email.trim(), senha, aparelho: nome() }, null);
-  entrou(j.token, j.conta?.email ?? email.trim().toLowerCase());
+export async function cadastrar(email: string, senha: string, nomeDaPessoa = ''): Promise<void> {
+  const j = await api('POST', '/v1/senha/cadastrar', { email: email.trim(), senha, nome: nomeDaPessoa.trim(), aparelho: nome() }, null);
+  const dono = j.conta?.email ?? email.trim().toLowerCase();
+  // Conta nova: o onboarding abre antes da escolha de perfil (src/onboarding).
+  marcarOnboarding(dono, nomeDaPessoa);
+  entrou(j.token, dono);
 }
 
 /** Trocar a senha de quem está logado (os outros aparelhos saem da conta). */
