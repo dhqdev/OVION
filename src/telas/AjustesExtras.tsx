@@ -6,7 +6,7 @@ import { definirNotificarNoSistema, notificarNoSistema } from '../services/novos
 import { aoMudarAssistidos, duracaoLegivel, estatisticas, limparAssistidos } from '../services/assistidos';
 import { DESTAQUES, FUNDOS, TAMANHOS, aoMudarTema, definirTema, marcarAcessibilidade, temaAtual, type Acessibilidade, type Animacoes, type Fundo } from '../plataforma/tema';
 import {
-  OPCOES, aoMudarEstiloDeLegenda, definirEstiloDeLegenda, estiloAtual, cssDaLegenda, type EstiloDeLegenda,
+  OPCOES, PADRAO, aoMudarEstiloDeLegenda, definirEstiloDeLegenda, estiloAtual, cssDaLegenda, type EstiloDeLegenda,
 } from '../plataforma/legendaEstilo';
 
 export function EstatisticasPessoais() {
@@ -146,27 +146,44 @@ const ROTULOS: Record<keyof EstiloDeLegenda, string> = {
 export function LegendasAjustes() {
   const [e, setE] = useState(estiloAtual);
   useEffect(() => aoMudarEstiloDeLegenda(() => setE(estiloAtual())), []);
+  const campos = Object.keys(OPCOES) as (keyof EstiloDeLegenda)[];
+  const nomeDe = (campo: keyof EstiloDeLegenda) =>
+    (OPCOES[campo] as readonly (readonly [string, string])[]).find(([v]) => v === e[campo])?.[1] ?? '';
+  const padrao = campos.every((c) => e[c] === PADRAO[c]);
   return (
-    <section className="ajustes-bloco" id="legendas">
-      <h2>Legendas</h2>
-      {(Object.keys(OPCOES) as (keyof EstiloDeLegenda)[]).map((campo) => (
-        <div key={campo}>
-          <h3 className="ajustes-rotulo">{ROTULOS[campo]}</h3>
-          <div className="pilulas">
-            {OPCOES[campo].map(([valor, nome]) => (
-              <button key={valor} className={e[campo] === valor ? 'on' : ''}
-                onClick={() => definirEstiloDeLegenda({ [campo]: valor } as Partial<EstiloDeLegenda>)}>{nome}</button>
-            ))}
+    <div className="legendas-layout">
+      <section className="ajustes-bloco legendas-opcoes" id="legendas">
+        <h2>Estilo da legenda</h2>
+        <p>As mudanças valem na hora, para tudo o que você assistir neste aparelho.</p>
+        {campos.map((campo) => (
+          <div key={campo} className="legenda-campo" role="group" aria-labelledby={`legenda-rotulo-${campo}`}>
+            <div className="legenda-campo-topo">
+              <h3 className="ajustes-rotulo" id={`legenda-rotulo-${campo}`}>{ROTULOS[campo]}</h3>
+              <span className="legenda-campo-valor">{nomeDe(campo)}</span>
+            </div>
+            <div className="pilulas">
+              {OPCOES[campo].map(([valor, nome]) => (
+                <button key={valor} type="button" aria-pressed={e[campo] === valor} className={e[campo] === valor ? 'on' : ''}
+                  onClick={() => definirEstiloDeLegenda({ [campo]: valor } as Partial<EstiloDeLegenda>)}>{nome}</button>
+              ))}
+            </div>
           </div>
+        ))}
+        <div className="ajustes-botoes">
+          <button type="button" className="ajustes-botao" disabled={padrao} onClick={() => definirEstiloDeLegenda(PADRAO)}>Voltar ao padrão</button>
         </div>
-      ))}
-      <div className="legenda-previa" aria-label="Prévia da legenda">
-        <style>{cssDaLegenda(e).replace(/\.movie-video::cue, video::cue/, '.legenda-previa-texto')}</style>
-        <span className="legenda-previa-texto" style={{ padding: e.fundo === 'preto' || e.fundo === 'translucido' ? '2px 8px' : 0 }}>
-          Assim aparece a legenda
-        </span>
-      </div>
-    </section>
+      </section>
+      <aside className="ajustes-bloco legendas-lado">
+        <h3 className="ajustes-rotulo">Prévia</h3>
+        <div className={`legenda-previa pos-${e.posicao}`} aria-label="Prévia da legenda">
+          <style>{cssDaLegenda(e).replace(/\.movie-video::cue, video::cue/, '.legenda-previa-texto')}</style>
+          <span className="legenda-previa-texto" style={{ padding: e.fundo === 'preto' || e.fundo === 'translucido' ? '2px 8px' : 0 }}>
+            Assim aparece a legenda
+          </span>
+        </div>
+        <p className="ajustes-dica">{campos.map(nomeDe).join(' · ')}</p>
+      </aside>
+    </div>
   );
 }
 

@@ -130,6 +130,43 @@ def _lista(v: Any) -> list[dict]:
     return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
 
 
+def _perfis_vivos(dados: dict) -> list[dict]:
+    """Os perfis do pacote sincronizado que ainda existem (os apagados viajam em perfisRemovidos)."""
+    removidos: dict[str, float] = {}
+    for r in _lista(dados.get("perfisRemovidos")):
+        if isinstance(r.get("id"), str):
+            removidos[r["id"]] = max(removidos.get(r["id"], 0), float(r.get("em") or 0))
+    crus = _lista(dados.get("perfis")) or [{"id": "principal", "nome": "", **dados}]
+    saida: list[dict] = []
+    vistos: set[str] = set()
+    for p in crus:
+        pid = p.get("id")
+        if not isinstance(pid, str) or not pid or pid in vistos:
+            continue
+        if pid != "principal" and pid in removidos and removidos[pid] >= float(p.get("em") or 0):
+            continue
+        vistos.add(pid)
+        saida.append(p)
+    return saida
+
+
+NOTAS = ("nao", "gostei", "amei")
+
+
+def _curtidas_do_perfil(p: dict) -> list[dict]:
+    """As avaliações (Não é pra mim, Gostei, Amei) que o perfil deu, da mais nova à mais antiga.
+
+    Tirar a nota deixa o item com nota null no pacote: esse não conta."""
+    saida = []
+    for c in _lista(p.get("curtidas")):
+        if c.get("nota") not in NOTAS or not c.get("titulo"):
+            continue
+        saida.append({"tipo": "f" if c.get("tipo") == "f" else "s", "titulo": str(c["titulo"]), "ano": str(c.get("ano") or ""),
+                      "nota": c["nota"], "em": int(c.get("em") or 0) if isinstance(c.get("em"), (int, float)) else 0})
+    saida.sort(key=lambda x: x["em"], reverse=True)
+    return saida
+
+
 def _perfis_da_conta(db: Session, uid: int) -> tuple[list[dict], int | None]:
     """Os perfis (sub-usuários) que o cliente criou no app, com o que cada um está assistindo.
 
@@ -143,21 +180,11 @@ def _perfis_da_conta(db: Session, uid: int) -> tuple[list[dict], int | None]:
         return [], d.atualizado_em
     if not isinstance(dados, dict):
         return [], d.atualizado_em
-    removidos: dict[str, float] = {}
-    for r in _lista(dados.get("perfisRemovidos")):
-        if isinstance(r.get("id"), str):
-            removidos[r["id"]] = max(removidos.get(r["id"], 0), float(r.get("em") or 0))
-    crus = _lista(dados.get("perfis")) or [{"id": "principal", "nome": "", **dados}]
     saida: list[dict] = []
-    vistos: set[str] = set()
-    for p in crus:
-        pid = p.get("id")
-        if not isinstance(pid, str) or not pid or pid in vistos:
-            continue
+    for p in _perfis_vivos(dados):
+        pid = p["id"]
         em = float(p.get("em") or 0)
-        if pid != "principal" and pid in removidos and removidos[pid] >= em:
-            continue
-        vistos.add(pid)
+        curtidas = _curtidas_do_perfil(p)
         progresso = sorted(_lista(p.get("progresso")), key=lambda x: float(x.get("em") or 0), reverse=True)
         assistindo = [{
             "tipo": "s" if x.get("tipo") == "s" else "f", "titulo": str(x.get("titulo") or ""), "ano": str(x.get("ano") or ""),
@@ -172,6 +199,7 @@ def _perfis_da_conta(db: Session, uid: int) -> tuple[list[dict], int | None]:
             "assistindo": assistindo[:8], "totalAssistindo": len(assistindo),
             "favoritos": len(_lista(p.get("favTitulos"))),
             "canaisFavoritos": len(p.get("favCanais") or []) if isinstance(p.get("favCanais"), list) else 0,
+            "curtidas": curtidas[:12], "totalCurtidas": len(curtidas),
         })
     # O principal sempre primeiro, como no app.
     saida.sort(key=lambda x: (not x["principal"],))
@@ -629,3 +657,36 @@ def listar_acessos(usuarioId: int | None = None, falhas: bool = False, limite: i
     if falhas:
         consulta = consulta.where(Acesso.sucesso.is_(False))
     return {"acessos": [_acesso_json(a) for a in db.scalars(consulta)]}
+
+
+# ───────────── curtidas ─────────────
+
+@rotas.get("/curtidas")
+def listar_curtidas(limite: int = Query(500, ge=1, le=5000), _: Usuario = Depends(admin_atual),
+                    db: Session = Depends(obter_db)) -> dict:
+    """O que os clientes avaliaram nos títulos: as mais recentes (quem, qual perfil, quando) e o total por título.
+
+    As avaliações moram no pacote sincronizado de cada conta (perfis[].curtidas)."""
+    recentes: list[dict] = []
+    por_titulo: dict[str, dict] = {}
+    linhas = db.execute(select(DadosDaConta, Usuario).join(Usuario, Usuario.id == DadosDaConta.usuario_id))
+    for d, u in linhas:
+        try:
+            dados = json.loads(d.dados)
+        except ValueError:
+            continue
+        if not isinstance(dados, dict):
+            continue
+        for p in _perfis_vivos(dados):
+            for c in _curtidas_do_perfil(p):
+                recentes.append({**c, "usuarioId": u.id, "email": u.email, "nome": u.nome,
+                                 "perfil": p["id"], "perfilNome": str(p.get("nome") or "")})
+                k = f"{c['tipo']}|{c['titulo'].strip().lower()}|{c['ano']}"
+                t = por_titulo.setdefault(k, {"tipo": c["tipo"], "titulo": c["titulo"], "ano": c["ano"],
+                                              "nao": 0, "gostei": 0, "amei": 0, "ultimaEm": 0})
+                t[c["nota"]] += 1
+                t["ultimaEm"] = max(t["ultimaEm"], c["em"])
+    recentes.sort(key=lambda x: x["em"], reverse=True)
+    titulos = sorted(por_titulo.values(), key=lambda t: (t["gostei"] + t["amei"] + t["nao"], t["ultimaEm"]), reverse=True)
+    totais = {n: sum(t[n] for t in titulos) for n in NOTAS}
+    return {"recentes": recentes[:limite], "titulos": titulos, "totais": totais, "total": len(recentes)}
