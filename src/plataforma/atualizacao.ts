@@ -63,6 +63,13 @@ async function conferir(abrindo: boolean): Promise<void> {
   } catch { /* offline ou servidor fora: tenta de novo depois */ }
 }
 
+/** Puxar para atualizar: se já saiu versão nova do site, recarrega para pegá-la. */
+export function conferirAtualizacao(): Promise<void> {
+  if (!BUILD || !import.meta.env.PROD || import.meta.env.VITE_TV) return Promise.resolve();
+  if (location.protocol !== 'https:' && location.protocol !== 'http:') return Promise.resolve();
+  return conferir(false);
+}
+
 export function vigiarAtualizacao(): void {
   // Arquivo de um build que já saiu do servidor (aba aberta durante a publicação): recarrega.
   window.addEventListener('vite:preloadError', (e) => {

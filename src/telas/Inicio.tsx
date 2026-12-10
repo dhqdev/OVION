@@ -23,7 +23,7 @@ import {
 } from '../services/continuar';
 import { carregarNovelinhas, emAndamento as novelinhasEmAndamento, type Novelinha } from '../services/novelinhas';
 import { destaques, type FilaDestaque, type ItemDestaque } from '../services/vodService';
-import { filasPopulares, logoDe, parecidosCom, type FilaPopular, type ItemPopular } from '../services/populares';
+import { esquecerPopulares, filasPopulares, logoDe, parecidosCom, type FilaPopular, type ItemPopular } from '../services/populares';
 import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
 import { CHAVE_AO_INICIAR } from './Ajustes';
 import {
@@ -34,7 +34,8 @@ import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtu
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { trocarTela } from '../plataforma/transicaoTela';
-import { generos as lerGeneros, idDaFicha } from '../services/vodService';
+import { esquecerCatalogo, generos as lerGeneros, idDaFicha } from '../services/vodService';
+import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
 import './Inicio.css';
 
 /** O destaque muda a cada visita entre os 6 mais em alta (com imagem larga). */
@@ -52,6 +53,11 @@ function sortearDestaque(filas: FilaPopular[]): ItemPopular | null {
     sessionStorage.setItem('ovion-destaque-qtd', String(lista.length));
   }
   return lista[n % lista.length];
+}
+
+/** Nada mudou? Então nem redesenha as centenas de capas. */
+function igual(a: unknown, b: unknown): boolean {
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
 }
 
 function useFavorito(item: ItemDestaque | null): [boolean, () => void] {
@@ -188,6 +194,25 @@ export function Inicio() {
     destaques().then((f) => { if (vivo) setFilas(f); }).catch(() => {});
     return () => { vivo = false; };
   }, [temVod, assinaturaVod]);
+
+  // Puxar para atualizar: busca de novo as fileiras com a tela como está
+  // (nada de recarregar a página, tela de abertura e esqueletos). As
+  // fileiras antigas ficam até as novas chegarem.
+  const atuais = useRef({ temVod, temAddons, chaveAcervo });
+  useEffect(() => { atuais.current = { temVod, temAddons, chaveAcervo }; }, [temVod, temAddons, chaveAcervo]);
+  useEffect(() => {
+    const aoPuxar = (e: Event) => {
+      const { temVod: comAcervo, temAddons: comAddons, chaveAcervo: chave } = atuais.current;
+      esquecerPopulares();
+      if (comAcervo) esquecerCatalogo();
+      (e as CustomEvent<DetalhePuxarAtualizar>).detail?.esperar(Promise.allSettled([
+        filasPopulares({ comAcervo, comAddons, chaveAcervo: chave }).then((f) => { if (f.length) setPopulares((v) => (igual(v, f) ? v : f)); }),
+        comAcervo ? destaques().then((f) => { if (f.length) setFilas((v) => (igual(v, f) ? v : f)); }) : Promise.resolve(),
+      ]));
+    };
+    window.addEventListener(EVENTO_PUXAR_ATUALIZAR, aoPuxar);
+    return () => window.removeEventListener(EVENTO_PUXAR_ATUALIZAR, aoPuxar);
+  }, []);
 
   // "Porque você curtiu": recomendações do último título curtido.
   const [versaoCurtidas, setVersaoCurtidas] = useState(0);
