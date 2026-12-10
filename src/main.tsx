@@ -19,6 +19,7 @@ import { mostrarFalha, ProtecaoDeFalha } from './plataforma/falha'
 import { iniciarTema } from './plataforma/tema'
 import { iniciarNovosEpisodios } from './services/novosEpisodios'
 import { aplicarEstiloDeLegenda } from './plataforma/legendaEstilo'
+import { vigiarAtualizacao } from './plataforma/atualizacao'
 
 // iPhone/iPad: o Safari dava zoom sozinho ao girar o aparelho (e ao tocar num
 // campo de texto) e a pessoa precisava reajustar com os dedos. maximum-scale
@@ -29,6 +30,9 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
     vp.setAttribute('content', `${vp.getAttribute('content')}, maximum-scale=1`)
   }
 }
+
+// Versão nova publicada: limpa o cache dos arquivos do site e recarrega (dados do usuário ficam).
+try { vigiarAtualizacao() } catch { /* nunca impede o app de abrir */ }
 
 try {
   // Antes de qualquer tela: esquece o que as versões anteriores guardaram de listas.

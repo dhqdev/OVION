@@ -16,3 +16,6 @@ declare module 'smoothscroll-polyfill' {
   const smoothscroll: { polyfill: () => void };
   export default smoothscroll;
 }
+
+/** Identidade do build (vite.config.ts): muda a cada publicação. */
+declare const __OVION_BUILD__: string;

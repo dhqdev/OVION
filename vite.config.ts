@@ -1,5 +1,31 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+/**
+ * Identidade deste build: muda a cada publicação. Vai para o código
+ * (__OVION_BUILD__), para dist/version.json e para o nome do cache do
+ * service worker. Ao abrir, o app compara a sua com a do servidor e, se
+ * mudou, limpa o cache e recarrega (src/plataforma/atualizacao.ts).
+ */
+const BUILD = Date.now().toString(36)
+const VERSAO = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }).version
+
+function versaoDoBuild() {
+  let saida = 'dist'
+  return {
+    name: 'ovion-versao-do-build',
+    apply: 'build' as const,
+    configResolved(c: { build: { outDir: string }; root: string }) { saida = resolve(c.root, c.build.outDir) },
+    closeBundle() {
+      const sw = resolve(saida, 'sw.js')
+      if (existsSync(sw)) writeFileSync(sw, readFileSync(sw, 'utf-8').replace(/__OVION_BUILD__/g, BUILD))
+      writeFileSync(resolve(saida, 'version.json'),
+        JSON.stringify({ version: VERSAO, build: BUILD, forceUpdate: true }, null, 2) + '\n')
+    },
+  }
+}
 
 /**
  * Tema: troca as cores de destaque escritas à mão no CSS por variáveis
@@ -51,7 +77,7 @@ const configTv = defineConfig({
   plugins: [react()],
   css: { postcss: { plugins: [temaCss()] } },
   worker: { format: 'iife' },
-  define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'import.meta.env.VITE_TV': '"1"' },
+  define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'import.meta.env.VITE_TV': '"1"', __OVION_BUILD__: JSON.stringify(BUILD) },
   build: {
     outDir: 'dist-tv',
     target: 'chrome68',
@@ -65,7 +91,8 @@ const configTv = defineConfig({
 
 export default defineConfig(({ mode }) => mode === 'tv' ? configTv : {
   base: '/',
-  plugins: [react()],
+  plugins: [react(), versaoDoBuild()],
+  define: { __OVION_BUILD__: JSON.stringify(BUILD) },
   css: { postcss: { plugins: [temaCss()] } },
   build: {
     target: 'chrome68',

@@ -5,7 +5,9 @@
  * Nada de vídeo, playlist, catálogo ou API: esses sempre vêm da rede — uma
  * lista de canais velha em cache seria pior que nenhuma.
  */
-const CACHE = 'saimo-casca-v4';
+// Trocado pela identidade do build (vite.config.ts): cada publicação ganha um
+// cache novo e o de antes é apagado ao ativar.
+const CACHE = 'saimo-casca-__OVION_BUILD__';
 const CASCA = ['/', '/index.html', '/manifest.webmanifest', '/favicon.png', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

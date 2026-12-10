@@ -34,6 +34,7 @@ import './App.css';
 import { IconeMaterial } from './components/IconeMaterial';
 import { Portao } from './ovion/Portao';
 import { FaixaVendoComo } from './ovion/VendoComo';
+import { Abertura } from './components/Abertura';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -638,6 +639,18 @@ function ehTelaDoApp(caminho: string): boolean {
   return TELAS_DO_APP.some((t) => caminho === t || caminho.startsWith(`${t}/`));
 }
 
+/**
+ * A logo animada toca toda vez que o sistema abre: uma vez por carregamento da
+ * página, na primeira tela do app (não na apresentação nem nas páginas legais).
+ */
+function AberturaAoAbrir({ caminho }: { caminho: string }) {
+  // Liga na primeira tela do app e fica ligada: a Abertura some sozinha ao terminar
+  // e não volta ao trocar de tela (o layout não é desmontado).
+  const [tocar, setTocar] = useState(false);
+  if (!tocar && ehTelaDoApp(caminho)) setTocar(true);
+  return tocar ? <Abertura /> : null;
+}
+
 // Layout principal que gerencia scroll e título/canonical de SEO por rota
 const TITULOS_POR_ROTA: Record<string, string> = {
   '/': 'Ovion — Player para Navegador, TV Box, Celular, PC e Roku',
@@ -734,7 +747,7 @@ function AppLayout() {
     {!semMoldura && <NavegacaoMobile />}
     </>
   );
-  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /></>;
+  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AberturaAoAbrir caminho={location.pathname} /></>;
 }
 
 // Provedor de contexto adulto
