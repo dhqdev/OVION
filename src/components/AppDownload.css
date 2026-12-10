@@ -411,3 +411,12 @@ button.download-button:disabled {
 .download-embreve-selo i { width: 9px; height: 9px; border-radius: 50%; background: #4fe3d0; box-shadow: 0 0 0 0 rgba(79, 227, 208, 0.7); animation: embreve-pulso 1.8s ease-out infinite; }
 @keyframes embreve-pulso { 0% { box-shadow: 0 0 0 0 rgba(79, 227, 208, 0.7); } 70% { box-shadow: 0 0 0 12px rgba(79, 227, 208, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 227, 208, 0); } }
 @media (prefers-reduced-motion: reduce) { .download-embreve-selo i { animation: none; } }
+
+/* Atalho para o guia "Assista o Ovion na TV" (/na-tv). */
+.download-guia-tv {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; padding: 10px 18px;
+  border-radius: 999px; border: 1px solid rgba(79, 227, 208, 0.4); background: rgba(79, 227, 208, 0.1);
+  color: #4fe3d0; font: inherit; font-weight: 600; cursor: pointer;
+}
+.download-guia-tv svg { width: 20px; height: 20px; }
+.download-guia-tv:hover, .download-guia-tv:focus-visible { background: rgba(79, 227, 208, 0.2); }

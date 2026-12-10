@@ -55,6 +55,7 @@ const ProgramGuide = lazy(() => import('./components/ProgramGuide').then(m => ({
 const VodCatalog = lazy(() => import('./components/VodCatalog').then(m => ({ default: m.VodCatalog })));
 const StreamTester = lazy(() => import('./components/StreamTester').then(m => ({ default: m.StreamTester })));
 const Conectar = lazy(() => import('./conta/Conectar'));
+const GuiaTv = lazy(() => import('./components/GuiaTv').then(m => ({ default: m.GuiaTv })));
 const AppDownload = lazy(() => import('./components/AppDownload').then(m => ({ default: m.AppDownload })));
 const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
 const Novidades = lazy(() => import('./components/Novidades').then(m => ({ default: m.Novidades })));
@@ -659,6 +660,7 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/tv': 'TV ao Vivo · Ovion',
   '/movies': 'Filmes, Séries, Animes e Doramas · Ovion',
   '/app': 'Baixar Aplicativo Ovion (TV Box, Android, Windows, Mac, Linux e Roku)',
+  '/na-tv': 'Como assistir o Ovion na TV · Ovion',
   '/radios': 'Rádios ao Vivo · Ovion',
   '/eventos': 'Jogos e Eventos ao Vivo · Ovion',
   '/busca': 'Buscar Canais, Filmes e Séries · Ovion',
@@ -724,6 +726,11 @@ function AppLayout() {
       <Route path="/app" element={
         <Suspense fallback={<LoadingFallback />}>
           <AppDownload />
+        </Suspense>
+      } />
+      <Route path="/na-tv" element={
+        <Suspense fallback={<LoadingFallback />}>
+          <GuiaTv />
         </Suspense>
       } />
       {/* O que cada rodada da atualização trouxe. Sem link em lugar nenhum. */}

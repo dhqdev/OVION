@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { buscarVersao, type Plataforma, type Versao } from '../services/versao';
 import { descreverAparelho } from '../services/telemetria';
 import { BarraTopo } from './BarraTopo';
@@ -292,7 +292,10 @@ function Icone({ id }: { id: AppId }) {
 export function AppDownload() {
   const navigate = useNavigate();
   const deteccao = useMemo(() => detectar(), []);
-  const [aba, setAba] = useState<AppId>(deteccao.recomendado ?? 'tvbox');
+  // /app?aparelho=samsung: o guia da TV (/na-tv) abre o download já na aba da TV escolhida.
+  const [busca] = useSearchParams();
+  const pedido = APPS.find((a) => a.id === busca.get('aparelho'))?.id;
+  const [aba, setAba] = useState<AppId>(pedido ?? deteccao.recomendado ?? 'tvbox');
   const [lancamento, setLancamento] = useState<Versao | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'pronto' | 'erro'>('carregando');
   const [tentativa, setTentativa] = useState(0);
@@ -340,6 +343,12 @@ export function AppDownload() {
           <p>Grátis e sem cadastro. Escolha onde vai assistir.</p>
           <p className="download-detected">Você está em: <strong>{deteccao.aparelho}</strong></p>
           {deteccao.aviso && <p className="download-aviso">{deteccao.aviso}</p>}
+          <button type="button" className="download-guia-tv" onClick={() => navigate('/na-tv')} data-focusable="true" data-focus-key="download-guia-tv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" />
+            </svg>
+            <span>Vai assistir na TV? Veja o passo a passo</span>
+          </button>
         </section>
 
         <div className="download-tabs" role="tablist" aria-label="Escolha o aparelho">
