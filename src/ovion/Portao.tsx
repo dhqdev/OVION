@@ -113,7 +113,7 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   let titulo = 'Seu acesso está bloqueado';
   let texto = 'Pague com Pix e anexe o comprovante para liberar, ou fale com o administrador.';
   let podePagar = conta.ativo;
-  if (!conta.ativo) { titulo = 'Conta bloqueada'; texto = 'Esta conta foi bloqueada. Fale com o suporte.'; }
+  if (!conta.ativo) { titulo = 'Conta suspensa'; texto = 'Esta conta foi suspensa pelo administrador. Fale com ele para reativar.'; }
   else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu dia grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para continuar assistindo.`; }
   else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para renovar.`; }
   else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o administrador para reativar.'; podePagar = false; }

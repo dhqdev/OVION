@@ -734,3 +734,13 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
   width: 100%; box-sizing: border-box; resize: none; padding: 8px; border-radius: 8px; border: 1px solid var(--adm-borda);
   background: rgba(0, 0, 0, 0.25); color: var(--adm-fraco); font: 12px/1.35 ui-monospace, Menlo, monospace; word-break: break-all;
 }
+
+/* Ações do cliente no topo (entrar como, suspender, apagar) */
+.adm-heroi-acoes { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.adm-heroi-acoes > button { white-space: nowrap; }
+.adm-heroi-acoes .adm-secundario, .adm-heroi-acoes .adm-perigo { padding: 10px 16px; border-radius: 12px; }
+@media (max-width: 768px) {
+  .adm-heroi-acoes { width: 100%; flex-direction: row; flex-wrap: wrap; }
+  .adm-heroi-acoes > button { flex: 1 1 auto; }
+  .adm-heroi-acoes .adm-entrar { flex-basis: 100%; }
+}

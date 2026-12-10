@@ -111,6 +111,18 @@ function textoTelas(a: Assinatura | null | undefined): string {
   return a.telasExtras ? `${a.telas} (${a.telasExtras} extra${a.telasExtras > 1 ? 's' : ''})` : String(a.telas);
 }
 
+/** Suspender (o cliente não entra nem assiste; os aparelhos saem na hora) e voltar. */
+async function alternarSuspensao(u: Usuario): Promise<boolean> {
+  if (u.ativo && !confirm(`Suspender ${u.nome || u.email}? Os aparelhos dele saem na hora e ele não consegue entrar até você reativar.`)) return false;
+  return !!(await tentar(() => adminApi.editarUsuario(u.id, { ativo: !u.ativo }), u.ativo ? 'Cliente suspenso' : 'Cliente reativado'));
+}
+
+/** Apagar o cliente e todo o histórico dele (pede confirmação). */
+async function apagarCliente(u: Usuario): Promise<boolean> {
+  if (!confirm(`Apagar ${u.nome || u.email} (${u.email})?\n\nA conta, as assinaturas, os perfis e o histórico somem. Isso não tem volta.`)) return false;
+  return !!(await tentar(() => adminApi.apagarUsuario(u.id), 'Cliente apagado'));
+}
+
 /* ───────────── peças ───────────── */
 
 function Modal({ titulo, aoFechar, children, largo }: { titulo: string; aoFechar: () => void; children: ReactNode; largo?: boolean }) {
@@ -232,7 +244,7 @@ function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
 
 const FILTROS: [string, string][] = [
   ['', 'Todos'], ['ativos', 'Liberados'], ['teste', 'Em teste'], ['vencendo', 'Vencendo'], ['sem-assinatura', 'Sem acesso'],
-  ['bloqueados', 'Bloqueados'], ['superadmin', 'Super admin'],
+  ['bloqueados', 'Suspensos'], ['superadmin', 'Super admin'],
 ];
 
 function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtro: string; aoFiltrar: (f: string) => void; abrir: (id: number) => void }) {
@@ -267,7 +279,7 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
                   <td>
                     <div className="adm-pessoa">
                       <span className="adm-avatar">{(u.nome || u.email).charAt(0).toUpperCase()}</span>
-                      <div><strong>{u.nome || u.email.split('@')[0]}</strong> <Papel p={u.papel} />{!u.ativo && <span className="adm-selo vermelho">Bloqueado</span>}
+                      <div><strong>{u.nome || u.email.split('@')[0]}</strong> <Papel p={u.papel} />{!u.ativo && <span className="adm-selo vermelho">Suspenso</span>}
                         <small className="adm-fraco">{u.email}</small></div>
                     </div>
                   </td>
@@ -282,6 +294,15 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
                     {u.papel === 'usuario' && (
                       <button className="adm-entrar" title="Abrir o app logado como este cliente"
                         onClick={(e) => { e.stopPropagation(); void entrarNoCliente(u, eu.email ?? ''); }}>Entrar como</button>
+                    )}
+                    {u.papel === 'usuario' && (
+                      <button title={u.ativo ? 'Suspender o acesso deste cliente' : 'Reativar este cliente'}
+                        onClick={(e) => { e.stopPropagation(); void alternarSuspensao(u).then((ok) => ok && carregar()); }}>
+                        {u.ativo ? 'Suspender' : 'Reativar'}</button>
+                    )}
+                    {u.papel === 'usuario' && (
+                      <button className="perigo" title="Apagar este cliente"
+                        onClick={(e) => { e.stopPropagation(); void apagarCliente(u).then((ok) => ok && carregar()); }}>Apagar</button>
                     )}
                     <span className="adm-seta" aria-hidden="true">{Icone.seta}</span>
                   </div></td>
@@ -410,15 +431,21 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
           <p>{u.email}{u.telefone ? ` · ${u.telefone}` : ''}</p>
           <div className="adm-heroi-selos">
             {cliente ? <Selo s={a} /> : <Papel p={u.papel} />}
-            {!u.ativo && <span className="adm-selo vermelho">Bloqueado</span>}
+            {!u.ativo && <span className="adm-selo vermelho">Suspenso</span>}
             {u.liberado && cliente && <span className="adm-selo azul">Pode assistir</span>}
             <span className="adm-fraco">Cliente desde {data(u.criadoEm)}</span>
           </div>
         </div>
         {cliente && (
-          <button className="adm-entrar" onClick={() => void entrarNoCliente(u, eu.email ?? '')} title="Abre o app na conta dele; seus dados daqui voltam quando você sair">
-            Entrar como {u.nome?.split(' ')[0] || 'cliente'}
-          </button>
+          <div className="adm-heroi-acoes">
+            <button className="adm-entrar" onClick={() => void entrarNoCliente(u, eu.email ?? '')} title="Abre o app na conta dele; seus dados daqui voltam quando você sair">
+              Entrar como {u.nome?.split(' ')[0] || 'cliente'}
+            </button>
+            <button className="adm-secundario" onClick={() => void alternarSuspensao(u).then((ok) => ok && carregar())}>
+              {u.ativo ? 'Suspender' : 'Reativar'}
+            </button>
+            <button className="adm-perigo" onClick={() => void apagarCliente(u).then((ok) => ok && aoVoltar())}>Apagar cliente</button>
+          </div>
         )}
       </header>
 
@@ -574,14 +601,8 @@ function DadosDaConta({ d, souEu, aoMudar, aoApagar }: { d: DetalheApi; souEu: b
     if (f.senha) corpo.senha = f.senha;
     if (await tentar(() => adminApi.editarUsuario(u.id, corpo), 'Dados salvos')) aoMudar();
   };
-  const alternarBloqueio = async () => {
-    if (u.ativo && !confirm(`Bloquear ${u.email}? Os aparelhos dele saem na hora.`)) return;
-    if (await tentar(() => adminApi.editarUsuario(u.id, { ativo: !u.ativo }), u.ativo ? 'Usuário bloqueado' : 'Usuário desbloqueado')) aoMudar();
-  };
-  const apagar = async () => {
-    if (!confirm(`Apagar ${u.email} e todo o histórico dele? Isso não tem volta.`)) return;
-    if (await tentar(() => adminApi.apagarUsuario(u.id), 'Usuário apagado')) aoApagar();
-  };
+  const alternarBloqueio = async () => { if (await alternarSuspensao(u)) aoMudar(); };
+  const apagar = async () => { if (await apagarCliente(u)) aoApagar(); };
   return (
     <div className="adm-duas">
       <form className="adm-form adm-bloco" onSubmit={salvar}>
@@ -603,7 +624,7 @@ function DadosDaConta({ d, souEu, aoMudar, aoApagar }: { d: DetalheApi; souEu: b
           <h3>Ações da conta</h3>
           <p className="adm-fraco">Criado em {dataHora(u.criadoEm)} · último acesso {dataHora(u.ultimoAcessoEm)}</p>
           <div className="adm-acoes esquerda">
-            <button type="button" className="adm-secundario" onClick={alternarBloqueio}>{u.ativo ? 'Bloquear' : 'Desbloquear'}</button>
+            <button type="button" className="adm-secundario" onClick={alternarBloqueio}>{u.ativo ? 'Suspender' : 'Reativar'}</button>
             <button type="button" className="adm-secundario" onClick={async () => { if (await tentar(() => adminApi.encerrarSessoes(u.id), 'Aparelhos desconectados')) aoMudar(); }}>Desconectar aparelhos</button>
             {u.papel !== 'superadmin' && <button type="button" className="adm-perigo" onClick={apagar}>Apagar conta</button>}
           </div>
@@ -1073,7 +1094,7 @@ function aparelhoCurto(agente: string, aparelho: string): string {
 }
 
 const MOTIVOS: Record<string, string> = {
-  senha: 'Senha errada', bloqueada: 'Conta bloqueada', bloqueado: 'Muitas tentativas', codigo: 'Código errado', 'sem-conta': 'Sem conta',
+  senha: 'Senha errada', bloqueada: 'Conta suspensa', bloqueado: 'Muitas tentativas', codigo: 'Código errado', 'sem-conta': 'Sem conta',
 };
 
 function TabelaAcessos({ lista, compacta }: { lista: Acesso[]; compacta?: boolean }) {

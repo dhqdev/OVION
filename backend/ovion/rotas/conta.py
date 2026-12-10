@@ -100,7 +100,7 @@ async def entrar_com_senha(req: Request, db: Session = Depends(obter_db)) -> JSO
         limite_por_email.errou(email)
         raise _recusar(req, db, email, u, "senha", "senha", aparelho, "E-mail ou senha incorretos")
     if not u.ativo:
-        raise _recusar(req, db, email, u, "senha", "bloqueada", aparelho, "Esta conta está bloqueada. Fale com o suporte.", 403)
+        raise _recusar(req, db, email, u, "senha", "bloqueada", aparelho, "Esta conta está suspensa. Fale com o administrador.", 403)
     limite_login.acertou(chave)
     return _entrar(req, db, u, "senha", aparelho)
 
@@ -487,7 +487,7 @@ def _usuario_do_codigo(req: Request, db: Session, j: dict, metodo: str) -> Usuar
         db.add(u)
         db.commit()
     if not u.ativo:
-        raise _recusar(req, db, email, u, metodo, "bloqueada", aparelho, "Esta conta está bloqueada", 403)
+        raise _recusar(req, db, email, u, metodo, "bloqueada", aparelho, "Esta conta está suspensa. Fale com o administrador.", 403)
     return u
 
 
