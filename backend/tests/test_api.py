@@ -582,3 +582,85 @@ def test_tmdb_troca_de_chave_quando_uma_cai(cliente, monkeypatch):
     assert usadas == ["nova", "antiga"]
     r = cliente.get("/api/tmdb/movie/551", headers=h(t))
     assert usadas[-1] == "antiga" and tmdb._preferida == 1  # já começa pela que funciona
+
+
+# ───────────── teste grátis e Pix ─────────────
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+
+
+def test_crc_do_br_code_do_manual():
+    from ovion import pix
+    exemplo = ("00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR"
+               "5913Fulano de Tal6008BRASILIA62070503***63041D3D")
+    assert pix.crc16(exemplo[:-4]) == "1D3D"
+    cc = pix.copia_e_cola("+5519995378302", "José da Silvá", "Campinas", 990, "OVION7")
+    assert "0014br.gov.bcb.pix0114+5519995378302" in cc and "54049.90" in cc and "5913JOSE DA SILVA" in cc
+    assert "0506OVION7" in cc and cc[-4:] == pix.crc16(cc[:-4])
+
+
+def test_cadastro_ganha_1_dia_e_quem_ficou_sem_ganha_ao_abrir(cliente):
+    from ovion import config
+    # Com o teste desligado no .env, o painel liga.
+    t = entrar(cliente, *ADMIN)
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "sem@ex.com", "senha": "SenhaBoa123", "nome": "Sem Teste"})
+    tk = r.json()["token"]
+    assert r.json()["conta"]["liberado"] is False
+    aj = cliente.put("/api/admin/ajustes", headers=h(t), json={"diasDeTeste": 1}).json()["ajustes"]
+    assert aj["diasDeTeste"] == 1 and aj["whatsapp"] == "19995378302"
+    assert cliente.get("/v1/info").json()["diasDeTeste"] == 1
+    conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
+    assert conta["liberado"] and conta["assinatura"]["teste"]
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "novo2@ex.com", "senha": "SenhaBoa123", "nome": "Novo"})
+    assert r.json()["conta"]["liberado"] and r.json()["conta"]["assinatura"]["diasRestantes"] == 1
+    # Um teste por conta: o admin apagou a assinatura, não ganha outro.
+    uid = r.json()["conta"]["id"]
+    for a in cliente.get(f"/api/admin/usuarios/{uid}", headers=h(t)).json()["assinaturas"]:
+        cliente.delete(f"/api/admin/assinaturas/{a['id']}", headers=h(t))
+    assert cliente.get("/v1/eu", headers=h(r.json()["token"])).json()["conta"]["liberado"] is False
+    config.recarregar()
+
+
+def test_pix_comprovante_aprovar_e_recusar(cliente):
+    import base64
+    t = entrar(cliente, *ADMIN)
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "paga@ex.com", "senha": "SenhaBoa123", "nome": "Paga"})
+    tk = r.json()["token"]
+    # Sem configurar, o Pix não sai.
+    assert cliente.get("/v1/pix", headers=h(tk)).status_code == 503
+    r = cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "(19) 99537-8302"})
+    assert r.status_code == 200 and r.json()["ajustes"]["pixChave"] == "+5519995378302"
+    assert cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "cpf", "pixChave": "123"}).status_code == 400
+    cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "19995378302",
+                                                          "pixNome": "David", "pixCidade": "Campinas"})
+    assert cliente.get("/v1/info").json()["pix"] is True
+    px = cliente.get("/v1/pix", headers=h(tk)).json()
+    assert px["valorCentavos"] == 990 and px["copiaECola"].startswith("000201") and px["planoNome"] == "Mensal"
+    # Cliente comum não vê o painel.
+    assert cliente.get("/api/admin/pagamentos", headers=h(tk)).status_code == 403
+    ruim = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(b"<svg>").decode()})
+    assert ruim.status_code == 400
+    env = cliente.post("/v1/pagamentos", headers=h(tk), json={"planoId": px["planoId"], "tipo": "image/png",
+                                                              "nome": "pix.png", "arquivo": base64.b64encode(PNG).decode()})
+    assert env.status_code == 200, env.text
+    pid = env.json()["pagamento"]["id"]
+    assert cliente.get("/api/admin/resumo", headers=h(t)).json()["pagamentosPendentes"] == 1
+    lista = cliente.get("/api/admin/pagamentos?status=enviado", headers=h(t)).json()["pagamentos"]
+    assert [p["id"] for p in lista] == [pid] and lista[0]["email"] == "paga@ex.com"
+    img = cliente.get(f"/api/admin/pagamentos/{pid}/comprovante", headers=h(t))
+    assert img.status_code == 200 and img.content == PNG and img.headers["content-type"] == "image/png"
+    a = cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).json()["assinatura"]
+    assert a["vigente"] and not a["teste"] and a["diasRestantes"] == 30 and a["valorCentavos"] == 990
+    conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
+    assert conta["liberado"] and conta["assinatura"]["id"] == a["id"]
+    assert cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).status_code == 409
+    # Segundo mês: soma mais 30 dias na mesma assinatura; um recusado não muda nada.
+    p2 = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    cliente.post(f"/api/admin/pagamentos/{p2}/aprovar", headers=h(t))
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 60
+    p3 = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    r = cliente.post(f"/api/admin/pagamentos/{p3}/recusar", headers=h(t), json={"motivo": "Não caiu na conta"})
+    assert r.json()["pagamento"]["status"] == "recusado"
+    meus = cliente.get("/v1/pagamentos", headers=h(tk)).json()["pagamentos"]
+    assert [m["status"] for m in meus] == ["recusado", "aprovado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 60

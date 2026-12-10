@@ -8,6 +8,7 @@ import { useConta } from '../conta/ContaSaimo';
 import { IconeMaterial } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { abrirEscolha, assinar, ativo, sairDoPerfil, versaoAtual } from '../perfis/perfis';
+import { PagarComPix } from './PagarComPix';
 import './cartao-assinatura.css';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -190,6 +191,14 @@ export function PainelAssinatura() {
           <button type="button" className="ca-botao" onClick={recarregar} disabled={carregando}>{carregando ? 'Conferindo…' : 'Conferir de novo'}</button>
         </div>
       </section>
+
+      {conta.papel === 'usuario' && conta.ativo && info?.pix && !conta.peloAdmin && (
+        <section className="ajustes-bloco ca-pix">
+          <h2>{a?.teste ? 'Assinar com Pix' : 'Renovar com Pix'}</h2>
+          <p>Pague o Pix e anexe o comprovante. Quando o administrador aprovar, os dias entram na sua assinatura.</p>
+          <PagarComPix whatsapp={info.whatsapp} aoEnviar={recarregar} />
+        </section>
+      )}
 
       {conta.papel === 'usuario' && a?.plano && a.plano.maxAparelhos > 0 && (
         <section className="ajustes-bloco ca-telas">

@@ -3,6 +3,7 @@
  * Conversa com o backend em Python por /api/admin/* usando a sessão da conta.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { buildQrSvg } from '../../utils/qrCode';
 import { minhaConta, sair, type ContaOvion } from '../../conta/conta';
 import { useConta } from '../../conta/ContaSaimo';
 import { MarcaOvion } from '../Logo';
@@ -11,13 +12,13 @@ import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
-  adminApi, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
+  type Acesso, type AjustesPix, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
 
-type Aba = 'painel' | 'usuarios' | 'planos' | 'curtidas' | 'acessos';
+type Aba = 'painel' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -26,6 +27,7 @@ const IC = {
 const Icone = {
   painel: <svg {...IC}><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg>,
   usuarios: <svg {...IC}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>,
+  pagamentos: <svg {...IC}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>,
   planos: <svg {...IC}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>,
   curtidas: <svg {...IC}><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3m0 11V11m0 11h10.3a2 2 0 0 0 2-1.7l1.4-9A2 2 0 0 0 18.7 9H14V5a3 3 0 0 0-3-3l-4 9" /></svg>,
   acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
@@ -39,6 +41,7 @@ const Icone = {
 const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: ReactNode }[] = [
   { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
+  { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Pix e comprovantes', grupo: 'Clientes', icone: Icone.pagamentos },
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
   { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
@@ -169,6 +172,8 @@ type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
 function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
   if (!r) return <div className="adm-carregando">Carregando…</div>;
   const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
+    ...(r.pagamentosPendentes ? [{ rotulo: 'Comprovantes para aprovar', valor: r.pagamentosPendentes, ir: { aba: 'pagamentos' as Aba },
+      alerta: true, dica: 'Pix enviados pelos clientes' }] : []),
     { rotulo: 'Assinaturas ativas', valor: r.assinaturasAtivas, ir: { aba: 'usuarios', filtro: 'ativos' }, destaque: true, dica: `de ${r.usuarios} clientes` },
     { rotulo: 'Receita mensal estimada', valor: reais(r.receitaMensalCentavos), ir: { aba: 'planos' }, dica: 'pelas assinaturas vigentes' },
     { rotulo: 'Vencem em 7 dias', valor: r.vencendoEm7Dias, ir: { aba: 'usuarios', filtro: 'vencendo' }, alerta: r.vencendoEm7Dias > 0 },
@@ -872,6 +877,188 @@ function EditarPlano({ plano, aoFechar, aoSalvar }: { plano: Plano | null; aoFec
   );
 }
 
+/* ───────────── pagamentos (Pix) ───────────── */
+
+const TIPOS_CHAVE: [AjustesPix['pixTipo'], string][] = [
+  ['telefone', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória'],
+];
+
+function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void }) {
+  const [status, setStatus] = useState<'enviado' | 'aprovado' | 'recusado' | 'config'>(
+    inicial === 'aprovado' || inicial === 'recusado' || inicial === 'config' ? inicial : 'enviado');
+  const [lista, setLista] = useState<Pagamento[] | null>(null);
+  const [vendo, setVendo] = useState<Pagamento | null>(null);
+  const [recusando, setRecusando] = useState<Pagamento | null>(null);
+  const [ajustes, setAjustes] = useState<AjustesPix | null>(null);
+
+  const carregar = useCallback(() => {
+    if (status === 'config') return;
+    void tentar(() => adminApi.pagamentos(status)).then((r) => setLista(r?.pagamentos ?? []));
+  }, [status]);
+  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { void tentar(adminApi.ajustes).then((r) => r && setAjustes(r.ajustes)); }, []);
+
+  const aprovar = async (p: Pagamento) => {
+    if (!confirm(`Aprovar o Pix de ${p.nome || p.email} (${reais(p.valorCentavos)}) e liberar mais ${p.dias} dias?`)) return;
+    const r = await tentar(() => adminApi.aprovarPagamento(p.id));
+    if (r) {
+      avisar(`Aprovado: ${p.nome || p.email} liberado até ${data(r.assinatura.expiraEm)}`);
+      setVendo(null); carregar(); aoMudar();
+    }
+  };
+
+  return (
+    <>
+      {ajustes && !ajustes.pixPronto && status !== 'config' && (
+        <div className="adm-aviso-pix">
+          <span>O Pix ainda não está configurado: os clientes não conseguem gerar o pagamento.</span>
+          <button className="adm-primario" onClick={() => setStatus('config')}>Configurar o Pix</button>
+        </div>
+      )}
+      <div className="adm-barra"><div className="adm-filtros">
+        {([['enviado', 'Para aprovar'], ['aprovado', 'Aprovados'], ['recusado', 'Recusados'], ['config', 'Configurar Pix']] as const).map(([v, n]) => (
+          <button key={v} className={status === v ? 'ativo' : ''} onClick={() => { if (v !== status) setLista(null); setStatus(v); }}>{n}</button>
+        ))}
+      </div>{status !== 'config' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
+
+      {status === 'config' ? (
+        ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <div className="adm-carregando">Carregando…</div>
+      ) : !lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? (
+        <Vazio texto={status === 'enviado' ? 'Nenhum comprovante esperando. Quando um cliente mandar, ele aparece aqui.' : 'Nada por aqui.'} />
+      ) : (
+        <div className="adm-pagamentos">
+          {lista.map((p) => (
+            <div key={p.id} className={`adm-pagamento ${p.status}`}>
+              <div className="adm-pagamento-topo">
+                <span className="adm-avatar">{(p.nome || p.email).charAt(0).toUpperCase()}</span>
+                <div className="adm-lista-texto">
+                  <strong>{p.nome || p.email}</strong>
+                  <small>{p.email}{p.telefone ? ` · ${p.telefone}` : ''}</small>
+                </div>
+                <div className="adm-pagamento-valor"><strong>{reais(p.valorCentavos)}</strong><small>{p.planoNome} · +{p.dias} dias</small></div>
+              </div>
+              <small className="adm-fraco">
+                Enviado em {dataHora(p.criadoEm)}
+                {p.decididoEm ? ` · ${p.status === 'aprovado' ? 'aprovado' : 'recusado'} em ${dataHora(p.decididoEm)}` : ''}
+              </small>
+              {p.mensagem && <p className="adm-pagamento-msg">“{p.mensagem}”</p>}
+              {p.status === 'recusado' && p.motivo && <p className="adm-pagamento-msg">Motivo: {p.motivo}</p>}
+              <div className="adm-botoes">
+                <button onClick={() => setVendo(p)}>Ver comprovante</button>
+                {p.status === 'enviado' && <>
+                  <button className="adm-aprovar" onClick={() => void aprovar(p)}>Aprovar +{p.dias} dias</button>
+                  <button className="perigo" onClick={() => setRecusando(p)}>Recusar</button>
+                </>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {vendo && (
+        <Modal titulo={`Comprovante de ${vendo.nome || vendo.email}`} aoFechar={() => setVendo(null)} largo>
+          <Comprovante p={vendo} />
+          {vendo.status === 'enviado' && (
+            <div className="adm-acoes">
+              <button className="adm-secundario perigo" onClick={() => { setRecusando(vendo); setVendo(null); }}>Recusar</button>
+              <button className="adm-primario" onClick={() => void aprovar(vendo)}>Aprovar +{vendo.dias} dias</button>
+            </div>
+          )}
+        </Modal>
+      )}
+      {recusando && <RecusarPagamento p={recusando} aoFechar={() => setRecusando(null)} aoRecusar={() => { setRecusando(null); carregar(); aoMudar(); }} />}
+    </>
+  );
+}
+
+function Comprovante({ p }: { p: Pagamento }) {
+  const [url, setUrl] = useState('');
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    let feito = '';
+    baixarComprovante(p.id).then((b) => { feito = URL.createObjectURL(b); setUrl(feito); }).catch((e) => setErro(msg(e)));
+    return () => { if (feito) URL.revokeObjectURL(feito); };
+  }, [p.id]);
+  if (erro) return <Vazio texto={erro} />;
+  if (!url) return <div className="adm-carregando">Abrindo…</div>;
+  const pdf = p.comprovanteTipo === 'application/pdf';
+  return (
+    <div className="adm-comprovante">
+      {pdf ? <iframe title="Comprovante" src={url} /> : <img src={url} alt="Comprovante do Pix" />}
+      <a className="adm-link" href={url} target="_blank" rel="noreferrer" download={p.comprovanteNome || `comprovante-${p.id}`}>Abrir em outra aba</a>
+      <small className="adm-fraco">Confira no app do banco se o valor de {reais(p.valorCentavos)} caiu. Identificador do Pix: {p.txid}</small>
+    </div>
+  );
+}
+
+function RecusarPagamento({ p, aoFechar, aoRecusar }: { p: Pagamento; aoFechar: () => void; aoRecusar: () => void }) {
+  const [motivo, setMotivo] = useState('');
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await tentar(() => adminApi.recusarPagamento(p.id, motivo), 'Comprovante recusado');
+    if (r) aoRecusar();
+  };
+  return (
+    <Modal titulo={`Recusar o Pix de ${p.nome || p.email}`} aoFechar={aoFechar}>
+      <form className="adm-form" onSubmit={enviar}>
+        <Campo rotulo="Motivo (o cliente vê)">
+          <input autoFocus maxLength={300} value={motivo} placeholder="Ex.: o valor não caiu na conta" onChange={(e) => setMotivo(e.target.value)} />
+        </Campo>
+        <div className="adm-acoes"><button type="button" className="adm-secundario" onClick={aoFechar}>Cancelar</button><button className="adm-primario perigo">Recusar</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: AjustesPix) => void }) {
+  const [f, setF] = useState({
+    pixTipo: (ajustes.pixTipo || 'telefone') as AjustesPix['pixTipo'], pixChave: ajustes.pixChave, pixNome: ajustes.pixNome, pixCidade: ajustes.pixCidade,
+    whatsapp: ajustes.whatsapp, diasDeTeste: String(ajustes.diasDeTeste),
+  });
+  const qr = useMemo(() => (ajustes.exemplo ? buildQrSvg(ajustes.exemplo, 180) : ''), [ajustes.exemplo]);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await tentar(() => adminApi.salvarAjustes({ ...f, pixTipo: f.pixTipo as AjustesPix['pixTipo'], diasDeTeste: Number(f.diasDeTeste) || 0 }), 'Configurações salvas');
+    if (r) aoSalvar(r.ajustes);
+  };
+  return (
+    <div className="adm-duas">
+      <section className="adm-bloco">
+        <h3>Recebimento por Pix</h3>
+        <p className="adm-fraco">O cliente gera o Pix com o valor do plano, paga no banco dele e anexa o comprovante. O dinheiro cai direto na sua chave; você aprova aqui.</p>
+        <form className="adm-form" onSubmit={enviar}>
+          <div className="adm-linha">
+            <Campo rotulo="Tipo da chave">
+              <select value={f.pixTipo} onChange={(e) => setF({ ...f, pixTipo: e.target.value as AjustesPix['pixTipo'] })}>
+                {TIPOS_CHAVE.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+              </select>
+            </Campo>
+            <Campo rotulo="Chave Pix"><input required value={f.pixChave} onChange={(e) => setF({ ...f, pixChave: e.target.value })} /></Campo>
+          </div>
+          <div className="adm-linha">
+            <Campo rotulo="Nome de quem recebe"><input required maxLength={60} value={f.pixNome} onChange={(e) => setF({ ...f, pixNome: e.target.value })} /></Campo>
+            <Campo rotulo="Cidade"><input maxLength={40} value={f.pixCidade} placeholder="Ex.: Campinas" onChange={(e) => setF({ ...f, pixCidade: e.target.value })} /></Campo>
+          </div>
+          <div className="adm-linha">
+            <Campo rotulo="Seu WhatsApp (o cliente vê)"><input inputMode="tel" value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} /></Campo>
+            <Campo rotulo="Dias grátis no cadastro (0 = nenhum)"><input type="number" min={0} max={30} value={f.diasDeTeste} onChange={(e) => setF({ ...f, diasDeTeste: e.target.value })} /></Campo>
+          </div>
+          <div className="adm-acoes"><button className="adm-primario">Salvar</button></div>
+        </form>
+      </section>
+      <section className="adm-bloco">
+        <h3>Teste antes de usar</h3>
+        {ajustes.exemplo ? (
+          <div className="adm-pix-teste">
+            <div className="adm-pix-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p className="adm-fraco">Este é um Pix de <strong>R$ 1,00</strong> para a sua chave. Leia com o app do banco e confira se aparece o seu nome antes de pagar (não precisa pagar).</p>
+            <textarea readOnly rows={3} value={ajustes.exemplo} onFocus={(e) => e.currentTarget.select()} />
+          </div>
+        ) : <Vazio texto="Salve a chave e o nome para ver um Pix de teste." />}
+      </section>
+    </div>
+  );
+}
+
 /* ───────────── acessos e sessões ───────────── */
 
 function aparelhoCurto(agente: string, aparelho: string): string {
@@ -1285,6 +1472,7 @@ export default function Admin() {
 
   const contador: Partial<Record<Aba, ReactNode>> = resumo ? {
     usuarios: resumo.usuarios,
+    pagamentos: resumo.pagamentosPendentes ? <b className="adm-nav-alerta">{resumo.pagamentosPendentes}</b> : undefined,
     planos: resumo.assinaturasAtivas ? `${resumo.assinaturasAtivas} ativas` : undefined,
     acessos: resumo.online ? <><i className="adm-online" /> {resumo.online}</> : undefined,
   } : {};
@@ -1347,6 +1535,7 @@ export default function Admin() {
           {rota.aba === 'usuarios' && (rota.usuario
             ? <DetalheUsuario key={rota.usuario} id={rota.usuario} planos={planos} aoVoltar={voltarDoUsuario} />
             : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
+          {rota.aba === 'pagamentos' && <Pagamentos inicial={rota.filtro} aoMudar={() => void tentar(adminApi.resumo).then((x) => x && setResumo(x))} />}
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
@@ -1383,6 +1572,7 @@ export default function Admin() {
                 <div><strong>{resumo.online}</strong><small>online</small></div>
               </div>
             )}
+            <button className="adm-folha-item" onClick={() => irPara({ aba: 'pagamentos' })}>{Icone.pagamentos}Comprovantes de Pix{resumo?.pagamentosPendentes ? <b>{resumo.pagamentosPendentes}</b> : null}</button>
             <button className="adm-folha-item" onClick={() => irPara({ aba: 'usuarios', filtro: 'vencendo' })}>{Icone.usuarios}Vencendo em 7 dias{resumo?.vencendoEm7Dias ? <b>{resumo.vencendoEm7Dias}</b> : null}</button>
             <button className="adm-folha-item" onClick={() => irPara({ aba: 'acessos', filtro: 'falhas' })}>{Icone.acessos}Tentativas recusadas{resumo?.falhas24h ? <b>{resumo.falhas24h}</b> : null}</button>
             <a className="adm-folha-item" href="/home">{Icone.app}Abrir o app</a>

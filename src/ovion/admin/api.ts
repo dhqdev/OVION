@@ -1,5 +1,5 @@
 /** Tipos e chamadas do painel do super admin (/api/admin/*). */
-import { chamarConta } from '../../conta/conta';
+import { chamarConta, CONTA_API, estadoConta } from '../../conta/conta';
 
 export interface Plano {
   id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number;
@@ -75,6 +75,29 @@ export interface Resumo {
   vencendoEm7Dias: number; receitaMensalCentavos: number; logins24h: number; falhas24h: number; online: number;
   novos30Dias: number; vencendo: Assinatura[]; ultimosAcessos: Acesso[];
   uso30Dias?: { bytes: number; segundos: number };
+  /** Comprovantes de Pix esperando aprovação. */
+  pagamentosPendentes?: number;
+}
+
+export interface Pagamento {
+  id: number; usuarioId: number; planoId: number | null; planoNome: string; valorCentavos: number; dias: number;
+  status: 'enviado' | 'aprovado' | 'recusado'; txid: string; comprovanteTipo: string; comprovanteNome: string;
+  mensagem: string; motivo: string; criadoEm: number; decididoEm: number | null;
+  email: string; nome: string; telefone: string; tamanho: number;
+}
+
+export interface AjustesPix {
+  pixTipo: '' | 'cpf' | 'cnpj' | 'telefone' | 'email' | 'aleatoria'; pixChave: string; pixNome: string; pixCidade: string;
+  whatsapp: string; diasDeTeste: number; pixPronto: boolean; exemplo: string;
+}
+
+/** O arquivo do comprovante (precisa do token: não dá para abrir por um link simples). */
+export async function baixarComprovante(id: number): Promise<Blob> {
+  const r = await fetch(`${CONTA_API}/api/admin/pagamentos/${id}/comprovante`, {
+    headers: { authorization: `Bearer ${estadoConta().token ?? ''}` },
+  });
+  if (!r.ok) throw new Error('Não consegui abrir o comprovante');
+  return r.blob();
 }
 
 const q = (p: Record<string, string | number | boolean | undefined | null>) => {
@@ -109,6 +132,11 @@ export const adminApi = {
   sessoes: (usuarioId?: number) => chamarConta<{ sessoes: Sessao[] }>('GET', `/api/admin/sessoes${q({ usuarioId })}`),
   encerrarSessao: (id: number) => chamarConta('DELETE', `/api/admin/sessoes/${id}`),
   curtidas: () => chamarConta<CurtidasResumo>('GET', '/api/admin/curtidas'),
+  ajustes: () => chamarConta<{ ajustes: AjustesPix }>('GET', '/api/admin/ajustes'),
+  salvarAjustes: (d: Partial<AjustesPix>) => chamarConta<{ ajustes: AjustesPix }>('PUT', '/api/admin/ajustes', d),
+  pagamentos: (status = '', usuarioId?: number) => chamarConta<{ pagamentos: Pagamento[] }>('GET', `/api/admin/pagamentos${q({ status, usuarioId })}`),
+  aprovarPagamento: (id: number) => chamarConta<{ pagamento: Pagamento; assinatura: Assinatura }>('POST', `/api/admin/pagamentos/${id}/aprovar`),
+  recusarPagamento: (id: number, motivo: string) => chamarConta<{ pagamento: Pagamento }>('POST', `/api/admin/pagamentos/${id}/recusar`, { motivo }),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
 

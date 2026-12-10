@@ -95,3 +95,8 @@
 .modo-tv .ca-assinatura:focus, .modo-tv .ca-botao:focus { outline: 3px solid #4fe3d0; outline-offset: 3px; }
 .ca-assinatura-topo .ca-selo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ca-sair { padding: 9px 11px; }
+
+.ca-pix { display: flex; flex-direction: column; gap: 10px; }
+.ca-pix h2 { margin: 0; }
+.ca-pix > p { margin: 0; color: rgba(255, 255, 255, 0.7); }
+.ca-pix .px { max-width: 420px; }

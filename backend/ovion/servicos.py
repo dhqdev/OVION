@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import config as cfg
 from .db import agora_ms
-from .modelos import Acesso, Assinatura, Plano, Reproducao, Sessao, Usuario
+from .modelos import Acesso, Assinatura, Pagamento, Plano, Reproducao, Sessao, Usuario
 from .seguranca import hash_senha, hash_token, novo_token
 
 log = logging.getLogger("ovion")
@@ -146,10 +146,11 @@ def max_perfis(db: Session, u: Usuario) -> int | None:
 
 
 def dar_teste_gratis(db: Session, u: Usuario) -> Assinatura | None:
-    """Primeiro acesso de um cliente que nunca teve assinatura: N dias grátis (OVION_DIAS_DE_TESTE, padrão 1).
-    Um teste por conta: depois dele, só com assinatura paga."""
-    dias = cfg.config.dias_de_teste
-    if dias <= 0 or u.eh_admin:
+    """Primeiro acesso de um cliente que nunca teve assinatura: N dias grátis (painel > Pagamentos,
+    ou OVION_DIAS_DE_TESTE; padrão 1). Um teste por conta: depois dele, só com assinatura paga."""
+    from .pix import dias_de_teste
+    dias = dias_de_teste(db)
+    if dias <= 0 or u.eh_admin or not u.ativo or u.teste_em is not None:
         return None
     if db.scalar(select(func.count()).select_from(Assinatura).where(Assinatura.usuario_id == u.id)):
         return None
@@ -161,8 +162,35 @@ def dar_teste_gratis(db: Session, u: Usuario) -> Assinatura | None:
                    expira_em=agora + dias * DIA_MS, valor_centavos=0, teste=True,
                    observacao=f"Teste grátis de {dias} dia{'s' if dias > 1 else ''}")
     db.add(a)
+    u.teste_em = agora
     db.commit()
     log.info("Teste grátis liberado: %s", u.email)
+    return a
+
+
+def aprovar_pagamento(db: Session, pag: Pagamento) -> Assinatura:
+    """Pix aprovado: soma os dias do plano à assinatura paga que está valendo, ou abre uma nova
+    (quem estava no teste grátis ou vencido começa a contar de agora)."""
+    agora = agora_ms()
+    u = pag.usuario
+    vig = assinatura_vigente(db, u, agora)
+    dias = pag.dias or 30
+    if vig is not None and not vig.teste:
+        if vig.expira_em is not None:
+            vig.expira_em = max(vig.expira_em, agora) + dias * DIA_MS
+        vig.atualizado_em = agora
+        a = vig
+    else:
+        a = Assinatura(usuario_id=u.id, plano_id=pag.plano_id, status="ativa", inicio_em=agora,
+                       expira_em=agora + dias * DIA_MS, valor_centavos=pag.valor_centavos,
+                       observacao="Pago por Pix")
+        db.add(a)
+        if vig is not None:  # o teste acaba aqui: a paga passa a valer
+            vig.expira_em = agora
+        db.flush()
+    pag.status, pag.decidido_em, pag.assinatura_id, pag.motivo = "aprovado", agora, a.id, ""
+    db.commit()
+    log.info("Pix aprovado: %s +%d dias", u.email, dias)
     return a
 
 

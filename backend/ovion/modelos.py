@@ -1,7 +1,7 @@
 """Tabelas do Ovion. Datas em milissegundos desde 1970 (UTC), como no front."""
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, agora_ms
@@ -25,6 +25,8 @@ class Usuario(Base):
     observacao: Mapped[str] = mapped_column(Text, default="")
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
     ultimo_acesso_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Quando ganhou o teste grátis (um por conta, mesmo que o admin apague a assinatura depois).
+    teste_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     assinaturas: Mapped[list["Assinatura"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
     sessoes: Mapped[list["Sessao"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
@@ -173,3 +175,38 @@ class CodigoEmail(Base):
     codigo_hash: Mapped[str] = mapped_column(String(64))
     tentativas: Mapped[int] = mapped_column(Integer, default=0)
     expira_em: Mapped[int] = mapped_column(BigInteger)
+
+
+class Ajuste(Base):
+    """Configurações que o super admin muda pelo painel (Pix, teste grátis, contato)."""
+    __tablename__ = "ajustes"
+
+    chave: Mapped[str] = mapped_column(String(60), primary_key=True)
+    valor: Mapped[str] = mapped_column(Text, default="")
+
+
+STATUS_PAGAMENTO = ("enviado", "aprovado", "recusado")
+
+
+class Pagamento(Base):
+    """Um Pix que o cliente diz ter pago, com o comprovante, esperando o super admin aprovar ou recusar."""
+    __tablename__ = "pagamentos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    plano_id: Mapped[int | None] = mapped_column(ForeignKey("planos.id", ondelete="SET NULL"), nullable=True)
+    valor_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    dias: Mapped[int] = mapped_column(Integer, default=30)
+    txid: Mapped[str] = mapped_column(String(25), default="")
+    status: Mapped[str] = mapped_column(String(20), default="enviado", index=True)
+    comprovante: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
+    comprovante_tipo: Mapped[str] = mapped_column(String(60), default="")
+    comprovante_nome: Mapped[str] = mapped_column(String(120), default="")
+    mensagem: Mapped[str] = mapped_column(Text, default="")
+    motivo: Mapped[str] = mapped_column(Text, default="")
+    assinatura_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    decidido_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
+
+    usuario: Mapped[Usuario] = relationship()
+    plano: Mapped[Plano | None] = relationship()

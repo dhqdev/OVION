@@ -5,12 +5,14 @@
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, minhaConta, pedirCodigo, sair, type ContaOvion,
+  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
+  type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
 import { ehTv } from '../plataforma/tv';
 import { EntrarComQrOuEmail } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
+import { PagarComPix } from './PagarComPix';
 import './ovion.css';
 
 const CACHE = 'ovion-liberado-v1';
@@ -100,27 +102,147 @@ export function Portao({ children }: { children: ReactNode }) {
   return <TelaAssinatura conta={conta} aoConferir={deNovo} />;
 }
 
+/** Contato do administrador quando o servidor não informa outro. */
+const WHATSAPP_ADMIN = '19995378302';
+
 function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: () => void }) {
   const a = conta.assinatura;
-  let titulo = 'Você ainda não tem uma assinatura';
-  let texto = 'Fale com o administrador para liberar o seu acesso.';
+  const [info, setInfo] = useState<InfoDoServidor | null>(null);
+  useEffect(() => { void infoDoServidor().then(setInfo); }, []);
+  const zap = info?.whatsapp || WHATSAPP_ADMIN;
+  let titulo = 'Seu acesso está bloqueado';
+  let texto = 'Pague com Pix e anexe o comprovante para liberar, ou fale com o administrador.';
+  let podePagar = conta.ativo;
   if (!conta.ativo) { titulo = 'Conta bloqueada'; texto = 'Esta conta foi bloqueada. Fale com o suporte.'; }
-  else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu teste grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. Assine para continuar assistindo: R$ 9,90 por mês com 3 telas e 3 perfis.`; }
-  else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. Renove para continuar assistindo.`; }
-  else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o administrador para reativar.'; }
-  else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = 'Fale com o administrador para assinar de novo.'; }
-  else if (a?.situacao === 'agendada') { titulo = 'Assinatura agendada'; texto = `Seu acesso começa em ${dataBr(a.inicioEm)}.`; }
+  else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu dia grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para continuar assistindo.`; }
+  else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para renovar.`; }
+  else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o administrador para reativar.'; podePagar = false; }
+  else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = 'Pague com Pix para assinar de novo ou fale com o administrador.'; }
+  else if (a?.situacao === 'agendada') { titulo = 'Assinatura agendada'; texto = `Seu acesso começa em ${dataBr(a.inicioEm)}.`; podePagar = false; }
+  const comPix = podePagar && !!info?.pix && !conta.peloAdmin;
   return (
     <div className="ovion-tela">
       <div className="ovion-cartao">
         <MarcaOvion tamanho={56} />
         <h1>{titulo}</h1>
         <p className="ovion-sub">{texto}</p>
+        {comPix ? (
+          <PagarComPix whatsapp={zap} />
+        ) : (
+          info && conta.ativo && (
+            <a className="ovion-botao ovion-botao-link" href={linkWhatsapp(zap, 'Olá! Quero liberar meu acesso ao Ovion.')} target="_blank" rel="noreferrer noopener">
+              Falar com o administrador · {telefoneBr(zap)}
+            </a>
+          )
+        )}
         <p className="ovion-quem">Conectado como <strong>{conta.email}</strong></p>
-        <button className="ovion-botao" onClick={aoConferir}>Já renovei, conferir de novo</button>
+        <button className="ovion-link" onClick={aoConferir}>Já fui liberado? Conferir de novo</button>
         <button className="ovion-link" onClick={() => void sair()}>Sair e entrar com outra conta</button>
       </div>
     </div>
+  );
+}
+
+/** Cadastro em 4 passos: nome completo, e-mail, senha (com confirmação) e o aviso do dia grátis. */
+function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; aoVoltarParaEntrar: () => void }) {
+  const [passo, setPasso] = useState(1);
+  const [nome, setNome] = useState('');
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [confirmar, setConfirmar] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const dias = info.diasDeTeste > 0 ? info.diasDeTeste : 1;
+  const zap = info.whatsapp || WHATSAPP_ADMIN;
+
+  const ir = (p: number) => { setAviso(''); setPasso(p); };
+
+  const avancar = async (e: FormEvent) => {
+    e.preventDefault();
+    setAviso('');
+    if (passo === 1) {
+      const partes = nome.trim().split(/\s+/).filter(Boolean);
+      if (partes.length < 2) { setAviso('Digite o seu nome e sobrenome.'); return; }
+      ir(2);
+    } else if (passo === 2) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setAviso('Digite um e-mail válido.'); return; }
+      ir(3);
+    } else if (passo === 3) {
+      if (senha.length < 8) { setAviso('A senha precisa de pelo menos 8 caracteres.'); return; }
+      if (senha !== confirmar) { setAviso('As senhas não são iguais. Digite de novo.'); return; }
+      ir(4);
+    } else {
+      setOcupado(true);
+      try {
+        await cadastrar(email, senha, nome.trim().replace(/\s+/g, ' '));
+      } catch (err) {
+        const codigo = err instanceof ErroConta ? err.codigo : '';
+        const texto = err instanceof Error ? err.message : 'Não deu certo';
+        if (codigo === 'existe' || codigo === 'email') setPasso(2);
+        else if (codigo === 'senha') setPasso(3);
+        setAviso(texto);
+      } finally {
+        setOcupado(false);
+      }
+    }
+  };
+
+  const titulos = ['', 'Qual é o seu nome completo?', 'Qual é o seu e-mail?', 'Crie uma senha', 'Tudo pronto!'];
+  return (
+    <form className="ovion-cartao" onSubmit={avancar} noValidate>
+      <MarcaOvion tamanho={56} />
+      <div className="ovion-nome">OVION</div>
+      <div className="ovion-passos" aria-label={`Passo ${passo} de 4`}>
+        {[1, 2, 3, 4].map((n) => <i key={n} className={n <= passo ? 'feito' : ''} />)}
+      </div>
+      <small className="ovion-passo-n">Passo {passo} de 4</small>
+      <h1>{titulos[passo]}</h1>
+      {passo === 1 && (
+        <label className="ovion-rotulo">Nome completo
+          <input className="ovion-campo" autoComplete="name" autoFocus maxLength={120} value={nome}
+            placeholder="Ex.: Maria da Silva" onChange={(e) => setNome(e.target.value)} />
+        </label>
+      )}
+      {passo === 2 && (
+        <>
+          <label className="ovion-rotulo">E-mail
+            <input className="ovion-campo" type="email" inputMode="email" autoComplete="email" autoFocus value={email}
+              placeholder="voce@email.com" onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <p className="ovion-dica ovion-dica-email">Este e-mail é o dono da conta: é com ele que você entra em qualquer aparelho.</p>
+        </>
+      )}
+      {passo === 3 && (
+        <>
+          <label className="ovion-rotulo">Senha (mínimo 8 caracteres)
+            <input className="ovion-campo" type="password" autoComplete="new-password" autoFocus value={senha}
+              onChange={(e) => setSenha(e.target.value)} />
+          </label>
+          <label className="ovion-rotulo">Confirmar a senha
+            <input className="ovion-campo" type="password" autoComplete="new-password" value={confirmar}
+              onChange={(e) => setConfirmar(e.target.value)} />
+          </label>
+        </>
+      )}
+      {passo === 4 && (
+        <div className="ovion-final">
+          <p><strong>Você ganha {dias} {dias === 1 ? 'dia grátis' : 'dias grátis'}</strong> para testar o Ovion à vontade.</p>
+          <p>Depois disso o acesso fica <strong>bloqueado</strong> até o pagamento. Você paga por Pix aqui mesmo no app e anexa o comprovante.</p>
+          <p>Para assinar ou tirar dúvidas, fale com o administrador:</p>
+          <a className="ovion-zap" href={linkWhatsapp(zap, 'Olá! Acabei de criar minha conta no Ovion e quero assinar.')} target="_blank" rel="noreferrer noopener">
+            WhatsApp {telefoneBr(zap)}
+          </a>
+        </div>
+      )}
+      {aviso && <p className="ovion-erro">{aviso}</p>}
+      <button className="ovion-botao" type="submit" disabled={ocupado}>
+        {ocupado ? 'Criando a conta…' : passo === 4 ? 'Criar conta e começar' : 'Continuar'}
+      </button>
+      <div className="ovion-opcoes">
+        {passo > 1 && <button type="button" className="ovion-link" onClick={() => ir(passo - 1)}>Voltar</button>}
+        {passo === 1 && <button type="button" className="ovion-link" onClick={aoVoltarParaEntrar}>Já tenho conta</button>}
+      </div>
+    </form>
   );
 }
 
@@ -131,9 +253,8 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
   const [modo, mudarModo] = useState<Modo>(() => {
     try { return new URLSearchParams(window.location.search).get('conta') === 'criar' ? 'criar' : 'entrar'; } catch { return 'entrar'; }
   });
-  const [info, setInfo] = useState({ cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 });
+  const [info, setInfo] = useState<InfoDoServidor>({ cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 });
   const [email, setEmail] = useState('');
-  const [nome, setNome] = useState('');
   const [senha, setSenha] = useState('');
   const [codigo, setCodigo] = useState('');
   const [codigoEnviado, setCodigoEnviado] = useState(false);
@@ -155,7 +276,6 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
     setAviso('');
     try {
       if (modo === 'entrar') await entrarComSenha(email, senha);
-      else if (modo === 'criar') await cadastrar(email, senha, nome);
       else if (modo === 'esqueci') {
         if (!codigoEnviado) {
           const r = await pedirCodigo(email);
@@ -172,32 +292,28 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
     }
   };
 
+  if (modo === 'criar') {
+    return (
+      <div className="ovion-tela">
+        <CadastroEmPassos info={info} aoVoltarParaEntrar={() => setModo('entrar')} />
+      </div>
+    );
+  }
+
   return (
     <div className="ovion-tela">
       <form className="ovion-cartao" onSubmit={enviar}>
         <MarcaOvion tamanho={64} />
         <div className="ovion-nome">OVION</div>
-        <h1>{modo === 'criar' ? 'Criar conta' : modo === 'esqueci' ? 'Nova senha' : titulo}</h1>
+        <h1>{modo === 'esqueci' ? 'Nova senha' : titulo}</h1>
         {modo === 'qr' ? (
           <div className="ovion-qr"><EntrarComQrOuEmail /></div>
         ) : (
           <>
-            {modo === 'criar' && info.diasDeTeste > 0 && (
-              <p className="ovion-sub">Ganhe {info.diasDeTeste} dias grátis para testar.</p>
-            )}
-            {modo === 'criar' && (
-              <label className="ovion-rotulo">Seu nome
-                <input className="ovion-campo" autoComplete="given-name" required maxLength={60} value={nome}
-                  onChange={(e) => setNome(e.target.value)} />
-              </label>
-            )}
             <label className="ovion-rotulo">E-mail
               <input className="ovion-campo" type="email" autoComplete="email" required value={email}
                 onChange={(e) => setEmail(e.target.value)} disabled={modo === 'esqueci' && codigoEnviado} />
             </label>
-            {modo === 'criar' && (
-              <p className="ovion-dica ovion-dica-email">Este e-mail é o dono da conta: todos os perfis que você criar (família, Kids) ficam ligados a ele.</p>
-            )}
             {modo === 'esqueci' && codigoEnviado && (
               <label className="ovion-rotulo">Código recebido
                 <input className="ovion-campo" inputMode="numeric" maxLength={6} required value={codigo}
@@ -213,7 +329,7 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
             )}
             {aviso && <p className={aviso.startsWith('Código') || aviso.startsWith('Se houver') ? 'ovion-ok' : 'ovion-erro'}>{aviso}</p>}
             <button className="ovion-botao" type="submit" disabled={ocupado}>
-              {ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : modo === 'criar' ? 'Criar conta'
+              {ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar'
                 : codigoEnviado ? 'Salvar senha e entrar' : 'Mandar código'}
             </button>
           </>

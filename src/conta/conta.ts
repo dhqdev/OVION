@@ -389,7 +389,56 @@ export interface ContaOvion {
   /** Sessão aberta pelo super admin ("entrar como"). */
   peloAdmin?: boolean;
 }
-export interface InfoDoServidor { cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number; contato?: string }
+export interface InfoDoServidor {
+  cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number; contato?: string;
+  /** WhatsApp do administrador (só números, com DDD) e se o pagamento por Pix está configurado. */
+  whatsapp?: string; pix?: boolean;
+}
+
+/* ───────────── pagamento por Pix ───────────── */
+
+export interface PixGerado {
+  planoId: number; planoNome: string; dias: number; valorCentavos: number;
+  copiaECola: string; recebedor: string; chave: string; tipoChave: string; txid: string;
+}
+export interface PagamentoOvion {
+  id: number; planoId: number | null; planoNome: string; valorCentavos: number; dias: number;
+  status: 'enviado' | 'aprovado' | 'recusado'; motivo: string; mensagem: string; criadoEm: number; decididoEm: number | null;
+  comprovanteTipo: string; comprovanteNome: string;
+}
+export interface PlanoPublico { id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number }
+
+export async function planosPublicos(): Promise<PlanoPublico[]> {
+  const j = await api('GET', '/v1/planos', undefined, null);
+  return (j?.planos ?? []) as PlanoPublico[];
+}
+export function gerarPix(planoId?: number): Promise<PixGerado> {
+  return api('GET', `/v1/pix${planoId ? `?planoId=${planoId}` : ''}`);
+}
+export async function meusPagamentos(): Promise<PagamentoOvion[]> {
+  const j = await api('GET', '/v1/pagamentos');
+  return (j?.pagamentos ?? []) as PagamentoOvion[];
+}
+/** Manda o comprovante (base64, sem o prefixo data:) para o super admin aprovar. */
+export async function mandarComprovante(d: { planoId?: number; arquivo: string; tipo: string; nome: string; mensagem?: string }): Promise<PagamentoOvion> {
+  const j = await api('POST', '/v1/pagamentos', d);
+  return j.pagamento as PagamentoOvion;
+}
+
+/** Link do WhatsApp (19995378302 -> https://wa.me/5519995378302). */
+export function linkWhatsapp(numero: string | undefined, texto = ''): string {
+  let n = (numero || '').replace(/\D/g, '');
+  if (!n) return '';
+  if (n.length === 10 || n.length === 11) n = '55' + n;
+  return `https://wa.me/${n}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
+}
+/** 19995378302 -> (19) 99537-8302 */
+export function telefoneBr(numero: string | undefined): string {
+  const n = (numero || '').replace(/\D/g, '');
+  if (n.length === 11) return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
+  if (n.length === 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
+  return n;
+}
 
 /** Quem está logado e se a assinatura libera o app (null sem sessão). */
 export async function minhaConta(): Promise<ContaOvion | null> {

@@ -4,18 +4,18 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import atualizacao, uso
+from .. import atualizacao, pix, uso
 from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
-from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Plano, Reproducao, Sessao, UsoDiario, Usuario
+from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Pagamento, Plano, Reproducao, Sessao, UsoDiario, Usuario
 from ..seguranca import hash_senha, senha_fraca
-from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
+from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, aprovar_pagamento, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
 
 rotas = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -97,6 +97,19 @@ class EditarAssinatura(BaseModel):
 
 class Renovar(BaseModel):
     dias: int | None = None
+
+
+class Ajustes(BaseModel):
+    pixTipo: str | None = None
+    pixChave: str | None = Field(default=None, max_length=120)
+    pixNome: str | None = Field(default=None, max_length=60)
+    pixCidade: str | None = Field(default=None, max_length=40)
+    whatsapp: str | None = Field(default=None, max_length=30)
+    diasDeTeste: int | None = Field(default=None, ge=0, le=30)
+
+
+class Recusar(BaseModel):
+    motivo: str = Field(default="", max_length=300)
 
 
 # ───────────── ajudantes ─────────────
@@ -248,6 +261,7 @@ def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -
                      for a in sorted(vencendo, key=lambda a: a.expira_em or 0)[:10]],
         "ultimosAcessos": [_acesso_json(x) for x in ultimos],
         "uso30Dias": uso.trafego_total(db, 30),
+        "pagamentosPendentes": db.scalar(select(func.count()).select_from(Pagamento).where(Pagamento.status == "enviado")) or 0,
     }
 
 
@@ -690,3 +704,94 @@ def listar_curtidas(limite: int = Query(500, ge=1, le=5000), _: Usuario = Depend
     titulos = sorted(por_titulo.values(), key=lambda t: (t["gostei"] + t["amei"] + t["nao"], t["ultimaEm"]), reverse=True)
     totais = {n: sum(t[n] for t in titulos) for n in NOTAS}
     return {"recentes": recentes[:limite], "titulos": titulos, "totais": totais, "total": len(recentes)}
+
+
+# ───────────── Pix: configurações e comprovantes ─────────────
+
+def _ajustes_json(db: Session) -> dict:
+    aj = pix.ler_ajustes(db)
+    return {"pixTipo": aj["pix_tipo"], "pixChave": aj["pix_chave"], "pixNome": aj["pix_nome"], "pixCidade": aj["pix_cidade"],
+            "whatsapp": aj["whatsapp"], "diasDeTeste": pix.dias_de_teste(db), "pixPronto": pix.pix_configurado(aj),
+            # Exemplo do copia e cola com R$ 1,00 para o super admin testar no app do banco.
+            "exemplo": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], 100, "TESTEOVION")
+            if pix.pix_configurado(aj) else ""}
+
+
+@rotas.get("/ajustes")
+def ver_ajustes(_: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    return {"ajustes": _ajustes_json(db)}
+
+
+@rotas.put("/ajustes")
+def salvar_ajustes(d: Ajustes, _: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    novos: dict[str, str] = {}
+    atual = pix.ler_ajustes(db)
+    tipo = d.pixTipo if d.pixTipo is not None else atual["pix_tipo"]
+    if d.pixChave is not None or d.pixTipo is not None:
+        bruta = d.pixChave if d.pixChave is not None else atual["pix_chave"]
+        chave = pix.normalizar_chave(tipo, bruta)
+        if chave:
+            if (erro := pix.conferir_chave(tipo, chave)):
+                raise Erro(400, erro, "pix")
+        novos["pix_tipo"], novos["pix_chave"] = tipo, chave
+    if d.pixNome is not None:
+        novos["pix_nome"] = d.pixNome.strip()
+    if d.pixCidade is not None:
+        novos["pix_cidade"] = d.pixCidade.strip()
+    if d.whatsapp is not None:
+        novos["whatsapp"] = "".join(ch for ch in d.whatsapp if ch.isdigit())
+    if d.diasDeTeste is not None:
+        novos["dias_de_teste"] = str(d.diasDeTeste)
+    pix.gravar_ajustes(db, novos)
+    return {"ajustes": _ajustes_json(db)}
+
+
+def _pagamento_adm(p: Pagamento) -> dict:
+    from .conta import pagamento_json
+    return pagamento_json(p) | {"email": p.usuario.email, "nome": p.usuario.nome, "telefone": p.usuario.telefone,
+                                "tamanho": len(p.comprovante or b"")}
+
+
+@rotas.get("/pagamentos")
+def listar_pagamentos(status: str = "", usuarioId: int | None = None, _: Usuario = Depends(super_admin_atual),
+                      db: Session = Depends(obter_db)) -> dict:
+    consulta = select(Pagamento).order_by(Pagamento.criado_em.desc()).limit(300)
+    if status:
+        consulta = consulta.where(Pagamento.status == status)
+    if usuarioId is not None:
+        consulta = consulta.where(Pagamento.usuario_id == usuarioId)
+    return {"pagamentos": [_pagamento_adm(p) for p in db.scalars(consulta)]}
+
+
+@rotas.get("/pagamentos/{pid}/comprovante")
+def ver_comprovante(pid: int, _: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> Response:
+    p = db.get(Pagamento, pid)
+    if p is None or not p.comprovante:
+        raise Erro(404, "Comprovante não encontrado", "pagamento")
+    return Response(p.comprovante, media_type=p.comprovante_tipo or "application/octet-stream",
+                    headers={"cache-control": "private, no-store",
+                             "content-disposition": "inline"})
+
+
+def _pendente(db: Session, pid: int) -> Pagamento:
+    p = db.get(Pagamento, pid)
+    if p is None:
+        raise Erro(404, "Pagamento não encontrado", "pagamento")
+    if p.status != "enviado":
+        raise Erro(409, "Este comprovante já foi decidido", "decidido")
+    return p
+
+
+@rotas.post("/pagamentos/{pid}/aprovar")
+def aprovar(pid: int, _: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    p = _pendente(db, pid)
+    a = aprovar_pagamento(db, p)
+    return {"pagamento": _pagamento_adm(p), "assinatura": assinatura_json(a)}
+
+
+@rotas.post("/pagamentos/{pid}/recusar")
+def recusar(pid: int, d: Recusar, _: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    p = _pendente(db, pid)
+    p.status, p.motivo, p.decidido_em = "recusado", d.motivo.strip(), agora_ms()
+    db.commit()
+    return {"pagamento": _pagamento_adm(p)}

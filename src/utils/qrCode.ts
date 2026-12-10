@@ -1,5 +1,6 @@
 /**
- * Gerador leve e clean-room de QR Code (ISO/IEC 18004, modo Byte, EC-L, versões 1–6) em SVG.
+ * Gerador leve e clean-room de QR Code (ISO/IEC 18004, modo Byte, EC-L, versões 1–9) em SVG.
+ * As versões 7–9 cabem o Pix copia e cola (até ~230 bytes).
  * Compatível com ES5 e offline (não envia URLs/tokens para APIs externas de QR).
  */
 
@@ -19,7 +20,27 @@ const VERSIONS: QrVersionSpec[] = [
   { version: 4, size: 33, dataCodewords: 80, blocks: 1, ecPerBlock: 20, align: [6, 26] },
   { version: 5, size: 37, dataCodewords: 108, blocks: 1, ecPerBlock: 26, align: [6, 30] },
   { version: 6, size: 41, dataCodewords: 136, blocks: 2, ecPerBlock: 18, align: [6, 34] },
+  { version: 7, size: 45, dataCodewords: 156, blocks: 2, ecPerBlock: 20, align: [6, 22, 38] },
+  { version: 8, size: 49, dataCodewords: 194, blocks: 2, ecPerBlock: 24, align: [6, 24, 42] },
+  { version: 9, size: 53, dataCodewords: 232, blocks: 2, ecPerBlock: 30, align: [6, 26, 46] },
 ];
+
+/** Informação de versão (18 bits, BCH) das versões 7 em diante. */
+const VERSION_INFO: Record<number, number> = { 7: 0x07c94, 8: 0x085bc, 9: 0x09a99 };
+
+function drawVersionBits(modules: number[][], reserved: boolean[][], version: number, size: number) {
+  const info = VERSION_INFO[version];
+  if (!info) return;
+  for (let i = 0; i < 18; i++) {
+    const bit = (info >> i) & 1;
+    const a = size - 11 + (i % 3);
+    const b = Math.floor(i / 3);
+    modules[b][a] = bit;
+    reserved[b][a] = true;
+    modules[a][b] = bit;
+    reserved[a][b] = true;
+  }
+}
 
 function buildGfTables(): { exp: number[]; log: number[] } {
   const exp: number[] = new Array(512);
@@ -247,7 +268,7 @@ function penaltyScore(m: number[][], size: number): number {
   return score;
 }
 
-/** Gera matriz booleana de QR Code para qualquer texto de até ~134 bytes UTF-8. */
+/** Gera matriz booleana de QR Code para qualquer texto de até ~230 bytes UTF-8. */
 export function buildQrMatrix(text: string): number[][] | null {
   const bytes = utf8Bytes(text);
   let spec: QrVersionSpec | null = null;
@@ -289,13 +310,15 @@ export function buildQrMatrix(text: string): number[][] | null {
       for (let b = 0; b < spec.align.length; b++) {
         const r = spec.align[a];
         const c = spec.align[b];
-        if (reserved[r][c]) continue;
+        // Só pula onde cai em cima de um finder (na linha/coluna de timing ele existe, v7+).
+        if ((r < 9 && c < 9) || (r < 9 && c > size - 10) || (r > size - 10 && c < 9)) continue;
         placeAlignment(modules, reserved, r, c);
       }
     }
 
     // Reserva bits de formato antes de preencher dados
     drawFormatBits(modules, reserved, mask, size);
+    drawVersionBits(modules, reserved, spec.version, size);
 
     let bitIdx = 0;
     let upward = true;

@@ -5,6 +5,8 @@ servidor do Ovion e amarrado às assinaturas.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
 import smtplib
@@ -13,14 +15,15 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from ..modelos import CodigoEmail, DadosDaConta, Plano, PedidoTv, Sessao, Usuario
+from .. import pix
+from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
@@ -33,12 +36,12 @@ rotas = APIRouter(prefix="/v1", tags=["conta"])
 MAX_DADOS = 4 * 1024 * 1024
 
 
-async def corpo(req: Request) -> dict[str, Any]:
+async def corpo(req: Request, limite: int = MAX_DADOS) -> dict[str, Any]:
     """O app manda JSON como text/plain (sem token) para não gerar OPTIONS."""
     bruto = await req.body()
     if not bruto:
         return {}
-    if len(bruto) > MAX_DADOS:
+    if len(bruto) > limite:
         raise Erro(413, "Dados grandes demais", "tamanho")
     try:
         j = json.loads(bruto)
@@ -72,11 +75,14 @@ def _recusar(req: Request, db: Session, email: str, u: Usuario | None, metodo: s
 
 
 @rotas.get("/info")
-def info() -> dict:
+def info(db: Session = Depends(obter_db)) -> dict:
     """O que este servidor oferece (a tela de entrada mostra ou esconde opções)."""
     c = cfg.config
+    aj = pix.ler_ajustes(db)
+    zap = pix.whatsapp(db)
     return {"nome": "Ovion", "cadastroAberto": c.cadastro_aberto, "codigoPorEmail": c.tem_smtp or c.dev,
-            "diasDeTeste": c.dias_de_teste, "contato": c.contato}
+            "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato or pix.link_whatsapp(zap),
+            "whatsapp": zap, "pix": pix.pix_configurado(aj)}
 
 
 @rotas.post("/senha/entrar")
@@ -155,6 +161,9 @@ def sair(req: Request, db: Session = Depends(obter_db)) -> JSONResponse:
 
 @rotas.get("/eu")
 def eu(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    # Quem entrou antes do teste existir (ou com ele desligado) ganha o dia grátis ao abrir o app.
+    if s.por_admin_id is None:
+        dar_teste_gratis(db, s.usuario)
     return {"conta": conta_json(db, s.usuario) | {"peloAdmin": s.por_admin_id is not None}}
 
 
@@ -179,6 +188,93 @@ def apagar_conta(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_
     r = JSONResponse({"ok": True})
     r.delete_cookie(COOKIE, path="/")
     return r
+
+
+# ───────────── pagamento por Pix ─────────────
+
+# Comprovante: foto (o app reduz antes de mandar) ou PDF do banco.
+MAX_COMPROVANTE = 4 * 1024 * 1024
+TIPOS_COMPROVANTE = {"image/jpeg": b"\xff\xd8", "image/png": b"\x89PNG", "image/webp": b"RIFF", "application/pdf": b"%PDF"}
+
+
+def _plano_para_pagar(db: Session, plano_id: Any) -> Plano:
+    p = None
+    if isinstance(plano_id, int) or (isinstance(plano_id, str) and plano_id.isdigit()):
+        p = db.get(Plano, int(plano_id))
+    if p is None:
+        # Sem escolha: o plano mais barato (o mensal).
+        p = db.scalars(select(Plano).where(Plano.ativo.is_(True), Plano.preco_centavos > 0).order_by(Plano.preco_centavos)).first()
+    if p is None or not p.ativo or p.preco_centavos <= 0:
+        raise Erro(400, "Plano indisponível", "plano")
+    return p
+
+
+def pagamento_json(p: Pagamento) -> dict:
+    return {"id": p.id, "usuarioId": p.usuario_id, "planoId": p.plano_id, "planoNome": p.plano.nome if p.plano else "",
+            "valorCentavos": p.valor_centavos, "dias": p.dias, "status": p.status, "txid": p.txid,
+            "comprovanteTipo": p.comprovante_tipo, "comprovanteNome": p.comprovante_nome, "mensagem": p.mensagem,
+            "motivo": p.motivo, "criadoEm": p.criado_em, "decididoEm": p.decidido_em}
+
+
+@rotas.get("/pix")
+def gerar_pix(planoId: int | None = None, u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+    """O Pix copia e cola do plano escolhido, com o valor certo. Cada cliente tem o seu identificador."""
+    aj = pix.ler_ajustes(db)
+    if not pix.pix_configurado(aj):
+        raise Erro(503, "O pagamento por Pix ainda não foi configurado. Fale com o administrador.", "pix")
+    p = _plano_para_pagar(db, planoId)
+    txid = f"OVION{u.id}"
+    return {"planoId": p.id, "planoNome": p.nome, "dias": p.duracao_dias, "valorCentavos": p.preco_centavos,
+            "copiaECola": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], p.preco_centavos, txid),
+            "recebedor": aj["pix_nome"], "chave": aj["pix_chave"], "tipoChave": aj["pix_tipo"], "txid": txid}
+
+
+@rotas.get("/pagamentos")
+def meus_pagamentos(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+    lista = db.scalars(select(Pagamento).where(Pagamento.usuario_id == u.id).order_by(Pagamento.criado_em.desc()).limit(20))
+    return {"pagamentos": [pagamento_json(p) for p in lista]}
+
+
+@rotas.post("/pagamentos")
+async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    """O cliente pagou o Pix e manda o comprovante; o super admin aprova ou recusa no painel."""
+    if s.por_admin_id is not None:
+        raise Erro(403, "Entrando como o cliente, não dá para mandar comprovante por ele", "admin")
+    u = s.usuario
+    j = await corpo(req, MAX_COMPROVANTE * 4 // 3 + 64 * 1024)
+    p = _plano_para_pagar(db, j.get("planoId"))
+    tipo = str(j.get("tipo", "")).lower()
+    if tipo == "image/jpg":
+        tipo = "image/jpeg"
+    if tipo not in TIPOS_COMPROVANTE:
+        raise Erro(400, "Mande uma foto (JPG, PNG) ou o PDF do comprovante", "tipo")
+    try:
+        arquivo = base64.b64decode(str(j.get("arquivo", "")).split(",")[-1], validate=True)
+    except (binascii.Error, ValueError):
+        raise Erro(400, "Não consegui ler o arquivo", "arquivo")
+    if not arquivo:
+        raise Erro(400, "Anexe o comprovante", "arquivo")
+    if len(arquivo) > MAX_COMPROVANTE:
+        raise Erro(413, "Arquivo grande demais (máximo 4 MB)", "tamanho")
+    if not arquivo.startswith(TIPOS_COMPROVANTE[tipo]):
+        raise Erro(400, "O arquivo não parece uma foto ou PDF", "tipo")
+    if db.scalar(select(func.count()).select_from(Pagamento).where(
+            Pagamento.usuario_id == u.id, Pagamento.criado_em > agora_ms() - 86_400_000)) >= 10:
+        raise Erro(429, "Muitos comprovantes hoje. Fale com o administrador.", "limite")
+    # Um comprovante esperando por vez: mandar outro troca o anterior.
+    pend = db.scalars(select(Pagamento).where(Pagamento.usuario_id == u.id, Pagamento.status == "enviado")).first()
+    if pend is None:
+        pend = Pagamento(usuario_id=u.id)
+        db.add(pend)
+    pend.plano_id, pend.valor_centavos, pend.dias = p.id, p.preco_centavos, p.duracao_dias or 30
+    pend.txid = f"OVION{u.id}"
+    pend.comprovante, pend.comprovante_tipo = arquivo, tipo
+    pend.comprovante_nome = str(j.get("nome", ""))[:120]
+    pend.mensagem = str(j.get("mensagem", ""))[:500]
+    pend.criado_em = agora_ms()
+    db.commit()
+    log.info("Comprovante de Pix recebido: %s (%s)", u.email, p.nome)
+    return {"pagamento": pagamento_json(pend)}
 
 
 # ───────────── dados sincronizados ─────────────
