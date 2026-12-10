@@ -1,8 +1,9 @@
 import { ehAppDaTv, ehTv, setaRecente } from '../plataforma/tv';
+import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
 import { useDpad } from '../contexts/dpadContexto';
 import { useModoTela } from '../hooks/useModoTela';
-import { classeDoModo, gravarModoTela, type ModoTela } from '../utils/modoTela';
+import { classeDoModo, gravarModoTela } from '../utils/modoTela';
 import { useRef, useEffect, useState, useCallback, memo, useMemo } from 'react';
 import { rota } from '../utils/rotas';
 import { useMediaSession } from '../hooks/useMediaSession';
@@ -156,8 +157,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   }, [showEpisodeMenu, movie?.tmdbId, episodeMenuSeason]);
   const [isPiP, setIsPiP] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
-  /** Painel "Áudio, legendas e qualidade" dentro do filme. */
-  const [showMidiaMenu, setShowMidiaMenu] = useState(false);
   const [skipTime, setSkipTime] = useState(() => {
     const saved = localStorage.getItem('movie-skip-time');
     return saved ? parseInt(saved) : 10;
@@ -1238,7 +1237,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (!onMinimize || error || ehTv()) { onBack(); return; }
     if (elementoEmTelaCheia()) void sairDaTelaCheia().catch(() => {});
     setShowSettingsMenu(false);
-    setShowMidiaMenu(false);
     setShowEpisodeMenu(false);
     setShowExternalMenu(false);
     onMinimize();
@@ -1247,7 +1245,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   useEffect(() => {
     if (!mini) return;
     setShowSettingsMenu(false);
-    setShowMidiaMenu(false);
     setShowEpisodeMenu(false);
     setShowExternalMenu(false);
     setShowCastModal(false);
@@ -1421,7 +1418,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const aoTeclar = (e: KeyboardEvent) => {
       const b = barra();
       if (!b) return;
-      if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .settings-dropdown, .movie-player .external-dropdown')) {
+      if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .settings-dropdown, .movie-player .pa-fundo, .movie-player .external-dropdown')) {
         return; // um menu aberto: o D-pad cuida
       }
       const foco = focoAtual();
@@ -2231,6 +2228,41 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         </div>
       )}
 
+      {showSettingsMenu && !mini && (
+        <AjustesDoPlayer
+          aoFechar={() => setShowSettingsMenu(false)}
+          qualidades={qualityLevels}
+          qualidade={selectedQuality}
+          resolucao={videoResolution}
+          aoEscolherQualidade={escolherQualidade}
+          versoes={versoesDisponiveis.map((v) => v.versao)}
+          versao={versaoAtual}
+          rotuloVersao={rotuloVersao}
+          aoEscolherVersao={escolherVersao}
+          audios={audioTracks}
+          audio={selectedAudio}
+          aoEscolherAudio={escolherAudio}
+          legendas={subtitleTracks}
+          legenda={selectedSubtitle}
+          legendasExternas={legendasExt}
+          legendaExterna={legendaExt}
+          aoEscolherLegenda={escolherLegenda}
+          avisoLegenda={legendaMsg}
+          atrasoLegenda={legendaAtraso}
+          aoMudarAtrasoLegenda={setLegendaAtraso}
+          velocidade={playbackRate}
+          aoMudarVelocidade={setPlaybackRate}
+          pulo={skipTime}
+          aoMudarPulo={setSkipTime}
+          modoTela={modoTela}
+          aoMudarModoTela={gravarModoTela}
+          upscaling={upscaling}
+          aoMudarUpscaling={alterarUpscaling}
+          brilho={brightness}
+          aoMudarBrilho={setBrightness}
+        />
+      )}
+
       {/* Controls */}
       {/* Com erro na tela os controles ficam à vista: é por eles que se volta. */}
       <div className={`player-controls ${showControls || isLoading || error ? 'visible' : ''}${error ? ' com-erro' : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -2634,249 +2666,23 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 </button>
               )}
 
-              {/* Áudio, legendas e qualidade: tudo dentro do filme, num toque */}
-              <div className="settings-menu-wrapper">
-                <button
-                  className={`control-btn midia-btn${showMidiaMenu ? ' active' : ''}`}
-                  onClick={() => { setShowSettingsMenu(false); setShowMidiaMenu((v) => !v); }}
-                  title="Áudio, legendas e qualidade"
-                  aria-label="Áudio, legendas e qualidade"
-                  data-focusable="true"
-                  data-nav-group="player-controls"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="2" y="5" width="20" height="14" rx="2" />
-                    <path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3" />
-                  </svg>
-                  {(videoResolution || selectedQuality >= 0) && (
-                    <span className="midia-btn-selo">
-                      {selectedQuality >= 0 ? qualityLevels.find((q) => q.id === selectedQuality)?.label : videoResolution}
-                    </span>
-                  )}
-                </button>
-                {showMidiaMenu && (
-                  <div className="settings-dropdown midia-dropdown" onClick={(e) => e.stopPropagation()}>
-                    <div className="midia-coluna">
-                      <h4>Qualidade</h4>
-                      {qualityLevels.length > 1 ? (
-                        <>
-                          <button
-                            className={`midia-opcao${selectedQuality === -1 ? ' ativa' : ''}`}
-                            onClick={() => escolherQualidade(-1)}
-                            data-focusable="true"
-                            data-nav-group="midia-menu"
-                          >
-                            Automática{selectedQuality === -1 && videoResolution ? ` (${videoResolution})` : ''}
-                          </button>
-                          {[...qualityLevels].reverse().map((q) => (
-                            <button
-                              key={q.id}
-                              className={`midia-opcao${selectedQuality === q.id ? ' ativa' : ''}`}
-                              onClick={() => escolherQualidade(q.id)}
-                              data-focusable="true"
-                              data-nav-group="midia-menu"
-                            >
-                              {q.label}
-                            </button>
-                          ))}
-                        </>
-                      ) : (
-                        <button className="midia-opcao ativa" disabled>
-                          Original{videoResolution ? ` · ${videoResolution}` : ''}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="midia-coluna">
-                      <h4>Áudio</h4>
-                      {versoesDisponiveis.map(({ versao }) => (
-                        <button
-                          key={`v-${versao}`}
-                          className={`midia-opcao${versaoAtual === versao ? ' ativa' : ''}`}
-                          onClick={() => escolherVersao(versao)}
-                          data-focusable="true"
-                          data-nav-group="midia-menu"
-                        >
-                          {rotuloVersao(versao)}
-                        </button>
-                      ))}
-                      {audioTracks.length > 1 && audioTracks.map((track) => (
-                        <button
-                          key={`a-${track.id}`}
-                          className={`midia-opcao${selectedAudio === track.id ? ' ativa' : ''}`}
-                          onClick={() => escolherAudio(track.id)}
-                          data-focusable="true"
-                          data-nav-group="midia-menu"
-                        >
-                          {track.label}
-                        </button>
-                      ))}
-                      {!versoesDisponiveis.length && audioTracks.length <= 1 && (
-                        <button className="midia-opcao ativa" disabled>
-                          {audioTracks[0]?.label || rotuloVersao(versaoAtual)}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="midia-coluna">
-                      <h4>Legendas</h4>
-                      <button
-                        className={`midia-opcao${!legendaExt && selectedSubtitle === -1 ? ' ativa' : ''}`}
-                        onClick={() => escolherLegenda('-1')}
-                        data-focusable="true"
-                        data-nav-group="midia-menu"
-                      >
-                        Desligadas
-                      </button>
-                      {subtitleTracks.map((track) => (
-                        <button
-                          key={`s-${track.id}`}
-                          className={`midia-opcao${!legendaExt && selectedSubtitle === track.id ? ' ativa' : ''}`}
-                          onClick={() => escolherLegenda(String(track.id))}
-                          data-focusable="true"
-                          data-nav-group="midia-menu"
-                        >
-                          {track.label}
-                        </button>
-                      ))}
-                      {legendasExt.map((l) => (
-                        <button
-                          key={`e-${l.id}`}
-                          className={`midia-opcao${legendaExt === l.id ? ' ativa' : ''}`}
-                          onClick={() => escolherLegenda(`ext:${l.id}`)}
-                          data-focusable="true"
-                          data-nav-group="midia-menu"
-                        >
-                          {l.rotulo}
-                        </button>
-                      ))}
-                      {legendaMsg && <small className="legenda-msg">{legendaMsg}</small>}
-                      {legendaExt && (
-                        <div className="settings-section">
-                          <label>Sincronia da legenda</label>
-                          <select
-                            value={legendaAtraso}
-                            onChange={(e) => setLegendaAtraso(Number(e.target.value))}
-                            data-focusable="true"
-                            data-nav-group="midia-menu"
-                          >
-                            {Array.from({ length: 41 }, (_, i) => (i - 20) / 4).map((seg) => (
-                              <option key={seg} value={seg}>
-                                {seg === 0 ? 'Original' : `${seg > 0 ? 'Atrasar' : 'Adiantar'} ${Math.abs(seg).toString().replace('.', ',')} s`}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Settings Menu */}
-              <div className="settings-menu-wrapper">
-                <button 
-                  className="control-btn" 
-                  onClick={() => { setShowMidiaMenu(false); setShowSettingsMenu(!showSettingsMenu); }}
-                  title="Configurações"
-                  data-focusable="true"
-                  data-nav-group="player-controls"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setShowSettingsMenu(!showSettingsMenu);
-                    } else if (e.key === 'Escape' && showSettingsMenu) {
-                      e.preventDefault();
-                      setShowSettingsMenu(false);
-                    }
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
-                  </svg>
-                </button>
-                {showSettingsMenu && (
-                  <div className="settings-dropdown" onClick={(e) => e.stopPropagation()}>
-                    <div className="settings-section">
-                      <label>Velocidade</label>
-                      <select 
-                        value={playbackRate}
-                        onChange={(e) => setPlaybackRate(parseFloat(e.target.value))}
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      >
-                        <option value="0.25">0.25x</option>
-                        <option value="0.5">0.5x</option>
-                        <option value="0.75">0.75x</option>
-                        <option value="1">Normal</option>
-                        <option value="1.25">1.25x</option>
-                        <option value="1.5">1.5x</option>
-                        <option value="1.75">1.75x</option>
-                        <option value="2">2x</option>
-                        <option value="2.5">2.5x</option>
-                        <option value="3">3x</option>
-                      </select>
-                    </div>
-                    <div className="settings-section">
-                      <label>Pular (segundos)</label>
-                      <select 
-                        value={skipTime}
-                        onChange={(e) => setSkipTime(parseInt(e.target.value))}
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      >
-                        <option value="5">5s</option>
-                        <option value="10">10s</option>
-                        <option value="15">15s</option>
-                        <option value="30">30s</option>
-                        <option value="60">1 min</option>
-                      </select>
-                    </div>
-                    <div className="settings-section">
-                      <label>Proporção</label>
-                      <select 
-                        value={modoTela}
-                        onChange={(e) => gravarModoTela(e.target.value as ModoTela)}
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      >
-                        <option value="ajustar">Ajustar (imagem inteira)</option>
-                        <option value="zoom">Zoom (sem faixas)</option>
-                        <option value="esticar">Esticar (preencher)</option>
-                        <option value="16:9">16:9</option>
-                        <option value="4:3">4:3</option>
-                      </select>
-                    </div>
-                    <div className="settings-section">
-                      <label>Super Resolução (Upscaling)</label>
-                      <select
-                        value={upscaling}
-                        onChange={(e) => alterarUpscaling(e.target.value as ModoUpscaling)}
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      >
-                        <option value="off">Desligado</option>
-                        <option value="hd">Nitidez HD (720p → Full HD)</option>
-                        <option value="4k">Super Resolução Ultra (Full HD → 4K)</option>
-                      </select>
-                    </div>
-                    <div className="settings-section">
-                      <label>Brilho: {brightness}%</label>
-                      <input
-                        type="range"
-                        min="50"
-                        max="150"
-                        value={brightness}
-                        onChange={(e) => setBrightness(parseInt(e.target.value))}
-                        className="settings-slider"
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
+              {/* Ajustes do vídeo: qualidade, áudio, legendas, velocidade e imagem, num modal só */}
+              <button
+                className={`control-btn ajustes-btn${showSettingsMenu ? ' active' : ''}`}
+                onClick={() => setShowSettingsMenu((v) => !v)}
+                title="Ajustes do vídeo: qualidade, áudio, legendas e velocidade"
+                aria-label="Ajustes do vídeo"
+                aria-haspopup="dialog"
+                aria-expanded={showSettingsMenu}
+                data-focusable="true"
+                data-nav-group="player-controls"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
+                </svg>
+                {(legendaExt || selectedSubtitle >= 0) && <span className="ajustes-btn-cc" aria-hidden="true">CC</span>}
+              </button>
 
               {/* Modo de tela: ajustar, zoom, esticar, 16:9, 4:3 */}
               <BotaoModoTela />
