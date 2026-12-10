@@ -421,3 +421,15 @@
 @media (max-width: 560px) {
   .ajustes-gostos.onb-gostos .onb-generos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Chave liga/desliga dentro de um cartão (Vibração ao tocar). */
+.ajc-chave {
+  flex: none; position: relative; width: 44px; height: 26px; border-radius: 13px;
+  background: rgba(255, 255, 255, 0.18); transition: background 0.2s ease;
+}
+.ajc-chave i {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.ajc-chave.on { background: linear-gradient(135deg, #a78bfa, #7c3aed); }
+.ajc-chave.on i { transform: translateX(18px); }

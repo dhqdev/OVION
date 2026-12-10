@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { aoMudarVibracao, ligarVibracao, vibracaoLigada } from '../plataforma/vibrar';
 import { BarraTopo } from '../components/BarraTopo';
 import { FormListas } from '../components/FormListas';
 import { AddonsModal } from '../components/AddonsModal';
@@ -368,6 +369,7 @@ function AjustesConteudo() {
                   <IconeMaterial nome="novaAba" className="ajc-seta" />
                 </a>
               )}
+              <ChaveVibracao />
             </nav>
           )}
           {g.id === 'parental' && <ControleParental />}
@@ -375,5 +377,18 @@ function AjustesConteudo() {
         </>)}
       </div>
     </div>
+  );
+}
+
+/** Liga/desliga a vibração ao tocar nos botões (plataforma/vibrar.ts). */
+function ChaveVibracao() {
+  const ligada = useSyncExternalStore(aoMudarVibracao, vibracaoLigada, () => true);
+  return (
+    <button type="button" className="ajc-cartao" role="switch" aria-checked={ligada} data-vibrar="nao"
+      onClick={() => ligarVibracao(!ligada)}>
+      <span className="ajc-icone"><IconeMaterial nome="aparelho" /></span>
+      <span className="ajc-texto"><strong>Vibração ao tocar</strong><span>{ligada ? 'Ligada' : 'Desligada'}</span></span>
+      <span className={`ajc-chave ${ligada ? 'on' : ''}`} aria-hidden="true"><i /></span>
+    </button>
   );
 }
