@@ -4,6 +4,7 @@ Rodar local:  uvicorn ovion.main:app --reload  (dentro de backend/)
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -13,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, db
+from . import __version__, atualizacao, db, uso
 from . import config as cfg
 from .protecao import Protecao
 from .rotas import admin, conta, proxy
@@ -38,8 +39,11 @@ def preparar_banco() -> None:
 @asynccontextmanager
 async def ciclo(_: FastAPI):
     preparar_banco()
-    log.info("Ovion %s no ar", __version__)
+    log.info("Ovion %s no ar%s", __version__, f" (commit {atualizacao.COMMIT[:7]})" if atualizacao.COMMIT else "")
+    gravando = asyncio.create_task(uso.laco_de_gravacao())
     yield
+    gravando.cancel()
+    uso.gravar_agora(db.sessao)  # o tráfego somado em memória não se perde ao reiniciar
     await proxy.fechar_cliente()
 
 
@@ -78,7 +82,7 @@ def criar_app() -> FastAPI:
 
     @app.get("/api/versao", tags=["sistema"])
     def versao() -> dict:
-        return {"versao": __version__, "nome": "Ovion"}
+        return {"versao": __version__, "nome": "Ovion", "commit": atualizacao.COMMIT}
 
     app.include_router(conta.rotas)
     app.include_router(admin.rotas)

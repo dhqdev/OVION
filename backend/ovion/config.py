@@ -61,6 +61,12 @@ class Config:
     # Listas que já vêm preenchidas para todo mundo (Ajustes > Listas). Vazio = sem padrão.
     lista_canais: str = field(default_factory=lambda: os.getenv("OVION_LISTA_CANAIS", "https://canais-saimo.pages.dev/").strip())
     lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "https://filmes-saimo.pages.dev/").strip())
+    # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
+    imagem_atualizacao: str = field(default_factory=lambda: os.getenv("OVION_IMAGEM_ATUALIZACAO", "ghcr.io/dhqdev/ovion:latest").strip())
+    # Botão "Atualizar agora": webhook que baixa a imagem nova e reinicia (Portainer: webhook do serviço;
+    # Watchtower: http://watchtower:8080/v1/update). Vazio: o painel mostra como atualizar à mão.
+    webhook_atualizar: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_ATUALIZAR", "").strip())
+    webhook_token: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_TOKEN", "").strip())
     cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
     # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
     dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))
