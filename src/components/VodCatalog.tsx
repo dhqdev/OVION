@@ -23,7 +23,6 @@ import { ImagemLazy } from './ImagemLazy';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import type { Movie, MovieSource, SeriesEpisodeInfo } from '../types/movie';
-import { ehTv } from '../plataforma/tv';
 import { linkFilmes } from '../services/listas';
 import { assinaturaVodListas, temVodDeListas, useTemVodDeListas } from '../services/minhasListas';
 import {
@@ -2664,33 +2663,6 @@ export function VodCatalog({
                             </button>
                           );
                         })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Fontes alternativas para filmes (oculto na TV para tocar direto sem pedir confirmação) */}
-                  {!ehTv() && !aberto.serie && fontesAbertas && fontesAbertas.length > 0 && (
-                    <div className="vod-fontes-seletor">
-                      <p>Fontes e versões disponíveis:</p>
-                      <div className="vod-fontes-lista">
-                        {fontesAbertas.map((fonte, idx) => (
-                          <button
-                            key={`${fonte.url}-${idx}`}
-                            className="vod-fonte-item"
-                            onClick={() => tocarFilme(aberto.titulo, fontesAbertas, fonte.url)}
-                          >
-                            <span>
-                              <strong>{fonte.rotulo || `Fonte ${idx + 1}`}</strong>
-                              <small>
-                                {[
-                                  fonte.versao === 'leg' ? 'Legendado' : fonte.versao === 'dub' ? 'Dublado' : '',
-                                  fonte.detalhe,
-                                  fonte.webAviso,
-                                ].filter(Boolean).join(' · ')}
-                              </small>
-                            </span>
-                          </button>
-                        ))}
                       </div>
                     </div>
                   )}

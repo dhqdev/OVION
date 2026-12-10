@@ -4,6 +4,7 @@
  * rádio (e o ao vivo volta), como no app do Mac.
  */
 import Hls from 'hls.js';
+import { configQualidade } from '../utils/qualidadeHls';
 import { needsProxy, proxyDeVideoLiberado, proxyUrl } from '../utils/streamUrl';
 import { ouviu, type Radio } from './radios';
 import { aoBloquearExtensao, extensaoBloqueada } from '../plataforma/bloqueioExtensoes';
@@ -58,7 +59,7 @@ export function tocar(radio: Radio): void {
   mudar({ radio, estado: 'carregando' });
   const url = needsProxy({ url: radio.url }) && proxyDeVideoLiberado() ? proxyUrl({ url: radio.url }) : radio.url;
   if (/\.m3u8(\?|$)/i.test(radio.url) && !a.canPlayType('application/vnd.apple.mpegurl') && Hls.isSupported()) {
-    const h = new Hls();
+    const h = new Hls(configQualidade('radio'));
     hls = h;
     h.loadSource(url);
     h.attachMedia(a);

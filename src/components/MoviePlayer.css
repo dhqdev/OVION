@@ -1860,3 +1860,262 @@
   transform: translate(-50%, -50%) scale(1.4);
   opacity: 1;
 }
+
+/* ========================================
+   Prévia em miniatura ao arrastar a barra
+   ======================================== */
+.progress-previa {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  transform: translateX(-50%);
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+  z-index: 5;
+}
+
+.progress-previa.visivel {
+  opacity: 1;
+  visibility: visible;
+}
+
+.progress-previa-video {
+  width: 168px;
+  height: 94px;
+  object-fit: cover;
+  background: #111;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.progress-previa-tempo {
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 6px;
+}
+
+@media (max-width: 600px) {
+  .progress-previa { width: 136px; }
+  .progress-previa-video { width: 136px; height: 76px; }
+}
+
+/* ========================================
+   Áudio, legendas e qualidade
+   ======================================== */
+.midia-btn {
+  position: relative;
+}
+
+.midia-btn.active {
+  color: #a78bfa;
+}
+
+.midia-btn-selo {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  padding: 1px 4px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fff;
+  background: #8b5cf6;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.settings-dropdown.midia-dropdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(150px, 1fr));
+  gap: 4px 16px;
+  min-width: 520px;
+  max-height: min(420px, 60vh);
+  right: -40px;
+}
+
+.midia-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.midia-coluna h4 {
+  margin: 0 0 6px;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.midia-opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px 8px 28px;
+  position: relative;
+  font-size: 0.88rem;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.85);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.midia-opcao:hover:not(:disabled),
+.midia-opcao.dpad-focused,
+.midia-opcao:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+.midia-opcao.ativa {
+  color: #fff;
+  font-weight: 600;
+}
+
+.midia-opcao.ativa::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid #a78bfa;
+  border-bottom: 2px solid #a78bfa;
+  transform: translateY(-70%) rotate(-45deg);
+}
+
+.midia-opcao:disabled {
+  cursor: default;
+}
+
+@media (max-width: 700px) {
+  .settings-dropdown.midia-dropdown {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 72px;
+    min-width: 0;
+    grid-template-columns: 1fr;
+    max-height: 60vh;
+  }
+}
+
+/* ========================================
+   Mini-player (quadradinho flutuante)
+   ======================================== */
+.movie-player.mini {
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.movie-player.mini .video-container,
+.movie-player.mini .movie-video {
+  max-height: none;
+  max-width: none;
+}
+
+.movie-player.mini .player-controls,
+.movie-player.mini .skip-intro-container,
+.movie-player.mini .next-episode-overlay,
+.movie-player.mini .episode-browser-backdrop,
+.movie-player.mini .cast-message,
+.movie-player.mini .cast-active-indicator,
+.movie-player.mini .error-actions,
+.movie-player.mini .error-hint,
+.movie-player.mini .aviso-app {
+  display: none !important;
+}
+
+.movie-player.mini h3 {
+  font-size: 0.8rem;
+}
+
+.mini-controles {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.movie-player.mini:hover .mini-controles,
+.movie-player.mini:focus-within .mini-controles {
+  opacity: 1;
+}
+
+/* No toque não há "hover": os botões ficam sempre à vista, discretos. */
+@media (hover: none) {
+  .mini-controles {
+    opacity: 1;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent 45%, transparent 65%, rgba(0, 0, 0, 0.45));
+  }
+}
+
+.mini-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.mini-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mini-btn.mini-play {
+  width: 44px;
+  height: 44px;
+}
+
+.mini-btn.mini-play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mini-btn:hover {
+  background: rgba(139, 92, 246, 0.85);
+}
+
+.mini-progresso {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.mini-progresso > div {
+  height: 100%;
+  background: #8b5cf6;
+}

@@ -13,6 +13,8 @@ import { Toast } from './components/Toast';
 import { NavegacaoMobile } from './components/NavegacaoMobile';
 import { TravaDeTela } from './ovion/TravaDeTela';
 import { useVoltarFecha } from './hooks/useVoltarFecha';
+import { useArrastavel } from './hooks/useArrastavel';
+import { ehTv } from './plataforma/tv';
 import { useCanais } from './hooks/useCanais';
 import { useListas } from './services/listas';
 import { useTemAddons } from './services/addons';
@@ -560,6 +562,9 @@ function MoviesPage() {
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [seriesInfo, setSeriesInfo] = useState<SeriesEpisodeInfo | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  /** Filme reduzido ao quadradinho flutuante: o catálogo volta a ser usável por trás. */
+  const [minimizado, setMinimizado] = useState(false);
+  const mini = useArrastavel(minimizado);
 
   const showToast = useCallback((message: string, type: ToastState['type'] = 'info') => {
     setToast({ message, type, id: Date.now() });
@@ -567,6 +572,7 @@ function MoviesPage() {
   }, []);
 
   const handleSelectMovie = useCallback((movie: Movie, info?: SeriesEpisodeInfo | null) => {
+    setMinimizado(false);
     setSelectedMovie(movie);
     setSeriesInfo(info ?? null);
     showToast(`Assistindo: ${movie.name}`, 'info');
@@ -584,9 +590,13 @@ function MoviesPage() {
   const handleBackFromMovie = useCallback(() => {
     setSelectedMovie(null);
     setSeriesInfo(null);
+    setMinimizado(false);
   }, []);
-  // O voltar do celular fecha o player e volta à ficha.
-  useVoltarFecha(!!selectedMovie, handleBackFromMovie);
+  const minimizar = useCallback(() => setMinimizado(true), []);
+  const expandir = useCallback(() => setMinimizado(false), []);
+  // O voltar do celular reduz o player ao quadradinho e volta à ficha (na TV, fecha).
+  useVoltarFecha(!!selectedMovie && !minimizado, ehTv() ? handleBackFromMovie : minimizar);
+  const playerTelaInteira = !!selectedMovie && !minimizado;
 
   const handleBackFromCatalog = useCallback(() => {
     navigate('/home');
@@ -594,18 +604,18 @@ function MoviesPage() {
 
   return (
     <div className="page-container movies-page">
-      {!selectedMovie && <BarraTopo />}
+      {!playerTelaInteira && <BarraTopo />}
       {/* O player tem cabeçalho próprio, como nos apps de streaming: sem uma
           segunda barra global ocupando espaço e duplicando o botão de voltar. */}
       {/* Catálogo lido do repositório, o mesmo que o aplicativo usa */}
       {!podeVerVod && <SemLista tipo="filmes" />}
       {podeVerVod && <Suspense fallback={<LoadingFallback />}>
-        <div className={`catalog-container ${selectedMovie ? 'hidden-catalog' : ''}`}>
+        <div className={`catalog-container ${playerTelaInteira ? 'hidden-catalog' : ''}`}>
           <VodCatalog
             onSelectMovie={handleSelectMovie}
             onBack={handleBackFromCatalog}
             isAdultUnlocked={isAdultUnlocked}
-            playerOpen={!!selectedMovie}
+            playerOpen={playerTelaInteira}
             activeMovie={selectedMovie}
           />
         </div>
@@ -613,7 +623,12 @@ function MoviesPage() {
 
       {/* Player como overlay quando tem filme selecionado */}
       {selectedMovie && (
-        <div className="movie-player-overlay">
+        // Mesmo elemento nos dois modos (só muda a classe): o vídeo não recomeça ao reduzir.
+        <div
+          className={minimizado ? 'movie-mini-player' : 'movie-player-overlay'}
+          style={minimizado ? mini.estilo : undefined}
+          {...(minimizado ? mini.eventos : {})}
+        >
           <Suspense fallback={<LoadingFallback />}>
             <div className="movie-player-container">
               <MoviePlayer 
@@ -622,6 +637,9 @@ function MoviesPage() {
                 onBack={handleBackFromMovie}
                 seriesInfo={seriesInfo}
                 onEpisodeChange={handleEpisodeChange}
+                mini={minimizado}
+                onMinimize={minimizar}
+                onExpand={expandir}
               />
             </div>
           </Suspense>

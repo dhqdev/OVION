@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, useMemo, memo } from 'react';
 import { rota } from '../utils/rotas';
 import { useMediaSession } from '../hooks/useMediaSession';
 import Hls from 'hls.js';
+import { configQualidade, lembrarBanda } from '../utils/qualidadeHls';
 import mpegts from 'mpegts.js';
 import type { Channel, ChannelSource } from '../types/channel';
 import { ProgramInfo } from './ProgramInfo';
@@ -356,7 +357,7 @@ export const VideoPlayer = memo(function VideoPlayer({
      * um instante depois de ele aparecer.
      */
     const encerrar = () => {
-      if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
+      if (hlsRef.current) { lembrarBanda(hlsRef.current); hlsRef.current.destroy(); hlsRef.current = null; }
       if (mpegtsRef.current) { mpegtsRef.current.destroy(); mpegtsRef.current = null; }
       if (dashRef.current) { dashRef.current.destroy(); dashRef.current = null; }
       video.pause();
@@ -454,7 +455,7 @@ export const VideoPlayer = memo(function VideoPlayer({
     recoveryAttemptsRef.current = 0;
 
     const limpar = () => {
-      if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
+      if (hlsRef.current) { lembrarBanda(hlsRef.current); hlsRef.current.destroy(); hlsRef.current = null; }
       if (mpegtsRef.current) { mpegtsRef.current.destroy(); mpegtsRef.current = null; }
       if (dashRef.current) { dashRef.current.destroy(); dashRef.current = null; }
       if (vigiaRef.current) { vigiaRef.current.destroy(); vigiaRef.current = null; }
@@ -601,6 +602,8 @@ export const VideoPlayer = memo(function VideoPlayer({
       const hlsConfig = zeroDelayService.obterConfigHls(modoZeroDelayRef.current);
       const hls = new Hls({
         enableWorker: true,
+        // Começa na qualidade que a conexão aguenta, não na pior (ver qualidadeHls).
+        ...configQualidade('aovivo'),
         ...hlsConfig,
         // Pela origem, quem monta o endereço do segmento é o hls.js, e alguns
         // canais guardam os segmentos noutra pasta. Passando pelo proxy a

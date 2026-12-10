@@ -7,11 +7,19 @@
 
 export const CHAVE_AUDIO_INTELIGENTE = 'saimo-audio-inteligente';
 
+/**
+ * TV ao vivo: nivelamento forte (cada canal chega num volume).
+ * Filme e série: compressão leve, que só levanta os diálogos baixos e mantém a
+ * dinâmica da trilha (com a forte, explosão e sussurro ficavam do mesmo tamanho).
+ */
+export type PerfilAudio = 'tv' | 'filme';
+
 class AudioInteligenteService {
   private audioCtx: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private makeupGain: GainNode | null = null;
   private connectedElements = new WeakSet<HTMLMediaElement>();
+  private perfil: PerfilAudio = 'tv';
 
   public isAtivo(): boolean {
     const salvo = localStorage.getItem(CHAVE_AUDIO_INTELIGENTE);
@@ -48,7 +56,14 @@ class AudioInteligenteService {
     const ativo = this.isAtivo();
     const t = this.audioCtx.currentTime;
 
-    if (ativo) {
+    if (ativo && this.perfil === 'filme') {
+      this.compressor.threshold.setValueAtTime(-26, t);
+      this.compressor.knee.setValueAtTime(30, t);
+      this.compressor.ratio.setValueAtTime(2.5, t);
+      this.compressor.attack.setValueAtTime(0.01, t);
+      this.compressor.release.setValueAtTime(0.3, t);
+      this.makeupGain.gain.setValueAtTime(1.25, t);
+    } else if (ativo) {
       this.compressor.threshold.setValueAtTime(-22, t);
       this.compressor.knee.setValueAtTime(24, t);
       this.compressor.ratio.setValueAtTime(8, t);
@@ -61,8 +76,12 @@ class AudioInteligenteService {
     }
   }
 
-  public conectar(video: HTMLMediaElement | null): void {
+  public conectar(video: HTMLMediaElement | null, perfil: PerfilAudio = 'tv'): void {
     if (!video) return;
+    if (perfil !== this.perfil) {
+      this.perfil = perfil;
+      this.aplicarParametros();
+    }
     if (this.connectedElements.has(video)) return;
 
     // Se for URL remota direta sem MSE (ex.: player nativo do Safari ou TV com video.src direto),

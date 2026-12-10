@@ -213,6 +213,21 @@ def test_reescrever_playlist():
     assert "/api/proxy?url=https%3A%2F%2Fcdn.x%2Fseg2.ts" in saida
 
 
+def test_ordena_variantes_melhor_primeiro():
+    from ovion.rotas.proxy import ordenar_variantes, reescrever_playlist
+    texto = ("#EXTM3U\n#EXT-X-VERSION:3\n"
+             "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\n360.m3u8\n"
+             "#EXT-X-STREAM-INF:BANDWIDTH=12000000,RESOLUTION=3840x2160\n2160.m3u8\n"
+             "#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080\n1080.m3u8\n"
+             "#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1,BANDWIDTH=2500000,RESOLUTION=1280x720\n720.m3u8\n")
+    uris = [l for l in ordenar_variantes(texto).splitlines() if l.endswith(".m3u8")]
+    assert uris == ["1080.m3u8", "2160.m3u8", "720.m3u8", "360.m3u8"]
+    assert ordenar_variantes(texto).startswith("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=5000000")
+    # Lista de mídia (sem variantes) passa intacta, e a reescrita continua valendo.
+    saida = reescrever_playlist(texto, "https://o.tv/m.m3u8", "", "")
+    assert saida.index("1080.m3u8") < saida.index("360.m3u8")
+
+
 def test_normaliza_url_do_postgres():
     from ovion.db import normalizar_url
     assert normalizar_url("postgres://a:b@h:5432/d") == "postgresql+psycopg://a:b@h:5432/d"

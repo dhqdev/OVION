@@ -15,6 +15,7 @@ import { isDebridPendingUrl } from '../services/addons';
 import { resolveDebridStream } from '../services/debrid';
 import Hls from 'hls.js';
 import { criarCarregadorDireto } from '../utils/segmentoDireto';
+import { configQualidade, guardarQualidadePreferida, lembrarBanda, nivelPreferido } from '../utils/qualidadeHls';
 import { aoBloquearExtensao, extensaoBloqueada } from '../plataforma/bloqueioExtensoes';
 import type { Movie, SeriesEpisodeInfo, MovieSource } from '../types/movie';
 import { getProxiedUrl, needsProxy } from '../utils/proxyUrl';
@@ -27,7 +28,7 @@ import * as telemetria from '../services/telemetria';
 import { episodiosDaTemporada, type EpisodioTmdb } from '../services/tmdbService';
 import './MoviePlayer.css';
 import './AvisoApp.css';
-import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, soltarOrientacao } from '../utils/telaCheia';
+import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, sairDaTelaCheia, soltarOrientacao } from '../utils/telaCheia';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { CHAVE_UPSCALING, type ModoUpscaling } from '../telas/Ajustes';
 import { audioInteligenteService } from '../services/audioInteligente';
@@ -39,6 +40,12 @@ interface MoviePlayerProps {
   onBack: () => void;
   seriesInfo?: SeriesEpisodeInfo | null;
   onEpisodeChange?: (episode: Movie) => void;
+  /** Player reduzido a um quadradinho flutuante (a página por trás continua usável). */
+  mini?: boolean;
+  /** Voltar do player: em vez de fechar, reduz ao quadradinho. Sem ele, voltar fecha. */
+  onMinimize?: () => void;
+  /** Quadradinho de volta para a tela inteira. */
+  onExpand?: () => void;
 }
 
 /** Só séries lembram a fonte entre episódios; escolha explícita do modal vale primeiro. */
@@ -80,27 +87,7 @@ function posicionar(video: HTMLVideoElement, segundos: number): void {
   video.currentTime = Math.max(0, segundos);
 }
 
-function rotuloDaFonte(f: MovieSource, pos: number): { principal: string } {
-  if (f.rotulo) return { principal: f.rotulo };
-  const versao = f.versao === 'leg' ? 'Legendado' : f.versao === 'dub' ? 'Dublado' : null;
-  let provedor = `Fonte ${pos + 1}`;
-  try {
-    const u = new URL(f.url);
-    if (u.protocol === 'http:') provedor = 'Servidor Alternativo (HTTP)';
-  } catch { /* ignore */ }
-
-  const principal = versao ? `${provedor} · ${versao}` : provedor;
-  return { principal };
-}
-
-function rotuloBadgeFonte(f: MovieSource | undefined, pos: number, total: number): string {
-  if (!f || total <= 0) return 'Fonte';
-  const v = f.versao === 'leg' ? ' (Leg)' : f.versao === 'dub' ? ' (Dub)' : '';
-  if (total === 1) return `Fonte 1${v}`;
-  return `Fonte ${pos + 1}/${total}${v}`;
-}
-
-export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange }: MoviePlayerProps) {
+export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -111,6 +98,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const tentadasRef = useRef<{ fontes: unknown; set: Set<number> }>({ fontes: null, set: new Set() });
   /** A fonte atual já começou a tocar (o relógio muda de "não abriu" para "travou"). */
   const tocouRef = useRef(false);
+  /** Endereço que o player principal abriu (a prévia da barra abre o mesmo). */
+  const urlTocandoRef = useRef<{ url: string; hls: boolean } | null>(null);
   
   const [isPlaying, setIsPlaying] = useState(false);
   const [showNextEpisodeButton, setShowNextEpisodeButton] = useState(false);
@@ -141,11 +130,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     httpsFirst(movie?.sources?.length ? movie.sources : movie ? [{ url: movie.url }] : []),
     movie,
   ));
+  /** Sobe a cada "Tentar novamente": recomeça a rodada automática de fontes do zero. */
+  const [rodada, setRodada] = useState(0);
   const [showControls, setShowControls] = useState(true);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showExternalMenu, setShowExternalMenu] = useState(false);
   const [showEpisodeMenu, setShowEpisodeMenu] = useState(false);
-  const [showSources, setShowSources] = useState(false);
   const [episodeMenuSeason, setEpisodeMenuSeason] = useState<number | null>(null);
   const [drawerDetalhes, setDrawerDetalhes] = useState<Record<number, EpisodioTmdb>>({});
 
@@ -166,6 +156,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   }, [showEpisodeMenu, movie?.tmdbId, episodeMenuSeason]);
   const [isPiP, setIsPiP] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
+  /** Painel "Áudio, legendas e qualidade" dentro do filme. */
+  const [showMidiaMenu, setShowMidiaMenu] = useState(false);
   const [skipTime, setSkipTime] = useState(() => {
     const saved = localStorage.getItem('movie-skip-time');
     return saved ? parseInt(saved) : 10;
@@ -334,9 +326,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   /** Próxima fonte ainda não tentada, em volta a partir da atual; -1 quando todas já foram. */
   const proximaNaoTentada = useCallback((desde: number, aceita: (f: MovieSource) => boolean = () => true) => {
     const ja = tentadas();
-    for (let passo = 1; passo < fontes.length; passo++) {
-      const i = (desde + passo) % fontes.length;
-      if (!ja.has(i) && aceita(fontes[i])) return i;
+    // Primeiro as fontes da mesma versão (dublado continua dublado); só depois as outras.
+    const versao = fontes[desde]?.versao;
+    for (const mesmaVersao of [true, false]) {
+      for (let passo = 1; passo < fontes.length; passo++) {
+        const i = (desde + passo) % fontes.length;
+        if ((fontes[i]?.versao === versao) !== mesmaVersao) continue;
+        if (!ja.has(i) && aceita(fontes[i])) return i;
+      }
     }
     return -1;
   }, [fontes, tentadas]);
@@ -479,6 +476,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       };
     }
     const url = ehExternaAddon ? urlAtiva : getProxiedUrl(urlAtiva);
+    urlTocandoRef.current = { url, hls: isHls(urlAtiva) };
     const tituloMonitor = seriesInfo?.seriesName || movie.seriesName || movie.name;
     telemetria.comecou('vod', tituloMonitor, urlAtiva, 1);
     const abertura = { titulo: tituloMonitor, url: urlAtiva, desde: performance.now(), avisado: false, falhou: false };
@@ -507,7 +505,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const reproduzir = () => {
       if (!atual()) return;
       try {
-        audioInteligenteService.conectar(video);
+        audioInteligenteService.conectar(video, 'filme');
       } catch {
         // Ignora falhas em navegadores sem suporte a Web Audio ou restrições de mídia
       }
@@ -577,7 +575,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
     if (isHls(urlAtiva) && Hls.isSupported()) {
       // Segmentos https que vieram pelo proxy tentam direto (ver segmentoDireto).
-      const hls = new Hls({ enableWorker: true, lowLatencyMode: true, fLoader: criarCarregadorDireto() });
+      const hls = new Hls({
+        enableWorker: true,
+        // Abre na melhor qualidade que a conexão aguenta e com buffer longo (ver qualidadeHls).
+        ...configQualidade('vod'),
+        fLoader: criarCarregadorDireto(),
+      });
       hlsDaVez = hls;
       hlsRef.current = hls;
       hls.loadSource(url);
@@ -588,6 +591,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
           id,
           label: level.height ? `${level.height}p` : `${Math.round(level.bitrate / 1000)} kbps`,
         })));
+        // Qualidade escolhida à mão antes vale para os próximos filmes também.
+        const preferido = nivelPreferido(hls.levels);
+        if (preferido >= 0) {
+          hls.currentLevel = preferido;
+          setSelectedQuality(preferido);
+        }
         setAudioTracks(hls.audioTracks.map((track, id) => ({
           id,
           label: track.name || track.lang || `Áudio ${id + 1}`,
@@ -682,7 +691,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         localStorage.removeItem('current-movie-id');
       }
 
-      if (hlsDaVez) hlsDaVez.destroy();
+      if (hlsDaVez) { lembrarBanda(hlsDaVez); hlsDaVez.destroy(); }
       if (hlsRef.current === hlsDaVez) hlsRef.current = null;
       if (onLoadedMetadata) video.removeEventListener('loadedmetadata', onLoadedMetadata);
       if (erroNativoLigado) video.removeEventListener('error', handleGenericError);
@@ -691,7 +700,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       video.removeEventListener('canplay', handleCanPlay);
       window.removeEventListener('beforeunload', salvarProgresso);
     };
-  }, [resolvendo, movie, soHttp, urlAtiva, fonteIdx, fontes, fontes.length, seriesInfo?.seriesName, bloqueado]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [resolvendo, movie, soHttp, urlAtiva, fonteIdx, fontes, fontes.length, seriesInfo?.seriesName, bloqueado, rodada]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   const episodeIndex = useMemo(() => {
@@ -1166,6 +1175,131 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     });
   }, []);
 
+  /*
+   * Versões do título (dublado, legendado…). Cada versão vem numa fonte própria
+   * do catálogo, então trocar o "áudio" aqui troca de fonte em silêncio,
+   * voltando no mesmo ponto (o progresso é salvo ao trocar e lido pela nova).
+   */
+  const versoesDisponiveis = useMemo(() => {
+    const mapa = new Map<string, number>();
+    fontes.forEach((f, i) => { const v = f.versao ?? ''; if (!mapa.has(v)) mapa.set(v, i); });
+    return mapa.size > 1 ? [...mapa.entries()].map(([versao, indice]) => ({ versao, indice })) : [];
+  }, [fontes]);
+  const versaoAtual = fontes[fonteIdx]?.versao ?? '';
+  const rotuloVersao = (v: string) => (v === 'dub' ? 'Dublado' : v === 'leg' ? 'Legendado (áudio original)' : v ? v : 'Original');
+
+  const escolherVersao = useCallback((versao: string) => {
+    if (versao === (fontes[fonteIdx]?.versao ?? '')) return;
+    const indice = fontes.findIndex((f) => (f.versao ?? '') === versao);
+    if (indice < 0) return;
+    const video = videoRef.current;
+    if (video && movie) guardarPonto(video, movie);
+    tentadasRef.current = { fontes, set: new Set() };
+    setError(null);
+    setIsLoading(true);
+    setFonteIdx(indice);
+  }, [fontes, fonteIdx, movie]);
+
+  const escolherQualidade = useCallback((nivel: number) => {
+    setSelectedQuality(nivel);
+    const hls = hlsRef.current;
+    if (hls) {
+      hls.currentLevel = nivel;
+      guardarQualidadePreferida(nivel >= 0 ? hls.levels[nivel]?.height ?? 0 : 0);
+    }
+  }, []);
+
+  const escolherAudio = useCallback((faixa: number) => {
+    setSelectedAudio(faixa);
+    if (hlsRef.current) hlsRef.current.audioTrack = faixa;
+  }, []);
+
+  const escolherLegenda = useCallback((valor: string) => {
+    if (valor.startsWith('ext:')) {
+      const opcao = legendasExt.find((l) => `ext:${l.id}` === valor);
+      if (opcao) void escolherLegendaExterna(opcao);
+      return;
+    }
+    const faixa = Number(valor);
+    void escolherLegendaExterna(null, faixa < 0);
+    setSelectedSubtitle(faixa);
+    if (hlsRef.current) {
+      hlsRef.current.subtitleDisplay = faixa >= 0;
+      hlsRef.current.subtitleTrack = faixa;
+    }
+  }, [legendasExt, escolherLegendaExterna]);
+
+  /*
+   * Voltar com o filme aberto reduz o player a um quadradinho que dá para
+   * arrastar pela tela; ele só some ao fechar no X. Na TV (controle remoto)
+   * e com erro na tela, voltar continua fechando.
+   */
+  const voltar = useCallback(() => {
+    if (!onMinimize || error || ehTv()) { onBack(); return; }
+    if (elementoEmTelaCheia()) void sairDaTelaCheia().catch(() => {});
+    setShowSettingsMenu(false);
+    setShowMidiaMenu(false);
+    setShowEpisodeMenu(false);
+    setShowExternalMenu(false);
+    onMinimize();
+  }, [onMinimize, onBack, error]);
+
+  useEffect(() => {
+    if (!mini) return;
+    setShowSettingsMenu(false);
+    setShowMidiaMenu(false);
+    setShowEpisodeMenu(false);
+    setShowExternalMenu(false);
+    setShowCastModal(false);
+  }, [mini]);
+
+  /*
+   * Saiu do app (outra aba, tela inicial do celular, outro programa) com o
+   * filme tocando: ele continua num quadradinho do sistema (Picture-in-Picture).
+   * - Chrome/Edge 134+: entram sozinhos pelo "enterpictureinpicture" da Media Session.
+   * - App instalado (PWA) no Chrome e Safari: o atributo autopictureinpicture.
+   * - Os demais: tenta ao esconder a página; se o navegador recusar, o som segue.
+   * Pausado, nada acontece. Ao voltar para o app, o quadradinho do sistema fecha.
+   */
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || ehTv()) return;
+    type VideoComPip = HTMLVideoElement & {
+      autoPictureInPicture?: boolean;
+      webkitSetPresentationMode?: (modo: string) => void;
+      webkitSupportsPresentationMode?: (modo: string) => boolean;
+    };
+    const v = video as VideoComPip;
+    v.setAttribute('autopictureinpicture', '');
+    try { v.autoPictureInPicture = true; } catch { /* sem suporte */ }
+    let abertoPorNos = false;
+    const entrarNoPip = () => {
+      if (v.paused || v.ended || document.pictureInPictureElement === v) return;
+      if (document.pictureInPictureEnabled && !v.disablePictureInPicture) {
+        v.requestPictureInPicture().then(() => { abertoPorNos = true; }).catch(() => { /* navegador recusou */ });
+      } else if (v.webkitSupportsPresentationMode?.('picture-in-picture')) {
+        try { v.webkitSetPresentationMode?.('picture-in-picture'); abertoPorNos = true; } catch { /* idem */ }
+      }
+    };
+    const aoMudarVisibilidade = () => {
+      if (document.visibilityState === 'hidden') {
+        entrarNoPip();
+      } else if (abertoPorNos) {
+        abertoPorNos = false;
+        if (document.pictureInPictureElement === v) void document.exitPictureInPicture().catch(() => {});
+        else if (v.webkitSetPresentationMode) { try { v.webkitSetPresentationMode('inline'); } catch { /* idem */ } }
+      }
+    };
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
+    const ms = 'mediaSession' in navigator ? navigator.mediaSession : null;
+    const acaoPip = 'enterpictureinpicture' as MediaSessionAction;
+    try { ms?.setActionHandler(acaoPip, () => entrarNoPip()); } catch { /* ação não suportada */ }
+    return () => {
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+      try { ms?.setActionHandler(acaoPip, null); } catch { /* idem */ }
+    };
+  }, []);
+
   // Picture-in-Picture toggle
   const togglePiP = useCallback(async () => {
     const video = videoRef.current;
@@ -1386,7 +1520,13 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
    * que é como toda barra se comporta e o que a pessoa tenta fazer primeiro.
    */
   const [arrastando, setArrastando] = useState(false);
-
+  /*
+   * Prévia ao arrastar (ou passar o mouse) na barra: uma miniatura do ponto
+   * mostrado. É um segundo <video>, mudo e pequeno, que abre o mesmo endereço
+   * só quando a pessoa mexe na barra (na menor qualidade, quando é HLS). O
+   * filme só pula para o ponto ao soltar, como nos apps de streaming.
+   * Na TV (controle remoto) a barra continua andando de 10 em 10 s, sem prévia.
+   */
   const posicaoDoEvento = useCallback((clientX: number) => {
     const progress = progressRef.current;
     if (!progress) return null;
@@ -1405,63 +1545,150 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     setCurrentTime(video.currentTime);
   }, [posicaoDoEvento]);
 
+  const [previa, setPrevia] = useState<{ fracao: number; tempo: number } | null>(null);
+  const previaVideoRef = useRef<HTMLVideoElement>(null);
+  const previaHlsRef = useRef<Hls | null>(null);
+  const previaFonteRef = useRef<string | null>(null);
+  const previaBuscaRef = useRef<{ buscando: boolean; alvo: number | null }>({ buscando: false, alvo: null });
+  const comPrevia = !ehTv();
+
+  const desmontarPrevia = useCallback(() => {
+    previaHlsRef.current?.destroy();
+    previaHlsRef.current = null;
+    previaFonteRef.current = null;
+    previaBuscaRef.current = { buscando: false, alvo: null };
+    const v = previaVideoRef.current;
+    if (v) { v.removeAttribute('src'); v.load(); }
+  }, []);
+
+  // Fonte trocada (ou player fechado): a prévia da anterior não serve mais.
+  useEffect(() => desmontarPrevia, [urlAtiva, desmontarPrevia]);
+
+  const prepararPrevia = useCallback(() => {
+    const v = previaVideoRef.current;
+    const fonte = urlTocandoRef.current;
+    if (!v || !fonte || previaFonteRef.current === fonte.url) return;
+    desmontarPrevia();
+    previaFonteRef.current = fonte.url;
+    v.muted = true;
+    v.addEventListener('seeked', () => {
+      const estado = previaBuscaRef.current;
+      estado.buscando = false;
+      if (estado.alvo != null && Math.abs(estado.alvo - v.currentTime) > 0.5) {
+        estado.buscando = true;
+        v.currentTime = estado.alvo;
+      }
+      estado.alvo = null;
+    });
+    if (fonte.hls && Hls.isSupported()) {
+      const h = new Hls({
+        enableWorker: true,
+        startLevel: 0,
+        capLevelToPlayerSize: true,
+        maxBufferLength: 2,
+        maxMaxBufferLength: 4,
+        backBufferLength: 0,
+        fLoader: criarCarregadorDireto(),
+      });
+      previaHlsRef.current = h;
+      h.on(Hls.Events.MANIFEST_PARSED, () => { h.currentLevel = 0; });
+      h.loadSource(fonte.url);
+      h.attachMedia(v);
+    } else {
+      v.preload = 'metadata';
+      v.src = fonte.url;
+    }
+  }, [desmontarPrevia]);
+
+  const mostrarPrevia = useCallback((clientX: number) => {
+    if (!comPrevia) return;
+    const fracao = posicaoDoEvento(clientX);
+    const total = videoRef.current?.duration ?? 0;
+    if (fracao == null || !Number.isFinite(total) || total <= 0) return;
+    const tempo = fracao * total;
+    setPrevia({ fracao, tempo });
+    prepararPrevia();
+    const v = previaVideoRef.current;
+    if (!v) return;
+    const estado = previaBuscaRef.current;
+    if (estado.buscando || v.readyState < 1) {
+      estado.alvo = tempo;
+      if (v.readyState < 1) {
+        v.addEventListener('loadedmetadata', () => {
+          if (previaBuscaRef.current.alvo != null) {
+            previaBuscaRef.current.buscando = true;
+            v.currentTime = previaBuscaRef.current.alvo;
+            previaBuscaRef.current.alvo = null;
+          }
+        }, { once: true });
+      }
+      return;
+    }
+    estado.buscando = true;
+    v.currentTime = tempo;
+  }, [comPrevia, posicaoDoEvento, prepararPrevia]);
+
   const aoPegarBarra = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     setArrastando(true);
-    irPara(e.clientX);
-  }, [irPara]);
+    // Com prévia, o filme só pula ao soltar; sem ela (TV), segue o dedo como antes.
+    if (comPrevia) mostrarPrevia(e.clientX);
+    else irPara(e.clientX);
+  }, [irPara, comPrevia, mostrarPrevia]);
 
   // Tecla do controle durante um "arraste": a pessoa está no controle, não no ponteiro.
   useEffect(() => {
     if (!arrastando) return;
-    const parar = () => setArrastando(false);
+    const parar = () => { setArrastando(false); setPrevia(null); };
     window.addEventListener('keydown', parar, true);
     return () => window.removeEventListener('keydown', parar, true);
   }, [arrastando]);
 
   const aoArrastarBarra = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!arrastando) return;
+    if (!arrastando) {
+      // Mouse passando por cima (sem segurar): só a prévia.
+      if (e.pointerType === 'mouse') mostrarPrevia(e.clientX);
+      return;
+    }
     // Só arrasta com o botão segurado. Na LG o "soltar" do Magic Remote às vezes
     // não chega (o ponteiro some ao usar as setas): o arraste ficava preso e
     // qualquer movimento do ponteiro levava o filme para a posição dele.
     if (!(e.buttons & 1)) {
       setArrastando(false);
+      setPrevia(null);
       if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       return;
     }
     e.stopPropagation();
-    irPara(e.clientX);
-  }, [arrastando, irPara]);
+    if (comPrevia) mostrarPrevia(e.clientX);
+    else irPara(e.clientX);
+  }, [arrastando, irPara, comPrevia, mostrarPrevia]);
 
   const aoSoltarBarra = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (!arrastando) return;
     e.stopPropagation();
     irPara(e.clientX);
     setArrastando(false);
+    if (e.pointerType !== 'mouse') setPrevia(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   }, [arrastando, irPara]);
 
   const handleRetry = useCallback(() => {
-    if (videoRef.current && movie) {
-      setError(null);
-      setIsProxyBlocked(false);
-      setIsLoading(true);
-      // This will trigger the main useEffect to re-run and attempt to load the source again.
-      // A more direct way would be to call a "load" function, but this is simpler with the current structure.
-      const video = videoRef.current;
-      if (hlsRef.current) {
-        hlsRef.current.loadSource(
-          fontes[fonteIdx]?.addonId || fontes[fonteIdx]?.debridResolvido ? urlAtiva : getProxiedUrl(urlAtiva),
-        );
-      } else {
-        video.load();
-      }
-    }
-  }, [movie, urlAtiva]);
+    if (!movie) return;
+    // Recomeça a troca automática do zero: todas as fontes voltam a valer.
+    tentadasRef.current = { fontes, set: new Set() };
+    setError(null);
+    setIsProxyBlocked(false);
+    setSoNosApps(false);
+    setIsLoading(true);
+    const inicial = fonteInicial(fontes, movie);
+    if (inicial !== fonteIdx) setFonteIdx(inicial);
+    else setRodada((r) => r + 1);
+  }, [movie, fontes, fonteIdx]);
 
   // Abrir em player externo
   const openInExternalPlayer = useCallback((player: string) => {
@@ -1513,9 +1740,37 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   return (
     <div 
       ref={containerRef}
-      className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}`}
-      onClick={togglePlay}
+      className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}${mini ? ' mini' : ''}`}
+      onClick={mini ? onExpand : togglePlay}
     >
+      {mini && (
+        <div
+          className="mini-controles"
+          // Toque fora dos botões abre o filme em tela inteira.
+          onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onExpand?.(); }}
+        >
+          <button className="mini-btn" onClick={onExpand} title="Abrir em tela inteira" aria-label="Abrir em tela inteira">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+            </svg>
+          </button>
+          <button className="mini-btn mini-play" onClick={togglePlay} title={isPlaying ? 'Pausar' : 'Reproduzir'} aria-label={isPlaying ? 'Pausar' : 'Reproduzir'}>
+            {isPlaying ? (
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            )}
+          </button>
+          <button className="mini-btn" onClick={onBack} title="Fechar o filme" aria-label="Fechar o filme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+          {duration > 0 && (
+            <div className="mini-progresso"><div style={{ width: `${(currentTime / duration) * 100}%` }} /></div>
+          )}
+        </div>
+      )}
       {/* Video Container - com tamanho máximo fixo */}
       <div className="video-container" style={brightness !== 100 ? { filter: `brightness(${brightness}%)` } : undefined}>
         <video
@@ -1730,17 +1985,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 </div>
               )}
               <div className="error-actions">
-                {fontes.length > 1 && (
-                  <button
-                    onClick={() => setShowSources(true)}
-                    className="source-retry-btn"
-                    data-focusable="true"
-                    data-nav-group="error-actions"
-                    style={{ background: 'rgba(139, 92, 246, 0.25)', borderColor: '#8b5cf6' }}
-                  >
-                    Trocar fonte / servidor ({fontes.length})
-                  </button>
-                )}
                 {soNosApps ? (
                   <button
                     onClick={onBack}
@@ -1859,73 +2103,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         </div>
       )}
 
-      {/* Modal de Escolha de Fonte / Servidor (igual à TV ao vivo) */}
-      {showSources && (
-        <div className="cast-modal-overlay" onClick={() => setShowSources(false)}>
-          <div className="cast-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="2" y="3" width="20" height="14" rx="2" />
-                <path d="M8 21h8M12 17v4" />
-              </svg>
-              Fontes de "{seriesInfo?.seriesName ?? movie.name}"
-            </h3>
-            <p>
-              {fontes.length} {fontes.length === 1 ? 'fonte publicada' : 'fontes publicadas'} no catálogo.
-              Escolha uma para forçar o player a tocar por ela.
-            </p>
-
-            <div className="cast-options">
-              {fontes.map((f, pos) => {
-                const info = rotuloDaFonte(f, pos);
-                const ehHttp = f.url.startsWith('http://');
-                const ehHls = f.url.includes('.m3u8') || f.url.includes('.txt');
-                const ehDebrid = Boolean(f.infoHash || f.debridResolvido);
-                const extras = [
-                  ehDebrid ? 'Debrid' : ehHls ? 'HLS' : 'MP4/Direto',
-                  f.addonId ? (ehHttp ? 'HTTP' : 'Addon') : (ehHttp ? 'HTTP' : 'HTTPS'),
-                  f.versao === 'dub' ? 'Dublado' : f.versao === 'leg' ? 'Legendado' : null,
-                  f.webAviso,
-                  f.detalhe,
-                ].filter(Boolean).join(' · ');
-
-                return (
-                  <button
-                    key={`${f.url}-${pos}`}
-                    className={`cast-option ${pos === fonteIdx ? 'active' : ''}`}
-                    onClick={() => {
-                      // Escolha manual recomeça a rodada automática a partir dela.
-                      tentadas().clear();
-                      setFonteIdx(pos);
-                      setShowSources(false);
-                      setIsLoading(true);
-                      setError(null);
-                      setIsProxyBlocked(false);
-                      setSoNosApps(false);
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="2" y="3" width="20" height="14" rx="2" />
-                      <path d="M8 21h8M12 17v4" />
-                    </svg>
-                    <div>
-                      <span style={{ fontWeight: 600, display: 'block' }}>
-                        {info.principal} {pos === fonteIdx ? ' (em uso)' : ''}
-                      </span>
-                      {extras && <small style={{ color: '#aaa', fontSize: '11px' }}>{extras}</small>}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button className="cast-modal-close" onClick={() => setShowSources(false)}>
-              Fechar
-            </button>
-          </div>
-        </div>
-      )}
-
       {showEpisodeMenu && seriesInfo && (
         <div className="episode-browser-backdrop" onClick={() => setShowEpisodeMenu(false)}>
           <aside className="episode-browser" onClick={(e) => e.stopPropagation()} aria-label="Escolher episódio">
@@ -2035,14 +2212,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         <div className="controls-top">
           <button 
             className="control-btn back-btn" 
-            onClick={onBack} 
-            title="Voltar (Esc)"
+            onClick={voltar} 
+            title={onMinimize ? 'Voltar (o filme continua num quadradinho)' : 'Voltar (Esc)'}
             data-focusable="true"
             data-nav-group="player-top"
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onBack();
+                voltar();
               }
             }}
           >
@@ -2059,22 +2236,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
             </span>
           </div>
           <div className="top-actions">
-            {/* Badge de Seleção de Fonte (estilo TV ao vivo) */}
-            {fontes.length > 0 && (
-              <button
-                className={`source-badge-mac ${showSources ? 'active' : ''}`}
-                onClick={() => { setShowControls(true); setShowSources((v) => !v); }}
-                title={`Fontes do título (${fontes.length} disponíveis)`}
-                data-focusable="true"
-                data-nav-group="player-top"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 14, height: 14, flexShrink: 0 }}>
-                  <rect x="2" y="3" width="20" height="14" rx="2" />
-                  <path d="M8 21h8M12 17v4" />
-                </svg>
-                <span>{rotuloBadgeFonte(fontes[fonteIdx], fonteIdx, fontes.length)}</span>
-              </button>
-            )}
             {seriesInfo && (
               <button
                 className={`control-btn episodes-menu-btn${showEpisodeMenu ? ' active' : ''}`}
@@ -2236,10 +2397,21 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
             onPointerDown={aoPegarBarra}
             onPointerMove={aoArrastarBarra}
             onPointerUp={aoSoltarBarra}
-            onPointerCancel={() => setArrastando(false)}
+            onPointerCancel={() => { setArrastando(false); setPrevia(null); }}
             onLostPointerCapture={() => setArrastando(false)}
+            onPointerLeave={(e) => { if (!arrastando || e.pointerType === 'mouse') { if (!arrastando) setPrevia(null); } }}
             onClick={(e) => e.stopPropagation()}
           >
+            {comPrevia && (
+              <div
+                className={`progress-previa${previa ? ' visivel' : ''}`}
+                style={{ left: `clamp(84px, ${(previa?.fracao ?? 0) * 100}%, calc(100% - 84px))` }}
+                aria-hidden="true"
+              >
+                <video ref={previaVideoRef} className="progress-previa-video" muted playsInline disablePictureInPicture />
+                <span className="progress-previa-tempo">{formatTime(previa?.tempo ?? 0)}</span>
+              </div>
+            )}
             <div className="progress-buffered" style={{ width: `${buffered}%` }} />
             <div className="progress-played" style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
             <div 
@@ -2430,11 +2602,150 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 </button>
               )}
 
+              {/* Áudio, legendas e qualidade: tudo dentro do filme, num toque */}
+              <div className="settings-menu-wrapper">
+                <button
+                  className={`control-btn midia-btn${showMidiaMenu ? ' active' : ''}`}
+                  onClick={() => { setShowSettingsMenu(false); setShowMidiaMenu((v) => !v); }}
+                  title="Áudio, legendas e qualidade"
+                  aria-label="Áudio, legendas e qualidade"
+                  data-focusable="true"
+                  data-nav-group="player-controls"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                    <path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3" />
+                  </svg>
+                  {(videoResolution || selectedQuality >= 0) && (
+                    <span className="midia-btn-selo">
+                      {selectedQuality >= 0 ? qualityLevels.find((q) => q.id === selectedQuality)?.label : videoResolution}
+                    </span>
+                  )}
+                </button>
+                {showMidiaMenu && (
+                  <div className="settings-dropdown midia-dropdown" onClick={(e) => e.stopPropagation()}>
+                    <div className="midia-coluna">
+                      <h4>Qualidade</h4>
+                      {qualityLevels.length > 1 ? (
+                        <>
+                          <button
+                            className={`midia-opcao${selectedQuality === -1 ? ' ativa' : ''}`}
+                            onClick={() => escolherQualidade(-1)}
+                            data-focusable="true"
+                            data-nav-group="midia-menu"
+                          >
+                            Automática{selectedQuality === -1 && videoResolution ? ` (${videoResolution})` : ''}
+                          </button>
+                          {[...qualityLevels].reverse().map((q) => (
+                            <button
+                              key={q.id}
+                              className={`midia-opcao${selectedQuality === q.id ? ' ativa' : ''}`}
+                              onClick={() => escolherQualidade(q.id)}
+                              data-focusable="true"
+                              data-nav-group="midia-menu"
+                            >
+                              {q.label}
+                            </button>
+                          ))}
+                        </>
+                      ) : (
+                        <button className="midia-opcao ativa" disabled>
+                          Original{videoResolution ? ` · ${videoResolution}` : ''}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="midia-coluna">
+                      <h4>Áudio</h4>
+                      {versoesDisponiveis.map(({ versao }) => (
+                        <button
+                          key={`v-${versao}`}
+                          className={`midia-opcao${versaoAtual === versao ? ' ativa' : ''}`}
+                          onClick={() => escolherVersao(versao)}
+                          data-focusable="true"
+                          data-nav-group="midia-menu"
+                        >
+                          {rotuloVersao(versao)}
+                        </button>
+                      ))}
+                      {audioTracks.length > 1 && audioTracks.map((track) => (
+                        <button
+                          key={`a-${track.id}`}
+                          className={`midia-opcao${selectedAudio === track.id ? ' ativa' : ''}`}
+                          onClick={() => escolherAudio(track.id)}
+                          data-focusable="true"
+                          data-nav-group="midia-menu"
+                        >
+                          {track.label}
+                        </button>
+                      ))}
+                      {!versoesDisponiveis.length && audioTracks.length <= 1 && (
+                        <button className="midia-opcao ativa" disabled>
+                          {audioTracks[0]?.label || rotuloVersao(versaoAtual)}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="midia-coluna">
+                      <h4>Legendas</h4>
+                      <button
+                        className={`midia-opcao${!legendaExt && selectedSubtitle === -1 ? ' ativa' : ''}`}
+                        onClick={() => escolherLegenda('-1')}
+                        data-focusable="true"
+                        data-nav-group="midia-menu"
+                      >
+                        Desligadas
+                      </button>
+                      {subtitleTracks.map((track) => (
+                        <button
+                          key={`s-${track.id}`}
+                          className={`midia-opcao${!legendaExt && selectedSubtitle === track.id ? ' ativa' : ''}`}
+                          onClick={() => escolherLegenda(String(track.id))}
+                          data-focusable="true"
+                          data-nav-group="midia-menu"
+                        >
+                          {track.label}
+                        </button>
+                      ))}
+                      {legendasExt.map((l) => (
+                        <button
+                          key={`e-${l.id}`}
+                          className={`midia-opcao${legendaExt === l.id ? ' ativa' : ''}`}
+                          onClick={() => escolherLegenda(`ext:${l.id}`)}
+                          data-focusable="true"
+                          data-nav-group="midia-menu"
+                        >
+                          {l.rotulo}
+                        </button>
+                      ))}
+                      {legendaMsg && <small className="legenda-msg">{legendaMsg}</small>}
+                      {legendaExt && (
+                        <div className="settings-section">
+                          <label>Sincronia da legenda</label>
+                          <select
+                            value={legendaAtraso}
+                            onChange={(e) => setLegendaAtraso(Number(e.target.value))}
+                            data-focusable="true"
+                            data-nav-group="midia-menu"
+                          >
+                            {Array.from({ length: 41 }, (_, i) => (i - 20) / 4).map((seg) => (
+                              <option key={seg} value={seg}>
+                                {seg === 0 ? 'Original' : `${seg > 0 ? 'Atrasar' : 'Adiantar'} ${Math.abs(seg).toString().replace('.', ',')} s`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Settings Menu */}
               <div className="settings-menu-wrapper">
                 <button 
                   className="control-btn" 
-                  onClick={() => setShowSettingsMenu(!showSettingsMenu)}
+                  onClick={() => { setShowMidiaMenu(false); setShowSettingsMenu(!showSettingsMenu); }}
                   title="Configurações"
                   data-focusable="true"
                   data-nav-group="player-controls"
@@ -2455,96 +2766,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 </button>
                 {showSettingsMenu && (
                   <div className="settings-dropdown" onClick={(e) => e.stopPropagation()}>
-                    <div className="settings-section">
-                      <label>Qualidade</label>
-                      <select
-                        value={selectedQuality}
-                        onChange={(e) => {
-                          const level = Number(e.target.value);
-                          setSelectedQuality(level);
-                          if (hlsRef.current) hlsRef.current.currentLevel = level;
-                        }}
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      >
-                        <option value={-1}>Automática</option>
-                        {qualityLevels.map((level) => (
-                          <option key={level.id} value={level.id}>{level.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    {audioTracks.length > 0 && (
-                      <div className="settings-section">
-                        <label>Idioma do áudio</label>
-                        <select
-                          value={selectedAudio}
-                          onChange={(e) => {
-                            const track = Number(e.target.value);
-                            setSelectedAudio(track);
-                            if (hlsRef.current) hlsRef.current.audioTrack = track;
-                          }}
-                          data-focusable="true"
-                          data-nav-group="settings-menu"
-                        >
-                          {audioTracks.map((track) => (
-                            <option key={track.id} value={track.id}>{track.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    <div className="settings-section">
-                      <label>Legendas</label>
-                      <select
-                        value={legendaExt ? `ext:${legendaExt}` : String(selectedSubtitle)}
-                        onChange={(e) => {
-                          const valor = e.target.value;
-                          if (valor.startsWith('ext:')) {
-                            const opcao = legendasExt.find((l) => `ext:${l.id}` === valor);
-                            if (opcao) void escolherLegendaExterna(opcao);
-                            return;
-                          }
-                          const track = Number(valor);
-                          void escolherLegendaExterna(null, track < 0);
-                          setSelectedSubtitle(track);
-                          if (hlsRef.current) {
-                            hlsRef.current.subtitleDisplay = track >= 0;
-                            hlsRef.current.subtitleTrack = track;
-                          }
-                        }}
-                        data-focusable="true"
-                        data-nav-group="settings-menu"
-                      >
-                        <option value={-1}>Desligadas</option>
-                        {subtitleTracks.map((track) => (
-                          <option key={track.id} value={track.id}>{track.label}</option>
-                        ))}
-                        {legendasExt.length > 0 && (
-                          <optgroup label="OpenSubtitles">
-                            {legendasExt.map((l) => (
-                              <option key={l.id} value={`ext:${l.id}`}>{l.rotulo}</option>
-                            ))}
-                          </optgroup>
-                        )}
-                      </select>
-                      {legendaMsg && <small className="legenda-msg">{legendaMsg}</small>}
-                    </div>
-                    {legendaExt && (
-                      <div className="settings-section">
-                        <label>Sincronia da legenda</label>
-                        <select
-                          value={legendaAtraso}
-                          onChange={(e) => setLegendaAtraso(Number(e.target.value))}
-                          data-focusable="true"
-                          data-nav-group="settings-menu"
-                        >
-                          {Array.from({ length: 41 }, (_, i) => (i - 20) / 4).map((seg) => (
-                            <option key={seg} value={seg}>
-                              {seg === 0 ? 'Original' : `${seg > 0 ? 'Atrasar' : 'Adiantar'} ${Math.abs(seg).toString().replace('.', ',')} s`}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
                     <div className="settings-section">
                       <label>Velocidade</label>
                       <select 

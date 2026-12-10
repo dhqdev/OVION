@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import re
 import socket
 from urllib.parse import quote, urljoin, urlsplit
 
@@ -88,7 +89,61 @@ def _proxificar(alvo: str, base: str, referer: str, ua: str) -> str:
     return u
 
 
+#: Primeira variante da lista mestra: a melhor até ~8 Mbps (1080p na maioria das fontes).
+BANDA_INICIAL_MAX = 8_000_000
+
+
+def _banda(linha: str) -> int:
+    m = re.search(r"(?:^|[:,])BANDWIDTH=(\d+)", linha)
+    return int(m.group(1)) if m else 0
+
+
+def ordenar_variantes(texto: str) -> str:
+    """Lista mestra: a melhor qualidade primeiro, para o player nativo abrir nela.
+
+    O Safari (iPhone, iPad, Mac), o Android nativo e as TVs começam pela primeira
+    variante da lista, e muitas origens publicam a pior em primeiro. Nada é
+    recodificado: só a ordem das linhas muda. Fica em primeiro a melhor que cabe
+    em BANDA_INICIAL_MAX (abre rápido); as outras seguem da maior para a menor.
+    """
+    linhas = texto.splitlines()
+    variantes: list[tuple[str, str]] = []
+    resto: list[str | None] = []
+    i = 0
+    while i < len(linhas):
+        linha = linhas[i]
+        if linha.strip().startswith("#EXT-X-STREAM-INF"):
+            j = i + 1
+            while j < len(linhas) and (not linhas[j].strip() or linhas[j].strip().startswith("#")):
+                j += 1
+            if j >= len(linhas):
+                return texto  # lista malformada: não mexe
+            if not variantes:
+                resto.append(None)  # lugar onde as variantes entram
+            variantes.append((linha, linhas[j]))
+            i = j + 1
+            continue
+        resto.append(linha)
+        i += 1
+    if len(variantes) < 2:
+        return texto
+    ordenadas = sorted(variantes, key=lambda v: _banda(v[0]), reverse=True)
+    cabem = [v for v in ordenadas if _banda(v[0]) <= BANDA_INICIAL_MAX]
+    inicial = cabem[0] if cabem else ordenadas[-1]
+    ordenadas.remove(inicial)
+    bloco = [x for v in [inicial, *ordenadas] for x in v]
+    saida: list[str] = []
+    for linha in resto:
+        if linha is None:
+            saida.extend(bloco)
+        else:
+            saida.append(linha)
+    return "\n".join(saida) + "\n"
+
+
 def reescrever_playlist(texto: str, base: str, referer: str, ua: str) -> str:
+    if "#EXT-X-STREAM-INF" in texto:
+        texto = ordenar_variantes(texto)
     saida = []
     for linha in texto.splitlines():
         crua = linha.strip()
