@@ -266,7 +266,7 @@ export function Inicio() {
   const [favHeroi, alternarFavHeroi] = useFavorito(itemHeroi);
   const botaoInfo = useRef<HTMLButtonElement>(null);
 
-  const assistir = (i: ItemDestaque) => navigate('/movies', { state: { abrir: i, tocar: true } });
+  const assistir = (i: ItemDestaque) => abrirVod(i, true);
 
   const acoesHeroi = itemHeroi && (
     <>

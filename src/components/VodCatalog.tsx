@@ -106,7 +106,7 @@ import { aoMudarAssistidos, desmarcarAssistido, ehAssistido, marcarAssistido } f
 import { carregarDetalhes, detalheDe, faixasDeAno, type Detalhes } from '../services/infoDosTitulos';
 import { NovelinhasTela } from './Novelinhas';
 import { carregarNovelinhas } from '../services/novelinhas';
-import { animarAbertura, instalarAberturaTitulo } from '../plataforma/aberturaTitulo';
+import { animarAbertura, expandirTitulo, instalarAberturaTitulo } from '../plataforma/aberturaTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import './VodCatalog.css';
 
@@ -458,6 +458,8 @@ export function VodCatalog({
 
   // Abertura de Item
   const abrirItem = useCallback(async (item: Item) => {
+    // Ficha fechada: a capa tocada cresce até virar a ficha (antes de montar).
+    if (!janelaRef.current) await expandirTitulo();
     setErroModal(null);
     setAberto(item);
     setEpisodiosAbertos(null);
@@ -637,6 +639,7 @@ export function VodCatalog({
       }
 
       const tipoColecao = destaqueItem.tipo === 'a' ? 'animes' : 'doramas';
+      if (!janelaRef.current) await expandirTitulo();
       setAberto(base);
       setModalCarregando(true);
       setErroModal(null);

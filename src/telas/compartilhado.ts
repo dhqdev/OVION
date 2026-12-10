@@ -1,13 +1,21 @@
 import { useNavigate } from 'react-router-dom';
+import { expandirTitulo } from '../plataforma/aberturaTitulo';
 import type { Destaque } from '../components/Telas';
 import { useFichaDe } from '../hooks/useFichaDe';
 import type { ItemDestaque } from '../services/vodService';
 
 export const ROTULO_TIPO: Record<string, string> = { f: 'Filme', s: 'Série', a: 'Anime', d: 'Dorama' };
 
+/**
+ * Abre a ficha de um título. Primeiro começa o efeito de expandir a partir da
+ * capa tocada (plataforma/aberturaTitulo.ts) e só depois troca de tela: assim
+ * a animação já roda sozinha enquanto o catálogo e a ficha montam.
+ */
 export function useAbrirVod() {
   const navigate = useNavigate();
-  return (item: ItemDestaque) => navigate('/movies', { state: { abrir: item } });
+  return (item: ItemDestaque, tocar = false) => {
+    void expandirTitulo().then(() => navigate('/movies', { state: tocar ? { abrir: item, tocar: true } : { abrir: item } }));
+  };
 }
 
 /** O destaque do alto para um título do catálogo: a ficha do TMDB quando chega. */
