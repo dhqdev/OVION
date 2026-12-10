@@ -9,7 +9,6 @@ RUN npm ci --no-audit --no-fund
 COPY index.html vite.config.ts tsconfig*.json eslint.config.js ./
 COPY public ./public
 COPY src ./src
-COPY functions ./functions
 RUN npx tsc -b && npx vite build
 
 # ---------- 2) servidor ----------
