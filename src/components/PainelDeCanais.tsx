@@ -32,8 +32,11 @@ interface LinhaDeCanalProps {
   numero: number;
   noAr: boolean;
   isFav: boolean;
-  onSelect: () => void;
-  onToggleFav: (e: React.MouseEvent) => void;
+  tamanhoIcone: number;
+  // Recebem o canal (e não um closure por linha): carregar mais canais não
+  // redesenha os que já estão na tela.
+  onSelect: (channel: Channel) => void;
+  onToggleFav: (channelId: string) => void;
   onContextMenu: (e: React.MouseEvent, channel: Channel) => void;
 }
 
@@ -42,6 +45,7 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
   numero,
   noAr,
   isFav,
+  tamanhoIcone,
   onSelect,
   onToggleFav,
   onContextMenu,
@@ -61,7 +65,7 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
   return (
     <div
       className={`painel-linha-canal ${noAr ? 'no-ar' : ''} ${current ? 'com-guia' : ''}`}
-      onClick={onSelect}
+      onClick={() => onSelect(channel)}
       onContextMenu={(e) => onContextMenu(e, channel)}
       role="button"
       tabIndex={0}
@@ -72,7 +76,7 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
       </span>
 
       <span className="painel-canal-icone">
-        <ChannelIcon channel={channel} size={50} />
+        <ChannelIcon channel={channel} size={tamanhoIcone} />
         {noAr && <span className="painel-canal-tocando" aria-label="Tocando agora"><i /><i /><i /></span>}
       </span>
 
@@ -110,7 +114,7 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
       <button
         type="button"
         className={`painel-btn-estrela ${isFav ? 'favorito' : ''}`}
-        onClick={onToggleFav}
+        onClick={(e) => { e.stopPropagation(); onToggleFav(channel.id); }}
         title={isFav ? 'Remover dos favoritos' : 'Favoritar'}
         aria-label="Favorito"
       >
@@ -232,44 +236,78 @@ export const PainelDeCanais = memo(function PainelDeCanais({
     return result;
   }, [channels, categoriaAtiva, busca, favorites]);
 
-  const CHUNK_SIZE = 40;
+  /** Nome do grupo de um canal e a ordem dos grupos (a de categoryOrder, depois alfabética). */
+  const ordemDosGrupos = useCallback((lista: Channel[]) => {
+    const mapa = new Map<string, Channel[]>();
+    lista.forEach((c) => {
+      const cat = c.category || 'Outros';
+      const arr = mapa.get(cat);
+      if (arr) arr.push(c); else mapa.set(cat, [c]);
+    });
+    const out: { categoria: string; canais: Channel[] }[] = [];
+    categoryOrder.forEach((cat) => {
+      const l = mapa.get(cat);
+      if (l?.length) { out.push({ categoria: cat, canais: l }); mapa.delete(cat); }
+    });
+    [...mapa.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach((cat) => {
+      const l = mapa.get(cat);
+      if (l?.length) out.push({ categoria: cat, canais: l });
+    });
+    return out;
+  }, []);
+
+  // Os canais já na ordem em que aparecem (grupo por grupo). Os pedaços que
+  // chegam ao rolar entram só no fim: antes eles se espalhavam pelos grupos de
+  // cima e a lista pulava debaixo do dedo.
+  const agrupar = categoriaAtiva === 'Todos' || categoriaAtiva === 'Favoritos';
+  const ordenados = useMemo(
+    () => (agrupar ? ordemDosGrupos(canaisFiltrados).flatMap((g) => g.canais) : canaisFiltrados),
+    [agrupar, canaisFiltrados, ordemDosGrupos],
+  );
+
+  // No celular a lista rola com embalo: os canais seguintes já precisam estar
+  // desenhados bem antes do fim, senão o embalo batia no fim do pedaço e parava
+  // (parecia que era preciso ficar arrastando com o dedo).
+  const CHUNK_SIZE = isMobileInline ? 60 : 40;
+  const ANTECEDENCIA = isMobileInline ? 1600 : 450;
 
   // Lazy Loading / Renderização progressiva para não travar Smart TVs fracas
-  const [renderLimit, setRenderLimit] = useState<number>(() => {
-    if (activeChannelId) {
-      const idx = channels.findIndex((c) => c.id === activeChannelId);
-      if (idx >= 0) return Math.min(channels.length, Math.max(CHUNK_SIZE, idx + 15));
-    }
-    return CHUNK_SIZE;
-  });
+  const [renderLimit, setRenderLimit] = useState<number>(CHUNK_SIZE);
 
-  // Reseta ou ajusta limite ao mudar categoria ou busca
-  useEffect(() => {
-    if (activeChannelId && categoriaAtiva === 'Todos' && !busca.trim()) {
-      const idx = channels.findIndex((c) => c.id === activeChannelId);
-      if (idx >= 0) {
-        setRenderLimit(Math.min(channels.length, Math.max(CHUNK_SIZE, idx + 15)));
-        return;
-      }
-    }
+  // Trocar de categoria ou de busca recomeça do primeiro pedaço. A lista de
+  // canais se atualizando sozinha não: encolher a lista no meio da rolagem
+  // jogava a pessoa para trás.
+  const chaveFiltro = `${categoriaAtiva}|${busca}`;
+  const [filtroDoLimite, setFiltroDoLimite] = useState(chaveFiltro);
+  if (filtroDoLimite !== chaveFiltro) {
+    setFiltroDoLimite(chaveFiltro);
     setRenderLimit(CHUNK_SIZE);
-  }, [categoriaAtiva, busca, activeChannelId, channels]);
+  }
+
+  // O canal que está tocando sempre entra na lista desenhada (para rolar até ele).
+  const minimoDoAtivo = useMemo(() => {
+    if (!activeChannelId || categoriaAtiva !== 'Todos' || busca.trim()) return 0;
+    const idx = ordenados.findIndex((c) => c.id === activeChannelId);
+    return idx >= 0 ? idx + 15 : 0;
+  }, [activeChannelId, categoriaAtiva, busca, ordenados]);
+  const limite = Math.max(renderLimit, minimoDoAtivo);
 
   const carregarMais = useCallback(() => {
     setRenderLimit((prev) => {
-      if (prev >= canaisFiltrados.length) return prev;
-      return Math.min(canaisFiltrados.length, prev + CHUNK_SIZE);
+      const base = Math.max(prev, minimoDoAtivo);
+      if (base >= canaisFiltrados.length) return prev;
+      return Math.min(canaisFiltrados.length, base + CHUNK_SIZE);
     });
-  }, [canaisFiltrados.length]);
+  }, [canaisFiltrados.length, minimoDoAtivo, CHUNK_SIZE]);
 
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       const el = e.currentTarget;
-      if (el.scrollHeight - (el.scrollTop + el.clientHeight) < 450) {
+      if (el.scrollHeight - (el.scrollTop + el.clientHeight) < ANTECEDENCIA) {
         carregarMais();
       }
     },
-    [carregarMais]
+    [carregarMais, ANTECEDENCIA]
   );
 
   const sentinelaRef = useRef<HTMLDivElement>(null);
@@ -284,48 +322,23 @@ export const PainelDeCanais = memo(function PainelDeCanais({
           carregarMais();
         }
       },
-      { root: listaRef.current, rootMargin: '350px' }
+      { root: listaRef.current, rootMargin: `${ANTECEDENCIA}px` }
     );
 
     observer.observe(sentinela);
     return () => observer.disconnect();
-  }, [carregarMais, canaisFiltrados.length, renderLimit]);
+  }, [carregarMais, canaisFiltrados.length, limite, ANTECEDENCIA]);
 
   // Canais realmente desenhados no DOM nesta rodada
   const canaisVisiveis = useMemo(() => {
-    if (canaisFiltrados.length <= renderLimit) return canaisFiltrados;
-    return canaisFiltrados.slice(0, renderLimit);
-  }, [canaisFiltrados, renderLimit]);
+    if (ordenados.length <= limite) return ordenados;
+    return ordenados.slice(0, limite);
+  }, [ordenados, limite]);
 
   const grupos = useMemo(() => {
-    if (categoriaAtiva !== 'Todos' && categoriaAtiva !== 'Favoritos') {
-      return [{ categoria: categoriaAtiva, canais: canaisVisiveis }];
-    }
-    const mapa = new Map<string, Channel[]>();
-    canaisVisiveis.forEach((c) => {
-      const cat = c.category || 'Outros';
-      const arr = mapa.get(cat) || [];
-      arr.push(c);
-      mapa.set(cat, arr);
-    });
-
-    const out: { categoria: string; canais: Channel[] }[] = [];
-    categoryOrder.forEach((cat) => {
-      const list = mapa.get(cat);
-      if (list && list.length > 0) {
-        out.push({ categoria: cat, canais: list });
-        mapa.delete(cat);
-      }
-    });
-
-    const restantes = [...mapa.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    restantes.forEach((cat) => {
-      const list = mapa.get(cat);
-      if (list && list.length > 0) out.push({ categoria: cat, canais: list });
-    });
-
-    return out;
-  }, [canaisVisiveis, categoriaAtiva]);
+    if (!agrupar) return [{ categoria: categoriaAtiva, canais: canaisVisiveis }];
+    return ordemDosGrupos(canaisVisiveis);
+  }, [agrupar, canaisVisiveis, categoriaAtiva, ordemDosGrupos]);
 
   const handleCategoryClick = (cat: string) => {
     setCategoriaAtiva(cat);
@@ -445,7 +458,8 @@ export const PainelDeCanais = memo(function PainelDeCanais({
       </div>
 
       {/* Lista de Canais com grupos */}
-      <div className="painel-lista-rolagem" ref={listaRef} onScroll={handleScroll}>
+      <div className="painel-lista-rolagem" ref={listaRef} onScroll={handleScroll}
+        data-carregando-mais={canaisVisiveis.length < canaisFiltrados.length ? '1' : undefined}>
         {grupos.length === 0 ? (
           <div className="painel-vazio">Nenhum canal encontrado</div>
         ) : (
@@ -462,11 +476,9 @@ export const PainelDeCanais = memo(function PainelDeCanais({
                     numero={numeros.get(c.id) || 0}
                     noAr={c.id === activeChannelId}
                     isFav={favorites.includes(c.id)}
-                    onSelect={() => onSelectChannel(c)}
-                    onToggleFav={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(c.id);
-                    }}
+                    tamanhoIcone={isMobileInline ? 60 : 50}
+                    onSelect={onSelectChannel}
+                    onToggleFav={onToggleFavorite}
                     onContextMenu={handleContextMenu}
                   />
                 ))}

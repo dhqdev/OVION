@@ -26,7 +26,8 @@ import { carregarNovelinhas, emAndamento as novelinhasEmAndamento, type Novelinh
 import { destaques, type FilaDestaque, type ItemDestaque } from '../services/vodService';
 import { esquecerPopulares, filasPopulares, logoDe, parecidosCom, type FilaPopular, type ItemPopular } from '../services/populares';
 import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
-import { CHAVE_AO_INICIAR } from './Ajustes';
+import { CHAVE_AO_INICIAR } from '../plataforma/reproducao';
+import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
 import {
   alternar as alternarFav, aoMudar as aoMudarVodFav, contem as ehFav, lista as vodFavoritos,
 } from '../services/vodFavoritos';
@@ -38,21 +39,80 @@ import { generos as lerGeneros, idDaFicha } from '../services/vodService';
 import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
 import './Inicio.css';
 
-/** O destaque muda a cada visita entre os 6 mais em alta (com imagem larga). */
-function sortearDestaque(filas: FilaPopular[]): ItemPopular | null {
+/** Os candidatos a destaque: o começo dos Top 10 (com imagem larga). */
+function candidatosDestaque(filas: FilaPopular[]): ItemPopular[] {
   const candidatos = [
     ...(filas.find((f) => f.id === 'top-filmes')?.itens ?? []).slice(0, 4),
     ...(filas.find((f) => f.id === 'top-series')?.itens ?? []).slice(0, 3),
   ].filter((i) => i.fundo);
-  const lista = candidatos.length ? candidatos : filas.flatMap((f) => f.itens).filter((i) => i.fundo).slice(0, 6);
+  return candidatos.length ? candidatos : filas.flatMap((f) => f.itens).filter((i) => i.fundo).slice(0, 6);
+}
+
+const mesmoTitulo = (a: ItemDestaque | null | undefined, b: ItemDestaque | null | undefined) =>
+  !!a && !!b && a.tipo === b.tipo && a.titulo === b.titulo;
+
+/**
+ * O destaque guardado (é de cada perfil: perfis.ts DO_PERFIL). Abrir o app
+ * mostrava o cartaz só depois de baixar e casar o acervo inteiro com o TMDB;
+ * agora o da visita já está guardado, e a imagem dele já veio na visita
+ * anterior (ver `prepararProximo`), então aparece na primeira pintura.
+ */
+const CHAVE_DESTAQUE = 'ovion-destaque-v1';
+const CHAVE_VISITA = 'ovion-destaque-visita';
+interface DestaqueGuardado { atual?: ItemPopular | null; proximo?: ItemPopular | null }
+
+function lerDestaque(): DestaqueGuardado {
+  try { return (JSON.parse(localStorage.getItem(CHAVE_DESTAQUE) || 'null') as DestaqueGuardado | null) ?? {}; } catch { return {}; }
+}
+function gravarDestaque(d: DestaqueGuardado): void {
+  try { localStorage.setItem(CHAVE_DESTAQUE, JSON.stringify(d)); } catch { /* cheio */ }
+}
+
+/** O destaque desta visita: numa visita nova, o "próximo" que ficou guardado vira o atual. */
+function destaqueDaVisita(): ItemPopular | null {
+  const d = lerDestaque();
+  try {
+    if (sessionStorage.getItem(CHAVE_VISITA) !== '1') {
+      sessionStorage.setItem(CHAVE_VISITA, '1');
+      if (d.proximo) { d.atual = d.proximo; d.proximo = null; gravarDestaque(d); }
+    }
+  } catch { /* sem armazenamento */ }
+  return d.atual ?? null;
+}
+
+/** O destaque fica o da visita enquanto ele continuar entre os candidatos; senão, sorteia. */
+function sortearDestaque(filas: FilaPopular[], daVisita: ItemPopular | null): ItemPopular | null {
+  const lista = candidatosDestaque(filas);
   if (!lista.length) return filas[0]?.itens[0] ?? null;
-  let n = Number(sessionStorage.getItem('ovion-destaque-n'));
-  if (!Number.isFinite(n) || sessionStorage.getItem('ovion-destaque-qtd') !== String(lista.length)) {
-    n = Math.floor(Math.random() * lista.length);
-    sessionStorage.setItem('ovion-destaque-n', String(n));
-    sessionStorage.setItem('ovion-destaque-qtd', String(lista.length));
-  }
-  return lista[n % lista.length];
+  return lista.find((i) => mesmoTitulo(i, daVisita)) ?? lista[Math.floor(Math.random() * lista.length)];
+}
+
+/**
+ * Guarda o destaque da visita e sorteia o da próxima, já baixando a imagem dele
+ * (no tamanho que o cartaz ou a imagem larga vão pedir), com a tela parada.
+ */
+function prepararProximo(atual: ItemPopular, filas: FilaPopular[], celular: boolean): () => void {
+  const outros = candidatosDestaque(filas).filter((i) => !mesmoTitulo(i, atual));
+  const proximo = outros.length ? outros[Math.floor(Math.random() * outros.length)] : null;
+  gravarDestaque({ atual, proximo });
+  if (!proximo) return () => {};
+  const baixar = () => {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    if (celular && proximo.capa) {
+      const capa = tmdbNoTamanho(proximo.capa, 'w780');
+      img.sizes = '92vw';
+      img.srcset = srcsetCapa(capa) ?? '';
+      img.src = capa;
+    } else if (proximo.fundo) {
+      img.sizes = '100vw';
+      img.srcset = srcsetFundo(proximo.fundo) ?? '';
+      img.src = tmdbNoTamanho(proximo.fundo, 'w1280');
+    }
+  };
+  const ocioso = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const id = window.setTimeout(() => { if (ocioso) ocioso(baixar, { timeout: 8000 }); else baixar(); }, 4000);
+  return () => window.clearTimeout(id);
 }
 
 /** Nada mudou? Então nem redesenha as centenas de capas. */
@@ -235,7 +295,7 @@ export function Inicio() {
     return () => { vivo = false; };
   }, [versaoCurtidas, temVod, temAddons, chaveAcervo, populares]);
 
-  // Ajustes > Ao iniciar > último canal: só na entrada da visita, para o botão
+  // Ao abrir o Ovion > último canal (engrenagem do player > Reprodução): só na entrada da visita, para o botão
   // Início continuar levando ao Início.
   useEffect(() => {
     if (sessionStorage.getItem('saimo-entrada')) return;
@@ -251,8 +311,17 @@ export function Inicio() {
   const ultimoCurtido = useMemo(() => { void versaoCurtidas; return curtidos()[0]?.titulo ?? null; }, [versaoCurtidas]);
   const parecidos = parecidosAchados && parecidosAchados.de === ultimoCurtido ? parecidosAchados : null;
 
-  const escolhido = useMemo(() => (populares ? sortearDestaque(populares) : null)
-    ?? filas[0]?.itens[0] ?? null, [populares, filas]);
+  const [daVisita] = useState(destaqueDaVisita);
+  const comVod = temVod || temAddons;
+  const escolhido = useMemo(() => (populares ? sortearDestaque(populares, daVisita) : comVod ? daVisita : null)
+    ?? filas[0]?.itens[0] ?? null, [populares, filas, daVisita, comVod]);
+  // Com as fileiras na mão: guarda o destaque e prepara o da próxima visita.
+  const popularEscolhido = populares && escolhido && populares.some((f) => f.itens.includes(escolhido as ItemPopular))
+    ? escolhido as ItemPopular : null;
+  useEffect(() => {
+    if (!popularEscolhido || !populares) return;
+    return prepararProximo(popularEscolhido, populares, celular);
+  }, [popularEscolhido, populares, celular]);
   // O destaque fica parado no escolhido: trocar ao passar o mouse redesenhava
   // a tela inteira (centenas de capas) a cada capa, e travava a rolagem.
   const itemHeroi = escolhido;

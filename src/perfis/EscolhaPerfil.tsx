@@ -9,14 +9,14 @@
  */
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  AVATARES, MAX_NOME, PRINCIPAL, limitePerfis, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar,
+  AVATARES, MAX_NOME, PRINCIPAL, limitePerfis, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar, ehDono,
   entrar, idAtivo, marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
 } from './perfis';
 import { PedirCodigo } from './PedirCodigo';
 import { estadoConta } from '../conta/conta';
 import { MarcaOvion } from '../ovion/Logo';
 import { onboardingPendente } from '../onboarding/estado';
-import { useDestaque, useVitrine } from './vitrine';
+import { MIDIA_CARTAZ, cartazGrande, prepararProximaVitrine, useDestaque, useVitrine } from './vitrine';
 import './perfis.css';
 
 export function Avatar({ perfil, tamanho = 96 }: { perfil: Pick<Perfil, 'nome' | 'avatar'>; tamanho?: number }) {
@@ -267,8 +267,9 @@ export function FundoVitrine({ apagado = false, comInfo = false }: { apagado?: b
       <div className={`perfis-cena ${apagado ? 'apagado' : ''}`} aria-hidden="true">
         {d && (
           <picture key={d.fundo}>
-            <source media="(max-width: 640px), (max-aspect-ratio: 4/5)" srcSet={d.cartaz.replace('/w500/', '/w780/')} />
-            <img src={d.fundo} alt="" className={carregou === d.fundo ? 'pronta' : ''} onLoad={() => setCarregou(d.fundo)} draggable={false} />
+            <source media={MIDIA_CARTAZ} srcSet={cartazGrande(d)} />
+            <img src={d.fundo} alt="" className={carregou === d.fundo ? 'pronta' : ''} fetchPriority="high" decoding="async" draggable={false}
+              onLoad={() => { setCarregou(d.fundo); prepararProximaVitrine(d, itens); }} />
           </picture>
         )}
       </div>
@@ -297,7 +298,11 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
   const [confirmar, setConfirmar] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const valido = nome.trim().length > 0;
-  const podeKids = perfil?.id !== PRINCIPAL;
+  // Kids, faixa etária, código e o PIN do principal: só o perfil principal (quem
+  // cuida da assinatura) mexe. Os outros editam o nome e o avatar desses perfis.
+  const dono = ehDono();
+  const podeKids = perfil?.id !== PRINCIPAL && dono;
+  const travado = !dono && (perfil?.kids === true || perfil?.id === PRINCIPAL);
   const temCodigo = !!perfil?.codigo;
   // Kids sem código ainda precisa de um; quem já tem (Kids ou PIN) pode manter o dele.
   const precisaCodigo = kids && !temCodigo;
@@ -308,12 +313,13 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
   const salvar = () => {
     if (!valido) { campo.current?.focus(); return; }
     let novoCodigo: string | null | undefined;
-    if (codigo || codigo2 || precisaCodigo) {
+    if (travado) novoCodigo = undefined;
+    else if (codigo || codigo2 || precisaCodigo) {
       if (!/^\d{4}$/.test(codigo)) { setAviso(kids ? 'O código do Kids tem 4 números.' : 'O PIN tem 4 números.'); return; }
       if (codigo !== codigo2) { setAviso('Os dois números não são iguais.'); return; }
       novoCodigo = codigo;
     } else if (tirar && podeTirar) novoCodigo = null;
-    const opcoes = { kids, idadeMax: idade, codigo: novoCodigo };
+    const opcoes = podeKids ? { kids, idadeMax: idade, codigo: novoCodigo } : { codigo: novoCodigo };
     if (perfil) editar(perfil.id, nome, avatar, opcoes);
     else criar(nome, avatar, opcoes);
     aoSalvar();
@@ -380,6 +386,14 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
           )}
         </>
       )}
+      {!dono && perfil?.id !== PRINCIPAL && (
+        <p className="perfis-sub perfis-so-dono">
+          {kids
+            ? 'Faixa etária, código e apagar este perfil Kids: só no perfil principal, de quem cuida da assinatura.'
+            : 'Perfil Kids e controle parental: só o perfil principal, de quem cuida da assinatura, cria e muda.'}
+        </p>
+      )}
+      {travado ? (perfil?.id === PRINCIPAL && <p className="perfis-sub perfis-so-dono">O PIN do perfil principal só muda dentro dele.</p>) : (<>
       <p className="perfis-sub">{kids ? 'Código do Kids' : 'PIN do perfil (opcional)'}</p>
       {tirar ? (
         <p className="perfis-sub">O PIN sai ao salvar.</p>
@@ -402,11 +416,12 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
           {tirar ? 'Manter o PIN' : 'Tirar o PIN'}
         </button>
       )}
+      </>)}
       <p className="perfis-aviso" role="alert">{aviso}</p>
       <div className="perfis-acoes">
         <button type="button" className="perfis-botao principal" data-focusable="true" disabled={!valido} onClick={salvar}>Salvar</button>
         <button type="button" className="perfis-botao" data-focusable="true" onClick={aoVoltar}>Cancelar</button>
-        {perfil && perfil.id !== PRINCIPAL && (
+        {perfil && perfil.id !== PRINCIPAL && !travado && (
           confirmar ? (
             <button type="button" className="perfis-botao perigo" data-focusable="true" autoFocus
               onClick={() => { apagar(perfil.id); aoSalvar(); }}>

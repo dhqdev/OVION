@@ -31,7 +31,7 @@ import './MoviePlayer.css';
 import './AvisoApp.css';
 import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, sairDaTelaCheia, soltarOrientacao } from '../utils/telaCheia';
 import { useLocalStorage } from '../hooks/useLocalStorage';
-import { CHAVE_UPSCALING, type ModoUpscaling } from '../telas/Ajustes';
+import { CHAVE_UPSCALING, EVENTO_UPSCALING, type ModoUpscaling } from '../plataforma/reproducao';
 import { audioInteligenteService } from '../services/audioInteligente';
 import { IconeMaterial } from './IconeMaterial';
 import { LogoCarregando } from './LogoCarregando';
@@ -174,16 +174,16 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         setUpscaling('off');
       }
     };
-    window.addEventListener('saimo-upscaling-mudou', sync);
+    window.addEventListener(EVENTO_UPSCALING, sync);
     return () => {
-      window.removeEventListener('saimo-upscaling-mudou', sync);
+      window.removeEventListener(EVENTO_UPSCALING, sync);
     };
   }, [setUpscaling]);
 
   const alterarUpscaling = (modo: ModoUpscaling) => {
     setUpscaling(modo);
     document.documentElement.dataset.upscaling = modo;
-    window.dispatchEvent(new Event('saimo-upscaling-mudou'));
+    window.dispatchEvent(new Event(EVENTO_UPSCALING));
   };
 
   const [trechos, setTrechos] = useState<Trecho[]>([]);
@@ -2603,7 +2603,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 {videoResolution && (
                   <span className="video-resolution">
                     {videoResolution}
-                    {upscaling === 'hd' ? ' · Upscale FHD' : upscaling === '4k' ? ' · Upscale 4K' : ''}
+                    {upscaling === 'hd' ? ' · Nitidez' : upscaling === '4k' ? ' · Nitidez forte' : ''}
                   </span>
                 )}
               </div>

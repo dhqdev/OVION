@@ -13,8 +13,6 @@ import { useDebridAccounts } from '../services/debrid';
 import { useListas } from '../services/listas';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useCanais } from '../hooks/useCanais';
-import { audioInteligenteService, CHAVE_AUDIO_INTELIGENTE } from '../services/audioInteligente';
-import { zeroDelayService, CHAVE_ZERO_DELAY, type ModoZeroDelay } from '../services/zeroDelay';
 import {
   aoMudar as aoMudarPersonalizados,
   exportarM3U,
@@ -32,16 +30,10 @@ import { abrirEscolha, sairDoPerfil, assinar as assinarPerfis, ativo as perfilAt
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
 import { PedirCodigo } from '../perfis/PedirCodigo';
-import { pedeCodigo } from '../perfis/perfis';
+import { ehDono, pedeCodigo } from '../perfis/perfis';
 import { EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
 import { CartaoPerfil, PainelAssinatura } from '../ovion/CartaoAssinatura';
 import { PrivacidadeEDados } from './PrivacidadeEDados';
-
-export type AoIniciar = 'inicio' | 'ultimo';
-export const CHAVE_AO_INICIAR = 'saimo-ao-iniciar';
-
-export type ModoUpscaling = 'off' | 'hd' | '4k';
-export const CHAVE_UPSCALING = 'saimo-upscaling';
 
 
 /** No perfil Kids os Ajustes pedem o código do perfil: a criança não mexe nas listas nem nos ajustes. */
@@ -58,18 +50,17 @@ export function Ajustes() {
   );
 }
 
-type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'reproducao' | 'legendas' | 'perfis' | 'privacidade' | 'mais' | 'parental';
+type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'privacidade' | 'mais' | 'parental';
 
 /** Os grupos da tela de Ajustes, na ordem dos cartões. */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean; oculto?: boolean }[] = [
   { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'monitor', semKids: true },
   { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
-  { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao iniciar, nitidez, volume e atraso do ao vivo', icone: 'reproducao' },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
   { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, episódios novos e estatísticas', icone: 'grupo' },
   { id: 'privacidade', nome: 'Privacidade e dados', sobre: 'O que guardamos, onde fica e como apagar', icone: 'privacidade' },
   { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, ajuda e sobre', icone: 'mais' },
-  { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto e senha', icone: 'escudo', semKids: true },
+  { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto, senha e perfis Kids', icone: 'escudo', semKids: true },
   // Fora da lista (continua abrindo por /ajustes#listas).
   { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
 ];
@@ -110,32 +101,12 @@ function AjustesConteudo() {
   const debridAccounts = useDebridAccounts();
   const [addonsAberto, setAddonsAberto] = useState(false);
   const [favoritosIds] = useLocalStorage<string[]>('tv-favorites', []);
-  const [aoIniciar, setAoIniciar] = useLocalStorage<AoIniciar>(CHAVE_AO_INICIAR, 'inicio');
-  const [upscaling, setUpscaling] = useLocalStorage<ModoUpscaling>(CHAVE_UPSCALING, 'off');
-  const [audioInteligente, setAudioInteligente] = useLocalStorage<boolean>(CHAVE_AUDIO_INTELIGENTE, true);
-  const [zeroDelay, setZeroDelay] = useLocalStorage<ModoZeroDelay>(CHAVE_ZERO_DELAY, 'off');
   const [aviso, setAviso] = useState('');
   useSyncExternalStore(assinarPerfis, versaoPerfis);
   const conta = useConta();
   const perfil = perfilAtivo();
   const [personalizados, setPersonalizados] = useState<Channel[]>(canaisLocais);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const alterarAudioInteligente = (ativo: boolean) => {
-    setAudioInteligente(ativo);
-    audioInteligenteService.setAtivo(ativo);
-  };
-
-  const alterarZeroDelay = (modo: ModoZeroDelay) => {
-    setZeroDelay(modo);
-    zeroDelayService.setModo(modo);
-  };
-
-  const alterarUpscaling = (modo: ModoUpscaling) => {
-    setUpscaling(modo);
-    document.documentElement.dataset.upscaling = modo;
-    window.dispatchEvent(new Event('saimo-upscaling-mudou'));
-  };
 
   useEffect(() => aoMudarPersonalizados(() => setPersonalizados(canaisLocais())), []);
 
@@ -240,7 +211,8 @@ function AjustesConteudo() {
                 <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
                 <span className="ajc-texto">
                   <strong>{x.nome}</strong>
-                  <span>{x.id === 'conta' && conta.token ? 'Conectada: tudo guardado na sua conta' : x.sobre}</span>
+                  <span>{x.id === 'conta' && conta.token ? 'Conectada: tudo guardado na sua conta'
+                    : x.id === 'parental' && !ehDono() ? 'Só o perfil principal gerencia' : x.sobre}</span>
                 </span>
                 <IconeMaterial nome="seta" className="ajc-seta" />
               </button>
@@ -321,47 +293,6 @@ function AjustesConteudo() {
                         Limpar {personalizados.length} canais importados
                       </button>
                     )}
-                  </div>
-                </section>
-          </>)}
-          {g.id === 'reproducao' && (<>
-                <section className="ajustes-bloco">
-                  <h2>Ao iniciar</h2>
-                  <div className="pilulas">
-                    <button className={aoIniciar === 'inicio' ? 'on' : ''} onClick={() => setAoIniciar('inicio')}>Início</button>
-                    <button className={aoIniciar === 'ultimo' ? 'on' : ''} onClick={() => setAoIniciar('ultimo')}>Último canal</button>
-                  </div>
-                </section>
-
-                <section className="ajustes-bloco">
-                  <h2>Nitidez</h2>
-                  <div className="pilulas">
-                    <button className={upscaling === 'off' ? 'on' : ''} onClick={() => alterarUpscaling('off')}>Desligado</button>
-                    <button className={upscaling === 'hd' ? 'on' : ''} onClick={() => alterarUpscaling('hd')}>HD</button>
-                    <button className={upscaling === '4k' ? 'on' : ''} onClick={() => alterarUpscaling('4k')}>4K</button>
-                  </div>
-                </section>
-
-                <section className="ajustes-bloco">
-                  <h2>Nivelar volume</h2>
-                  <div className="pilulas">
-                    <button className={audioInteligente ? 'on' : ''} onClick={() => alterarAudioInteligente(true)}>Ligado</button>
-                    <button className={!audioInteligente ? 'on' : ''} onClick={() => alterarAudioInteligente(false)}>Desligado</button>
-                  </div>
-                </section>
-
-                <section className="ajustes-bloco">
-                  <h2>Menor atraso ao vivo</h2>
-                  <div className="pilulas">
-                    <button className={zeroDelay === 'off' ? 'on' : ''} onClick={() => alterarZeroDelay('off')}>
-                      Desligado
-                    </button>
-                    <button className={zeroDelay === 'equilibrado' ? 'on' : ''} onClick={() => alterarZeroDelay('equilibrado')}>
-                      Equilibrado
-                    </button>
-                    <button className={zeroDelay === 'agressivo' ? 'on' : ''} onClick={() => alterarZeroDelay('agressivo')}>
-                      Máximo
-                    </button>
                   </div>
                 </section>
           </>)}

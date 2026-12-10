@@ -62,11 +62,43 @@ export function useVitrine(): ItemVitrine[] {
   return itens;
 }
 
-/** Um destaque sorteado uma vez por abertura (muda a cada vez que a tela abre). */
+/**
+ * O destaque desta abertura do app. É o mesmo em todas as telas de perfil (não
+ * troca de imagem ao ir de escolher para gerenciar, nem quando a lista nova
+ * chega) e, quando dá, é o que ficou preparado na visita anterior: a imagem dele
+ * já está baixada e aparece na hora (ver `prepararProximaVitrine`).
+ */
+const CHAVE_PROXIMO = 'ovion-vitrine-proximo';
+let daVisita: ItemVitrine | null = null;
+
 export function useDestaque(itens: ItemVitrine[]): ItemVitrine | null {
-  const [semente] = useState(() => Math.random());
-  if (!itens.length) return null;
-  return itens[Math.floor(semente * Math.min(itens.length, 10))];
+  if (daVisita || !itens.length) return daVisita;
+  const top = itens.slice(0, 10);
+  let guardado: string | null = null;
+  try { guardado = localStorage.getItem(CHAVE_PROXIMO); } catch { /* sem armazenamento */ }
+  daVisita = top.find((i) => i.fundo === guardado) ?? top[Math.floor(Math.random() * top.length)];
+  return daVisita;
+}
+
+/** A mesma regra do <picture> da escolha de perfil: pôster no celular em pé, cena larga no resto. */
+export const MIDIA_CARTAZ = '(max-width: 640px), (max-aspect-ratio: 4/5)';
+export const cartazGrande = (i: ItemVitrine) => i.cartaz.replace('/w500/', '/w780/');
+
+let preparada = false;
+/** Sorteia a imagem da próxima abertura e já a baixa, com a tela parada. Uma vez por visita. */
+export function prepararProximaVitrine(atual: ItemVitrine, itens: ItemVitrine[]): void {
+  if (preparada) return;
+  preparada = true;
+  const outros = itens.slice(0, 10).filter((i) => i.fundo !== atual.fundo);
+  if (!outros.length) return;
+  const proximo = outros[Math.floor(Math.random() * outros.length)];
+  try { localStorage.setItem(CHAVE_PROXIMO, proximo.fundo); } catch { /* cheio */ }
+  const baixar = () => {
+    const img = new Image();
+    img.src = window.matchMedia(MIDIA_CARTAZ).matches ? cartazGrande(proximo) : proximo.fundo;
+  };
+  const ocioso = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  window.setTimeout(() => { if (ocioso) ocioso(baixar, { timeout: 8000 }); else baixar(); }, 3000);
 }
 
 /** Só mostra a imagem depois de carregada (entra com fade, sem pintar pela metade). */

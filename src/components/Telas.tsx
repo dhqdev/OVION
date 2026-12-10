@@ -85,12 +85,12 @@ export function HeroiCartaz({ item, logo, linha, acoes, aoAbrir }: {
   const capa = item.capa ? tmdbNoTamanho(item.capa, 'w780') : null;
   return (
     <section className="heroi-cartaz">
-      {capa && <img className="heroi-cartaz-aura" src={tmdbNoTamanho(capa, 'w185')} alt="" aria-hidden="true" referrerPolicy="no-referrer" />}
+      {capa && <img className="heroi-cartaz-aura" src={tmdbNoTamanho(capa, 'w185')} alt="" aria-hidden="true" fetchPriority="low" referrerPolicy="no-referrer" />}
       <div className="heroi-cartaz-moldura" data-abre-titulo="" onClick={aoAbrir} role="button" tabIndex={-1}>
         {capa ? (
-          <img key={capa} className="heroi-cartaz-img" src={capa} srcSet={srcsetCapa(capa)} sizes="92vw" alt="" decoding="async" referrerPolicy="no-referrer" />
+          <img key={capa} className="heroi-cartaz-img" src={capa} srcSet={srcsetCapa(capa)} sizes="92vw" alt="" decoding="async" fetchPriority="high" referrerPolicy="no-referrer" />
         ) : item.fundo ? (
-          <img key={item.fundo} className="heroi-cartaz-img" src={tmdbNoTamanho(item.fundo, 'w780')} alt="" referrerPolicy="no-referrer" />
+          <img key={item.fundo} className="heroi-cartaz-img" src={tmdbNoTamanho(item.fundo, 'w780')} alt="" fetchPriority="high" referrerPolicy="no-referrer" />
         ) : null}
         <div className="heroi-cartaz-veu" />
         <div className="heroi-cartaz-texto">

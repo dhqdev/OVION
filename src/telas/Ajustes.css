@@ -29,13 +29,29 @@
 }
 
 
-/* Controle parental: no fim, separado e discreto. */
-.ajustes-parental { margin-top: 48px; opacity: 0.72; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 22px; }
-.ajustes-parental:hover, .ajustes-parental:focus-within { opacity: 1; }
-.ajustes-parental h2 { font-size: 15px; }
-.ajustes-parental p { font-size: 13.5px; }
+/* Controle parental: só o perfil principal mexe (perfis/ControleParental.tsx). */
 .ajustes-parental-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .ajustes-parental-form input { width: 130px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: #fff; font-weight: 600; font-size: 16px; line-height: 1; font-family: inherit; letter-spacing: 0.3em; }
+.parental-trancado { align-items: flex-start; }
+.parental-cadeado {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px;
+  background: rgba(var(--saimo-acento-rgb), 0.16); color: var(--saimo-acento);
+}
+.parental-cadeado svg { width: 24px; height: 24px; }
+.parental-perfis { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.parental-perfil {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.parental-perfil-topo { display: flex; align-items: center; gap: 12px; }
+.parental-perfil-topo > span { display: flex; flex-direction: column; min-width: 0; }
+.parental-perfil-topo strong { font-size: 0.95rem; }
+.parental-perfil-topo small { font-size: 0.8rem; color: rgba(255, 255, 255, 0.6); }
+.parental-faixas { margin: 0; }
+.parental-faixas button { padding: 6px 12px; font-size: 0.8rem; }
+.parental-codigo { display: flex; flex-direction: column; gap: 8px; }
+.parental-vazio, .parental-dica { font-size: 0.82rem !important; }
+.parental-dica { color: rgba(255, 255, 255, 0.5) !important; }
 .ajustes-parental-aviso { margin-top: 10px; font-size: 13px; color: #ffb3b3; }
 
 .ajustes-dica { color: rgba(255, 255, 255, 0.55); font-size: 13px; margin-top: 6px; }
@@ -174,7 +190,6 @@
   .ajustes { max-width: 1240px; }
 
   /* Dentro dos grupos: blocos lado a lado. */
-  .ajustes-grupo-corpo[data-grupo='reproducao'],
   .ajustes-grupo-corpo[data-grupo='perfis'] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -183,7 +198,6 @@
     align-items: start;
     margin: 1rem 0 2rem;
   }
-  .ajustes-grupo-corpo[data-grupo='reproducao'] > .ajustes-bloco,
   .ajustes-grupo-corpo[data-grupo='perfis'] > .ajustes-bloco { margin: 0; height: 100%; }
   .ajustes-grupo-corpo[data-grupo='perfis'] > #perfis,
   .ajustes-grupo-corpo[data-grupo='perfis'] > #estatisticas { grid-column: 1 / -1; }

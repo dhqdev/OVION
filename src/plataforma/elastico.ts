@@ -99,6 +99,9 @@ const noFim = (a: Alvo) => {
     return r.scrollTop + window.innerHeight >= r.scrollHeight - 2
   }
   const el = a as HTMLElement
+  // Lista que ainda vai desenhar mais itens (data-carregando-mais, como a de
+  // canais): o fim de agora não é o fim, então não estica nem quica ali.
+  if (el.dataset.carregandoMais) return false
   return el.scrollTop + el.clientHeight >= el.scrollHeight - 2
 }
 

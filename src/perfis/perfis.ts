@@ -130,7 +130,7 @@ export function avatarValido(avatar: string): boolean {
 const DO_PERFIL = new Set([
   'tv-favorites', 'tv-last-channel', 'saimo-vod-favoritos', 'saimo-continuar', 'saimo-buscas-recentes',
   'saimo-radios-recentes', 'saimo-novelinhas-progresso', 'current-movie-id', 'saimo-assistidos', 'saimo-novos-episodios', 'saimo-remocoes',
-  'saimo-curtidas', 'ovion-gostos',
+  'saimo-curtidas', 'ovion-gostos', 'ovion-destaque-v1',
   // App da Samsung e da LG (tv-native), que usa este mesmo módulo.
   'saimo_tv_fav_channels', 'saimo_tv_fav_vod', 'saimo_tv_vod_progress', 'saimo_tv_ultimo_canal',
   'saimo_novelinhas_parada',
@@ -203,6 +203,15 @@ export function idAtivo(): string {
 export function ativo(): Perfil {
   const id = idAtivo();
   return perfis().find((p) => p.id === id) ?? perfis()[0];
+}
+
+/**
+ * Está no perfil principal, o de quem cuida da assinatura? Só ele mexe no
+ * controle parental: senha do conteúdo adulto, perfis Kids, faixa etária e
+ * código deles, e o PIN do próprio perfil principal.
+ */
+export function ehDono(): boolean {
+  return idAtivo() === PRINCIPAL;
 }
 
 function novoId(): string {

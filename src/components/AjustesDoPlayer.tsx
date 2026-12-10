@@ -1,7 +1,8 @@
 /**
- * Ajustes do filme, num modal só (a engrenagem do player): qualidade, áudio,
- * legendas (faixa, sincronia e aparência), velocidade, imagem (proporção,
- * nitidez e brilho) e o pulo dos botões de avançar e voltar.
+ * Ajustes do filme, num modal só (a engrenagem do player): qualidade (e
+ * nitidez), áudio, legendas (faixa, sincronia e aparência), velocidade, imagem
+ * (proporção e brilho), reprodução (nivelar volume, o que abre ao iniciar e o
+ * menor atraso dos canais ao vivo) e o pulo dos botões de avançar e voltar.
  *
  * - Computador e tablet: modal no meio, com as seções à esquerda e as opções
  *   à direita (tudo à vista, um clique).
@@ -15,11 +16,15 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { NOME_DO_MODO, type ModoTela } from '../utils/modoTela';
 import { ehTv } from '../plataforma/tv';
 import { definirEstiloDeLegenda, estiloAtual, OPCOES, aoMudarEstiloDeLegenda, type EstiloDeLegenda } from '../plataforma/legendaEstilo';
+import { CHAVE_AO_INICIAR, type AoIniciar } from '../plataforma/reproducao';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import { audioInteligenteService } from '../services/audioInteligente';
+import { zeroDelayService, type ModoZeroDelay } from '../services/zeroDelay';
 import './AjustesDoPlayer.css';
 
 export type ModoUpscalingPlayer = 'off' | 'hd' | '4k';
 type Faixa = { id: number; label: string };
-type Secao = 'qualidade' | 'audio' | 'legendas' | 'velocidade' | 'imagem' | 'pular';
+type Secao = 'qualidade' | 'audio' | 'legendas' | 'velocidade' | 'imagem' | 'reproducao' | 'pular';
 
 export interface AjustesDoPlayerProps {
   aoFechar: () => void;
@@ -62,10 +67,16 @@ const VELOCIDADES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const PULOS = [5, 10, 15, 30, 60];
 const MODOS: ModoTela[] = ['ajustar', 'zoom', 'esticar', '16:9', '4:3'];
 const UPSCALING: [ModoUpscalingPlayer, string, string][] = [
-  ['off', 'Desligada', 'Como o vídeo vem'],
-  ['hd', 'Nitidez HD', '720p fica mais nítido em Full HD'],
-  ['4k', 'Ultra', 'Full HD mais nítido em telas 4K'],
+  ['off', 'Desligada', 'A imagem como o vídeo vem'],
+  ['hd', 'Realçar', 'Contornos mais definidos em vídeo abaixo de 1080p'],
+  ['4k', 'Realçar forte', 'Mais realce, para TV grande; pode granular a imagem'],
 ];
+const NOME_NITIDEZ: Record<ModoUpscalingPlayer, string> = { off: 'Desligada', hd: 'Nitidez', '4k': 'Nitidez forte' };
+const ATRASOS: readonly (readonly [ModoZeroDelay, string])[] = [['off', 'Desligado'], ['equilibrado', 'Equilibrado'], ['agressivo', 'Máximo']];
+const AO_INICIAR: readonly (readonly [AoIniciar, string])[] = [['inicio', 'Início'], ['ultimo', 'Último canal']];
+/** iPhone e iPad (também o iPad que se diz Mac): o Safari costuma ignorar o filtro de nitidez. */
+const ehIos = typeof navigator !== 'undefined'
+  && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 const numero = (v: number) => String(v).replace('.', ',');
 const rotuloVelocidade = (v: number) => (v === 1 ? 'Normal' : `${numero(v)}x`);
@@ -77,6 +88,7 @@ const ICONES: Record<Secao, ReactNode> = {
   legendas: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3" /></>,
   velocidade: <><path d="M12 13 16 9" /><path d="M3.5 17a9 9 0 1 1 17 0" /></>,
   imagem: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-9 9" /></>,
+  reproducao: <><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5 3.5-5 3.5Z" /></>,
   pular: <><path d="M4 12a8 8 0 1 0 2.3-5.6" /><path d="M4 4v4.5h4.5" /></>,
 };
 const NOMES: Record<Secao, string> = {
@@ -85,9 +97,10 @@ const NOMES: Record<Secao, string> = {
   legendas: 'Legendas',
   velocidade: 'Velocidade',
   imagem: 'Imagem',
+  reproducao: 'Reprodução',
   pular: 'Avançar e voltar',
 };
-const ORDEM: Secao[] = ['qualidade', 'audio', 'legendas', 'velocidade', 'imagem', 'pular'];
+const ORDEM: Secao[] = ['qualidade', 'audio', 'legendas', 'velocidade', 'imagem', 'reproducao', 'pular'];
 
 /** Modal com as duas colunas (seções e opções) quando há espaço; senão, uma tela de cada vez. */
 function useLargo(): boolean {
@@ -151,6 +164,13 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
   const [estilo, setEstilo] = useState<EstiloDeLegenda>(estiloAtual);
   useEffect(() => aoMudarEstiloDeLegenda(() => setEstilo(estiloAtual())), []);
 
+  // Reprodução: valem para o aparelho todo (o que eram os Ajustes › Reprodução).
+  const [nivelar, setNivelar] = useState(() => audioInteligenteService.isAtivo());
+  const [atraso, setAtraso] = useState<ModoZeroDelay>(() => zeroDelayService.getModo());
+  const [aoIniciar, setAoIniciar] = useLocalStorage<AoIniciar>(CHAVE_AO_INICIAR, 'inicio');
+  const mudarNivelar = (v: boolean) => { audioInteligenteService.setAtivo(v); setNivelar(v); };
+  const mudarAtraso = (m: ModoZeroDelay) => { zeroDelayService.setModo(m); setAtraso(m); };
+
   // Esc (e o voltar do controle): sai da seção; na lista, fecha.
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -177,9 +197,12 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
     el?.focus({ preventScroll: true });
   }, [atual]);
 
-  const valorQualidade = p.qualidade >= 0
-    ? (p.qualidades.find((q) => q.id === p.qualidade)?.label ?? 'Manual')
-    : `${p.qualidades.length > 1 ? 'Automática' : 'Original'}${p.resolucao ? ` · ${p.resolucao}` : ''}`;
+  const valorQualidade = [
+    p.qualidade >= 0
+      ? (p.qualidades.find((q) => q.id === p.qualidade)?.label ?? 'Manual')
+      : `${p.qualidades.length > 1 ? 'Automática' : 'Original'}${p.resolucao ? ` · ${p.resolucao}` : ''}`,
+    p.upscaling !== 'off' ? NOME_NITIDEZ[p.upscaling] : null,
+  ].filter(Boolean).join(' · ');
   const valorAudio = p.audios.length > 1
     ? (p.audios.find((a) => a.id === p.audio)?.label ?? p.rotuloVersao(p.versao))
     : p.versoes.length ? p.rotuloVersao(p.versao) : (p.audios[0]?.label || p.rotuloVersao(p.versao));
@@ -188,7 +211,6 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
     : p.legenda >= 0 ? (p.legendas.find((l) => l.id === p.legenda)?.label ?? 'Ligada') : 'Desligadas';
   const valorImagem = [
     NOME_DO_MODO[p.modoTela].replace(/ \(.*\)$/, ''),
-    p.upscaling !== 'off' ? (p.upscaling === 'hd' ? 'Nitidez HD' : 'Ultra') : null,
     p.brilho !== 100 ? `Brilho ${p.brilho}%` : null,
   ].filter(Boolean).join(' · ');
   const valores: Record<Secao, string> = {
@@ -197,24 +219,47 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
     legendas: valorLegenda,
     velocidade: rotuloVelocidade(p.velocidade),
     imagem: valorImagem,
+    reproducao: [nivelar ? 'Volume nivelado' : 'Volume normal', aoIniciar === 'ultimo' ? 'Abre no último canal' : null,
+      atraso !== 'off' ? 'Menor atraso ao vivo' : null].filter(Boolean).join(' · '),
     pular: rotuloPulo(p.pulo),
   };
+
+  const nitidez = (
+    <>
+      <h4 className="pa-sub">Nitidez</h4>
+      <p className="pa-aviso pa-aviso-topo">
+        Realça os contornos da imagem. Não aumenta a resolução: a qualidade máxima é a que o vídeo tem.
+        {ehIos ? ' No iPhone e no iPad o Safari pode não mostrar o efeito.' : ''}
+      </p>
+      <div className="pa-lista">
+        {UPSCALING.map(([m, nome, sobre]) => (
+          <Opcao key={m} ativa={p.upscaling === m} aoEscolher={() => p.aoMudarUpscaling(m)} titulo={nome} detalhe={sobre} />
+        ))}
+      </div>
+    </>
+  );
 
   const conteudo = (s: Secao) => {
     switch (s) {
       case 'qualidade':
-        return p.qualidades.length > 1 ? (
-          <div className="pa-lista">
-            <Opcao ativa={p.qualidade === -1} aoEscolher={() => p.aoEscolherQualidade(-1)}
-              titulo="Automática" detalhe={`Ajusta à sua internet${p.qualidade === -1 && p.resolucao ? ` · agora ${p.resolucao}` : ''}`} />
-            {[...p.qualidades].reverse().map((q) => (
-              <Opcao key={q.id} ativa={p.qualidade === q.id} aoEscolher={() => p.aoEscolherQualidade(q.id)} titulo={q.label} />
-            ))}
-          </div>
-        ) : (
-          <div className="pa-lista">
-            <Opcao ativa titulo={`Original${p.resolucao ? ` · ${p.resolucao}` : ''}`} detalhe="Este vídeo vem numa qualidade só." desligada />
-          </div>
+        return (
+          <>
+            {p.qualidades.length > 1 ? (
+              <div className="pa-lista">
+                <Opcao ativa={p.qualidade === -1} aoEscolher={() => p.aoEscolherQualidade(-1)}
+                  titulo="Automática" detalhe={`Ajusta à sua internet${p.qualidade === -1 && p.resolucao ? ` · agora ${p.resolucao}` : ''}`} />
+                {[...p.qualidades].reverse().map((q) => (
+                  <Opcao key={q.id} ativa={p.qualidade === q.id} aoEscolher={() => p.aoEscolherQualidade(q.id)} titulo={q.label} />
+                ))}
+              </div>
+            ) : (
+              <div className="pa-lista">
+                <Opcao ativa titulo={`Original${p.resolucao ? ` · ${p.resolucao}` : ''}`}
+                  detalhe={p.versoes.length > 1 ? 'Este link vem numa qualidade só. Outra versão (em Áudio) pode ter outra.' : 'Este vídeo vem numa qualidade só.'} desligada />
+              </div>
+            )}
+            {nitidez}
+          </>
         );
       case 'audio':
         return (
@@ -297,12 +342,6 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
           <>
             <h4 className="pa-sub pa-sub-primeiro">Proporção</h4>
             <Chips valor={p.modoTela} opcoes={MODOS.map((m) => [m, NOME_DO_MODO[m].replace(/ \(.*\)$/, '')] as const)} aoEscolher={p.aoMudarModoTela} />
-            <h4 className="pa-sub">Nitidez</h4>
-            <div className="pa-lista">
-              {UPSCALING.map(([m, nome, sobre]) => (
-                <Opcao key={m} ativa={p.upscaling === m} aoEscolher={() => p.aoMudarUpscaling(m)} titulo={nome} detalhe={sobre} />
-              ))}
-            </div>
             <h4 className="pa-sub">Brilho</h4>
             <div className="pa-brilho">
               <input type="range" min={50} max={150} step={5} value={p.brilho} aria-label="Brilho"
@@ -314,6 +353,21 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
                 <button type="button" className="pa-chip" onClick={() => p.aoMudarBrilho(100)} data-focusable="true" data-nav-group="player-ajustes">Normal</button>
               )}
             </div>
+          </>
+        );
+      case 'reproducao':
+        return (
+          <>
+            <h4 className="pa-sub pa-sub-primeiro">Nivelar volume</h4>
+            <div className="pa-lista">
+              <Opcao ativa={nivelar} aoEscolher={() => mudarNivelar(true)} titulo="Ligado" detalhe="Sobe os diálogos baixos e segura as explosões" />
+              <Opcao ativa={!nivelar} aoEscolher={() => mudarNivelar(false)} titulo="Desligado" detalhe="O som como o vídeo vem" />
+            </div>
+            <h4 className="pa-sub">Ao abrir o Ovion</h4>
+            <Chips valor={aoIniciar} opcoes={AO_INICIAR} aoEscolher={setAoIniciar} />
+            <h4 className="pa-sub">Menor atraso nos canais ao vivo</h4>
+            <Chips valor={atraso} opcoes={ATRASOS} aoEscolher={mudarAtraso} />
+            <p className="pa-aviso">Deixa o ao vivo mais perto do tempo real. Se o canal travar, use Equilibrado ou Desligado.</p>
           </>
         );
       case 'pular':
