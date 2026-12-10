@@ -22,6 +22,11 @@ interface PainelDeCanaisProps {
   hasSecondChannel?: boolean;
 }
 
+/** "21:30" no relógio de quem assiste. */
+function hora(d: Date): string {
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
 interface LinhaDeCanalProps {
   channel: Channel;
   numero: number;
@@ -50,11 +55,12 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
   }, [channel.id]);
 
   const current = prog?.current;
+  const next = prog?.next;
   const progress = prog?.progress ?? 0;
 
   return (
     <div
-      className={`painel-linha-canal ${noAr ? 'no-ar' : ''}`}
+      className={`painel-linha-canal ${noAr ? 'no-ar' : ''} ${current ? 'com-guia' : ''}`}
       onClick={onSelect}
       onContextMenu={(e) => onContextMenu(e, channel)}
       role="button"
@@ -65,24 +71,39 @@ const LinhaDeCanal = memo(function LinhaDeCanal({
         {numero}
       </span>
 
-      <ChannelIcon channel={channel} size={46} />
+      <span className="painel-canal-icone">
+        <ChannelIcon channel={channel} size={50} />
+        {noAr && <span className="painel-canal-tocando" aria-label="Tocando agora"><i /><i /><i /></span>}
+      </span>
 
       <div className="painel-canal-info">
         <span className="painel-canal-nome" title={channel.name}>
           {channel.name}
+          {noAr && <span className="painel-canal-selo">No ar</span>}
         </span>
-        {current && (
+        {current ? (
           <>
             <span className="painel-canal-programa" title={current.title}>
               {current.title}
             </span>
-            <div className="painel-canal-progresso-trilho">
-              <div
-                className="painel-canal-progresso-barra"
-                style={{ width: `${Math.min(100, Math.max(0, Math.round(progress)))}%` }}
-              />
+            <div className="painel-canal-horario">
+              <span>{hora(current.startTime)}</span>
+              <div className="painel-canal-progresso-trilho">
+                <div
+                  className="painel-canal-progresso-barra"
+                  style={{ width: `${Math.min(100, Math.max(0, Math.round(progress)))}%` }}
+                />
+              </div>
+              <span>{hora(current.endTime)}</span>
             </div>
+            {next && (
+              <span className="painel-canal-seguir" title={next.title}>
+                <b>A seguir</b> {next.title}
+              </span>
+            )}
           </>
+        ) : (
+          channel.category && <span className="painel-canal-categoria">{channel.category}</span>
         )}
       </div>
 

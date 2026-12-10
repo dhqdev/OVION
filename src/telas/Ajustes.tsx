@@ -27,7 +27,7 @@ import './Ajustes.css';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
 import { ContaSaimo, useConta } from '../conta/ContaSaimo';
-import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, entrar as entrarNoPerfil, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
+import { abrirEscolha, sairDoPerfil, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, entrar as entrarNoPerfil, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
 import { PedirCodigo } from '../perfis/PedirCodigo';
@@ -397,6 +397,7 @@ function AjustesConteudo() {
                   <div className="ajustes-botoes">
                     <button className="ajustes-botao" onClick={() => abrirEscolha()}>Trocar de perfil</button>
                     <button className="ajustes-botao" onClick={() => abrirEscolha('gerenciar')}>Gerenciar perfis</button>
+                    <button className="ajustes-botao" onClick={sairDoPerfil}>Sair do perfil</button>
                   </div>
                   <h3 className="ajustes-rotulo">Ao abrir</h3>
                   <div className="pilulas">

@@ -1655,3 +1655,21 @@
   cursor: pointer;
 }
 .dica-app button svg { width: 16px; height: 16px; }
+
+/* Celular: a barra de controles rola de lado sem espremer os selos
+   (antes "Fonte" e "AO VIVO" encavalavam um no outro). */
+@media (max-width: 768px) {
+  .video-glass-controlbar > * { flex-shrink: 0; }
+  .video-glass-controlbar .controlbar-spacer { flex: 1 0 0; min-width: 0; }
+  .video-glass-controlbar .source-badge-mac,
+  .video-glass-controlbar .live-badge-mac {
+    height: 28px;
+    min-height: 0;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
+  .video-glass-controlbar .quality-badge-mac { display: none; }
+  .video-glass-controlbar .volume-control-mac { display: none; }
+}

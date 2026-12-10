@@ -489,3 +489,39 @@
 
 
 
+
+/* Celular em pé (vídeo pequeno): uma linha só, com selo, título e o Guia. */
+@media (max-width: 640px) {
+  .mobile-player .program-info .program-progress-bar { height: 2px; }
+  .tv-page:not(.theater-mode) .mobile-player .program-content {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px 18px;
+  }
+  .tv-page:not(.theater-mode) .mobile-player .current-program {
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .tv-page:not(.theater-mode) .mobile-player .program-details { min-width: 0; flex: 1; }
+  .tv-page:not(.theater-mode) .mobile-player .program-title {
+    font-size: 13px;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tv-page:not(.theater-mode) .mobile-player .program-meta,
+  .tv-page:not(.theater-mode) .mobile-player .program-description,
+  .tv-page:not(.theater-mode) .mobile-player .next-program,
+  .tv-page:not(.theater-mode) .mobile-player .expand-btn,
+  .tv-page:not(.theater-mode) .mobile-player .upcoming-programs {
+    display: none;
+  }
+  .tv-page:not(.theater-mode) .mobile-player .program-now-badge { flex: none; }
+  .tv-page:not(.theater-mode) .mobile-player .program-actions { width: auto; flex: none; }
+  .tv-page:not(.theater-mode) .mobile-player .guide-btn { padding: 6px 10px; }
+}

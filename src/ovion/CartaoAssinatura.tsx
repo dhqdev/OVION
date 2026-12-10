@@ -8,7 +8,7 @@ import { infoDoServidor, minhaConta, type AssinaturaOvion, type ContaOvion, type
 import { useConta } from '../conta/ContaSaimo';
 import { IconeMaterial } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
-import { abrirEscolha, assinar, ativo, perfis, versaoAtual } from '../perfis/perfis';
+import { abrirEscolha, assinar, ativo, perfis, sairDoPerfil, versaoAtual } from '../perfis/perfis';
 import './cartao-assinatura.css';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -101,6 +101,9 @@ export function CartaoPerfil() {
         </div>
         <button type="button" className="ca-botao" onClick={() => abrirEscolha()}>
           <IconeMaterial nome="grupo" /> {perfis().length > 1 ? 'Trocar' : 'Perfis'}
+        </button>
+        <button type="button" className="ca-botao ca-sair" onClick={sairDoPerfil} title="Sair do perfil" aria-label="Sair do perfil">
+          <IconeMaterial nome="sair" />
         </button>
       </div>
 

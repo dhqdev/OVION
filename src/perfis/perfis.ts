@@ -87,11 +87,27 @@ function aplicarOpcoes(p: Perfil, o: OpcoesPerfil): Perfil {
   return novo;
 }
 
-/** Os avatares, na ordem da grade (ids de SaimoPlayer/docs/avatares/ids.txt). */
+/**
+ * Os avatares que aparecem para escolher, na ordem da grade: super-heróis
+ * originais, desenhados para o Ovion (ids em public/avatares/ids.txt).
+ */
 export const AVATARES = [
+  'heroi-raio', 'heroina-estrela', 'heroi-ninja', 'heroi-robo', 'heroina-gelo', 'heroi-fogo',
+  'heroina-agua', 'heroi-espacial', 'heroina-gata', 'heroi-cavaleiro', 'heroina-feiticeira', 'heroi-cyber',
+  'heroina-arqueira', 'heroi-trovao', 'heroina-guerreira', 'heroi-sombra', 'heroi-tita', 'heroina-sol',
+  'heroi-planta', 'heroina-coracao', 'heroi-atomo', 'heroina-diamante', 'heroi-mini', 'heroina-mini',
+] as const;
+
+/** Os bichos de antes: não aparecem mais para escolher, mas quem já usa continua vendo o seu. */
+const AVATARES_ANTIGOS = [
   'gato', 'cachorro', 'raposa', 'urso', 'panda', 'coelho', 'coruja', 'pinguim', 'sapo', 'leao', 'coala',
   'robo', 'alien', 'monstro', 'dino', 'polvo', 'pintinho', 'tigre', 'astronauta', 'abelha', 'fantasma',
-] as const;
+];
+
+/** O avatar existe (novo ou antigo)? */
+export function avatarValido(avatar: string): boolean {
+  return (AVATARES as readonly string[]).includes(avatar) || AVATARES_ANTIGOS.includes(avatar);
+}
 
 /** Chaves que são de cada perfil. */
 const DO_PERFIL = new Set([
@@ -138,7 +154,7 @@ function lerJson<T>(chave: string, padrao: T): T {
 /* ───────────── lista de perfis ───────────── */
 
 function principalPadrao(): Perfil {
-  return { id: PRINCIPAL, nome: 'Principal', avatar: 'gato', em: 0 };
+  return { id: PRINCIPAL, nome: 'Principal', avatar: AVATARES[0], em: 0 };
 }
 
 function limparNome(nome: string): string {
@@ -266,7 +282,7 @@ let caminhoAvatar = (id: string) => `/avatares/${id}.svg`;
 export function definirCaminhoAvatar(f: (id: string) => string): void { caminhoAvatar = f; }
 
 export function avatarUrl(avatar: string): string {
-  return (AVATARES as readonly string[]).includes(avatar) ? caminhoAvatar(avatar) : '';
+  return avatarValido(avatar) ? caminhoAvatar(avatar) : '';
 }
 
 /* ───────────── avisos para a interface ───────────── */
@@ -279,8 +295,17 @@ export function versaoAtual(): number { return versao; }
 
 /** Pede à interface que abra a escolha de perfil (do avatar da barra ou dos Ajustes). */
 export const EVENTO_ABRIR = 'saimo-abrir-perfis';
-export function abrirEscolha(modo: 'escolher' | 'gerenciar' = 'escolher'): void {
+export function abrirEscolha(modo: 'escolher' | 'gerenciar' | 'sair' = 'escolher'): void {
   window.dispatchEvent(new CustomEvent(EVENTO_ABRIR, { detail: modo }));
+}
+
+/**
+ * Sai do perfil em uso: volta para o "Quem está assistindo?", que só fecha
+ * escolhendo um perfil (sair do Kids continua pedindo o código).
+ */
+export function sairDoPerfil(): void {
+  try { sessionStorage.removeItem(CHAVE_ESCOLHIDO); } catch { /* sem armazenamento */ }
+  abrirEscolha('sair');
 }
 
 /* ───────────── a troca de chave ───────────── */
@@ -350,7 +375,7 @@ export function mesclarPerfis(remotos: Perfil[], remocoes: Remocao[]): Set<strin
     const em = Number(p.em) || 0;
     if (todasRemocoes.some((r) => r.id === p.id && r.em >= em)) continue;
     const limpo = limparNome(String(p.nome ?? '')) || 'Perfil';
-    const avatar = (AVATARES as readonly string[]).includes(p.avatar) ? p.avatar : 'gato';
+    const avatar = typeof p.avatar === 'string' && avatarValido(p.avatar) ? p.avatar : AVATARES[0];
     const novo: Perfil = { id: p.id, nome: limpo, avatar, em };
     const codigo = typeof p.codigo === 'string' && /^[0-9a-f]{64}$/i.test(p.codigo) ? p.codigo.toLowerCase() : '';
     if (codigo) novo.codigo = codigo;

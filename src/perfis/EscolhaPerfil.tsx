@@ -52,8 +52,9 @@ export function EscolhaPerfil() {
 
   useEffect(() => {
     const abrir = (e: Event) => {
-      const m = (e as CustomEvent<'escolher' | 'gerenciar'>).detail;
-      setObrigatoria(false);
+      const m = (e as CustomEvent<'escolher' | 'gerenciar' | 'sair'>).detail;
+      // "Sair do perfil": a escolha só fecha entrando num perfil.
+      setObrigatoria(m === 'sair');
       setDestrancado(false);
       setAberto(true);
       if (m === 'gerenciar') {
@@ -136,8 +137,8 @@ export function EscolhaPerfil() {
       ) : (
         <div className="perfis-caixa">
           <h1 id="perfis-titulo">{modo === 'gerenciar' ? 'Gerenciar perfis' : 'Quem está assistindo?'}</h1>
-          {modo === 'gerenciar' && <p className="perfis-sub">Escolha um perfil para mudar o nome, o avatar, o PIN ou o Kids.</p>}
-          <ul className="perfis-grade">
+          {modo === 'gerenciar' && <p className="perfis-sub">Toque num perfil para editar</p>}
+          <ul className={`perfis-grade ${modo === 'gerenciar' ? 'gerenciando' : ''}`}>
             {lista.map((p, i) => (
               <li key={p.id}>
                 <button
@@ -148,12 +149,12 @@ export function EscolhaPerfil() {
                   onClick={() => (modo === 'gerenciar' ? irEditar(p) : escolher(p))}
                 >
                   <span className="perfis-moldura">
-                    <Avatar perfil={p} tamanho={132} />
+                    <Avatar perfil={p} tamanho={120} />
                     {p.kids && <span className="perfis-selo-kids">KIDS</span>}
                     {temPin(p) && !p.kids && <span className="perfis-selo-pin" aria-label="Com PIN">PIN</span>}
                     {modo === 'gerenciar' && (
                       <span className="perfis-lapis" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
+                        <IconeLapis />
                       </span>
                     )}
                   </span>
@@ -170,7 +171,7 @@ export function EscolhaPerfil() {
                       <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
                     </span>
                   </span>
-                  <span className="perfis-nome">Adicionar perfil</span>
+                  <span className="perfis-nome">Novo perfil</span>
                 </button>
               </li>
             )}
@@ -180,15 +181,13 @@ export function EscolhaPerfil() {
               <button type="button" className="perfis-botao principal" data-focusable="true" onClick={() => setModo('escolher')}>Pronto</button>
             ) : (
               <>
-                <button type="button" className="perfis-botao" data-focusable="true" onClick={irGerenciar}>Gerenciar perfis</button>
-                {!obrigatoria && <button type="button" className="perfis-botao" data-focusable="true" onClick={fechar}>Fechar</button>}
+                <button type="button" className="perfis-botao" data-focusable="true" onClick={irGerenciar}>
+                  <IconeLapis /> Gerenciar perfis
+                </button>
+                {!obrigatoria && <button type="button" className="perfis-botao discreto" data-focusable="true" onClick={fechar}>Fechar</button>}
               </>
             )}
           </div>
-          <p className="perfis-nota">
-            Cada perfil tem os seus favoritos, o que está assistindo e os recentes. As listas e os ajustes valem para todos.
-            Até {MAX_PERFIS} perfis. O perfil Kids só mostra filmes e séries classificados até a faixa escolhida (padrão 12 anos) e nada adulto.
-          </p>
         </div>
       )}
     </div>
@@ -236,7 +235,7 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
     <div className="perfis-caixa perfis-editar">
       <h1 id="perfis-titulo">{perfil ? 'Editar perfil' : 'Novo perfil'}</h1>
       <div className="perfis-editar-topo">
-        <Avatar perfil={{ nome: nome || '?', avatar }} tamanho={120} />
+        <Avatar perfil={{ nome: nome || '?', avatar }} tamanho={104} />
         <label className="perfis-campo">
           <span>Nome</span>
           <input
@@ -250,7 +249,7 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
           />
         </label>
       </div>
-      <p className="perfis-sub">Escolha um avatar</p>
+      <p className="perfis-sub">Escolha um herói</p>
       <div className="perfis-avatares" role="radiogroup" aria-label="Avatar">
         {AVATARES.map((a) => (
           <button
@@ -263,7 +262,7 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
             data-focusable="true"
             onClick={() => setAvatar(a)}
           >
-            <img src={avatarUrl(a)} alt="" width={64} height={64} draggable={false} />
+            <img src={avatarUrl(a)} alt="" width={64} height={64} loading="lazy" draggable={false} />
           </button>
         ))}
       </div>
@@ -328,6 +327,12 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
         )}
       </div>
     </div>
+  );
+}
+
+function IconeLapis() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
   );
 }
 
