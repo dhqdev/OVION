@@ -48,7 +48,15 @@ export interface PerfilCliente {
   id: string; nome: string; avatar: string; principal: boolean; kids: boolean; idadeMax: number | null; temPin: boolean; em: number;
   assistindo: { tipo: 'f' | 's'; titulo: string; ano: string; temporada: number; episodio: number; pos: number; dur: number; em: number }[];
   totalAssistindo: number; favoritos: number; canaisFavoritos: number;
+  curtidas?: Curtida[]; totalCurtidas?: number;
 }
+
+export type NotaCurtida = 'nao' | 'gostei' | 'amei';
+/** Uma avaliação que o perfil deu a um título (Não é pra mim, Gostei, Amei). */
+export interface Curtida { tipo: 'f' | 's'; titulo: string; ano: string; nota: NotaCurtida; em: number }
+export interface CurtidaCliente extends Curtida { usuarioId: number; email: string; nome: string; perfil: string; perfilNome: string }
+export interface CurtidasTitulo { tipo: 'f' | 's'; titulo: string; ano: string; nao: number; gostei: number; amei: number; ultimaEm: number }
+export interface CurtidasResumo { recentes: CurtidaCliente[]; titulos: CurtidasTitulo[]; totais: Record<NotaCurtida, number>; total: number }
 
 export interface Sessao {
   id: number; usuarioId: number; email: string; aparelho: string; ip: string; agente: string; criadaEm: number; vistaEm: number;
@@ -100,6 +108,7 @@ export const adminApi = {
   apagarAssinatura: (id: number) => chamarConta('DELETE', `/api/admin/assinaturas/${id}`),
   sessoes: (usuarioId?: number) => chamarConta<{ sessoes: Sessao[] }>('GET', `/api/admin/sessoes${q({ usuarioId })}`),
   encerrarSessao: (id: number) => chamarConta('DELETE', `/api/admin/sessoes/${id}`),
+  curtidas: () => chamarConta<CurtidasResumo>('GET', '/api/admin/curtidas'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
 
