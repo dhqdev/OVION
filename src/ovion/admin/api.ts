@@ -3,13 +3,14 @@ import { chamarConta } from '../../conta/conta';
 
 export interface Plano {
   id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number;
-  maxAparelhos: number; ativo: boolean; criadoEm: number; assinantes?: number;
+  maxAparelhos: number; valorTelaExtraCentavos: number; ativo: boolean; criadoEm: number; assinantes?: number;
 }
 
 export interface Assinatura {
   id: number; usuarioId: number; plano: Plano | null; status: 'ativa' | 'suspensa' | 'cancelada';
   situacao: 'ativa' | 'vencida' | 'suspensa' | 'cancelada' | 'agendada'; vigente: boolean;
   inicioEm: number; expiraEm: number | null; diasRestantes: number | null; valorCentavos: number;
+  telasExtras: number; telas: number | null;
   observacao: string; criadoEm: number; atualizadoEm: number; email?: string; nome?: string;
 }
 
@@ -21,6 +22,7 @@ export interface Usuario {
 
 export interface Sessao {
   id: number; usuarioId: number; email: string; aparelho: string; ip: string; agente: string; criadaEm: number; vistaEm: number;
+  porAdmin?: boolean;
 }
 
 export interface Acesso {
@@ -47,6 +49,7 @@ export const adminApi = {
   criarUsuario: (d: Record<string, unknown>) => chamarConta<{ usuario: Usuario }>('POST', '/api/admin/usuarios', d),
   editarUsuario: (id: number, d: Record<string, unknown>) => chamarConta<{ usuario: Usuario }>('PATCH', `/api/admin/usuarios/${id}`, d),
   apagarUsuario: (id: number) => chamarConta('DELETE', `/api/admin/usuarios/${id}`),
+  entrarComo: (id: number) => chamarConta<{ token: string; conta: { email: string } }>('POST', `/api/admin/usuarios/${id}/entrar-como`),
   encerrarSessoes: (id: number) => chamarConta('POST', `/api/admin/usuarios/${id}/encerrar-sessoes`),
   planos: () => chamarConta<{ planos: Plano[] }>('GET', '/api/admin/planos'),
   criarPlano: (d: Partial<Plano>) => chamarConta<{ plano: Plano }>('POST', '/api/admin/planos', d),

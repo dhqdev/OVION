@@ -27,6 +27,11 @@ services:
       # dias grátis para quem cria conta sozinho (0 = nenhum)
       - OVION_DIAS_DE_TESTE=0
       - OVION_SESSAO_DIAS=30
+      # --- Listas que já vêm preenchidas para todos (Ajustes > Listas) ---
+      - OVION_LISTA_CANAIS=https://canais-saimo.pages.dev/
+      - OVION_LISTA_FILMES=https://filmes-saimo.pages.dev/
+      # --- Contato para assinar/renovar (WhatsApp só com números, link ou e-mail) ---
+      - OVION_CONTATO=
       # --- Fuso ---
       - TZ=America/Sao_Paulo
       # --- E-mail (opcional: código de acesso por e-mail) ---

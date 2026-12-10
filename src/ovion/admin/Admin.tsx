@@ -7,6 +7,7 @@ import { minhaConta, sair, type ContaOvion } from '../../conta/conta';
 import { useConta } from '../../conta/ContaSaimo';
 import { MarcaOvion } from '../Logo';
 import { TelaEntrada } from '../Portao';
+import { entrarComo } from '../entrarComo';
 import {
   adminApi, data, dataHora, deInputData, DIA, paraInputData, reais,
   type Acesso, type Assinatura, type Plano, type Resumo, type Sessao, type Usuario,
@@ -54,6 +55,21 @@ async function tentar<T>(f: () => Promise<T>, ok?: string): Promise<T | undefine
     avisar(msg(e), true);
     return undefined;
   }
+}
+
+/** O super admin entra na conta do cliente (os dados deste navegador voltam ao sair). */
+async function entrarNoCliente(u: Usuario, admin: string): Promise<void> {
+  const r = await tentar(() => adminApi.entrarComo(u.id));
+  if (!r) return;
+  try { await entrarComo(r.token, r.conta.email || u.email, admin); }
+  catch (e) { avisar(msg(e), true); }
+}
+
+/** Telas ao mesmo tempo (plano + extras). */
+function textoTelas(a: Assinatura | null | undefined): string {
+  if (!a) return '—';
+  if (a.telas === null) return 'Sem limite';
+  return a.telasExtras ? `${a.telas} (${a.telasExtras} extra${a.telasExtras > 1 ? 's' : ''})` : String(a.telas);
 }
 
 /* ───────────── peças ───────────── */
@@ -156,6 +172,7 @@ function Painel({ irPara }: { irPara: (a: Aba) => void }) {
 /* ───────────── usuários ───────────── */
 
 function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) {
+  const eu = useConta();
   const [lista, setLista] = useState<Usuario[] | null>(null);
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('');
@@ -181,7 +198,7 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
       {!lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
         <div className="adm-rolagem">
           <table className="adm-tabela clicavel">
-            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Vence</th><th>Último acesso</th><th>Aparelhos</th></tr></thead>
+            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th>{souSuper && <th />}</tr></thead>
             <tbody>
               {lista.map((u) => (
                 <tr key={u.id} onClick={() => setAberto(u.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setAberto(u.id)}>
@@ -194,9 +211,18 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
                   </td>
                   <td data-rotulo="Assinatura">{u.papel === 'usuario' ? <Selo s={u.assinatura} /> : <span className="adm-fraco">Livre</span>}</td>
                   <td data-rotulo="Plano">{u.assinatura?.plano?.nome ?? '—'}</td>
+                  <td data-rotulo="Telas">{u.papel === 'usuario' ? textoTelas(u.assinatura) : '—'}</td>
                   <td data-rotulo="Vence"><Vencimento a={u.assinatura} /></td>
                   <td data-rotulo="Último acesso">{dataHora(u.ultimoAcessoEm)}</td>
-                  <td data-rotulo="Aparelhos">{u.sessoes}</td>
+                  <td data-rotulo="Conectados">{u.sessoes}</td>
+                  {souSuper && (
+                    <td className="adm-acoes-celula"><div className="adm-botoes">
+                      {u.papel === 'usuario' && (
+                        <button className="adm-entrar" title="Abrir o app logado como este cliente"
+                          onClick={(e) => { e.stopPropagation(); void entrarNoCliente(u, eu.email ?? ''); }}>Entrar como</button>
+                      )}
+                    </div></td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -210,7 +236,7 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
 }
 
 function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[]; souSuper: boolean; aoFechar: () => void; aoCriar: () => void }) {
-  const [f, setF] = useState({ nome: '', email: '', senha: '', telefone: '', papel: 'usuario', planoId: '', dias: '' });
+  const [f, setF] = useState({ nome: '', email: '', senha: '', telefone: '', papel: 'usuario', planoId: '', dias: '', extras: '0' });
   const [ocupado, setOcupado] = useState(false);
   const plano = planos.find((p) => String(p.id) === f.planoId);
   const enviar = async (e: FormEvent) => {
@@ -218,7 +244,7 @@ function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[];
     setOcupado(true);
     const r = await tentar(() => adminApi.criarUsuario({
       nome: f.nome, email: f.email, senha: f.senha, telefone: f.telefone, papel: f.papel,
-      planoId: f.planoId ? Number(f.planoId) : null, dias: f.dias ? Number(f.dias) : null,
+      planoId: f.planoId ? Number(f.planoId) : null, dias: f.dias ? Number(f.dias) : null, telasExtras: Number(f.extras) || 0,
     }), 'Usuário criado');
     setOcupado(false);
     if (r) aoCriar();
@@ -252,6 +278,9 @@ function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[];
             {plano && <Campo rotulo="Dias"><input type="number" min={1} placeholder={String(plano.duracaoDias)} value={f.dias} onChange={(e) => setF({ ...f, dias: e.target.value })} /></Campo>}
           </div>
         )}
+        {f.papel === 'usuario' && plano && (
+          <TelasExtras plano={plano} valor={f.extras} aoMudar={(v) => setF({ ...f, extras: v })} />
+        )}
         <div className="adm-acoes"><button type="button" className="adm-secundario" onClick={aoFechar}>Cancelar</button>
           <button className="adm-primario" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar usuário'}</button></div>
       </form>
@@ -260,6 +289,7 @@ function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[];
 }
 
 function DetalheUsuario({ id, planos, souSuper, aoFechar }: { id: number; planos: Plano[]; souSuper: boolean; aoFechar: () => void }) {
+  const eu = useConta();
   const [d, setD] = useState<Awaited<ReturnType<typeof adminApi.usuario>> | null>(null);
   const [f, setF] = useState({ nome: '', email: '', telefone: '', observacao: '', papel: 'usuario', senha: '' });
   const [aba, setAba] = useState<'assinaturas' | 'aparelhos' | 'acessos'>('assinaturas');
@@ -311,6 +341,12 @@ function DetalheUsuario({ id, planos, souSuper, aoFechar }: { id: number; planos
             </Campo>
           )}
           <Campo rotulo="Observações"><textarea rows={2} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} /></Campo>
+          {souSuper && u.papel === 'usuario' && (
+            <button type="button" className="adm-entrar grande" onClick={() => void entrarNoCliente(u, eu.email ?? '')}>
+              Entrar como {u.nome || u.email.split('@')[0]}
+              <small>Abre o app na conta dele; seus dados daqui voltam quando você sair.</small>
+            </button>
+          )}
           <div className="adm-acoes esquerda">
             <button className="adm-primario">Salvar</button>
             <button type="button" className="adm-secundario" onClick={alternarBloqueio}>{u.ativo ? 'Bloquear' : 'Desbloquear'}</button>
@@ -339,6 +375,28 @@ function DetalheUsuario({ id, planos, souSuper, aoFechar }: { id: number; planos
   );
 }
 
+/** Quantas telas a mais, com o preço que fica. */
+function TelasExtras({ plano, valor, aoMudar }: { plano: Pick<Plano, 'maxAparelhos' | 'precoCentavos' | 'valorTelaExtraCentavos'>; valor: string; aoMudar: (v: string) => void }) {
+  if (!plano.maxAparelhos) return null;
+  const n = Math.max(0, Number(valor) || 0);
+  const extra = plano.valorTelaExtraCentavos || 0;
+  return (
+    <div className="adm-telas">
+      <Campo rotulo={`Telas extras (o plano tem ${plano.maxAparelhos})`}>
+        <div className="adm-contador">
+          <button type="button" onClick={() => aoMudar(String(Math.max(0, n - 1)))} aria-label="Menos uma tela">−</button>
+          <input type="number" min={0} max={50} value={valor} onChange={(e) => aoMudar(e.target.value)} />
+          <button type="button" onClick={() => aoMudar(String(n + 1))} aria-label="Mais uma tela">+</button>
+        </div>
+      </Campo>
+      <p className="adm-fraco">
+        {plano.maxAparelhos + n} telas ao mesmo tempo · {reais(plano.precoCentavos + n * extra)}
+        {extra ? ` (${reais(extra)} por tela extra)` : ''}
+      </p>
+    </div>
+  );
+}
+
 /* ───────────── assinaturas ───────────── */
 
 function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]; aoMudar: () => void; semUsuario?: boolean }) {
@@ -358,13 +416,14 @@ function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]
   return (
     <div className="adm-rolagem">
       <table className="adm-tabela">
-        <thead><tr>{!semUsuario && <th>Usuário</th>}<th>Plano</th><th>Situação</th><th>Início</th><th>Vence</th><th>Valor</th><th /></tr></thead>
+        <thead><tr>{!semUsuario && <th>Usuário</th>}<th>Plano</th><th>Situação</th><th>Telas</th><th>Início</th><th>Vence</th><th>Valor</th><th /></tr></thead>
         <tbody>
           {lista.map((a) => (
             <tr key={a.id}>
               {!semUsuario && <td><strong>{a.nome || a.email?.split('@')[0]}</strong><small className="adm-fraco">{a.email}</small></td>}
               <td data-rotulo="Plano">{a.plano?.nome ?? 'Personalizada'}{a.observacao && <small className="adm-fraco">{a.observacao}</small>}</td>
               <td data-rotulo="Situação"><Selo s={a} /></td>
+              <td data-rotulo="Telas">{textoTelas(a)}</td>
               <td data-rotulo="Início">{data(a.inicioEm)}</td>
               <td data-rotulo="Vence"><Vencimento a={a} /></td>
               <td data-rotulo="Valor">{reais(a.valorCentavos)}</td>
@@ -390,10 +449,18 @@ function EditarAssinatura({ a, aoFechar, aoSalvar }: { a: Assinatura; aoFechar: 
   const [vence, setVence] = useState(paraInputData(a.expiraEm));
   const [vitalicia, setVitalicia] = useState(a.expiraEm === null);
   const [valor, setValor] = useState((a.valorCentavos / 100).toFixed(2));
+  const [extras, setExtras] = useState(String(a.telasExtras ?? 0));
   const [obs, setObs] = useState(a.observacao);
+  const mudarExtras = (v: string) => {
+    setExtras(v);
+    // Recalcula o valor pelo plano; dá para ajustar à mão depois.
+    if (a.plano) setValor(((a.plano.precoCentavos + (Number(v) || 0) * (a.plano.valorTelaExtraCentavos || 0)) / 100).toFixed(2));
+  };
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
-    const corpo: Record<string, unknown> = { observacao: obs, valorCentavos: Math.round(Number(valor.replace(',', '.')) * 100) || 0 };
+    const corpo: Record<string, unknown> = {
+      observacao: obs, telasExtras: Number(extras) || 0, valorCentavos: Math.round(Number(valor.replace(',', '.')) * 100) || 0,
+    };
     if (inicio) corpo.inicioEm = new Date(`${inicio}T00:00:00`).getTime();
     if (vitalicia) corpo.vitalicia = true; else if (vence) corpo.expiraEm = deInputData(vence);
     if (await tentar(() => adminApi.editarAssinatura(a.id, corpo), 'Assinatura atualizada')) aoSalvar();
@@ -406,6 +473,7 @@ function EditarAssinatura({ a, aoFechar, aoSalvar }: { a: Assinatura; aoFechar: 
           <Campo rotulo="Vencimento"><input type="date" value={vence} disabled={vitalicia} onChange={(e) => setVence(e.target.value)} /></Campo>
         </div>
         <label className="adm-check"><input type="checkbox" checked={vitalicia} onChange={(e) => setVitalicia(e.target.checked)} /> Sem vencimento (vitalícia)</label>
+        {a.plano && <TelasExtras plano={a.plano} valor={extras} aoMudar={mudarExtras} />}
         <Campo rotulo="Valor pago (R$)"><input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} /></Campo>
         <Campo rotulo="Observação"><input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: pago via Pix em 10/12" /></Campo>
         <div className="adm-acoes"><button type="button" className="adm-secundario" onClick={aoFechar}>Cancelar</button><button className="adm-primario">Salvar</button></div>
@@ -422,6 +490,7 @@ function NovaAssinatura({ planos, usuario, aoFechar, aoCriar }: { planos: Plano[
   const [dias, setDias] = useState('');
   const [vitalicia, setVitalicia] = useState(false);
   const [obs, setObs] = useState('');
+  const [extras, setExtras] = useState('0');
   const [agora] = useState(() => Date.now());
   useEffect(() => { if (!usuario) void tentar(() => adminApi.usuarios('', '')).then((r) => r && setUsuarios(r.usuarios.filter((u) => u.papel === 'usuario'))); }, [usuario]);
   const plano = planos.find((p) => String(p.id) === pid);
@@ -431,6 +500,7 @@ function NovaAssinatura({ planos, usuario, aoFechar, aoCriar }: { planos: Plano[
     if (!uid) { avisar('Escolha o usuário', true); return; }
     const r = await tentar(() => adminApi.criarAssinatura({
       usuarioId: Number(uid), planoId: pid ? Number(pid) : null, dias: dias ? Number(dias) : null, vitalicia, observacao: obs,
+      telasExtras: Number(extras) || 0,
     }), 'Assinatura criada');
     if (r) aoCriar();
   };
@@ -456,6 +526,7 @@ function NovaAssinatura({ planos, usuario, aoFechar, aoCriar }: { planos: Plano[
           <Campo rotulo="Vence em"><input disabled value={vitalicia ? 'Nunca' : fim ? data(fim) : data(agora + (Number(dias) || 30) * DIA)} /></Campo>
         </div>
         <label className="adm-check"><input type="checkbox" checked={vitalicia} onChange={(e) => setVitalicia(e.target.checked)} /> Sem vencimento (vitalícia)</label>
+        {plano && <TelasExtras plano={plano} valor={extras} aoMudar={setExtras} />}
         <Campo rotulo="Observação"><input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: pago via Pix" /></Campo>
         <div className="adm-acoes"><button type="button" className="adm-secundario" onClick={aoFechar}>Cancelar</button><button className="adm-primario">Criar assinatura</button></div>
       </form>
@@ -496,7 +567,7 @@ function Planos({ planos, aoMudar }: { planos: Plano[]; aoMudar: () => void }) {
   };
   return (
     <>
-      <div className="adm-barra"><span className="adm-fraco">Os planos definem preço, duração e quantos aparelhos ficam conectados ao mesmo tempo.</span>
+      <div className="adm-barra"><span className="adm-fraco">Os planos definem preço, duração, quantas telas assistem ao mesmo tempo e quanto custa cada tela a mais.</span>
         <button className="adm-primario" onClick={() => setEditando('novo')}>+ Novo plano</button></div>
       {planos.length === 0 ? <Vazio texto="Nenhum plano ainda." /> : (
         <div className="adm-planos">
@@ -505,7 +576,8 @@ function Planos({ planos, aoMudar }: { planos: Plano[]; aoMudar: () => void }) {
               <header><h3>{p.nome}</h3>{!p.ativo && <span className="adm-selo cinza">Inativo</span>}</header>
               <div className="adm-preco">{reais(p.precoCentavos)}<small> / {p.duracaoDias ? `${p.duracaoDias} dias` : 'sem vencimento'}</small></div>
               <p>{p.descricao || <span className="adm-fraco">Sem descrição</span>}</p>
-              <ul><li>{p.maxAparelhos ? `${p.maxAparelhos} aparelho${p.maxAparelhos > 1 ? 's' : ''} ao mesmo tempo` : 'Aparelhos ilimitados'}</li>
+              <ul><li>{p.maxAparelhos ? `${p.maxAparelhos} tela${p.maxAparelhos > 1 ? 's' : ''} ao mesmo tempo` : 'Telas ilimitadas'}</li>
+                {p.maxAparelhos > 0 && <li>{p.valorTelaExtraCentavos ? `${reais(p.valorTelaExtraCentavos)} por tela extra` : 'Sem tela extra à venda'}</li>}
                 <li>{p.assinantes ?? 0} assinante{p.assinantes === 1 ? '' : 's'} ativo{p.assinantes === 1 ? '' : 's'}</li></ul>
               <div className="adm-botoes"><button onClick={() => setEditando(p)}>Editar</button><button className="perigo" onClick={() => apagar(p)}>Apagar</button></div>
             </div>
@@ -520,13 +592,15 @@ function Planos({ planos, aoMudar }: { planos: Plano[]; aoMudar: () => void }) {
 function EditarPlano({ plano, aoFechar, aoSalvar }: { plano: Plano | null; aoFechar: () => void; aoSalvar: () => void }) {
   const [f, setF] = useState({
     nome: plano?.nome ?? '', descricao: plano?.descricao ?? '', preco: plano ? (plano.precoCentavos / 100).toFixed(2) : '',
-    dias: String(plano?.duracaoDias ?? 30), aparelhos: String(plano?.maxAparelhos ?? 2), ativo: plano?.ativo ?? true,
+    dias: String(plano?.duracaoDias ?? 30), aparelhos: String(plano?.maxAparelhos ?? 3), ativo: plano?.ativo ?? true,
+    extra: plano ? (plano.valorTelaExtraCentavos / 100).toFixed(2) : '10.00',
   });
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     const d = {
       nome: f.nome, descricao: f.descricao, precoCentavos: Math.round(Number(f.preco.replace(',', '.')) * 100) || 0,
       duracaoDias: Number(f.dias) || 0, maxAparelhos: Number(f.aparelhos) || 0, ativo: f.ativo,
+      valorTelaExtraCentavos: Math.round(Number(f.extra.replace(',', '.')) * 100) || 0,
     };
     const r = await tentar(() => (plano ? adminApi.editarPlano(plano.id, d) : adminApi.criarPlano(d)), plano ? 'Plano salvo' : 'Plano criado');
     if (r) aoSalvar();
@@ -539,7 +613,10 @@ function EditarPlano({ plano, aoFechar, aoSalvar }: { plano: Plano | null; aoFec
         <div className="adm-linha">
           <Campo rotulo="Preço (R$)"><input inputMode="decimal" required value={f.preco} onChange={(e) => setF({ ...f, preco: e.target.value })} /></Campo>
           <Campo rotulo="Duração (dias, 0 = sem fim)"><input type="number" min={0} value={f.dias} onChange={(e) => setF({ ...f, dias: e.target.value })} /></Campo>
-          <Campo rotulo="Aparelhos (0 = sem limite)"><input type="number" min={0} value={f.aparelhos} onChange={(e) => setF({ ...f, aparelhos: e.target.value })} /></Campo>
+        </div>
+        <div className="adm-linha">
+          <Campo rotulo="Telas ao mesmo tempo (0 = sem limite)"><input type="number" min={0} value={f.aparelhos} onChange={(e) => setF({ ...f, aparelhos: e.target.value })} /></Campo>
+          <Campo rotulo="Preço de cada tela extra (R$)"><input inputMode="decimal" value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })} /></Campo>
         </div>
         <label className="adm-check"><input type="checkbox" checked={f.ativo} onChange={(e) => setF({ ...f, ativo: e.target.checked })} /> Plano ativo (aparece para novas assinaturas)</label>
         <div className="adm-acoes"><button type="button" className="adm-secundario" onClick={aoFechar}>Cancelar</button><button className="adm-primario">Salvar</button></div>
@@ -576,7 +653,7 @@ function TabelaAcessos({ lista, compacta }: { lista: Acesso[]; compacta?: boolea
               <td data-rotulo="Quando">{dataHora(a.em)}</td>
               <td data-rotulo="E-mail">{a.email}</td>
               <td data-rotulo="Resultado">{a.sucesso ? <span className="adm-selo verde">Entrou</span> : <span className="adm-selo vermelho">{MOTIVOS[a.motivo] ?? 'Recusado'}</span>}</td>
-              {!compacta && <td data-rotulo="Como">{{ senha: 'Senha', cadastro: 'Cadastro', codigo: 'Código', qr: 'QR da TV' }[a.metodo] ?? a.metodo}</td>}
+              {!compacta && <td data-rotulo="Como">{{ senha: 'Senha', cadastro: 'Cadastro', codigo: 'Código', qr: 'QR da TV', admin: 'Super admin' }[a.metodo] ?? a.metodo}</td>}
               {!compacta && <td data-rotulo="Aparelho">{aparelhoCurto(a.agente, a.aparelho)}</td>}
               {!compacta && <td data-rotulo="IP" className="adm-mono">{a.ip || '—'}</td>}
             </tr>
@@ -598,7 +675,7 @@ function TabelaSessoes({ lista, aoMudar, comEmail }: { lista: Sessao[]; aoMudar:
           {lista.map((s) => (
             <tr key={s.id}>
               {comEmail && <td data-rotulo="Usuário">{s.email}</td>}
-              <td data-rotulo="Aparelho">{agora - s.vistaEm < 15 * 60_000 && <span className="adm-online" title="Online" />} {aparelhoCurto(s.agente, s.aparelho)}</td>
+              <td data-rotulo="Aparelho">{agora - s.vistaEm < 15 * 60_000 && <span className="adm-online" title="Online" />} {aparelhoCurto(s.agente, s.aparelho)} {s.porAdmin && <span className="adm-selo amarelo">Super admin</span>}</td>
               <td data-rotulo="Visto">{dataHora(s.vistaEm)}</td>
               <td data-rotulo="Entrou">{dataHora(s.criadaEm)}</td>
               <td data-rotulo="IP" className="adm-mono">{s.ip || '—'}</td>

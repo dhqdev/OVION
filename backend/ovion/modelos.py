@@ -41,6 +41,8 @@ class Plano(Base):
     preco_centavos: Mapped[int] = mapped_column(Integer, default=0)
     duracao_dias: Mapped[int] = mapped_column(Integer, default=30)
     max_aparelhos: Mapped[int] = mapped_column(Integer, default=2)
+    # Quanto custa cada tela além das do plano (por período do plano).
+    valor_tela_extra_centavos: Mapped[int] = mapped_column(Integer, default=0)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
 
@@ -56,6 +58,8 @@ class Assinatura(Base):
     # None = sem vencimento (vitalícia).
     expira_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     valor_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    # Telas compradas além das do plano.
+    telas_extras: Mapped[int] = mapped_column(Integer, default=0)
     observacao: Mapped[str] = mapped_column(Text, default="")
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
     atualizado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, onupdate=agora_ms)
@@ -78,6 +82,8 @@ class Sessao(Base):
     agente: Mapped[str] = mapped_column(String(300), default="")
     criada_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
     vista_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    # Sessão aberta pelo super admin ("entrar como"): não ocupa tela do cliente e dura pouco.
+    por_admin_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     usuario: Mapped[Usuario] = relationship(back_populates="sessoes")
 

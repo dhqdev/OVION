@@ -5,7 +5,7 @@
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
 import {
-  apagarDadosDa, definirLink, linkCanais, linkFilmes, normalizarEndereco, testarEndereco,
+  apagarDadosDa, definirLink, enderecoPadrao, linkCanais, linkFilmes, normalizarEndereco, testarEndereco,
   useListas, type Lista,
 } from '../services/listas';
 import './Listas.css';
@@ -101,6 +101,10 @@ export function FormListas({ aoSalvar, secundario, permitirApagar, aoApagar }: P
             <div className="listas-rotulo">
               <label htmlFor={`${id}-${c.lista}`}>{c.rotulo}</label>
               <span className="listas-acoes">
+                {enderecoPadrao(c.lista) && normalizarEndereco(valores[c.lista]) !== enderecoPadrao(c.lista) && (
+                  <button type="button" className="listas-apagar neutro" disabled={testando}
+                    onClick={() => muda(c.lista, enderecoPadrao(c.lista))}>Usar o padrão</button>
+                )}
                 {permitirApagar && atuais[c.lista] && (
                   <button type="button" className="listas-apagar" onClick={() => apagar(c.lista)} disabled={testando}>Apagar</button>
                 )}

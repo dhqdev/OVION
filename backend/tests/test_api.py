@@ -174,3 +174,75 @@ def test_normaliza_url_do_postgres():
     assert normalizar_url("postgresql://a:b@h/d") == "postgresql+psycopg://a:b@h/d"
     assert normalizar_url("postgresql+psycopg://a@h/d") == "postgresql+psycopg://a@h/d"
     assert normalizar_url("sqlite:////data/ovion.db") == "sqlite:////data/ovion.db"
+
+
+def test_precos_novos_e_telas_extras(cliente):
+    t = entrar(cliente, *ADMIN)
+    planos = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}
+    mensal = planos["Mensal"]
+    assert mensal["precoCentavos"] == 499 and mensal["maxAparelhos"] == 3 and mensal["valorTelaExtraCentavos"] == 1000
+    r = cliente.post("/api/admin/usuarios", headers=h(t), json={
+        "email": "telas@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"], "telasExtras": 2})
+    a = r.json()["usuario"]["assinatura"]
+    assert a["telas"] == 5 and a["telasExtras"] == 2 and a["valorCentavos"] == 499 + 2 * 1000
+    # Com 5 telas, a 6ª entrada derruba só a mais antiga.
+    tokens = [entrar(cliente, "telas@ex.com", "SenhaBoa123") for _ in range(6)]
+    assert cliente.get("/v1/eu", headers=h(tokens[0])).status_code == 401
+    assert all(cliente.get("/v1/eu", headers=h(x)).status_code == 200 for x in tokens[1:])
+    # Editar as extras recalcula o valor.
+    r = cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"telasExtras": 0})
+    assert r.json()["assinatura"]["valorCentavos"] == 499 and r.json()["assinatura"]["telas"] == 3
+
+
+def test_entrar_como_cliente(cliente):
+    t = entrar(cliente, *ADMIN)
+    planos = cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]
+    uid = cliente.post("/api/admin/usuarios", headers=h(t), json={
+        "email": "cli@ex.com", "senha": "SenhaBoa123", "planoId": planos[0]["id"]}).json()["usuario"]["id"]
+    # As 3 telas do cliente ocupadas.
+    do_cliente = [entrar(cliente, "cli@ex.com", "SenhaBoa123") for _ in range(3)]
+    r = cliente.post(f"/api/admin/usuarios/{uid}/entrar-como", headers=h(t))
+    assert r.status_code == 200, r.text
+    tk = r.json()["token"]
+    eu = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
+    assert eu["email"] == "cli@ex.com" and eu["peloAdmin"] is True
+    # Não derrubou nenhuma tela do cliente.
+    assert all(cliente.get("/v1/eu", headers=h(x)).status_code == 200 for x in do_cliente)
+    # Pode ver e mexer nos dados, mas não apagar a conta nem trocar a senha.
+    assert cliente.put("/v1/dados", headers=h(tk), json={"dados": {"t": "dados", "perfis": []}}).status_code == 200
+    assert cliente.delete("/v1/conta", headers=h(tk)).status_code == 403
+    assert cliente.post("/v1/senha/trocar", headers=h(tk), json={"senhaAtual": "SenhaBoa123", "senhaNova": "Outra12345"}).status_code == 403
+    sessoes = cliente.get(f"/api/admin/sessoes?usuarioId={uid}", headers=h(t)).json()["sessoes"]
+    assert sum(1 for s in sessoes if s["porAdmin"]) == 1
+    # Não entra como outro admin; admin comum não usa.
+    adm = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "adm@ex.com", "senha": "SenhaBoa123", "papel": "admin"}).json()["usuario"]
+    assert cliente.post(f"/api/admin/usuarios/{adm['id']}/entrar-como", headers=h(t)).status_code == 403
+    ta = entrar(cliente, "adm@ex.com", "SenhaBoa123")
+    assert cliente.post(f"/api/admin/usuarios/{uid}/entrar-como", headers=h(ta)).status_code == 403
+
+
+def test_banco_da_1_0_ganha_colunas_e_precos_novos(tmp_path):
+    """Um banco criado pela 1.0.0 (sem as colunas novas) sobe e os planos padrão mudam de preço."""
+    import sqlite3
+    caminho = tmp_path / "velho.db"
+    con = sqlite3.connect(caminho)
+    con.executescript("""
+        CREATE TABLE planos (id INTEGER PRIMARY KEY, nome VARCHAR(80), descricao TEXT, preco_centavos INTEGER,
+            duracao_dias INTEGER, max_aparelhos INTEGER, ativo BOOLEAN, criado_em BIGINT);
+        INSERT INTO planos VALUES (1, 'Mensal', 'x', 2990, 30, 2, 1, 0), (2, 'Meu plano', 'y', 1500, 30, 1, 1, 0);
+        CREATE TABLE sessoes (id INTEGER PRIMARY KEY, usuario_id INTEGER, token_hash VARCHAR(64), aparelho VARCHAR(80),
+            ip VARCHAR(64), agente VARCHAR(300), criada_em BIGINT, vista_em BIGINT);
+    """)
+    con.commit()
+    con.close()
+    os.environ.update({"DATABASE_URL": f"sqlite:///{caminho}", "OVION_ADMIN_EMAIL": ADMIN[0], "OVION_ADMIN_SENHA": ADMIN[1],
+                       "OVION_STATIC_DIR": str(tmp_path / "sem-front")})
+    from ovion import config
+    config.recarregar()
+    import ovion.main
+    importlib.reload(ovion.main)
+    with TestClient(ovion.main.app) as c:
+        t = entrar(c, *ADMIN)
+        planos = {p["nome"]: p for p in c.get("/api/admin/planos", headers=h(t)).json()["planos"]}
+    assert planos["Mensal"]["precoCentavos"] == 499 and planos["Mensal"]["maxAparelhos"] == 3
+    assert planos["Meu plano"]["precoCentavos"] == 1500 and planos["Meu plano"]["valorTelaExtraCentavos"] == 0

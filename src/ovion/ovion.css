@@ -109,3 +109,23 @@
 @media (prefers-reduced-motion: reduce) {
   .ovion-pulsa { animation: none; }
 }
+
+/* Super admin dentro da conta de um cliente */
+.ovion-vendo-como {
+  position: fixed; z-index: 20000; left: 50%; transform: translateX(-50%);
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 14px; border-radius: 999px; color: #fff; font-size: 14px;
+  background: rgba(24, 16, 44, 0.92); border: 1px solid rgba(251, 191, 36, 0.6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.ovion-vendo-ponto { width: 9px; height: 9px; border-radius: 50%; background: #fbbf24; flex: none; box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.2); }
+.ovion-vendo-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ovion-vendo-como button {
+  flex: none; padding: 8px 14px; border-radius: 999px; border: 0; cursor: pointer; font: inherit; font-weight: 700;
+  color: #1a1203; background: #fbbf24;
+}
+.ovion-vendo-como button:disabled { opacity: 0.6; }
+@media (max-width: 768px) {
+  .ovion-vendo-como { bottom: calc(82px + env(safe-area-inset-bottom)); font-size: 13px; }
+}

@@ -34,6 +34,7 @@ import { useControleTv } from './hooks/useControleTv';
 import './App.css';
 import { IconeMaterial } from './components/IconeMaterial';
 import { Portao } from './ovion/Portao';
+import { FaixaVendoComo } from './ovion/VendoComo';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -734,7 +735,7 @@ function AppLayout() {
     {!semMoldura && <NavegacaoMobile />}
     </>
   );
-  return protegido ? <Portao>{conteudo}</Portao> : conteudo;
+  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /></>;
 }
 
 // Provedor de contexto adulto

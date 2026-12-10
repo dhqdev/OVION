@@ -55,6 +55,11 @@ class Config:
     smtp_tls: bool = field(default_factory=lambda: _bool("SMTP_TLS", True))
 
     # Origens extras que podem chamar a API pelo navegador (separadas por vírgula). "*" libera todas.
+    # Onde o cliente fala com você para assinar ou renovar (link do WhatsApp, e-mail ou texto).
+    contato: str = field(default_factory=lambda: os.getenv("OVION_CONTATO", "").strip())
+    # Listas que já vêm preenchidas para todo mundo (Ajustes > Listas). Vazio = sem padrão.
+    lista_canais: str = field(default_factory=lambda: os.getenv("OVION_LISTA_CANAIS", "https://canais-saimo.pages.dev/").strip())
+    lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "https://filmes-saimo.pages.dev/").strip())
     cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
     # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
     dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))

@@ -73,7 +73,7 @@ def info() -> dict:
     """O que este servidor oferece (a tela de entrada mostra ou esconde opções)."""
     c = cfg.config
     return {"nome": "Ovion", "cadastroAberto": c.cadastro_aberto, "codigoPorEmail": c.tem_smtp or c.dev,
-            "diasDeTeste": c.dias_de_teste}
+            "diasDeTeste": c.dias_de_teste, "contato": c.contato}
 
 
 @rotas.post("/senha/entrar")
@@ -121,6 +121,8 @@ async def cadastrar(req: Request, db: Session = Depends(obter_db)) -> JSONRespon
 @rotas.post("/senha/trocar")
 async def trocar_senha(req: Request, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
     j = await corpo(req)
+    if s.por_admin_id is not None:
+        raise Erro(403, "Entrando como o cliente, a senha dele não pode ser trocada", "admin")
     u = db.get(Usuario, s.usuario_id)
     assert u is not None
     if not conferir_senha(str(j.get("senhaAtual", "")), u.senha_hash):
@@ -147,19 +149,23 @@ def sair(req: Request, db: Session = Depends(obter_db)) -> JSONResponse:
 
 
 @rotas.get("/eu")
-def eu(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
-    return {"conta": conta_json(db, u)}
+def eu(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    return {"conta": conta_json(db, s.usuario) | {"peloAdmin": s.por_admin_id is not None}}
 
 
 @rotas.get("/planos")
 def planos_publicos(db: Session = Depends(obter_db)) -> dict:
     lista = db.scalars(select(Plano).where(Plano.ativo.is_(True)).order_by(Plano.preco_centavos)).all()
     return {"planos": [{"id": p.id, "nome": p.nome, "descricao": p.descricao, "precoCentavos": p.preco_centavos,
-                        "duracaoDias": p.duracao_dias, "maxAparelhos": p.max_aparelhos} for p in lista]}
+                        "duracaoDias": p.duracao_dias, "maxAparelhos": p.max_aparelhos,
+                        "valorTelaExtraCentavos": p.valor_tela_extra_centavos} for p in lista]}
 
 
 @rotas.delete("/conta")
-def apagar_conta(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> JSONResponse:
+def apagar_conta(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> JSONResponse:
+    u = s.usuario
+    if s.por_admin_id is not None:
+        raise Erro(403, "Entrando como o cliente, a conta dele não pode ser apagada por aqui", "admin")
     if u.papel == "superadmin":
         raise Erro(400, "O super admin não pode apagar a própria conta por aqui", "superadmin")
     db.delete(u)

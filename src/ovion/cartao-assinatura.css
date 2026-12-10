@@ -1,0 +1,96 @@
+/* Perfil e assinatura em Ajustes */
+.ca-heroi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 1rem 0 0.4rem;
+}
+
+.ca-perfil, .ca-assinatura, .ca-detalhe {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(79, 227, 208, 0.14), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, rgba(139, 92, 246, 0.16), transparent 55%),
+    rgba(14, 16, 30, 0.7);
+  color: #fff;
+}
+
+.ca-perfil { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
+.ca-perfil .perfil-avatar { flex: none; border-radius: 18px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.ca-perfil-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ca-perfil-texto small { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.5); }
+.ca-perfil-texto strong { font-size: 1.3rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-perfil-texto span { font-size: 0.84rem; color: rgba(255, 255, 255, 0.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ca-botao {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none;
+  padding: 9px 14px; border-radius: 12px; font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+  color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ca-botao:hover, .ca-botao:focus-visible { background: rgba(255, 255, 255, 0.16); }
+.ca-botao:disabled { opacity: 0.5; cursor: default; }
+.ca-botao.principal { color: #071018; border: 0; background: linear-gradient(120deg, #4fe3d0, #8b5cf6); }
+
+.ca-assinatura {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 16px; text-align: left; cursor: pointer; font: inherit;
+}
+.ca-assinatura:hover, .ca-assinatura:focus-visible { border-color: rgba(79, 227, 208, 0.55); }
+.ca-assinatura-topo { display: flex; align-items: center; gap: 10px; }
+.ca-rotulo { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.55); flex: 1; }
+
+.ca-icone {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; font-size: 19px;
+  color: #4fe3d0; background: rgba(79, 227, 208, 0.12); border: 1px solid rgba(79, 227, 208, 0.25);
+}
+.ca-icone.grande { width: 48px; height: 48px; border-radius: 14px; font-size: 26px; }
+
+.ca-selo {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+}
+.ca-selo-ponto { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ca-selo.verde { color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+.ca-selo.amarelo { color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+.ca-selo.vermelho { color: #f87171; background: rgba(248, 113, 113, 0.14); }
+.ca-selo.cinza { color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.1); }
+.ca-selo.azul { color: #93c5fd; background: rgba(147, 197, 253, 0.14); }
+
+.ca-plano { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 1.25rem; font-weight: 800; }
+.ca-plano small { font-size: 0.84rem; font-weight: 500; color: rgba(255, 255, 255, 0.6); }
+.ca-dados { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.84rem; color: rgba(255, 255, 255, 0.75); }
+.ca-dados span { display: inline-flex; align-items: center; gap: 6px; }
+
+.ca-barra { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.ca-barra i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4fe3d0, #8b5cf6); }
+.amarelo .ca-barra i { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+
+/* Página Assinatura */
+.ca-detalhe { display: flex; flex-direction: column; gap: 16px; margin: 1rem 0; padding: 20px; }
+.ca-detalhe-titulo { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ca-detalhe-titulo small { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.55); }
+.ca-detalhe-titulo strong { font-size: 1.5rem; line-height: 1.2; }
+.ca-tempo { display: flex; flex-direction: column; gap: 8px; font-size: 0.86rem; color: rgba(255, 255, 255, 0.75); }
+.ca-tempo .ca-barra { height: 8px; }
+.ca-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.ca-grade div { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); }
+.ca-grade dt { font-size: 0.75rem; color: rgba(255, 255, 255, 0.55); }
+.ca-grade dd { margin: 4px 0 0; font-size: 1.05rem; font-weight: 700; }
+.ca-grade dd small { font-size: 0.78rem; font-weight: 500; color: rgba(255, 255, 255, 0.6); }
+.ca-texto { margin: 0; font-size: 0.9rem; color: rgba(255, 255, 255, 0.7); }
+.ca-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ca-telas { display: flex; gap: 14px; align-items: flex-start; }
+.ca-telas h2 { margin: 2px 0 0; }
+
+@media (max-width: 720px) {
+  .ca-heroi { grid-template-columns: 1fr; }
+  .ca-perfil { padding: 14px; }
+  .ca-perfil .perfil-avatar { width: 56px !important; height: 56px !important; }
+  .ca-detalhe { padding: 16px; }
+  .ca-grade dd { font-size: 0.98rem; }
+}
+
+/* Na TV: foco bem visível */
+.modo-tv .ca-assinatura:focus, .modo-tv .ca-botao:focus { outline: 3px solid #4fe3d0; outline-offset: 3px; }
+.ca-assinatura-topo .ca-selo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

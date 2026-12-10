@@ -27,13 +27,14 @@ import './Ajustes.css';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
 import { ContaSaimo, useConta } from '../conta/ContaSaimo';
-import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
+import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, entrar as entrarNoPerfil, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
 import { PedirCodigo } from '../perfis/PedirCodigo';
 import { pedeCodigo } from '../perfis/perfis';
 import { AcessibilidadeAjustes, AparenciaAjustes, EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
 import { brilho as brilhoGuardado, definirBrilho, aoMudarBrilho } from '../plataforma/brilho';
+import { CartaoPerfil, PainelAssinatura } from '../ovion/CartaoAssinatura';
 
 export type AoIniciar = 'inicio' | 'ultimo';
 export const CHAVE_AO_INICIAR = 'saimo-ao-iniciar';
@@ -64,18 +65,19 @@ const LIMPAR: { rotulo: string; chaves: string[]; aviso: string }[] = [
 ];
 
 
-type IdGrupo = 'conta' | 'listas' | 'reproducao' | 'legendas' | 'aparencia' | 'perfis' | 'mais' | 'parental';
+type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'reproducao' | 'legendas' | 'aparencia' | 'perfis' | 'mais' | 'parental';
 
 /** Os grupos da tela de Ajustes: ela abre com a lista deles e cada um tem a própria página (#grupo). */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean }[] = [
-  { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'pessoa', semKids: true },
+  { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'nuvem', semKids: true },
+  { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
   { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista' },
   { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao iniciar, nitidez, volume e atraso do ao vivo', icone: 'reproducao' },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
   { id: 'aparencia', nome: 'Aparência e acessibilidade', sobre: 'Tamanho do texto, cores, fundo, animações e brilho', icone: 'acessibilidade' },
-  { id: 'perfis', nome: 'Perfis e dados', sobre: 'Perfis, episódios novos, estatísticas e limpezas', icone: 'pessoa' },
+  { id: 'perfis', nome: 'Perfis e dados', sobre: 'Perfis, episódios novos, estatísticas e limpezas', icone: 'grupo' },
   { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, apoiar e comunidade', icone: 'mais' },
-  { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto e senha', icone: 'cadeado', semKids: true },
+  { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto e senha', icone: 'escudo', semKids: true },
 ];
 
 /** Endereços antigos (#minhas-listas, #addons) caem no grupo deles. */
@@ -223,13 +225,14 @@ function AjustesConteudo() {
         {aviso && <div className="ajustes-aviso">{aviso}</div>}
         {!g && (<>
           <h1 className="tela-titulo">Ajustes</h1>
+            {!perfil.kids && conta.token && <CartaoPerfil />}
             <nav className="ajustes-grupos" aria-label="Grupos de ajustes">
             {GRUPOS.filter((x) => !x.semKids || !perfil.kids).map((x, n) => (
               <button key={x.id} type="button" data-grupo={x.id}
                 className={`ajustes-grupo-botao${x.id === 'conta' && !conta.token ? ' destaque' : ''}`}
                 autoFocus={n === 0}
                 onClick={() => navigate(`/ajustes#${x.id}`, { state: { deGrupos: true } })}>
-                <IconeMaterial nome={x.icone} className="ajustes-grupo-icone" />
+                <span className="ajustes-grupo-quadro" data-grupo={x.id}><IconeMaterial nome={x.icone} className="ajustes-grupo-icone" /></span>
                 <span className="ajustes-grupo-texto"><strong>{x.nome}</strong><span>{x.id === 'conta' && conta.token ? 'Conectada: tudo guardado na sua conta' : x.sobre}</span></span>
                 <IconeMaterial nome="seta" className="ajustes-grupo-seta" />
               </button>
@@ -243,6 +246,7 @@ function AjustesConteudo() {
             </button>
             <h1 className="tela-titulo">{g.nome}</h1>
           </div>
+          {g.id === 'assinatura' && <PainelAssinatura />}
           {g.id === 'conta' && (
             <section className="ajustes-bloco" id="conta">
               <ContaSaimo />
@@ -387,12 +391,22 @@ function AjustesConteudo() {
                     Cada perfil tem os seus favoritos, o que está assistindo e os recentes. As listas, as fontes e estes
                     ajustes valem para todos. Até 10 perfis.
                   </p>
-                  <div className="ajustes-perfil">
-                    <Avatar perfil={perfil} tamanho={56} />
-                    <div>
-                      <strong>{perfil.nome}</strong>
-                      <span>{listaPerfis().length === 1 ? 'Único perfil' : `Perfil em uso, de ${listaPerfis().length}`}</span>
-                    </div>
+                  <div className="ajustes-perfis-grade">
+                    {listaPerfis().map((x) => (
+                      <button key={x.id} type="button" className={`ajustes-perfil-cartao${x.id === perfil.id ? ' atual' : ''}`}
+                        onClick={() => { if (x.id !== perfil.id) { if (pedeCodigo(x)) abrirEscolha(); else entrarNoPerfil(x.id); } }}>
+                        <Avatar perfil={x} tamanho={64} />
+                        <strong>{x.nome}</strong>
+                        <span>{x.id === perfil.id ? 'Em uso' : x.kids ? 'Kids' : 'Trocar'}</span>
+                      </button>
+                    ))}
+                    {listaPerfis().length < 10 && (
+                      <button type="button" className="ajustes-perfil-cartao novo" onClick={() => abrirEscolha('gerenciar')}>
+                        <span className="ajustes-perfil-mais" aria-hidden="true">+</span>
+                        <strong>Novo perfil</strong>
+                        <span>Até 10</span>
+                      </button>
+                    )}
                   </div>
                   <div className="ajustes-botoes">
                     <button className="ajustes-botao" onClick={() => abrirEscolha()}>Trocar de perfil</button>

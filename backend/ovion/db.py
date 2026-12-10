@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -59,7 +59,36 @@ def iniciar(url: str | None = None) -> Engine:
     from . import modelos  # noqa: F401  (registra as tabelas)
     _esperar_banco(_engine)
     Base.metadata.create_all(_engine)
+    global colunas_novas
+    colunas_novas = _migrar_colunas(_engine)
     return _engine
+
+
+# Colunas que a última subida acrescentou a um banco antigo ({"tabela.coluna"}).
+colunas_novas: set[str] = set()
+
+
+def _migrar_colunas(engine: Engine) -> set[str]:
+    """Banco de uma versão anterior: acrescenta as colunas novas (create_all só cria tabelas)."""
+    novas: set[str] = set()
+    insp = inspect(engine)
+    for tabela in Base.metadata.sorted_tables:
+        existentes = {c["name"] for c in insp.get_columns(tabela.name)}
+        for col in tabela.columns:
+            if col.name in existentes:
+                continue
+            tipo = col.type.compile(dialect=engine.dialect)
+            padrao = getattr(col.default, "arg", None)
+            sql = f'ALTER TABLE {tabela.name} ADD COLUMN {col.name} {tipo}'
+            if isinstance(padrao, (bool, int, str)) and not callable(padrao):
+                literal = ("TRUE" if padrao else "FALSE") if isinstance(padrao, bool) else (
+                    str(padrao) if isinstance(padrao, int) else "'" + padrao.replace("'", "''") + "'")
+                sql += f" DEFAULT {literal}"
+            with engine.begin() as con:
+                con.execute(text(sql))
+            novas.add(f"{tabela.name}.{col.name}")
+            log.info("Banco atualizado: coluna %s.%s", tabela.name, col.name)
+    return novas
 
 
 def _esperar_banco(engine: Engine) -> None:

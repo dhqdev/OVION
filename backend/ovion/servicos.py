@@ -13,6 +13,8 @@ from .seguranca import hash_senha, hash_token, novo_token
 
 log = logging.getLogger("ovion")
 DIA_MS = 86_400_000
+# "Entrar como" o cliente vale por 4 horas.
+SESSAO_DO_ADMIN_MS = 4 * 3_600_000
 
 
 def normalizar_email(email: str) -> str:
@@ -51,8 +53,24 @@ def plano_json(p: Plano | None) -> dict | None:
         return None
     return {
         "id": p.id, "nome": p.nome, "descricao": p.descricao, "precoCentavos": p.preco_centavos,
-        "duracaoDias": p.duracao_dias, "maxAparelhos": p.max_aparelhos, "ativo": p.ativo, "criadoEm": p.criado_em,
+        "duracaoDias": p.duracao_dias, "maxAparelhos": p.max_aparelhos,
+        "valorTelaExtraCentavos": p.valor_tela_extra_centavos, "ativo": p.ativo, "criadoEm": p.criado_em,
     }
+
+
+def telas_da_assinatura(a: Assinatura) -> int | None:
+    """Telas ao mesmo tempo: as do plano + as extras. None = sem limite."""
+    if a.plano is None:
+        return a.telas_extras or None
+    if a.plano.max_aparelhos <= 0:
+        return None
+    return a.plano.max_aparelhos + (a.telas_extras or 0)
+
+
+def valor_da_assinatura(p: Plano | None, telas_extras: int) -> int:
+    if p is None:
+        return 0
+    return p.preco_centavos + max(0, telas_extras) * (p.valor_tela_extra_centavos or 0)
 
 
 def assinatura_json(a: Assinatura | None, agora: int | None = None) -> dict | None:
@@ -74,7 +92,8 @@ def assinatura_json(a: Assinatura | None, agora: int | None = None) -> dict | No
     return {
         "id": a.id, "usuarioId": a.usuario_id, "plano": plano_json(a.plano), "status": a.status, "situacao": situacao,
         "vigente": vigente, "inicioEm": a.inicio_em, "expiraEm": a.expira_em, "diasRestantes": dias,
-        "valorCentavos": a.valor_centavos, "observacao": a.observacao, "criadoEm": a.criado_em,
+        "valorCentavos": a.valor_centavos, "telasExtras": a.telas_extras or 0, "telas": telas_da_assinatura(a),
+        "observacao": a.observacao, "criadoEm": a.criado_em,
         "atualizadoEm": a.atualizado_em,
     }
 
@@ -99,24 +118,26 @@ def max_aparelhos(db: Session, u: Usuario) -> int | None:
     if u.eh_admin:
         return None
     vig = assinatura_vigente(db, u)
-    if vig and vig.plano and vig.plano.max_aparelhos > 0:
-        return vig.plano.max_aparelhos
-    return None
+    return telas_da_assinatura(vig) if vig else None
 
 
-def criar_sessao(db: Session, u: Usuario, aparelho: str, ip: str, agente: str) -> str:
-    """Abre uma sessão. Passando do limite de aparelhos do plano, a mais antiga sai."""
+def criar_sessao(db: Session, u: Usuario, aparelho: str, ip: str, agente: str, por_admin: Usuario | None = None) -> str:
+    """Abre uma sessão. Passando do limite de telas da assinatura, a mais antiga sai.
+    A do super admin ("entrar como") não conta nem derruba as do cliente."""
     token = novo_token()
-    limite = max_aparelhos(db, u)
+    limite = None if por_admin else max_aparelhos(db, u)
     if limite:
-        abertas = list(db.scalars(select(Sessao).where(Sessao.usuario_id == u.id).order_by(Sessao.vista_em.asc())))
+        abertas = list(db.scalars(select(Sessao).where(Sessao.usuario_id == u.id, Sessao.por_admin_id.is_(None))
+                                  .order_by(Sessao.vista_em.asc())))
         excesso = len(abertas) - limite + 1
         for s in abertas[:max(0, excesso)]:
             db.delete(s)
     agora = agora_ms()
     db.add(Sessao(usuario_id=u.id, token_hash=hash_token(token), aparelho=(aparelho or "")[:80],
-                  ip=ip[:64], agente=agente[:300], criada_em=agora, vista_em=agora))
-    u.ultimo_acesso_em = agora
+                  ip=ip[:64], agente=agente[:300], criada_em=agora, vista_em=agora,
+                  por_admin_id=por_admin.id if por_admin else None))
+    if not por_admin:
+        u.ultimo_acesso_em = agora
     db.commit()
     return token
 
@@ -128,14 +149,18 @@ def sessao_do_token(db: Session, token: str | None) -> Sessao | None:
     if s is None:
         return None
     agora = agora_ms()
-    if agora - s.vista_em > cfg.config.sessao_dias * DIA_MS or not s.usuario.ativo:
+    vencida = agora - s.vista_em > cfg.config.sessao_dias * DIA_MS
+    if s.por_admin_id is not None:
+        vencida = agora - s.criada_em > SESSAO_DO_ADMIN_MS
+    if vencida or not s.usuario.ativo:
         db.delete(s)
         db.commit()
         return None
     # Grava o "visto" no máximo a cada minuto (o proxy chama muito).
     if agora - s.vista_em > 60_000:
         s.vista_em = agora
-        s.usuario.ultimo_acesso_em = agora
+        if s.por_admin_id is None:
+            s.usuario.ultimo_acesso_em = agora
         db.commit()
     return s
 
@@ -183,12 +208,34 @@ def _mesma_senha(senha: str, guardado: str) -> bool:
     return bool(guardado) and conferir_senha(senha, guardado)
 
 
+# Preço padrão: R$ 4,99 por mês com 3 telas; cada tela a mais, R$ 10 por mês.
+PLANOS_PADRAO = (
+    ("Mensal", "3 telas ao mesmo tempo por 30 dias · R$ 10 por tela extra", 499, 30, 3, 1000),
+    ("Trimestral", "3 telas ao mesmo tempo por 90 dias · R$ 30 por tela extra", 1497, 90, 3, 3000),
+    ("Anual", "3 telas ao mesmo tempo por 365 dias · R$ 120 por tela extra", 5988, 365, 3, 12000),
+)
+# Os planos que a versão 1.0.0 criava sozinha (nome, preço): trocados pelos novos ao atualizar.
+_PLANOS_DA_1_0 = {("Mensal", 2990): 0, ("Trimestral", 7990): 1, ("Anual", 29990): 2}
+
+
 def garantir_planos_iniciais(db: Session) -> None:
     if db.scalar(select(func.count()).select_from(Plano)):
         return
-    db.add_all([
-        Plano(nome="Mensal", descricao="Acesso completo por 30 dias", preco_centavos=2990, duracao_dias=30, max_aparelhos=2),
-        Plano(nome="Trimestral", descricao="Acesso completo por 90 dias", preco_centavos=7990, duracao_dias=90, max_aparelhos=3),
-        Plano(nome="Anual", descricao="Acesso completo por 365 dias", preco_centavos=29990, duracao_dias=365, max_aparelhos=4),
-    ])
+    db.add_all([Plano(nome=n, descricao=d, preco_centavos=p, duracao_dias=dias, max_aparelhos=t,
+                      valor_tela_extra_centavos=extra) for n, d, p, dias, t, extra in PLANOS_PADRAO])
     db.commit()
+
+
+def atualizar_planos_da_1_0(db: Session) -> None:
+    """Banco que veio da 1.0.0: os planos padrão antigos passam aos preços novos (os editados ficam)."""
+    mudou = False
+    for p in db.scalars(select(Plano)):
+        i = _PLANOS_DA_1_0.get((p.nome, p.preco_centavos))
+        if i is None:
+            continue
+        _, d, preco, dias, telas, extra = PLANOS_PADRAO[i]
+        p.descricao, p.preco_centavos, p.duracao_dias, p.max_aparelhos, p.valor_tela_extra_centavos = d, preco, dias, telas, extra
+        mudou = True
+    if mudou:
+        db.commit()
+        log.info("Planos padrão atualizados para os preços novos")

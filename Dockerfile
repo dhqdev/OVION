@@ -24,6 +24,8 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 COPY backend/ovion ./ovion
 COPY --from=front /src/dist ./dist
+# Pré-compacta o front (.gz ao lado de cada arquivo): o servidor manda a versão menor.
+RUN python -m ovion.compactar /app/dist
 RUN useradd --system --uid 1000 --home /app ovion \
     && mkdir -p /data && chown -R ovion:ovion /data /app
 USER ovion

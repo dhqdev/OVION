@@ -360,12 +360,18 @@ export function chamarConta<T = unknown>(metodo: string, rota: string, corpo?: u
 export interface AssinaturaOvion {
   id: number; status: string; situacao: string; vigente: boolean;
   inicioEm: number; expiraEm: number | null; diasRestantes: number | null;
-  plano: { id: number; nome: string; maxAparelhos: number; duracaoDias: number; precoCentavos: number } | null;
+  valorCentavos: number; telasExtras: number; telas: number | null;
+  plano: {
+    id: number; nome: string; maxAparelhos: number; duracaoDias: number; precoCentavos: number; valorTelaExtraCentavos?: number;
+  } | null;
 }
 export interface ContaOvion {
   id: number; email: string; nome: string; papel: 'usuario' | 'admin' | 'superadmin'; ativo: boolean;
   liberado: boolean; assinatura: AssinaturaOvion | null;
+  /** Sessão aberta pelo super admin ("entrar como"). */
+  peloAdmin?: boolean;
 }
+export interface InfoDoServidor { cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number; contato?: string }
 
 /** Quem está logado e se a assinatura libera o app (null sem sessão). */
 export async function minhaConta(): Promise<ContaOvion | null> {
@@ -375,10 +381,20 @@ export async function minhaConta(): Promise<ContaOvion | null> {
 }
 
 /** O que o servidor oferece na entrada (cadastro aberto, código por e-mail). */
-export async function infoDoServidor(): Promise<{ cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number }> {
+export async function infoDoServidor(): Promise<InfoDoServidor> {
   try {
     const r = await fetch(CONTA_API + '/v1/info');
     if (r.ok) return await r.json();
   } catch { /* servidor fora: tela simples */ }
   return { cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 };
+}
+
+/**
+ * O super admin entra na conta do cliente com o token que o painel pediu. Os dados
+ * deste navegador são guardados antes e voltam em `voltarAoAdmin` (ver ovion/entrarComo.ts).
+ */
+export function trocarParaSessao(token: string, email: string): void {
+  ultimoEnviado = '';
+  mudar({ token, email, sincronizadaEm: 0, erro: null });
+  gravarSessao();
 }

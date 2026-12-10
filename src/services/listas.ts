@@ -1,8 +1,8 @@
 /**
  * Os dois endereços (no formato do Ovion) de onde o site lê a lista de canais e
- * a de filmes e séries. O site não traz endereço nenhum: a pessoa informa em
- * Ajustes > Listas (ou adiciona uma lista M3U / com usuário e senha em "Minhas
- * listas"). Quem já usava um endereço o tem gravado e continua com ele.
+ * a de filmes e séries. Já vêm preenchidos com os do servidor (OVION_LISTA_CANAIS
+ * e OVION_LISTA_FILMES, injetados em window.__OVION_LISTAS__); a pessoa pode
+ * trocar em Ajustes > Listas. Quem escolheu outro endereço continua com ele.
  *
  *   linkCanais  catalogo.txt, canais.txt, restritos.txt, radios.txt, guia.txt
  *   linkFilmes  a pasta vod/: indice.txt, filmes-A.txt, imdb/…, novidades.json
@@ -32,8 +32,21 @@ export type Lista = 'canais' | 'filmes';
 /** Arquivo que prova que o endereço é de uma lista de verdade. */
 const ARQUIVO_DE_TESTE: Record<Lista, string> = { canais: 'catalogo.txt', filmes: 'indice.txt' };
 
-function ler(chave: string): string {
-  try { return resolverEndereco(localStorage.getItem(chave), ''); } catch { return ''; }
+/** Os padrões do servidor; sem servidor (build solto), os do Ovion. */
+const PADRAO_FIXO: Record<Lista, string> = {
+  canais: 'https://canais-saimo.pages.dev/',
+  filmes: 'https://filmes-saimo.pages.dev/',
+};
+
+export function enderecoPadrao(lista: Lista): string {
+  const doServidor = (window as unknown as { __OVION_LISTAS__?: Partial<Record<Lista, string>> }).__OVION_LISTAS__;
+  const bruto = doServidor && typeof doServidor[lista] === 'string' ? doServidor[lista] : PADRAO_FIXO[lista];
+  return normalizarEndereco(bruto) || '';
+}
+
+function ler(chave: string, lista: Lista): string {
+  const padrao = enderecoPadrao(lista);
+  try { return resolverEndereco(localStorage.getItem(chave), padrao); } catch { return padrao; }
 }
 
 // Sem localStorage (aba privada estrita) o endereço vale só até recarregar.
@@ -43,8 +56,8 @@ let lidoDoDisco = false;
 function carregar(): void {
   if (lidoDoDisco) return;
   lidoDoDisco = true;
-  memoria.canais = ler(CHAVE_CANAIS);
-  memoria.filmes = ler(CHAVE_FILMES);
+  memoria.canais = ler(CHAVE_CANAIS, 'canais');
+  memoria.filmes = ler(CHAVE_FILMES, 'filmes');
 }
 
 /** Endereço-base da lista de canais, com barra no fim; `''` se não houver. */

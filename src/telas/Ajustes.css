@@ -1,7 +1,7 @@
 .ajustes {
   position: relative;
   z-index: 1;
-  max-width: 760px;
+  max-width: 920px;
   margin: 0 auto;
 }
 .ajustes-bloco {
@@ -75,14 +75,31 @@
 }
 
 /* Grupos: a tela abre com a lista deles; cada um tem a própria página. */
-.ajustes-grupos { display: flex; flex-direction: column; gap: 10px; margin: 1rem 0 2rem; }
+.ajustes-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 1rem 0 2rem; }
+@media (max-width: 720px) { .ajustes-grupos { grid-template-columns: 1fr; } }
 .ajustes-grupo-botao {
-  display: flex; align-items: center; gap: 18px; width: 100%; padding: 16px 20px; border-radius: 18px; text-align: left;
+  display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 16px; border-radius: 18px; text-align: left;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
   background: rgba(12, 14, 26, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); color: inherit; cursor: pointer;
   font: inherit;
 }
 .ajustes-grupo-botao:hover, .ajustes-grupo-botao:focus-visible { background: rgba(255, 255, 255, 0.12); }
-.ajustes-grupo-icone { font-size: 28px; color: var(--saimo-acento, #4fe3d0); }
+.ajustes-grupo-icone { font-size: 24px; }
+/* Ícone de cada grupo num quadrado com a cor do grupo. */
+.ajustes-grupo-quadro {
+  --c: 79, 227, 208;
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 14px;
+  color: rgb(var(--c)); background: linear-gradient(145deg, rgba(var(--c), 0.24), rgba(var(--c), 0.08));
+  border: 1px solid rgba(var(--c), 0.35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.ajustes-grupo-quadro[data-grupo='assinatura'] { --c: 251, 191, 36; }
+.ajustes-grupo-quadro[data-grupo='listas'] { --c: 96, 165, 250; }
+.ajustes-grupo-quadro[data-grupo='reproducao'] { --c: 74, 222, 128; }
+.ajustes-grupo-quadro[data-grupo='legendas'] { --c: 244, 114, 182; }
+.ajustes-grupo-quadro[data-grupo='aparencia'] { --c: 167, 139, 250; }
+.ajustes-grupo-quadro[data-grupo='perfis'] { --c: 251, 146, 60; }
+.ajustes-grupo-quadro[data-grupo='mais'] { --c: 148, 163, 184; }
+.ajustes-grupo-quadro[data-grupo='parental'] { --c: 248, 113, 113; }
 .ajustes-grupo-texto { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .ajustes-grupo-texto strong { font-size: 1.05rem; }
 .ajustes-grupo-texto span { font-size: 0.86rem; color: rgba(255, 255, 255, 0.6); }
@@ -118,3 +135,29 @@
 .previa-capa { display: block; height: 84px; border-radius: 8px; background: linear-gradient(135deg, var(--saimo-roxo, #8b5cf6), var(--saimo-acento, #4fe3d0)); }
 .previa-focado { outline: 3px solid var(--saimo-acento, #4fe3d0); outline-offset: 2px; }
 .ajustes-botao:disabled { opacity: 0.4; cursor: default; }
+
+.ajustes-grupo-botao:hover .ajustes-grupo-seta, .ajustes-grupo-botao:focus-visible .ajustes-grupo-seta { opacity: 0.9; transform: translateX(2px); }
+.ajustes-grupo-seta { transition: transform 0.15s, opacity 0.15s; }
+.ajustes-grupo-texto strong, .ajustes-grupo-texto span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 720px) {
+  .ajustes-grupo-quadro { width: 44px; height: 44px; border-radius: 13px; }
+  .ajustes-grupo-texto span { font-size: 0.8rem; }
+}
+
+/* Perfis: todos à vista, o atual marcado */
+.ajustes-perfis-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin: 14px 0 16px; }
+.ajustes-perfil-cartao {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; border-radius: 16px;
+  font: inherit; color: inherit; cursor: pointer; text-align: center;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ajustes-perfil-cartao:hover, .ajustes-perfil-cartao:focus-visible { background: rgba(255, 255, 255, 0.1); }
+.ajustes-perfil-cartao .perfil-avatar { border-radius: 16px; }
+.ajustes-perfil-cartao strong { font-size: 0.92rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ajustes-perfil-cartao span { font-size: 0.74rem; color: rgba(255, 255, 255, 0.55); }
+.ajustes-perfil-cartao.atual { border-color: var(--saimo-acento, #4fe3d0); background: rgba(79, 227, 208, 0.08); }
+.ajustes-perfil-cartao.atual span { color: var(--saimo-acento, #4fe3d0); font-weight: 700; }
+.ajustes-perfil-mais {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; font-size: 30px !important;
+  color: rgba(255, 255, 255, 0.7) !important; border: 2px dashed rgba(255, 255, 255, 0.25);
+}
