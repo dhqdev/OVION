@@ -36,6 +36,11 @@ const ITENS: Item[] = [
     icone: <svg {...ICONE}><rect x="2" y="3" width="20" height="18" rx="2" /><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5" /></svg>,
   },
   {
+    caminho: '/favoritos',
+    rotulo: 'Favoritos',
+    icone: <svg {...ICONE}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" /></svg>,
+  },
+  {
     caminho: '/radios',
     rotulo: 'Rádios',
     icone: <svg {...ICONE}><rect x="3" y="8" width="18" height="13" rx="2" /><circle cx="15.5" cy="14.5" r="3" /><path d="M6.5 12.5h3M6.5 16.5h3M6 8l11-5" /></svg>,

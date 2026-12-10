@@ -1825,33 +1825,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       {isLoading && (
         <div className="player-overlay loading" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <LogoCarregando src={movie?.logo} nome={movie?.name} />
-          <span style={{ marginTop: '14px', marginBottom: fontes.length > 1 ? '20px' : '0' }}>Carregando...</span>
-          
-          {fontes.length > 1 && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                const proxima = proximaNaoTentada(fonteIdx);
-                if (proxima === -1) tentadas().clear();
-                setFonteIdx(proxima === -1 ? (fonteIdx + 1) % fontes.length : proxima);
-              }}
-              style={{
-                background: 'rgba(255, 255, 255, 0.15)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                padding: '10px 20px',
-                color: 'white',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '15px',
-                transition: 'background 0.2s',
-                zIndex: 9999
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.25)'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.15)'}
-            >
-              Trocar Fonte
-            </button>
-          )}
+          {/* A troca de fonte é automática (relógio acima): sem botão manual aqui. */}
+          <span style={{ marginTop: '14px' }}>Carregando...</span>
         </div>
       )}
 
@@ -1901,27 +1876,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                   Baixar o aplicativo
                 </a>
               </div>
-
-              {(fontesHttp.length > 1 || (!externaHttp && fontesHttp.length > 0)) && (
-                <div className="aviso-fontes">
-                  <p>Selecione a fonte para abrir fora do site:</p>
-                  <div className="aviso-fontes-lista">
-                    {fontesHttp.map((fonte) => (
-                      <button
-                        key={fonte.url}
-                        className={fonte.url === urlExterna ? 'atual' : undefined}
-                        aria-pressed={fonte.url === urlExterna}
-                        onClick={() => setFonteAviso(fonte.url)}
-                        data-focusable="true"
-                        data-nav-group="aviso-fontes"
-                      >
-                        <strong>{`Fonte ${fontes.indexOf(fonte) + 1}`}</strong>
-                        <span>{fonte.versao === 'leg' ? 'Legendado' : 'Dublado'}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {externaHttp && <>
               <div className="error-actions">

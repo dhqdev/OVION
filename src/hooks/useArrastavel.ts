@@ -9,8 +9,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 
 const CHAVE = 'ovion-mini-player-posicao';
 const MARGEM = 12;
-/** Espaço da barra de navegação de baixo no celular. */
-const BARRA_CELULAR = 76;
+/** Espaço da barra de navegação de baixo no celular (flutuante, ~62 px + folga). */
+const BARRA_CELULAR = 100;
 
 type Ponto = { x: number; y: number };
 
@@ -21,7 +21,7 @@ function tamanho(): { w: number; h: number } {
 }
 
 function rodape(): number {
-  return window.innerWidth < 900 ? BARRA_CELULAR : MARGEM;
+  return window.innerWidth <= 768 ? BARRA_CELULAR : MARGEM;
 }
 
 function limitar(p: Ponto, w: number, h: number): Ponto {

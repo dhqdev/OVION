@@ -422,8 +422,6 @@ function AjustesConteudo() {
                 { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' as NomeIcone, cor: '163, 92, 240' },
                 { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Roku, Smart TVs, celular e PC/Mac', icone: 'telas' as NomeIcone, cor: '79, 227, 208' },
                 { rota: '/novidades', titulo: 'Novidades', sobre: 'O que mudou nas últimas versões', icone: 'dica' as NomeIcone, cor: '251, 191, 36' },
-                { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Dúvidas, problemas e contato', icone: 'pessoa' as NomeIcone, cor: '96, 165, 250' },
-                { rota: '/sobre', titulo: 'Sobre o Ovion', sobre: 'Quem somos e como funciona', icone: 'reproducao' as NomeIcone, cor: '167, 139, 250' },
                 { rota: '/privacidade', titulo: 'Privacidade e termos', sobre: 'Como cuidamos dos seus dados', icone: 'escudo' as NomeIcone, cor: '148, 163, 184' },
               ].map((x) => (
                 <button key={x.rota} type="button" className="ajustes-grupo-botao" onClick={() => navigate(x.rota)}>
