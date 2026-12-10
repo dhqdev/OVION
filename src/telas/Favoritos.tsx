@@ -10,12 +10,29 @@ import { useCanais } from '../hooks/useCanais';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { getCurrentProgram } from '../services/epgService';
 import { alternar, aoMudar, lista as vodLista } from '../services/vodFavoritos';
-import type { ItemDestaque } from '../services/vodService';
+import { capaDaFicha, generos as lerGeneros, type Generos, type ItemDestaque } from '../services/vodService';
+import { useFichaDe } from '../hooks/useFichaDe';
 import { aoMudarAvisos, avisos as lerAvisos, dispensarAviso } from '../services/novosEpisodios';
 import type { Channel } from '../types/channel';
 import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
 
 type Filtro = 'tudo' | 'canais' | 'vod';
+
+/**
+ * Favorito de filme ou série com capa. Muitos foram guardados sem a capa
+ * (marcados na ficha, antes de ela carregar): procura no arquivo de fichas e,
+ * se não achar, pela ficha do título.
+ */
+function CartaoFavorito({ item, fichas, aoAbrir, aoPassar }: {
+  item: ItemDestaque; fichas: Generos | null | undefined; aoAbrir: () => void; aoPassar: () => void;
+}) {
+  const local = item.capa || (fichas ? capaDaFicha(fichas, item.titulo, item.tipo !== 'f', (item as { tmdbId?: string | number }).tmdbId) : null);
+  const ficha = useFichaDe(local || fichas === undefined ? null : item);
+  return (
+    <CartaoCapa titulo={item.titulo} capa={local || ficha?.capa || null} rotulo={ROTULO_TIPO[item.tipo]}
+      aoAbrir={aoAbrir} aoPassar={aoPassar} />
+  );
+}
 
 export function Favoritos() {
   const navigate = useNavigate();
@@ -27,6 +44,8 @@ export function Favoritos() {
   const [sob, setSob] = useState<ItemDestaque | null>(null);
 
   useEffect(() => aoMudar(() => setVod(vodLista())), []);
+  const [fichas, setFichas] = useState<Generos | null | undefined>(undefined);
+  useEffect(() => { void lerGeneros().then(setFichas).catch(() => setFichas(null)); }, []);
   const [avisosEp, setAvisosEp] = useState(lerAvisos);
   useEffect(() => aoMudarAvisos(() => setAvisosEp(lerAvisos())), []);
 
@@ -93,8 +112,7 @@ export function Favoritos() {
             <div className="grade">
               {vod.map((i) => (
                 <div key={`${i.tipo}${i.titulo}${i.ano}`} className="grade-item">
-                  <CartaoCapa titulo={i.titulo} capa={i.capa} rotulo={ROTULO_TIPO[i.tipo]}
-                    aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+                  <CartaoFavorito item={i} fichas={fichas} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
                   <button className="grade-tirar" title="Tirar dos favoritos" onClick={() => alternar(i)}>♥</button>
                 </div>
               ))}
