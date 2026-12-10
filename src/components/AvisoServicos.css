@@ -64,3 +64,17 @@
 @keyframes aviso-entra { from { opacity: 0; transform: translate(-50%, -12px); } }
 @keyframes aviso-pulsa { 50% { box-shadow: 0 0 0 7px rgba(251, 191, 36, 0); } }
 @media (prefers-reduced-motion: reduce) { .aviso-servicos, .aviso-ponto { animation: none; } }
+
+/* No computador fica no canto de baixo, para não cobrir a barra e a busca. */
+@media (min-width: 769px) {
+  .aviso-servicos {
+    top: auto;
+    left: auto;
+    right: 20px;
+    bottom: 20px;
+    transform: none;
+    width: min(440px, calc(100vw - 40px));
+    animation-name: aviso-entra-canto;
+  }
+  @keyframes aviso-entra-canto { from { opacity: 0; transform: translateY(12px); } }
+}
