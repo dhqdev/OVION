@@ -16,7 +16,7 @@
 # Faz o build (bun, por causa do bun.lock) e envia dist/ com a pasta functions/
 # (Pages Functions: /api/* e os atalhos /tvbox, /celular, /mac, /windows).
 # Autenticação: CLOUDFLARE_API_TOKEN (permissão "Cloudflare Pages: Edit") ou o
-# `wrangler login` desta máquina. Passos da troca de GitHub: docs/TROCA-DO-SITE.md
+# `wrangler login` desta máquina. Passos da troca de GitHub: docs/guias/troca-do-site.md
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

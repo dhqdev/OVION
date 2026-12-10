@@ -6,7 +6,7 @@
 
 <p align="center">
   Player de TV ao vivo, filmes e séries para as listas que você adiciona (M3U ou servidor + usuário + senha),<br />
-  com <b>contas, assinaturas e painel de super admin</b>, num container Docker.
+  com <b>contas, assinaturas e painel de super admin</b>, tudo num container Docker.
 </p>
 
 <p align="center">
@@ -14,6 +14,46 @@
   <a href="https://github.com/dhqdev/OVION/actions/workflows/docker.yml"><img src="https://github.com/dhqdev/OVION/actions/workflows/docker.yml/badge.svg" alt="Imagens Docker" /></a>
   <a href="https://github.com/dhqdev/OVION/releases/latest"><img src="https://img.shields.io/github/v/release/dhqdev/OVION?label=release" alt="Release" /></a>
 </p>
+
+---
+
+## Sumário
+
+1. [O que o Ovion faz](#o-que-o-ovion-faz)
+2. [Instalar em um comando](#instalar-em-um-comando)
+3. [Docker na mão](#docker-na-mão)
+4. [Portainer (Docker Swarm + Traefik)](#portainer-docker-swarm--traefik)
+5. [Atualizar o servidor](#atualizar-o-servidor)
+6. [Super admin, usuários e assinaturas](#super-admin-usuários-e-assinaturas)
+7. [Configuração (`.env`)](#configuração-env)
+8. [Arquitetura](#arquitetura)
+9. [Estrutura de pastas](#estrutura-de-pastas)
+10. [Desenvolvimento](#desenvolvimento)
+11. [Apps para TV (Samsung e LG)](#apps-para-tv-samsung-e-lg)
+12. [CI, imagens e releases](#ci-imagens-e-releases)
+13. [Documentação](#documentação)
+14. [Origem e licença](#origem-e-licença)
+
+---
+
+## O que o Ovion faz
+
+**Para quem assiste**
+
+- TV ao vivo com guia de programação (EPG), troca rápida de canal e várias fontes por canal.
+- Filmes, séries, novelas e rádios, com capas e sinopses do TMDB, "continuar assistindo" e novos episódios.
+- Busca universal: a barra de busca abre a tela de Busca, que procura em canais, filmes e séries ao mesmo tempo.
+- Até 10 perfis por conta (com PIN, perfil Kids e controle parental), favoritos e curtidas por perfil.
+- Tudo sincroniza entre aparelhos: perfis, favoritos, onde parou, listas e curtidas.
+- Funciona no navegador, no celular (instalável como app), em TVs Samsung e LG e em TV box.
+  Uma TV entra na conta pelo QR code, sem digitar senha.
+
+**Para quem administra**
+
+- Login obrigatório e acesso só com assinatura ativa (com dias de teste no primeiro acesso, se quiser).
+- Painel `/admin` com usuários, planos, assinaturas, acessos, aparelhos conectados e o que cada cliente usa.
+- Limite de aparelhos por plano, bloqueio depois de muitas senhas erradas e proxy de vídeo só para assinantes.
+- Aviso de versão nova no painel e botão "Atualizar agora".
 
 ---
 
@@ -74,8 +114,8 @@ docker build -t ovion:local .
 OVION_IMAGEM=ovion:local docker compose up -d
 ```
 
-Os dados (usuários, assinaturas, sessões) ficam no volume `ovion-dados` (SQLite em `/data/ovion.db`).
-Para Postgres, veja os comentários no [`docker-compose.yml`](docker-compose.yml).
+Os dados (usuários, assinaturas, sessões, dados sincronizados) ficam no volume `ovion-dados`
+(SQLite em `/data/ovion.db`). Para usar Postgres, veja os comentários no [`docker-compose.yml`](docker-compose.yml).
 
 ---
 
@@ -90,10 +130,33 @@ do Let's Encrypt (`letsencryptresolver`).
 3. **Deploy the stack**. O app espera o Postgres, cria as tabelas, o super admin e os planos.
 4. Abra `https://SEU_DOMINIO/admin`.
 
-A imagem é multi-arquitetura (amd64 e arm64). Para atualizar: **Update the stack** com **Re-pull image**.
-A senha do super admin volta para `OVION_ADMIN_SENHA` a cada reinício; troque-a na stack.
-`DATABASE_URL` aceita `postgresql://...` (o driver é escolhido sozinho) e o app espera o banco por até
-`OVION_DB_ESPERA` segundos (padrão 90).
+A imagem é multi-arquitetura (amd64 e arm64). `DATABASE_URL` aceita `postgresql://...` (o driver é
+escolhido sozinho) e o app espera o banco por até `OVION_DB_ESPERA` segundos (padrão 90).
+A senha do super admin volta para `OVION_ADMIN_SENHA` a cada reinício: troque-a na stack.
+
+> Uma cópia preenchida da stack (com senhas) deve se chamar `deploy/*.local.yml`: esse nome fica fora do Git.
+
+---
+
+## Atualizar o servidor
+
+Cada push na `main` gera uma imagem nova em `ghcr.io/dhqdev/ovion:latest` com o commit gravado nela.
+O servidor compara a imagem que está rodando com a última publicada e, quando há uma mais nova
+**e já pronta para baixar**, o painel mostra **"Nova atualização disponível"**.
+
+- **Com `OVION_WEBHOOK_ATUALIZAR`** (webhook do serviço no Portainer, ou o do Watchtower), o botão
+  **"Atualizar agora"** chama o webhook, que baixa a imagem nova e reinicia o container.
+  Se o webhook pedir token, ponha em `OVION_WEBHOOK_TOKEN` (Bearer).
+- **Sem webhook**, atualize à mão:
+  - instalado pelo script: `curl -fsSL .../install.sh | sudo bash -s atualizar`;
+  - Docker Compose: `docker compose pull && docker compose up -d`;
+  - Portainer: **Update the stack** com **Re-pull image**.
+
+O código que faz isso está em [`backend/ovion/atualizacao.py`](backend/ovion/atualizacao.py). No navegador,
+o app percebe que o build mudou (`/version.json`), limpa o cache e recarrega sozinho
+([`src/plataforma/atualizacao.ts`](src/plataforma/atualizacao.ts)).
+
+---
 
 ## Super admin, usuários e assinaturas
 
@@ -101,17 +164,19 @@ A senha do super admin volta para `OVION_ADMIN_SENHA` a cada reinício; troque-a
   Toda vez que o servidor sobe, essa conta é garantida como super admin (trocar a senha no `.env` e
   reiniciar troca a senha dele).
 - O app (`/home`, `/tv`, `/movies`...) **só abre com login** e **assinatura ativa**. Admins entram sempre.
-- Quem está sem assinatura, com assinatura vencida, suspensa ou cancelada vê uma tela explicando a situação.
+- Quem está sem assinatura, com assinatura vencida, suspensa ou cancelada vê uma tela explicando a situação
+  e o contato de `OVION_CONTATO` para assinar ou renovar.
 
 No painel `/admin`:
 
 | Aba | O que dá para fazer |
 |---|---|
-| **Painel** | assinaturas ativas, receita mensal estimada, quem vence em 7 dias, online agora, logins e falhas em 24 h |
-| **Usuários** | criar (já com plano), buscar, editar, trocar senha, bloquear, desconectar aparelhos, apagar; ver assinaturas, aparelhos e histórico de login de cada um |
-| **Assinaturas** | criar, renovar (soma dias ao vencimento), suspender, reativar, cancelar, editar datas e valor, vitalícia |
+| **Painel** | assinaturas ativas, receita mensal estimada, quem vence em 7 dias, online agora, logins e falhas em 24 h, aviso de versão nova |
+| **Usuários** | criar (já com plano), buscar, editar, trocar senha, bloquear, desconectar aparelhos, apagar; ver aparelhos, histórico de login, perfis e curtidas de cada um |
+| **Assinatura** (dentro do usuário) | criar, renovar (soma dias ao vencimento), suspender, reativar, cancelar, editar datas e valor, vitalícia |
 | **Planos** | nome, preço, duração em dias e limite de aparelhos conectados ao mesmo tempo |
 | **Acessos** | todos os logins (com IP e aparelho), tentativas recusadas e aparelhos conectados |
+| **Curtidas** | o que os clientes marcaram como "não gostei", "gostei" e "amei" |
 
 Papéis: **super admin** (tudo, inclusive criar outros admins), **admin** (gerencia clientes e assinaturas,
 não mexe em admins) e **usuário** (assinante).
@@ -131,19 +196,39 @@ docker compose exec ovion python -m ovion.cli listar-admins
 
 ## Configuração (`.env`)
 
+O modelo comentado está em [`.env.example`](.env.example). As variáveis principais:
+
+**Servidor e acesso**
+
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `OVION_PORTA` | `8000` | porta no servidor |
-| `OVION_ADMIN_EMAIL` / `OVION_ADMIN_SENHA` | — | super admin |
+| `OVION_ADMIN_EMAIL` / `OVION_ADMIN_SENHA` / `OVION_ADMIN_NOME` | — | super admin |
 | `OVION_CADASTRO_ABERTO` | `0` | `1` deixa qualquer pessoa criar conta na tela de entrada |
 | `OVION_DIAS_DE_TESTE` | `1` | dias grátis no primeiro acesso de cada cliente; depois disso, só com assinatura |
 | `OVION_SESSAO_DIAS` | `30` | quanto tempo uma sessão dura sem uso |
+| `OVION_URL_PUBLICA` | — | endereço público (vai no link do QR das TVs) |
+| `OVION_CONTATO` | — | WhatsApp (só números), link ou e-mail para o cliente assinar ou renovar |
+| `FORWARDED_ALLOW_IPS` | rede interna/Docker | proxies que podem informar o IP real do cliente. Nunca use `*` |
+
+**Conteúdo**
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `OVION_LISTA_CANAIS` / `OVION_LISTA_FILMES` | — | listas que já vêm preenchidas em Ajustes > Listas |
+| `OVION_TMDB_CHAVE` | — | chave do TMDB (capas e sinopses); fica só no servidor. Aceita várias, separadas por vírgula |
 | `OVION_PROXY_ABERTO` | `0` | `0`: o proxy de vídeo só atende assinantes logados |
 | `OVION_PROXY_REDE_INTERNA` | `0` | `1` deixa o proxy acessar IPs da rede local |
-| `OVION_URL_PUBLICA` | — | endereço público (link do QR das TVs) |
+
+**Banco, e-mail e atualização**
+
+| Variável | Padrão | Para quê |
+|---|---|---|
 | `DATABASE_URL` | SQLite em `/data` | Postgres: `postgresql+psycopg://usuario:senha@host:5432/ovion` |
-| `SMTP_*` | — | habilita "esqueci a senha" por código no e-mail |
-| `OVION_IMAGEM` | `ghcr.io/dhqdev/ovion:latest` | imagem usada pelo compose |
+| `SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`, `SMTP_REMETENTE`, `SMTP_TLS` | — | habilita "esqueci a senha" e entrar com código pelo e-mail |
+| `OVION_IMAGEM` | `ghcr.io/dhqdev/ovion:latest` | imagem usada pelo compose (troque a tag para fixar uma versão) |
+| `OVION_IMAGEM_ATUALIZACAO` | `ghcr.io/dhqdev/ovion:latest` | imagem com que o painel compara para avisar de versão nova |
+| `OVION_WEBHOOK_ATUALIZAR` / `OVION_WEBHOOK_TOKEN` | — | webhook do botão "Atualizar agora" (veja [Atualizar o servidor](#atualizar-o-servidor)) |
 
 Atrás de um proxy reverso (Nginx, Caddy, Traefik) com HTTPS, basta apontar para a porta do container:
 o servidor já lê `X-Forwarded-*`.
@@ -155,33 +240,103 @@ o servidor já lê `X-Forwarded-*`.
 ```
 ┌──────────────────────── container "ovion" ────────────────────────┐
 │  FastAPI (Python 3.12, uvicorn)                                   │
-│   ├─ /            front React/Vite compilado (dist/)              │
+│   ├─ /            front React/Vite compilado (dist/), pré-gzipado │
 │   ├─ /v1/*        conta: login, sessão, sincronização, TV por QR  │
 │   ├─ /api/admin/* painel do super admin                           │
 │   ├─ /api/proxy   proxy de vídeo/HLS (só assinantes)              │
+│   ├─ /api/tmdb/*  TMDB pelo servidor (a chave não vai ao navegador)│
 │   └─ /api/saude   healthcheck                                     │
 │  SQLite em /data (volume)  ou  Postgres                           │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-| Pasta | O que tem |
-|---|---|
-| `backend/ovion/` | servidor em Python: `main.py`, `modelos.py` (tabelas), `rotas/conta.py`, `rotas/admin.py`, `rotas/proxy.py`, `cli.py` |
-| `backend/tests/` | testes da API (pytest) |
-| `src/ovion/` | tela de entrada, portão de assinatura (`Portao.tsx`), logo e painel do admin (`admin/`) |
-| `src/` | o app (player ao vivo, filmes e séries, guia, ajustes, perfis) |
-| `install.sh` | instalador em um comando |
-| `Dockerfile`, `docker-compose.yml` | imagem única (front + back) e o compose |
-| `.github/workflows/` | CI, imagens Docker e release |
+- A imagem é montada em duas etapas ([`Dockerfile`](Dockerfile)): o Node compila o front e o Python
+  serve o resultado junto com a API. Uma imagem, um container, uma porta.
+- A conta do app ([`src/conta/conta.ts`](src/conta/conta.ts)) fala com o próprio servidor (mesma origem).
+- Perfis, favoritos, "continuar assistindo", listas e curtidas viajam como um pacote JSON pela rota
+  `PUT /v1/dados`. O servidor guarda a união do que cada aparelho manda
+  ([`backend/ovion/juntar.py`](backend/ovion/juntar.py)), então nada some quando outro aparelho sincroniza.
+- O vídeo vai direto da origem quando ela permite; quando não (sem CORS, pede Referer, HTTP em página HTTPS),
+  passa pelo `/api/proxy`, que também reescreve as playlists HLS.
 
-A conta do app (`src/conta/conta.ts`) fala com o próprio servidor (mesma origem). Perfis, favoritos,
-"continuar assistindo" e listas sincronizam entre aparelhos pela rota `/v1/dados`.
+---
+
+## Estrutura de pastas
+
+```
+OVION/
+├── backend/                 servidor em Python (FastAPI)
+│   ├── ovion/               o pacote do servidor
+│   │   ├── main.py          cria o app, liga as rotas e serve o front
+│   │   ├── rotas/           conta.py (/v1), admin.py, proxy.py, tmdb.py
+│   │   ├── modelos.py       tabelas (SQLAlchemy)     db.py  conexão com o banco
+│   │   ├── servicos.py      regras: assinatura, sessões, super admin
+│   │   ├── juntar.py        junta os dados sincronizados dos aparelhos
+│   │   ├── atualizacao.py   aviso de versão nova e botão "Atualizar agora"
+│   │   ├── seguranca.py     senhas, tokens, limite de tentativas
+│   │   ├── protecao.py      cabeçalhos de segurança e limite de pedido
+│   │   ├── uso.py           quanto cada cliente usa (dados, tempo assistido)
+│   │   ├── estatico.py      serve o dist/ (com .gz)   compactar.py  gera os .gz no build
+│   │   ├── config.py        variáveis de ambiente     cli.py  comandos de manutenção
+│   │   └── deps.py          quem está chamando (token, sessão, papel)
+│   ├── tests/               testes da API (pytest)
+│   ├── requirements.txt     dependências do servidor
+│   └── requirements-dev.txt + dependências dos testes
+│
+├── src/                     o app web (React + TypeScript + Vite)
+│   ├── main.tsx, App.tsx    entrada e rotas
+│   ├── telas/               telas principais: Início, Busca, Favoritos, Rádios, Ajustes, Minhas listas
+│   ├── components/          peças reutilizadas: player, guia, catálogo, barra do topo, navegação do celular
+│   ├── services/            dados e integrações: EPG, catálogo, TMDB, listas, rádios, continuar assistindo
+│   ├── utils/               funções puras: leitor M3U, Xtream, endereços de vídeo, ordem das fontes
+│   ├── conta/               conta e sincronização com o servidor, entrar pelo QR
+│   ├── perfis/              perfis, PIN, Kids, controle parental, curtidas
+│   ├── ovion/               tela de entrada, portão de assinatura e painel do admin (ovion/admin/)
+│   ├── plataforma/          coisas do aparelho: TV, tema, atualização, puxar para atualizar, travas
+│   ├── landing/             site público: /sobre, preços, termos, privacidade, formato de lista
+│   ├── connect/, onboarding/, hooks/, contexts/, types/, styles/, workers/, data/, assets/
+│   └── entrada-tv.ts        entrada do pacote das TVs (vite build --mode tv)
+│
+├── public/                  arquivos servidos como estão: ícones, avatares, manifest, sw.js, version.json
+├── tests/                   testes do front (node:test), com dados em tests/dados/
+│
+├── tv/                      casca dos pacotes de TV: tizen/ (config.xml), webos/ (appinfo.json), comum/ (carregador)
+├── tv-native/               app nativo para TV (projeto à parte, com package.json próprio)
+├── scripts/                 build e publicação (veja a tabela abaixo)
+│
+├── deploy/                  portainer-stack.yml (Swarm + Traefik + Postgres)
+├── docs/                    documentação longa: guias/, tecnico/, historico/ (índice em docs/README.md)
+├── .github/workflows/       ci.yml, docker.yml, release.yml
+│
+├── install.sh               instalador em um comando (fica na raiz: o curl aponta para ele)
+├── Dockerfile               imagem única (front + back)
+├── docker-compose.yml       compose para um servidor só
+├── .env.example             modelo de configuração
+├── package.json             front: dependências e scripts (package-lock.json para npm, bun.lock para bun)
+├── vite.config.ts           build do site e do pacote das TVs
+├── tsconfig*.json           TypeScript
+├── eslint.config.js         lint
+└── index.html               página base do Vite
+```
+
+**Scripts**
+
+| Script | O que faz |
+|---|---|
+| [`scripts/tv_para_site.sh`](scripts/tv_para_site.sh) | roda no fim do `npm run build`: compila o código das TVs e põe em `dist/tv/`, e escreve `dist/_headers` |
+| [`scripts/tv_codigo.sh`](scripts/tv_codigo.sh) | compila o app para TV em `dist-tv/` (`saimo.js`, `saimo.css`, `manifesto.json`) |
+| [`scripts/tv_es5.mjs`](scripts/tv_es5.mjs) | passa o código das TVs para ES5 (TVs antigas, Chromium 38+) e confere o resultado |
+| [`scripts/montar_tv.sh`](scripts/montar_tv.sh) | monta os pacotes `.wgt` (Samsung) e `.ipk` (LG) em `build/tv/`; `--loja` gera a versão das lojas |
+| [`scripts/gerar_sem_gap.py`](scripts/gerar_sem_gap.py) | gera `tv-native/src/styles/sem-gap.css` para TVs que não entendem `gap` no flex |
+| [`scripts/publicar_site.sh`](scripts/publicar_site.sh) | publica o site estático no Cloudflare Pages por upload direto ([guia](docs/guias/troca-do-site.md)) |
 
 ---
 
 ## Desenvolvimento
 
-Backend:
+Precisa de **Python 3.12** e **Node 24** (o mesmo da CI e da imagem).
+
+**Backend**
 
 ```bash
 cd backend
@@ -189,10 +344,9 @@ python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activ
 pip install -r requirements-dev.txt
 OVION_ADMIN_EMAIL=admin@ovion.local OVION_ADMIN_SENHA=TesteLocal123 OVION_DEV=1 \
   uvicorn ovion.main:app --reload --port 8000
-python -m pytest -q
 ```
 
-Front (em outro terminal):
+**Front** (em outro terminal, na raiz):
 
 ```bash
 npm install
@@ -201,14 +355,43 @@ VITE_CONTA_API=http://localhost:8000 npm run dev
 
 Ou compile o front (`npx vite build`) e abra `http://localhost:8000`: o backend serve o `dist/`.
 
+**Comandos do dia a dia**
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | servidor do Vite com recarga automática |
+| `npm run build` | checa os tipos, compila o site em `dist/` e o código das TVs em `dist/tv/` |
+| `npx tsc -b && npx vite build` | só o site (é o que a CI e o Docker rodam) |
+| `npm run lint` | ESLint |
+| `npm test` | testes do front (`tests/*.test.mjs`, com `node:test`) |
+| `cd backend && python -m pytest -q` | testes do backend |
+
+**Antes de publicar**, rode `npm run build` e os testes do backend. Um push na `main` dispara a CI e gera
+a imagem nova, que os servidores enxergam pelo aviso de atualização do painel.
+
 ---
 
-## Releases e imagens
+## Apps para TV (Samsung e LG)
+
+Há dois jeitos de levar o Ovion à TV:
+
+1. **Pacote com carregador** (`tv/`): a casca instalada na TV é pequena e baixa o código de `/tv/` do site
+   ao abrir. Assim a TV recebe as correções sem reinstalar. O código vem de `vite build --mode tv`
+   (entrada [`src/entrada-tv.ts`](src/entrada-tv.ts)), gerado pelo `npm run build`.
+2. **App nativo** (`tv-native/`): tudo dentro do pacote, sem carregador remoto.
+   `bash scripts/montar_tv.sh` compila e monta os `.wgt` e `.ipk` (o `.ipk` da LG sai com o `ares-cli`
+   baixado pelo `npx`; o `.wgt` da Samsung precisa do CLI `tizen` e de um perfil de assinatura em `SAIMO_TIZEN_PERFIL`).
+
+O plano completo está em [`docs/guias/plano-tizen-webos.md`](docs/guias/plano-tizen-webos.md).
+
+---
+
+## CI, imagens e releases
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | push e pull request | testes do backend, build do front, checagem do `install.sh` |
-| [`docker.yml`](.github/workflows/docker.yml) | push na `main` e tags `v*` | builda a imagem (amd64 + arm64) e publica em `ghcr.io/dhqdev/ovion` |
+| [`docker.yml`](.github/workflows/docker.yml) | push na `main` e tags `v*` | builda a imagem (amd64 + arm64) e publica em `ghcr.io/dhqdev/ovion` (`latest`, `sha-xxxxxxx` e a versão) |
 | [`release.yml`](.github/workflows/release.yml) | tags `v*` | testa, compila, gera `ovion-X.Y.Z.tar.gz`/`.zip` e publica a release |
 
 Para lançar uma versão nova:
@@ -224,7 +407,20 @@ git push origin v1.0.1
 
 ---
 
-## Origem
+## Documentação
+
+A documentação mais longa fica em [`docs/`](docs/README.md):
+
+- [`docs/guias/`](docs/guias): passo a passo (EPG real, apps de TV, publicação do site);
+- [`docs/tecnico/`](docs/tecnico): como player, EPG, favoritos, busca de imagens e tendências funcionam por dentro;
+- [`docs/historico/`](docs/historico): registros do projeto de origem.
+
+Com o servidor rodando, a API fica documentada em `/docs` (Swagger).
+
+---
+
+## Origem e licença
 
 O Ovion começou como uma cópia do [Saimo-Site](https://github.com/SaimoTV/Saimo-Site). A documentação original
-está em [`docs/README-ORIGINAL-SAIMO.md`](docs/README-ORIGINAL-SAIMO.md). Licença em [`LICENSE`](LICENSE).
+está em [`docs/historico/readme-original-saimo.md`](docs/historico/readme-original-saimo.md).
+Licença em [`LICENSE`](LICENSE).
