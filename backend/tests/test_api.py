@@ -178,6 +178,29 @@ def test_detalhe_mostra_perfis_e_o_que_assistem(cliente):
     assert d["dadosAtualizadosEm"]
 
 
+def test_super_admin_ve_curtidas_dos_clientes(cliente):
+    sup = entrar(cliente, *ADMIN)
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "cur@exemplo.com", "senha": "senha-boa-7"}).json()["token"]
+    cur = lambda t, nota, em: {"chave": f"f|{t.lower()}|2020", "tipo": "f", "titulo": t, "ano": "2020", "nota": nota, "em": em}
+    pacote = {"t": "dados", "perfis": [
+        {"id": "principal", "nome": "Ana", "em": 1, "curtidas": [cur("Filme A", "amei", 10), cur("Filme B", "nao", 20)]},
+        {"id": "p2", "nome": "Bia", "em": 2, "curtidas": [cur("Filme A", "gostei", 30), cur("Filme C", None, 40)]},
+    ]}
+    assert cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote}).status_code == 200
+    # Outro aparelho tira a nota do Filme B: some do painel.
+    pacote["perfis"][0]["curtidas"][1] = cur("Filme B", None, 50)
+    assert cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote}).status_code == 200
+    r = cliente.get("/api/admin/curtidas", headers=h(sup)).json()
+    assert [(x["titulo"], x["nota"], x["perfilNome"]) for x in r["recentes"]] == [("Filme A", "gostei", "Bia"), ("Filme A", "amei", "Ana")]
+    assert r["recentes"][0]["email"] == "cur@exemplo.com"
+    assert r["titulos"] == [{"tipo": "f", "titulo": "Filme A", "ano": "2020", "nao": 0, "gostei": 1, "amei": 1, "ultimaEm": 30}]
+    assert r["totais"] == {"nao": 0, "gostei": 1, "amei": 1} and r["total"] == 2
+    uid = cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["id"]
+    ana = cliente.get(f"/api/admin/usuarios/{uid}", headers=h(sup)).json()["perfis"][0]
+    assert ana["totalCurtidas"] == 1 and ana["curtidas"][0]["nota"] == "amei"
+    assert cliente.get("/api/admin/curtidas", headers=h(tok)).status_code in (401, 403)
+
+
 def test_sincronizar_dados_junta_aparelhos(cliente):
     tok = cliente.post("/v1/senha/cadastrar", json={"email": "dani@exemplo.com", "senha": "senha-boa-6"}).json()["token"]
     a = {"t": "dados", "favCanais": ["globo"], "perfis": [{"id": "p1", "nome": "Dani", "em": 1, "progresso": [{"id": "f1", "em": 5}]}]}

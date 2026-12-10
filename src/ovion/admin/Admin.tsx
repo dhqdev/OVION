@@ -1,5 +1,5 @@
 /**
- * Painel do super admin (/admin): usuários (com assinatura e perfis dentro de cada um), planos e acessos.
+ * Painel do super admin (/admin): usuários (com assinatura e perfis dentro de cada um), planos, curtidas e acessos.
  * Conversa com o backend em Python por /api/admin/* usando a sessão da conta.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
@@ -9,14 +9,15 @@ import { MarcaOvion } from '../Logo';
 import { TelaEntrada } from '../Portao';
 import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
+import { IconePolegar } from '../../components/Avaliar';
 import {
   adminApi, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type Assinatura, type Atualizacao, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
 
-type Aba = 'painel' | 'usuarios' | 'planos' | 'acessos';
+type Aba = 'painel' | 'usuarios' | 'planos' | 'curtidas' | 'acessos';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -26,6 +27,7 @@ const Icone = {
   painel: <svg {...IC}><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg>,
   usuarios: <svg {...IC}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>,
   planos: <svg {...IC}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>,
+  curtidas: <svg {...IC}><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3m0 11V11m0 11h10.3a2 2 0 0 0 2-1.7l1.4-9A2 2 0 0 0 18.7 9H14V5a3 3 0 0 0-3-3l-4 9" /></svg>,
   acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
@@ -38,6 +40,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
+  { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
 ];
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
@@ -525,7 +528,14 @@ function ListaPerfis({ perfis, compacta }: { perfis: PerfilCliente[]; compacta?:
             </div>
             {!compacta && (
               <>
-                <small className="adm-fraco">{p.totalAssistindo} em andamento · {p.favoritos} favorito{p.favoritos === 1 ? '' : 's'} · {p.canaisFavoritos} cana{p.canaisFavoritos === 1 ? 'l' : 'is'}</small>
+                <small className="adm-fraco">{p.totalAssistindo} em andamento · {p.favoritos} favorito{p.favoritos === 1 ? '' : 's'} · {p.canaisFavoritos} cana{p.canaisFavoritos === 1 ? 'l' : 'is'} · {p.totalCurtidas ?? 0} avaliaç{p.totalCurtidas === 1 ? 'ão' : 'ões'}</small>
+                {!!p.curtidas?.length && (
+                  <ul className="adm-curtidas-perfil">
+                    {p.curtidas.map((c) => (
+                      <li key={`${c.tipo}-${c.titulo}-${c.ano}`}><SeloNota nota={c.nota} /><span><strong>{c.titulo}</strong>{c.ano && <small className="adm-fraco"> ({c.ano})</small>}</span><small className="adm-fraco adm-curtida-data">{data(c.em)}</small></li>
+                    ))}
+                  </ul>
+                )}
                 {p.assistindo.length === 0 ? <small className="adm-fraco">Nada em andamento.</small> : (
                   <ul className="adm-assistindo">
                     {p.assistindo.map((x) => (
@@ -949,6 +959,103 @@ function Acessos({ inicial }: { inicial: string }) {
   );
 }
 
+/* ───────────── curtidas ───────────── */
+
+const NOME_NOTA: Record<NotaCurtida, string> = { nao: 'Não é pra mim', gostei: 'Gostei', amei: 'Amei' };
+
+function SeloNota({ nota }: { nota: NotaCurtida }) {
+  return (
+    <span className={`adm-nota-selo nota-${nota}`} title={NOME_NOTA[nota]}>
+      <IconePolegar nota={nota} tamanho={15} />{NOME_NOTA[nota]}
+    </span>
+  );
+}
+
+const nomeTitulo = (c: Pick<Curtida, 'titulo' | 'ano' | 'tipo'>) => (
+  <><strong>{c.titulo}</strong>{c.ano && <small className="adm-fraco"> ({c.ano})</small>} <span className="adm-selo cinza">{c.tipo === 'f' ? 'Filme' : 'Série'}</span></>
+);
+
+function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
+  const [vista, setVista] = useState<'recentes' | 'titulos'>(inicial === 'titulos' ? 'titulos' : 'recentes');
+  const [nota, setNota] = useState<NotaCurtida | ''>('');
+  const [busca, setBusca] = useState('');
+  const [r, setR] = useState<CurtidasResumo | null>(null);
+  const carregar = useCallback(() => { void tentar(adminApi.curtidas).then((x) => x && setR(x)); }, []);
+  useEffect(carregar, [carregar]);
+
+  const b = busca.trim().toLowerCase();
+  const recentes = useMemo(() => (r?.recentes ?? []).filter((c) => (!nota || c.nota === nota)
+    && (!b || c.titulo.toLowerCase().includes(b) || c.email.toLowerCase().includes(b) || c.nome.toLowerCase().includes(b) || c.perfilNome.toLowerCase().includes(b))), [r, nota, b]);
+  const titulos = useMemo(() => (r?.titulos ?? []).filter((t) => (!nota || t[nota] > 0) && (!b || t.titulo.toLowerCase().includes(b)))
+    .sort((x, y) => (nota ? y[nota] - x[nota] : 0)), [r, nota, b]);
+
+  return (
+    <>
+      {r && (
+        <div className="adm-cartoes adm-curtidas-totais">
+          {(['amei', 'gostei', 'nao'] as const).map((n) => (
+            <button key={n} className={`adm-cartao clicavel ${nota === n ? 'destaque' : ''}`} onClick={() => setNota(nota === n ? '' : n)} title="Filtrar">
+              <span><SeloNota nota={n} /></span><strong>{r.totais[n]}</strong>
+              <small>{n === 'nao' ? 'não curtiram' : n === 'amei' ? 'amaram' : 'curtiram'}</small>
+            </button>
+          ))}
+          <div className="adm-cartao"><span>Títulos avaliados</span><strong>{r.titulos.length}</strong><small>{r.total} avaliaç{r.total === 1 ? 'ão' : 'ões'} no total</small></div>
+        </div>
+      )}
+      <div className="adm-barra">
+        <input className="adm-busca" placeholder="Buscar por título, cliente ou perfil" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="adm-filtros">
+          <button className={vista === 'recentes' ? 'ativo' : ''} onClick={() => setVista('recentes')}>Mais recentes</button>
+          <button className={vista === 'titulos' ? 'ativo' : ''} onClick={() => setVista('titulos')}>Por título</button>
+        </div>
+        <button className="adm-secundario" onClick={carregar}>Atualizar</button>
+      </div>
+      {!r ? <div className="adm-carregando">Carregando…</div> : vista === 'recentes' ? (
+        recentes.length === 0 ? <Vazio texto={r.total ? 'Nada com esse filtro.' : 'Nenhum cliente avaliou um título ainda.'} /> : (
+          <div className="adm-rolagem">
+            <table className="adm-tabela clicavel">
+              <thead><tr><th>Quando</th><th>Cliente</th><th>Perfil</th><th>Título</th><th>Avaliação</th></tr></thead>
+              <tbody>
+                {recentes.map((c) => (
+                  <tr key={`${c.usuarioId}-${c.perfil}-${c.tipo}-${c.titulo}-${c.ano}`} tabIndex={0} title="Abrir o cliente"
+                    onClick={() => irPara({ aba: 'usuarios', usuario: c.usuarioId })} onKeyDown={(e) => e.key === 'Enter' && irPara({ aba: 'usuarios', usuario: c.usuarioId })}>
+                    <td data-rotulo="Quando">{dataHora(c.em)}</td>
+                    <td data-rotulo="Cliente"><strong>{c.nome || c.email.split('@')[0]}</strong><small className="adm-fraco"> {c.email}</small></td>
+                    <td data-rotulo="Perfil">{c.perfilNome || (c.perfil === 'principal' ? 'Principal' : '—')}</td>
+                    <td data-rotulo="Título">{nomeTitulo(c)}</td>
+                    <td data-rotulo="Avaliação"><SeloNota nota={c.nota} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : (
+        titulos.length === 0 ? <Vazio texto={r.total ? 'Nada com esse filtro.' : 'Nenhum cliente avaliou um título ainda.'} /> : (
+          <div className="adm-rolagem">
+            <table className="adm-tabela clicavel">
+              <thead><tr><th>Título</th><th>Amei</th><th>Gostei</th><th>Não é pra mim</th><th>Última</th></tr></thead>
+              <tbody>
+                {titulos.map((t) => (
+                  <tr key={`${t.tipo}-${t.titulo}-${t.ano}`} tabIndex={0} title="Ver quem avaliou"
+                    onClick={() => { setBusca(t.titulo); setVista('recentes'); }} onKeyDown={(e) => { if (e.key === 'Enter') { setBusca(t.titulo); setVista('recentes'); } }}>
+                    <td data-rotulo="Título">{nomeTitulo(t)}</td>
+                    <td data-rotulo="Amei"><b className="adm-nota-num nota-amei">{t.amei}</b></td>
+                    <td data-rotulo="Gostei"><b className="adm-nota-num nota-gostei">{t.gostei}</b></td>
+                    <td data-rotulo="Não é pra mim"><b className="adm-nota-num nota-nao">{t.nao}</b></td>
+                    <td data-rotulo="Última">{dataHora(t.ultimaEm)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+      <p className="adm-fraco adm-nota">As avaliações chegam quando o aparelho do cliente sincroniza com a conta (só clientes logados). Tirar a nota some daqui.</p>
+    </>
+  );
+}
+
 /* ───────────── moldura ───────────── */
 
 
@@ -1241,6 +1348,7 @@ export default function Admin() {
             ? <DetalheUsuario key={rota.usuario} id={rota.usuario} planos={planos} aoVoltar={voltarDoUsuario} />
             : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
+          {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
         </div>
       </main>
