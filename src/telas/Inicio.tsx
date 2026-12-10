@@ -3,8 +3,10 @@
  *
  * No alto, o destaque (no celular, um cartaz grande com os botões embaixo; no
  * computador, a imagem larga ocupando a primeira tela inteira). Depois: Continue
- * assistindo, Top 10 do dia, em alta, populares, aclamados, Minha lista e
- * "Porque você curtiu". Canais ao vivo e rádios ficam nas abas deles.
+ * assistindo, Top 10 do dia, Minha lista, "Porque você curte ..." (os gêneros
+ * favoritos do perfil, perfis/gostos.ts), em alta, populares, aclamados e
+ * "Porque você curtiu". Com gêneros escolhidos, o destaque também prefere um
+ * título deles. Canais ao vivo e rádios ficam nas abas deles.
  *
  * A fama vem do TMDB e só entra o que existe no acervo (services/populares.ts).
  */
@@ -24,7 +26,11 @@ import {
 } from '../services/continuar';
 import { carregarNovelinhas, emAndamento as novelinhasEmAndamento, type Novelinha } from '../services/novelinhas';
 import { destaques, type FilaDestaque, type ItemDestaque } from '../services/vodService';
-import { esquecerPopulares, filasPopulares, logoDe, parecidosCom, type FilaPopular, type ItemPopular } from '../services/populares';
+import {
+  esquecerPopulares, filasDosGeneros, filasPopulares, logoDe, parecidosCom, type FilaPopular, type ItemPopular,
+} from '../services/populares';
+import { useGostos } from '../perfis/gostos';
+import { GENEROS } from '../onboarding/generos';
 import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
 import { CHAVE_AO_INICIAR } from '../plataforma/reproducao';
 import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
@@ -40,12 +46,24 @@ import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataform
 import { MarcaOvion } from '../ovion/Logo';
 import './Inicio.css';
 
-/** Os candidatos a destaque: o começo dos Top 10 (com imagem larga). */
-function candidatosDestaque(filas: FilaPopular[]): ItemPopular[] {
+/**
+ * Os candidatos a destaque: o começo dos Top 10 (com imagem larga). Com gêneros
+ * favoritos (ids do TMDB em `preferidos`), ficam os famosos desses gêneros,
+ * quando há pelo menos dois.
+ */
+function candidatosDestaque(filas: FilaPopular[], preferidos?: Set<number>): ItemPopular[] {
   const candidatos = [
     ...(filas.find((f) => f.id === 'top-filmes')?.itens ?? []).slice(0, 4),
     ...(filas.find((f) => f.id === 'top-series')?.itens ?? []).slice(0, 3),
   ].filter((i) => i.fundo);
+  if (preferidos?.size) {
+    const doGosto = (i: ItemPopular) => !!i.generos?.some((g) => preferidos.has(g));
+    const top = filas.filter((f) => f.ranking || f.id.startsWith('alta-')).flatMap((f) => f.itens.slice(0, 10))
+      .filter((i) => i.fundo && doGosto(i));
+    const vistos = new Set<string>();
+    const unicos = top.filter((i) => { const k = `${i.tipo}|${i.titulo}`; return vistos.has(k) ? false : (vistos.add(k), true); });
+    if (unicos.length >= 2) return unicos.slice(0, 7);
+  }
   return candidatos.length ? candidatos : filas.flatMap((f) => f.itens).filter((i) => i.fundo).slice(0, 6);
 }
 
@@ -82,8 +100,8 @@ function destaqueDaVisita(): ItemPopular | null {
 }
 
 /** O destaque fica o da visita enquanto ele continuar entre os candidatos; senão, sorteia. */
-function sortearDestaque(filas: FilaPopular[], daVisita: ItemPopular | null): ItemPopular | null {
-  const lista = candidatosDestaque(filas);
+function sortearDestaque(filas: FilaPopular[], daVisita: ItemPopular | null, preferidos?: Set<number>): ItemPopular | null {
+  const lista = candidatosDestaque(filas, preferidos);
   if (!lista.length) return filas[0]?.itens[0] ?? null;
   return lista.find((i) => mesmoTitulo(i, daVisita)) ?? lista[Math.floor(Math.random() * lista.length)];
 }
@@ -92,8 +110,8 @@ function sortearDestaque(filas: FilaPopular[], daVisita: ItemPopular | null): It
  * Guarda o destaque da visita e sorteia o da próxima, já baixando a imagem dele
  * (no tamanho que o cartaz ou a imagem larga vão pedir), com a tela parada.
  */
-function prepararProximo(atual: ItemPopular, filas: FilaPopular[], celular: boolean): () => void {
-  const outros = candidatosDestaque(filas).filter((i) => !mesmoTitulo(i, atual));
+function prepararProximo(atual: ItemPopular, filas: FilaPopular[], celular: boolean, preferidos?: Set<number>): () => void {
+  const outros = candidatosDestaque(filas, preferidos).filter((i) => !mesmoTitulo(i, atual));
   const proximo = outros.length ? outros[Math.floor(Math.random() * outros.length)] : null;
   gravarDestaque({ atual, proximo });
   if (!proximo) return () => {};
@@ -288,6 +306,29 @@ export function Inicio() {
     return () => { vivo = false; };
   }, [versaoCurtidas, temVod, temAddons, chaveAcervo, populares]);
 
+  // Gêneros favoritos do perfil: fileiras "Porque você curte ..." e o destaque.
+  const gostos = useGostos();
+  const generosFav = useMemo(() => gostos
+    .map((id) => GENEROS.find((g) => g.id === id))
+    .filter((g): g is (typeof GENEROS)[number] => !!g), [gostos]);
+  const preferidos = useMemo(() => (generosFav.length
+    ? new Set<number>(generosFav.flatMap((g) => [g.filme, g.serie])) : undefined), [generosFav]);
+  const [filasGenero, setFilasGenero] = useState<{ de: string; filas: FilaPopular[] } | null>(null);
+  const chaveGostos = gostos.join(',');
+  useEffect(() => {
+    if (!generosFav.length || populares === null) return;
+    let vivo = true;
+    // Fora o que já está nos Top 10, para a mesma capa não aparecer duas vezes logo no começo.
+    const excluir = new Set(populares.filter((f) => f.ranking).flatMap((f) => f.itens.map((i) => `${i.tipo}|${i.titulo}`)));
+    filasDosGeneros(generosFav, { comAcervo: temVod, comAddons: temAddons, chaveAcervo, excluir })
+      .then((f) => { if (vivo) setFilasGenero((v) => (v && v.de === chaveGostos && igual(v.filas, f) ? v : { de: chaveGostos, filas: f })); })
+      .catch(() => {});
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveGostos, populares, temVod, temAddons, chaveAcervo]);
+  // Trocou os gêneros (ou de perfil): as fileiras antigas somem na hora.
+  const fileirasGenero = filasGenero && filasGenero.de === chaveGostos ? filasGenero.filas : [];
+
   // Ao abrir o Ovion > último canal (engrenagem do player > Reprodução): só na entrada da visita, para o botão
   // Início continuar levando ao Início.
   useEffect(() => {
@@ -306,15 +347,15 @@ export function Inicio() {
 
   const [daVisita] = useState(destaqueDaVisita);
   const comVod = temVod || temAddons;
-  const escolhido = useMemo(() => (populares ? sortearDestaque(populares, daVisita) : comVod ? daVisita : null)
-    ?? filas[0]?.itens[0] ?? null, [populares, filas, daVisita, comVod]);
+  const escolhido = useMemo(() => (populares ? sortearDestaque(populares, daVisita, preferidos) : comVod ? daVisita : null)
+    ?? filas[0]?.itens[0] ?? null, [populares, filas, daVisita, comVod, preferidos]);
   // Com as fileiras na mão: guarda o destaque e prepara o da próxima visita.
   const popularEscolhido = populares && escolhido && populares.some((f) => f.itens.includes(escolhido as ItemPopular))
     ? escolhido as ItemPopular : null;
   useEffect(() => {
     if (!popularEscolhido || !populares) return;
-    return prepararProximo(popularEscolhido, populares, celular);
-  }, [popularEscolhido, populares, celular]);
+    return prepararProximo(popularEscolhido, populares, celular, preferidos);
+  }, [popularEscolhido, populares, celular, preferidos]);
   // O destaque fica parado no escolhido: trocar ao passar o mouse redesenhava
   // a tela inteira (centenas de capas) a cada capa, e travava a rolagem.
   const itemHeroi = escolhido;
@@ -465,6 +506,25 @@ export function Inicio() {
               rotulo={ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
           ))}
         </Fileira>
+      )}
+
+      {fileirasGenero.map((fila) => (
+        <Fileira key={fila.id} titulo={fila.titulo} className="fileira-genero">
+          {fila.itens.map((i) => (
+            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
+          ))}
+        </Fileira>
+      ))}
+
+      {!gostos.length && comVod && populares !== null && (
+        <button type="button" className="inicio-convite-gostos" onClick={() => navigate('/ajustes#perfis')}>
+          <span className="inicio-convite-gostos-texto">
+            <strong>Deixe o Início com a sua cara</strong>
+            <span>Escolha os gêneros que você mais curte e a gente mostra mais deles aqui.</span>
+          </span>
+          <span className="inicio-convite-gostos-botao">Escolher gêneros</span>
+        </button>
       )}
 
       {outrasFamosas.slice(0, 3).map(fileiraDe)}

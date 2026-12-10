@@ -13,12 +13,12 @@ import { agendar } from '../conta/conta';
 import { MarcaOvion } from '../ovion/Logo';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import {
-  AVATARES, MAX_NOME, PRINCIPAL, apagar, assinar, avatarUrl, criar, editar, entrar, gravarNoPerfil,
-  limitePerfis, lerDoPerfil, marcarEscolhido, perfis, versaoAtual,
+  AVATARES, MAX_NOME, PRINCIPAL, apagar, assinar, avatarUrl, criar, editar, entrar,
+  limitePerfis, marcarEscolhido, perfis, versaoAtual,
 } from '../perfis/perfis';
 import { useVitrine, type ItemVitrine } from '../perfis/vitrine';
-import { CHAVE_GOSTOS, GENEROS } from './generos';
-import { useCapasGeneros } from './capasGeneros';
+import { GradeGeneros } from './GradeGeneros';
+import { definirGostos, gostosDe } from '../perfis/gostos';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
 import './onboarding.css';
 
@@ -235,16 +235,13 @@ function PassoFamilia({ email, aoSeguir }: { email: string; aoSeguir: () => void
 }
 
 function PassoGostos({ aoSeguir }: { aoSeguir: () => void }) {
-  const [escolhidos, setEscolhidos] = useState<string[]>(() => {
-    try { const v = JSON.parse(lerDoPerfil(CHAVE_GOSTOS, PRINCIPAL) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
-  });
+  const [escolhidos, setEscolhidos] = useState<string[]>(() => gostosDe(PRINCIPAL));
   const alternar = (id: string) => setEscolhidos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const salvar = () => {
-    gravarNoPerfil(CHAVE_GOSTOS, PRINCIPAL, JSON.stringify(escolhidos));
+    definirGostos(escolhidos, PRINCIPAL);
     aoSeguir();
   };
   const faltam = Math.max(0, 3 - escolhidos.length);
-  const capas = useCapasGeneros();
   return (
     <section className="onb-cartao onb-gostos">
       <div className="onb-gostos-topo">
@@ -256,22 +253,7 @@ function PassoGostos({ aoSeguir }: { aoSeguir: () => void }) {
           {escolhidos.length} escolhido{escolhidos.length === 1 ? '' : 's'}
         </span>
       </div>
-      <div className="onb-generos">
-        {GENEROS.map((g, k) => {
-          const on = escolhidos.includes(g.id);
-          const capa = capas[g.id];
-          return (
-            <button key={g.id} type="button" aria-pressed={on} data-focusable="true"
-              className={`onb-genero ${on ? 'on' : ''} ${capa ? 'com-capa' : ''}`}
-              style={{ '--a': g.cor[0], '--b': g.cor[1], '--k': k } as CSSProperties}
-              onClick={() => alternar(g.id)}>
-              {capa && <img className="onb-genero-capa" src={capa} alt="" loading="lazy" draggable={false} />}
-              <span className="onb-genero-nome">{g.nome}</span>
-              <span className="onb-genero-marca" aria-hidden="true"><IconeCheck /></span>
-            </button>
-          );
-        })}
-      </div>
+      <GradeGeneros escolhidos={escolhidos} aoAlternar={alternar} />
       <button type="button" className="onb-botao" disabled={faltam > 0} onClick={salvar} data-focusable="true">
         {faltam > 0 ? `Escolha mais ${faltam}` : 'Continuar'}
       </button>

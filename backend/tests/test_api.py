@@ -212,6 +212,21 @@ def test_sincronizar_dados_junta_aparelhos(cliente):
     assert cliente.get("/v1/dados", headers=h(tok)).json()["dados"]["favCanais"]
 
 
+def test_generos_favoritos_desmarcar_vale_entre_aparelhos():
+    """Gêneros favoritos viajam como [{id, on, em}]: fica a escolha mais nova, então desmarcar não volta."""
+    from ovion.juntar import juntar
+
+    antigo = {"perfis": [{"id": "principal", "gostos": [
+        {"id": "acao", "on": True, "em": 1}, {"id": "drama", "on": True, "em": 1}]}]}
+    novo = {"perfis": [{"id": "principal", "gostos": [
+        {"id": "acao", "on": False, "em": 5}, {"id": "terror", "on": True, "em": 5}]}]}
+    gostos = {g["id"]: g["on"] for g in juntar(antigo, novo)["perfis"][0]["gostos"]}
+    assert gostos == {"acao": False, "drama": True, "terror": True}
+    # Um aparelho atrasado mandando a escolha velha não desfaz a nova.
+    gostos = {g["id"]: g["on"] for g in juntar(juntar(antigo, novo), antigo)["perfis"][0]["gostos"]}
+    assert gostos["acao"] is False
+
+
 def test_tv_entra_pelo_qr(cliente):
     adm = entrar(cliente, *ADMIN)
     p = cliente.post("/v1/tv/pedir", content='{"aparelho":"TV da sala"}').json()

@@ -34,6 +34,25 @@ import { ehDono, pedeCodigo } from '../perfis/perfis';
 import { EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
 import { CartaoPerfil, PainelAssinatura } from '../ovion/CartaoAssinatura';
 import { PrivacidadeEDados } from './PrivacidadeEDados';
+import { GradeGeneros } from '../onboarding/GradeGeneros';
+import { definirGostos, useGostos } from '../perfis/gostos';
+
+/** Os gêneros favoritos do perfil em uso: montam as fileiras "Porque você curte ..." do Início. */
+function GenerosFavoritos({ nome }: { nome: string }) {
+  const gostos = useGostos();
+  const alternar = (id: string) => definirGostos(gostos.includes(id) ? gostos.filter((x) => x !== id) : [...gostos, id]);
+  return (
+    <section className="ajustes-bloco ajustes-gostos onb-gostos" id="gostos">
+      <h2>Gêneros favoritos</h2>
+      <p className="ajustes-dica">
+        {gostos.length
+          ? `O Início de ${nome} mostra mais ${gostos.length === 1 ? 'deste gênero' : 'destes gêneros'}. Toque para tirar ou pôr.`
+          : `Escolha do que ${nome} mais curte e o Início passa a mostrar mais desses gêneros.`}
+      </p>
+      <GradeGeneros escolhidos={gostos} aoAlternar={alternar} />
+    </section>
+  );
+}
 
 
 /** No perfil Kids os Ajustes pedem o código do perfil: a criança não mexe nas listas nem nos ajustes. */
@@ -328,6 +347,7 @@ function AjustesConteudo() {
                     <button className={!perguntarAoAbrir() ? 'on' : ''} onClick={() => definirPerguntar(false)}>Entrar no último perfil</button>
                   </div>
                 </section>
+                <GenerosFavoritos nome={perfil.nome} />
             <NotificacoesAjustes />
             <EstatisticasPessoais />
           </>)}

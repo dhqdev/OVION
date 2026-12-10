@@ -40,6 +40,8 @@ export interface ItemPopular extends ItemDestaque {
   fundo?: string;
   sinopse?: string;
   nota?: number;
+  /** Ids de gênero do TMDB (para o destaque preferir os gêneros favoritos do perfil). */
+  generos?: number[];
 }
 
 export interface FilaPopular {
@@ -197,7 +199,7 @@ const GENEROS_KIDS = new Set([16, 10751, 10762]);
 
 function paraItem(b: Bruto, a: Achado | null): ItemPopular {
   if (a) {
-    return { tipo: a.serie ? 's' : 'f', titulo: a.titulo, letra: a.letra, ano: a.ano, capa: b.capa, tmdbId: b.id, fundo: b.fundo, sinopse: b.sinopse, nota: b.nota };
+    return { tipo: a.serie ? 's' : 'f', titulo: a.titulo, letra: a.letra, ano: a.ano, capa: b.capa, tmdbId: b.id, fundo: b.fundo, sinopse: b.sinopse, nota: b.nota, generos: b.generos };
   }
   const primeira = b.titulo.charAt(0).toUpperCase();
   return {
@@ -210,6 +212,7 @@ function paraItem(b: Bruto, a: Achado | null): ItemPopular {
     fundo: b.fundo,
     sinopse: b.sinopse,
     nota: b.nota,
+    generos: b.generos,
   };
 }
 
@@ -262,6 +265,126 @@ export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: bo
   return filas
     .map((f) => (f.ranking && f.itens.length < 5 ? { ...f, ranking: false, titulo: f.titulo.replace('Top 10 ', '').replace(' hoje', ' do dia') } : f))
     .filter((f) => f.itens.length >= 3);
+}
+
+/* ───────────── gêneros favoritos do perfil ───────────── */
+
+/** Um gênero do cadastro (onboarding/generos.ts): ids do TMDB de filme e de série. */
+export interface GeneroFavorito { id: string; nome: string; filme: number; serie: number }
+
+const CHAVE_GENEROS = 'ovion-generos-tmdb-v1';
+/** Páginas do "descobrir" por gênero; com acervo vão mais, porque só entra o que existe aqui. */
+const PAGINAS_GENERO = { comAcervo: 4, semAcervo: 2 };
+/** Gêneros que só fazem sentido em série buscam só na TV. */
+const SO_SERIE = new Set(['reality', 'kids']);
+/** Quantos gêneros viram fileira (o resto ainda pesa no destaque). */
+export const MAX_FILEIRAS_GENERO = 4;
+
+const FRASE_GENERO: Record<string, string> = {
+  kids: 'Para a criançada',
+  familia: 'Para ver em família',
+  reality: 'Porque você curte reality shows',
+  documentario: 'Porque você curte documentários',
+};
+export function tituloDoGenero(g: GeneroFavorito): string {
+  return FRASE_GENERO[g.id] ?? `Porque você curte ${g.nome}`;
+}
+
+const generosEmVoo = new Map<string, Promise<Bruto[]>>();
+
+/** O "descobrir" do TMDB para um gênero (mais populares primeiro), guardado 3 horas. */
+function descobrir(serie: boolean, genero: number, paginas: number): Promise<Bruto[]> {
+  const k = `${serie ? 'tv' : 'movie'}-${genero}-${paginas}`;
+  let salvo: { em: number; listas: Record<string, Bruto[]> } | null = null;
+  try { salvo = JSON.parse(localStorage.getItem(CHAVE_GENEROS) || 'null'); } catch { /* pede de novo */ }
+  const daqui = salvo && Date.now() - salvo.em < VALIDADE ? salvo.listas?.[k] : undefined;
+  if (daqui?.length) return Promise.resolve(daqui);
+  const emVooAgora = generosEmVoo.get(k);
+  if (emVooAgora) return emVooAgora;
+  const caminho = `discover/${serie ? 'tv' : 'movie'}?with_genres=${genero}&sort_by=popularity.desc`;
+  const p = lista(caminho, serie, paginas)
+    .then((itens) => {
+      if (itens.length) {
+        try {
+          // Relê na hora de gravar: outros gêneros podem ter chegado antes.
+          const atual = JSON.parse(localStorage.getItem(CHAVE_GENEROS) || 'null') as typeof salvo;
+          const valido = atual && Date.now() - atual.em < VALIDADE ? atual : { em: Date.now(), listas: {} };
+          valido.listas[k] = itens;
+          localStorage.setItem(CHAVE_GENEROS, JSON.stringify(valido));
+        } catch { /* cheio */ }
+      }
+      return itens;
+    })
+    .finally(() => { generosEmVoo.delete(k); });
+  generosEmVoo.set(k, p);
+  return p;
+}
+
+/**
+ * As fileiras "Porque você curte ..." do Início: para cada gênero favorito (na
+ * ordem da escolha), os títulos mais populares dele, filmes e séries
+ * alternados, casados com o acervo como as outras fileiras. Um título entra só
+ * na primeira fileira em que cabe; `excluir` tira os que já estão no Top 10.
+ */
+export async function filasDosGeneros(
+  favoritos: GeneroFavorito[],
+  opcoes: { comAcervo: boolean; comAddons: boolean; chaveAcervo: string; excluir?: Set<string> },
+): Promise<FilaPopular[]> {
+  const { comAcervo, comAddons, chaveAcervo } = opcoes;
+  if ((!comAcervo && !comAddons) || !favoritos.length) return [];
+  const escolhidos = favoritos.slice(0, MAX_FILEIRAS_GENERO);
+  const paginas = comAcervo ? PAGINAS_GENERO.comAcervo : PAGINAS_GENERO.semAcervo;
+  const [listas, casador, porGenero] = await Promise.all([
+    brutos().catch(() => ({} as Record<string, Bruto[]>)),
+    comAcervo ? criarCasador(chaveAcervo) : Promise.resolve(null),
+    Promise.all(escolhidos.map(async (g) => {
+      const [filmes, series] = await Promise.all([
+        SO_SERIE.has(g.id) ? Promise.resolve([] as Bruto[]) : descobrir(false, g.filme, paginas).catch(() => [] as Bruto[]),
+        descobrir(true, g.serie, paginas).catch(() => [] as Bruto[]),
+      ]);
+      return { filmes, series };
+    })),
+  ]);
+  const kids = ehKids();
+  // As listas de famosos que já estão guardadas também contam (sem pedido a mais).
+  const famososF = [...(listas['semana-f'] ?? []), ...(listas['pop-f'] ?? []), ...(listas['top-f'] ?? [])];
+  const famososS = [...(listas['semana-s'] ?? []), ...(listas['pop-s'] ?? []), ...(listas['top-s'] ?? [])];
+  const usados = new Set(opcoes.excluir ?? []);
+  const filas: FilaPopular[] = [];
+
+  escolhidos.forEach((g, n) => {
+    const { filmes, series } = porGenero[n];
+    const f = [...filmes, ...famososF.filter((b) => !SO_SERIE.has(g.id) && b.generos.includes(g.filme))];
+    const s = [...series, ...famososS.filter((b) => b.generos.includes(g.serie))];
+    // Filme, série, filme, série... para a fileira não ficar de um tipo só.
+    const alternados: Bruto[] = [];
+    for (let i = 0; i < Math.max(f.length, s.length); i++) {
+      if (f[i]) alternados.push(f[i]);
+      if (s[i]) alternados.push(s[i]);
+    }
+    const itens: ItemPopular[] = [];
+    const vistos = new Set<string>();
+    for (const b of alternados) {
+      if (itens.length >= 30) break;
+      const marca = `${b.serie ? 's' : 'f'}${b.id}`;
+      if (vistos.has(marca)) continue;
+      vistos.add(marca);
+      let item: ItemPopular | null = null;
+      if (casador) {
+        const a = casador.casar(b);
+        if (a) item = paraItem(b, a);
+      } else if (!kids || b.generos.some((x) => GENEROS_KIDS.has(x))) {
+        item = paraItem(b, null);
+      }
+      if (!item) continue;
+      const k = `${item.tipo}|${item.titulo}`;
+      if (usados.has(k)) continue;
+      usados.add(k);
+      itens.push(item);
+    }
+    if (itens.length >= 5) filas.push({ id: `genero-${g.id}`, titulo: tituloDoGenero(g), itens });
+  });
+  return filas;
 }
 
 /** Recomendações do TMDB para um título, casadas com o acervo. */

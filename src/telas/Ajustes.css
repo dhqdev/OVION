@@ -409,3 +409,15 @@
   .pd-colunas, .pd-acoes { grid-template-columns: 1fr; }
   .pd-resumo { padding: 16px; }
 }
+
+/* Gêneros favoritos (a grade com capa do cadastro, onboarding/GradeGeneros.tsx). */
+.ajustes-gostos { grid-column: 1 / -1; }
+.ajustes-gostos.onb-gostos .onb-generos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.ajustes-gostos.onb-gostos .onb-genero { font-size: 15px; }
+@media (min-width: 1000px) {
+  .ajustes-gostos.onb-gostos .onb-generos { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .ajustes-gostos.onb-gostos .onb-genero { font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .ajustes-gostos.onb-gostos .onb-generos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
