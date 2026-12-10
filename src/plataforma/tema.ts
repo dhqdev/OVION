@@ -28,5 +28,5 @@ export function iniciarTema(): void {
   for (const m of MARCAS_ANTIGAS) delete raiz.dataset[m];
   // Cores postas à mão no <html> por versões antigas venceriam as do CSS.
   for (const v of VARIAVEIS_ANTIGAS) raiz.style.removeProperty(v);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_DO_OVION.fundo);
+  // A cor da barra de status vem do index.html (violeta no celular, escura no resto).
 }

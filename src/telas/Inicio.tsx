@@ -12,6 +12,7 @@ import { startTransition, useEffect, useMemo, useRef, useState, useSyncExternalS
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
+import { CartaoTitulo } from '../components/CartaoTitulo';
 import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
 import { useEhCelular } from '../hooks/useEhCelular';
 import { useListas } from '../services/listas';
@@ -33,7 +34,6 @@ import { curtidos, EVENTO_CURTIDAS } from '../perfis/curtidas';
 import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { useFichaDe } from '../hooks/useFichaDe';
-import { trocarTela } from '../plataforma/transicaoTela';
 import { generos as lerGeneros, idDaFicha } from '../services/vodService';
 import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
 import './Inicio.css';
@@ -79,29 +79,15 @@ const IconeInfo = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M12 11v6M12 7.5v.01" /></svg>
 );
 
-/** O topo do Início no celular: marca, título, busca e perfil; os atalhos em pílulas embaixo. */
+/**
+ * O topo do Início no celular: marca, título, perfil e a busca. Ele rola junto
+ * com a página (e acompanha o puxar para atualizar), como o resto da tela.
+ */
 function TopoCelular() {
-  const navigate = useNavigate();
   useSyncExternalStore(assinarPerfis, versaoPerfis);
   const perfil = perfilAtivo();
-  // Fundo do topo ao rolar: troca uma classe direto no elemento (sem redesenhar o React a cada quadro).
-  const topo = useRef<HTMLElement>(null);
-  useEffect(() => {
-    let atual = false;
-    let pedido = 0;
-    const medir = () => {
-      pedido = 0;
-      const rolou = window.scrollY > 24;
-      if (rolou !== atual) { atual = rolou; topo.current?.classList.toggle('rolou', rolou); }
-    };
-    const aoRolar = () => { if (!pedido) pedido = requestAnimationFrame(medir); };
-    medir();
-    window.addEventListener('scroll', aoRolar, { passive: true });
-    return () => { window.removeEventListener('scroll', aoRolar); cancelAnimationFrame(pedido); };
-  }, []);
-  const ir = (para: string, state?: unknown) => trocarTela(() => navigate(para, state ? { state } : undefined), 1);
   return (
-    <header className="inicio-topo" ref={topo}>
+    <header className="inicio-topo">
       <div className="inicio-topo-linha">
         <div className="inicio-topo-marca">
           <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -122,12 +108,6 @@ function TopoCelular() {
         </div>
       </div>
       <BuscaUniversal />
-      <nav className="inicio-pilulas" aria-label="Atalhos">
-        <button type="button" onClick={() => ir('/movies', { secao: 'series' })}>Séries</button>
-        <button type="button" onClick={() => ir('/movies', { secao: 'filmes' })}>Filmes</button>
-        <button type="button" onClick={() => ir('/movies', { secao: 'animes' })}>Animes</button>
-        <button type="button" onClick={() => ir('/favoritos')}>Minha lista</button>
-      </nav>
     </header>
   );
 }
@@ -371,10 +351,9 @@ export function Inicio() {
       {fileirasAndamento.map((f) => (
         <Fileira key={f.tipo} titulo={`Continuar assistindo · ${f.titulo}`} className="fileira-continuar">
           {f.itens.map((a) => (
-            <CartaoCapa
+            <CartaoTitulo
               key={a.origem.titulo}
-              titulo={a.origem.titulo}
-              capa={a.origem.capa}
+              item={a.origem}
               rotulo={rotuloDoAndamento(a)}
               progresso={a.fracao}
               // Toca direto de onde parou (série: o episódio em que parou).
@@ -420,7 +399,7 @@ export function Inicio() {
       {vodFav.length > 0 && (
         <Fileira titulo="Minha lista" aoVerTodos={() => navigate('/favoritos')}>
           {vodFav.slice(0, 20).map((i) => (
-            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
+            <CartaoTitulo key={`${i.tipo}${i.titulo}${i.ano}`} item={i}
               rotulo={ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
           ))}
         </Fileira>

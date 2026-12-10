@@ -71,6 +71,9 @@ export function NavegacaoMobile() {
   useEffect(() => () => cancelAnimationFrame(trocando.current), []);
 
   return (
+    <>
+    {/* A faixa da cor do Ovion atrás da ilha (Dynamic Island) e da barra de status. */}
+    <div className="ilha-ovion" aria-hidden="true" />
     <nav className="navegacao-mobile" aria-label="Seções"
       style={{ '--itens': ITENS.length, '--ativo': Math.max(0, indice) } as React.CSSProperties}>
       {/* A pílula desliza até o botão tocado. */}
@@ -112,5 +115,6 @@ export function NavegacaoMobile() {
         );
       })}
     </nav>
+    </>
   );
 }

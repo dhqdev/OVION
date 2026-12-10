@@ -152,3 +152,16 @@
     .navegacao-mobile-indicador, .navegacao-mobile-item svg { transition: none; }
   }
 }
+
+/* A cor do Ovion ocupa a faixa da ilha (Dynamic Island, entalhe e barra de
+   status) no celular: o app desenha até a borda (viewport-fit=cover), e o que
+   rola por baixo some atrás da faixa. */
+.ilha-ovion { display: none; }
+@media (max-width: 768px) {
+  .ilha-ovion {
+    display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 1040;
+    height: env(safe-area-inset-top, 0px);
+    background: linear-gradient(90deg, #a78bfa 0%, #8b5cf6 50%, #7c3aed 100%);
+    pointer-events: none;
+  }
+}

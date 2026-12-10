@@ -85,11 +85,8 @@
 /* A barra larga é só do celular: no notebook a busca fica no topo. */
 @media (min-width: 769px) { .busca-universal-lugar.bu-tela { display: none; } }
 
-/* Aberta no topo do Início (celular): a barra sobe para a primeira linha; título, perfil e atalhos saem. */
-.inicio-topo.buscando .inicio-topo-linha,
-.inicio-topo.buscando .inicio-pilulas { display: none; }
-.inicio-topo.buscando { z-index: 960; }
-.inicio-topo.buscando::before { opacity: 1; }
+/* Aberta no topo do Início (celular): a barra sobe para a primeira linha; título e perfil saem. */
+.inicio-topo.buscando .inicio-topo-linha { display: none; }
 .inicio-topo.buscando .busca-universal-lugar.bu-tela { margin: 0; animation: busca-sobe 0.26s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 @keyframes busca-sobe {
   from { opacity: 0.5; transform: translateY(14px); }

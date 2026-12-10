@@ -109,6 +109,7 @@ import { carregarDetalhes, detalheDe, faixasDeAno, type Detalhes } from '../serv
 import { NovelinhasTela } from './Novelinhas';
 import { carregarNovelinhas } from '../services/novelinhas';
 import { animarAbertura } from '../plataforma/aberturaTitulo';
+import { CapaDoTitulo } from './CartaoTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import './VodCatalog.css';
 
@@ -2858,7 +2859,7 @@ function CarrosselFileira({
     const medir = () => {
       const largura = el.clientWidth;
       const minimo = largura < 600 ? 104 : 150;
-      const vao = largura < 600 ? 10 : 16;
+      const vao = largura < 600 ? 14 : 16;
       setColunas(Math.max(2, Math.floor((largura + vao) / (minimo + vao))));
     };
     medir();
@@ -2915,6 +2916,9 @@ function CarrosselFileira({
                 <div className="vod-card-poster-thumb">
                   {item.capa ? (
                     <ImagemLazy src={item.capa} alt={item.titulo} referrerPolicy="no-referrer" />
+                  ) : aoRemover ? (
+                    // Continue assistindo vindo de outro aparelho chega sem capa: ela é procurada.
+                    <CapaDoTitulo item={item} alt={item.titulo} vazio={<span className="vod-poster-letra">{item.titulo.charAt(0)}</span>} />
                   ) : (
                     <span className="vod-poster-letra">{item.titulo.charAt(0)}</span>
                   )}

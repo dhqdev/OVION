@@ -1808,7 +1808,8 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 .vod-fileira-grade .vod-card-poster-wrap,
 .vod-fileira-grade .vod-card-ver-todos { width: auto; flex: none; min-width: 0; }
 @media (max-width: 600px) {
-  .vod-fileira-trilho.vod-fileira-grade { gap: 14px 10px; }
+  /* No celular as capas ficam com mais ar entre si (antes ficavam coladas). */
+  .vod-fileira-trilho.vod-fileira-grade { gap: 20px 14px; }
 }
 .vod-fileira-header { margin-bottom: 4px; }
 .vod-fileira-header h2 { font-size: 1.1rem; font-weight: 600; }
