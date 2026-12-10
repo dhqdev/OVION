@@ -675,3 +675,18 @@ def test_apagar_super_admin_criado(cliente):
     # O super admin do .env não sai (voltaria ao reiniciar).
     assert cliente.delete(f"/api/admin/usuarios/{eu}", headers=h(t2)).status_code == 400
     assert cliente.delete(f"/api/admin/usuarios/{novo}", headers=h(t)).status_code == 200
+
+
+def test_pix_no_teste_conta_do_pagamento_sem_somar_os_dias_gratis(cliente):
+    import base64
+    t = entrar(cliente, *ADMIN)
+    cliente.put("/api/admin/ajustes", headers=h(t), json={"diasDeTeste": 2, "pixTipo": "telefone", "pixChave": "19995378302",
+                                                          "pixNome": "David", "pixCidade": "Campinas"})
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "teste2@ex.com", "senha": "SenhaBoa123", "nome": "Dois Dias"})
+    tk = r.json()["token"]
+    assert r.json()["conta"]["assinatura"]["diasRestantes"] == 2
+    pid = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    a = cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).json()["assinatura"]
+    assert a["diasRestantes"] == 30 and not a["teste"]
+    conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
+    assert conta["assinatura"]["id"] == a["id"] and conta["assinatura"]["diasRestantes"] == 30

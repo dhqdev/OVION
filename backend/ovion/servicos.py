@@ -169,8 +169,9 @@ def dar_teste_gratis(db: Session, u: Usuario) -> Assinatura | None:
 
 
 def aprovar_pagamento(db: Session, pag: Pagamento) -> Assinatura:
-    """Pix aprovado: soma os dias do plano à assinatura paga que está valendo, ou abre uma nova
-    (quem estava no teste grátis ou vencido começa a contar de agora)."""
+    """Pix aprovado: soma os dias do plano à assinatura paga que está valendo, ou abre uma nova.
+    Quem estava no teste grátis ou vencido conta a partir do pagamento (quando mandou o comprovante):
+    os dias grátis que sobravam não entram na conta."""
     agora = agora_ms()
     u = pag.usuario
     vig = assinatura_vigente(db, u, agora)
@@ -181,8 +182,9 @@ def aprovar_pagamento(db: Session, pag: Pagamento) -> Assinatura:
         vig.atualizado_em = agora
         a = vig
     else:
-        a = Assinatura(usuario_id=u.id, plano_id=pag.plano_id, status="ativa", inicio_em=agora,
-                       expira_em=agora + dias * DIA_MS, valor_centavos=pag.valor_centavos,
+        inicio = min(agora, pag.criado_em or agora)
+        a = Assinatura(usuario_id=u.id, plano_id=pag.plano_id, status="ativa", inicio_em=inicio,
+                       expira_em=inicio + dias * DIA_MS, valor_centavos=pag.valor_centavos,
                        observacao="Pago por Pix")
         db.add(a)
         if vig is not None:  # o teste acaba aqui: a paga passa a valer

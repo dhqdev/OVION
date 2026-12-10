@@ -302,3 +302,51 @@
   .onb-coluna { animation: none; }
   .onb *, .onb { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
 }
+
+/* ── gostos com capa (celular 2, tablet 3, notebook 4 por linha) ── */
+.onb-palco > section.onb-gostos { width: min(1000px, 100%); }
+.onb-gostos-topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.onb-contador {
+  flex: none; padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 700; white-space: nowrap;
+  color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background 0.2s, color 0.2s;
+}
+.onb-contador.ok { color: #0b0a12; background: linear-gradient(90deg, var(--ciano), var(--roxo)); border-color: transparent; }
+.onb-gostos .onb-generos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 24px; }
+.onb-gostos .onb-genero {
+  height: auto; aspect-ratio: 16 / 10; padding: 0; border-radius: 16px; opacity: 1; filter: none;
+  font-size: 17px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.onb-gostos .onb-genero::before { display: none; }
+.onb-genero-capa {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.3s;
+  filter: saturate(0.85) brightness(0.82);
+}
+/* Degradê da cor do gênero por cima da capa, mais forte embaixo para o nome. */
+.onb-gostos .onb-genero::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 30%, rgba(5, 6, 14, 0.88) 100%),
+    linear-gradient(135deg, color-mix(in srgb, var(--a) 55%, transparent), color-mix(in srgb, var(--b) 35%, transparent));
+  mix-blend-mode: normal;
+}
+.onb-gostos .onb-genero:not(.com-capa)::after { background: linear-gradient(180deg, transparent 40%, rgba(5, 6, 14, 0.55) 100%); }
+.onb-gostos .onb-genero-nome { position: absolute; z-index: 1; left: 14px; right: 44px; bottom: 12px; line-height: 1.15; }
+.onb-gostos .onb-genero-marca { z-index: 2; }
+.onb-gostos .onb-genero:hover .onb-genero-capa, .onb-gostos .onb-genero:focus-visible .onb-genero-capa { transform: scale(1.06); filter: saturate(1) brightness(0.95); }
+.onb-gostos .onb-genero:hover, .onb-gostos .onb-genero:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5), 0 14px 30px rgba(0, 0, 0, 0.45); }
+.onb-gostos .onb-genero.on { transform: none; box-shadow: 0 0 0 3px #fff, 0 14px 34px rgba(0, 0, 0, 0.5); }
+.onb-gostos .onb-genero.on .onb-genero-capa { filter: saturate(1.05) brightness(1); }
+.onb-gostos > .onb-botao { position: sticky; bottom: 0; max-width: 420px; display: flex; margin: 24px auto 0; box-shadow: 0 -10px 40px rgba(5, 6, 14, 0.85), 0 12px 30px rgba(0, 0, 0, 0.5); }
+
+@media (max-width: 1000px) {
+  .onb-gostos .onb-generos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 560px) {
+  .onb-gostos-topo { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .onb-gostos .onb-generos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .onb-gostos .onb-genero { font-size: 15px; border-radius: 14px; }
+  .onb-gostos .onb-genero-nome { left: 11px; bottom: 9px; }
+  .onb-gostos > .onb-botao { max-width: none; }
+}

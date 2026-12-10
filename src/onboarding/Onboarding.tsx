@@ -18,6 +18,7 @@ import {
 } from '../perfis/perfis';
 import { useVitrine, type ItemVitrine } from '../perfis/vitrine';
 import { CHAVE_GOSTOS, GENEROS } from './generos';
+import { useCapasGeneros } from './capasGeneros';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
 import './onboarding.css';
 
@@ -54,6 +55,13 @@ function Fluxo({ nomeInicial, email }: { nomeInicial: string; email: string }) {
     agendar(1500);
     entrar(PRINCIPAL);
   };
+
+  // O nome do cadastro já vira o nome do perfil principal (mesmo se a pessoa pular tudo).
+  useEffect(() => {
+    const principal = perfis()[0];
+    const primeiro = nomeInicial.trim().split(/\s+/)[0];
+    if (primeiro && principal?.id === PRINCIPAL && principal.nome === 'Principal') editar(PRINCIPAL, primeiro.slice(0, MAX_NOME), principal.avatar);
+  }, [nomeInicial]);
 
   // Trava a rolagem da página por baixo.
   useEffect(() => {
@@ -236,20 +244,33 @@ function PassoGostos({ aoSeguir }: { aoSeguir: () => void }) {
     aoSeguir();
   };
   const faltam = Math.max(0, 3 - escolhidos.length);
+  const capas = useCapasGeneros();
   return (
-    <section className="onb-cartao">
-      <h2>Do que você gosta?</h2>
-      <p className="onb-sub">Escolha pelo menos 3. Isso ajuda a montar o seu Início.</p>
+    <section className="onb-cartao onb-gostos">
+      <div className="onb-gostos-topo">
+        <div>
+          <h2>Do que você gosta?</h2>
+          <p className="onb-sub">Escolha pelo menos 3. Isso ajuda a montar o seu Início.</p>
+        </div>
+        <span className={`onb-contador ${faltam === 0 ? 'ok' : ''}`} aria-live="polite">
+          {escolhidos.length} escolhido{escolhidos.length === 1 ? '' : 's'}
+        </span>
+      </div>
       <div className="onb-generos">
-        {GENEROS.map((g, k) => (
-          <button key={g.id} type="button" aria-pressed={escolhidos.includes(g.id)} data-focusable="true"
-            className={`onb-genero ${escolhidos.includes(g.id) ? 'on' : ''}`}
-            style={{ '--a': g.cor[0], '--b': g.cor[1], '--k': k } as CSSProperties}
-            onClick={() => alternar(g.id)}>
-            <span>{g.nome}</span>
-            <span className="onb-genero-marca" aria-hidden="true"><IconeCheck /></span>
-          </button>
-        ))}
+        {GENEROS.map((g, k) => {
+          const on = escolhidos.includes(g.id);
+          const capa = capas[g.id];
+          return (
+            <button key={g.id} type="button" aria-pressed={on} data-focusable="true"
+              className={`onb-genero ${on ? 'on' : ''} ${capa ? 'com-capa' : ''}`}
+              style={{ '--a': g.cor[0], '--b': g.cor[1], '--k': k } as CSSProperties}
+              onClick={() => alternar(g.id)}>
+              {capa && <img className="onb-genero-capa" src={capa} alt="" loading="lazy" draggable={false} />}
+              <span className="onb-genero-nome">{g.nome}</span>
+              <span className="onb-genero-marca" aria-hidden="true"><IconeCheck /></span>
+            </button>
+          );
+        })}
       </div>
       <button type="button" className="onb-botao" disabled={faltam > 0} onClick={salvar} data-focusable="true">
         {faltam > 0 ? `Escolha mais ${faltam}` : 'Continuar'}

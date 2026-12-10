@@ -3,7 +3,7 @@
  * servidor se a assinatura está ativa. Admins passam sempre. As páginas
  * institucionais (apresentação, termos, privacidade...) não passam por aqui.
  */
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
   cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
   type ContaOvion, type InfoDoServidor,
@@ -12,6 +12,7 @@ import { useConta } from '../conta/ContaSaimo';
 import { ehTv } from '../plataforma/tv';
 import { EntrarComQrOuEmail } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
+import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { PagarComPix } from './PagarComPix';
 import './ovion.css';
 
@@ -143,7 +144,14 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   );
 }
 
-/** Cadastro em 4 passos: nome completo, e-mail, senha (com confirmação) e o aviso do dia grátis. */
+const RECURSOS: { icone: NomeIcone; titulo: string; texto: string }[] = [
+  { icone: 'filme', titulo: 'Filmes e séries', texto: 'Lançamentos e clássicos, com capa, sinopse e elenco.' },
+  { icone: 'tv', titulo: 'Canais ao vivo', texto: 'TV, esportes e notícias na hora, com a programação.' },
+  { icone: 'telas', titulo: 'Em qualquer tela', texto: 'Celular, tablet, computador e TV. Continue de onde parou.' },
+  { icone: 'grupo', titulo: 'Perfis da família', texto: 'Cada um com a sua lista, perfil Kids e controle dos pais.' },
+];
+
+/** Cadastro em 4 passos: nome completo, e-mail, senha (com confirmação) e a apresentação do app. */
 function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; aoVoltarParaEntrar: () => void }) {
   const [passo, setPasso] = useState(1);
   const [nome, setNome] = useState('');
@@ -153,7 +161,6 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const dias = info.diasDeTeste > 0 ? info.diasDeTeste : 1;
-  const zap = info.whatsapp || WHATSAPP_ADMIN;
 
   const ir = (p: number) => { setAviso(''); setPasso(p); };
 
@@ -187,9 +194,10 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
     }
   };
 
-  const titulos = ['', 'Qual é o seu nome completo?', 'Qual é o seu e-mail?', 'Crie uma senha', 'Tudo pronto!'];
+  const titulos = ['', 'Qual é o seu nome completo?', 'Qual é o seu e-mail?', 'Crie uma senha', 'Bem-vindo ao Ovion'];
+  const primeiro = nome.trim().split(/\s+/)[0] ?? '';
   return (
-    <form className="ovion-cartao" onSubmit={avancar} noValidate>
+    <form className={`ovion-cartao ovion-cadastro ${passo === 4 ? 'largo' : ''}`} onSubmit={avancar} noValidate>
       <MarcaOvion tamanho={56} />
       <div className="ovion-nome">OVION</div>
       <div className="ovion-passos" aria-label={`Passo ${passo} de 4`}>
@@ -225,13 +233,23 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
         </>
       )}
       {passo === 4 && (
-        <div className="ovion-final">
-          <p><strong>Você ganha {dias} {dias === 1 ? 'dia grátis' : 'dias grátis'}</strong> para testar o Ovion à vontade.</p>
-          <p>Depois disso o acesso fica <strong>bloqueado</strong> até o pagamento. Você paga por Pix aqui mesmo no app e anexa o comprovante.</p>
-          <p>Para assinar ou tirar dúvidas, fale com o administrador:</p>
-          <a className="ovion-zap" href={linkWhatsapp(zap, 'Olá! Acabei de criar minha conta no Ovion e quero assinar.')} target="_blank" rel="noreferrer noopener">
-            WhatsApp {telefoneBr(zap)}
-          </a>
+        <div className="ovion-apresenta">
+          <p className="ovion-sub">{primeiro ? `${primeiro}, olha o que te espera:` : 'Olha o que te espera:'}</p>
+          <ul className="ovion-recursos">
+            {RECURSOS.map((r, k) => (
+              <li key={r.titulo} style={{ '--k': k } as CSSProperties}>
+                <span className="ovion-recurso-icone"><IconeMaterial nome={r.icone} /></span>
+                <span><strong>{r.titulo}</strong><small>{r.texto}</small></span>
+              </li>
+            ))}
+          </ul>
+          <div className="ovion-gratis">
+            <span className="ovion-recurso-icone"><IconeMaterial nome="estrela" /></span>
+            <span>
+              <strong>{dias} {dias === 1 ? 'dia grátis' : 'dias grátis'} para testar à vontade</strong>
+              <small>Depois, é só assinar com Pix aqui mesmo no app para continuar assistindo.</small>
+            </span>
+          </div>
         </div>
       )}
       {aviso && <p className="ovion-erro">{aviso}</p>}
