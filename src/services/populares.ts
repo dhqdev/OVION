@@ -100,6 +100,18 @@ async function lista(caminho: string, serie: boolean, paginas: number): Promise<
 
 let emVoo: Promise<Record<string, Bruto[]>> | null = null;
 
+/**
+ * Puxar para atualizar: esquece as listas do TMDB guardadas há mais de
+ * `idadeMs`, para a próxima leitura pedir de novo. Puxões seguidos não
+ * repetem o pedido (o servidor limita pedidos por IP).
+ */
+export function esquecerPopulares(idadeMs = 10 * 60 * 1000): void {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_CACHE) || 'null') as { em: number } | null;
+    if (salvo && Date.now() - salvo.em > idadeMs) localStorage.removeItem(CHAVE_CACHE);
+  } catch { /* ilegível: a leitura já pede de novo */ }
+}
+
 /** As listas do TMDB, do armazenamento quando ainda valem. */
 function brutos(): Promise<Record<string, Bruto[]>> {
   try {

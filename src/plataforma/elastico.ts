@@ -17,6 +17,17 @@
  * por cima, em listas com rolagem própria, nem com "Animações reduzidas".
  */
 import './elastico.css'
+import { conferirAtualizacao } from './atualizacao'
+
+/**
+ * Puxar para atualizar sem recarregar a página: a tela aberta (o Início, por
+ * exemplo) ouve este evento e chama `esperar(promessa)` com a busca dos dados
+ * novos. A bolinha gira até a promessa terminar e a página volta no lugar,
+ * sem a tela de abertura e sem as fileiras voltarem para os esqueletos.
+ * Se nenhuma tela ouvir, recarrega a página como antes.
+ */
+export const EVENTO_PUXAR_ATUALIZAR = 'ovion:puxar-atualizar'
+export interface DetalhePuxarAtualizar { esperar(p: Promise<unknown>): void }
 
 const LIMIAR = 70 // px de puxão (já amortecido) para recarregar
 const FOLGA = 8 // px de dedo antes de decidir se é de lado ou em pé
@@ -208,6 +219,7 @@ export function iniciarElastico(): void {
     let estado: 'parado' | 'decidindo' | 'vertical' | 'recarregando' = 'parado'
     let podeRecarregar = false
     let distancia = 0
+    let desenhoPendente = 0
 
     const desenharBolinha = () => {
       if (!podeRecarregar || ponta !== 'topo') return
@@ -282,6 +294,7 @@ export function iniciarElastico(): void {
       if (puxao === 0) return
       if (puxao < 0) {
         // Voltou para dentro: devolve a rolagem ao navegador.
+        if (desenhoPendente) { cancelAnimationFrame(desenhoPendente); desenhoPendente = 0 }
         x = 0; aplicar(0); distancia = 0
         ponta = null; segurando = false
         if (podeRecarregar) recolherBolinha()
@@ -289,8 +302,17 @@ export function iniciarElastico(): void {
       }
       distancia = borracha(puxao)
       x = ponta === 'topo' ? distancia : -distancia
-      aplicar(x)
-      desenharBolinha()
+      // O iPhone manda mais de um touchmove por quadro: mexer no #root a
+      // cada um refazia o layout da página inteira várias vezes por quadro.
+      // Junta tudo num só desenho, no próximo quadro.
+      if (!desenhoPendente) {
+        desenhoPendente = requestAnimationFrame(() => {
+          desenhoPendente = 0
+          if (!segurando) return // soltou antes do quadro: a mola já cuida
+          aplicar(x)
+          desenharBolinha()
+        })
+      }
     }, { passive: true })
 
     // Segurar o gesto do navegador (o elástico dele junto com o nosso) só é
@@ -314,6 +336,7 @@ export function iniciarElastico(): void {
 
     function terminar() {
       if (estado === 'recarregando') return
+      if (desenhoPendente) { cancelAnimationFrame(desenhoPendente); desenhoPendente = 0 }
       const recarregar = podeRecarregar && ponta === 'topo' && distancia >= LIMIAR
       estado = 'parado'
       ponta = null
@@ -324,14 +347,38 @@ export function iniciarElastico(): void {
         bolinha.style.transform = `translate(-50%, ${LIMIAR - 56}px)`
         bolinha.style.opacity = '1'
         // A página fica um pouco aberta enquanto recarrega, como no iPhone.
-        segurando = false
         x = Math.max(x, LIMIAR * 0.8)
         aplicar(x)
-        setTimeout(() => window.location.reload(), 150)
+        // A página fica parada um pouco aberta (sem mola) enquanto atualiza.
+        segurando = true
+        if (quadro) { cancelAnimationFrame(quadro); quadro = 0 }
+        void atualizarNaTela()
         return
       }
       distancia = 0
       if (podeRecarregar) recolherBolinha()
+      soltarMola()
+    }
+
+    async function atualizarNaTela() {
+      const tarefas: Promise<unknown>[] = []
+      const detalhe: DetalhePuxarAtualizar = { esperar: (p) => { tarefas.push(p) } }
+      window.dispatchEvent(new CustomEvent(EVENTO_PUXAR_ATUALIZAR, { detail: detalhe }))
+      if (!tarefas.length) {
+        setTimeout(() => window.location.reload(), 150)
+        return
+      }
+      tarefas.push(conferirAtualizacao().catch(() => {}))
+      const inicio = performance.now()
+      // Nunca prende a página aberta: no máximo 8 s girando.
+      await Promise.race([Promise.allSettled(tarefas), new Promise((r) => setTimeout(r, 8000))])
+      // Um giro mínimo, senão a bolinha pisca e parece que nada aconteceu.
+      const falta = 450 - (performance.now() - inicio)
+      if (falta > 0) await new Promise((r) => setTimeout(r, falta))
+      estado = 'parado'
+      distancia = 0
+      bolinha.classList.remove('girando')
+      recolherBolinha()
       soltarMola()
     }
 

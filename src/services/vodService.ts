@@ -111,6 +111,11 @@ function sincronizar(): string {
   return base;
 }
 
+/** Puxar para atualizar: a próxima leitura busca o catálogo de novo (se já tem mais de 1 minuto). */
+export function esquecerCatalogo(): void {
+  if (memoriaLidaEm > 0 && Date.now() - memoriaLidaEm > 60 * 1000) baseDaMemoria = '';
+}
+
 function gaveta(letra: string): string {
   return letra === '#' ? '%23' : letra;
 }
