@@ -1,61 +1,149 @@
 /**
- * Início: o mesmo da TV Box e do Mac — o título sob o ponteiro em destaque no
- * alto, e fileiras embaixo: Continue assistindo, Ao vivo agora (cartões largos
- * com o programa no ar), Favoritos e os destaques do catálogo.
+ * Início: os filmes e as séries mais famosos do momento.
+ *
+ * No alto, o destaque (no celular, um cartaz grande com os botões embaixo; no
+ * computador, a imagem larga com o título sob o ponteiro). Depois: Continue
+ * assistindo, Top 10 do dia, em alta, populares, aclamados, Minha lista e
+ * "Porque você curtiu". Canais ao vivo e rádios ficam nas abas deles.
+ *
+ * A fama vem do TMDB e só entra o que existe no acervo (services/populares.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
-import { CartaoCapa, CartaoLargo, Fileira, Heroi, SemLista } from '../components/Telas';
-import { useCanais } from '../hooks/useCanais';
-import { useLocalStorage } from '../hooks/useLocalStorage';
-import { useTemMinhasListas } from '../hooks/useTemMinhasListas';
+import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
+import { useEhCelular } from '../hooks/useEhCelular';
 import { useListas } from '../services/listas';
 import { assinaturaVodListas, useTemVodDeListas } from '../services/minhasListas';
-import {
-  discoveryToItemDestaque,
-  discoverTmdbPopular,
-  loadAddonCatalogRails,
-  useAddons,
-  useTemAddons,
-} from '../services/addons';
+import { useTemAddons } from '../services/addons';
 import {
   aoMudarAndamento, lista as listaAndamento, remover as removerAndamento,
   rotuloDoAndamento, tipoDoAndamento, TIPOS_ANDAMENTO,
 } from '../services/continuar';
 import { carregarNovelinhas, emAndamento as novelinhasEmAndamento, type Novelinha } from '../services/novelinhas';
-import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
 import { destaques, type FilaDestaque, type ItemDestaque } from '../services/vodService';
+import { filasPopulares, logoDe, parecidosCom, type FilaPopular, type ItemPopular } from '../services/populares';
 import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
 import { CHAVE_AO_INICIAR } from './Ajustes';
-import { aoMudar as aoMudarVodFav, lista as vodFavoritos } from '../services/vodFavoritos';
-import type { Channel } from '../types/channel';
+import {
+  alternar as alternarFav, aoMudar as aoMudarVodFav, contem as ehFav, lista as vodFavoritos,
+} from '../services/vodFavoritos';
+import { curtidos, EVENTO_CURTIDAS } from '../perfis/curtidas';
+import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtual as versaoPerfis } from '../perfis/perfis';
+import { Avatar } from '../perfis/EscolhaPerfil';
+import { useFichaDe } from '../hooks/useFichaDe';
+import { trocarTela } from '../plataforma/transicaoTela';
+import { generos as lerGeneros, idDaFicha } from '../services/vodService';
+import './Inicio.css';
 
-/** Quantos cartões "Ao vivo agora" cabem numa fileira. */
-const AO_VIVO_MAX = 30;
+/** O destaque muda a cada visita entre os 6 mais em alta (com imagem larga). */
+function sortearDestaque(filas: FilaPopular[]): ItemPopular | null {
+  const candidatos = [
+    ...(filas.find((f) => f.id === 'top-filmes')?.itens ?? []).slice(0, 4),
+    ...(filas.find((f) => f.id === 'top-series')?.itens ?? []).slice(0, 3),
+  ].filter((i) => i.fundo);
+  const lista = candidatos.length ? candidatos : filas.flatMap((f) => f.itens).filter((i) => i.fundo).slice(0, 6);
+  if (!lista.length) return filas[0]?.itens[0] ?? null;
+  let n = Number(sessionStorage.getItem('ovion-destaque-n'));
+  if (!Number.isFinite(n) || sessionStorage.getItem('ovion-destaque-qtd') !== String(lista.length)) {
+    n = Math.floor(Math.random() * lista.length);
+    sessionStorage.setItem('ovion-destaque-n', String(n));
+    sessionStorage.setItem('ovion-destaque-qtd', String(lista.length));
+  }
+  return lista[n % lista.length];
+}
+
+function useFavorito(item: ItemDestaque | null): [boolean, () => void] {
+  const [, tique] = useState(0);
+  useEffect(() => aoMudarVodFav(() => tique((n) => n + 1)), []);
+  return [item ? ehFav(item) : false, () => { if (item) alternarFav(item); }];
+}
+
+const IconePlay = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.2-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z" /></svg>
+);
+const IconeMais = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+);
+const IconeOk = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg>
+);
+const IconeInfo = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M12 11v6M12 7.5v.01" /></svg>
+);
+const IconeBusca = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+);
+
+/** O topo do Início no celular: marca, título, busca e perfil; os atalhos em pílulas embaixo. */
+function TopoCelular() {
+  const navigate = useNavigate();
+  useSyncExternalStore(assinarPerfis, versaoPerfis);
+  const perfil = perfilAtivo();
+  const [rolou, setRolou] = useState(false);
+  useEffect(() => {
+    const medir = () => setRolou(window.scrollY > 24);
+    medir();
+    window.addEventListener('scroll', medir, { passive: true });
+    return () => window.removeEventListener('scroll', medir);
+  }, []);
+  const ir = (para: string, state?: unknown) => trocarTela(() => navigate(para, state ? { state } : undefined), 1);
+  return (
+    <header className={`inicio-topo${rolou ? ' rolou' : ''}`}>
+      <div className="inicio-topo-linha">
+        <div className="inicio-topo-marca">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="inicioLogoGrad" x1="5" y1="5" x2="27" y2="24" gradientUnits="userSpaceOnUse">
+                <stop stopColor="#4ff3e0" /><stop offset="1" stopColor="#a35cf0" />
+              </linearGradient>
+            </defs>
+            <circle cx="16" cy="16" r="11.5" stroke="url(#inicioLogoGrad)" strokeWidth="3.6" />
+            <path d="M13.6 11.6L21 16l-7.4 4.4V11.6Z" fill="url(#inicioLogoGrad)" />
+          </svg>
+          <h1>Início</h1>
+        </div>
+        <div className="inicio-topo-botoes">
+          <button type="button" onClick={() => navigate('/busca')} aria-label="Buscar"><IconeBusca /></button>
+          <button type="button" className="inicio-topo-perfil" onClick={() => abrirEscolha()} aria-label={`Perfil ${perfil.nome}. Trocar`}>
+            <Avatar perfil={perfil} tamanho={30} />
+          </button>
+        </div>
+      </div>
+      <nav className="inicio-pilulas" aria-label="Atalhos">
+        <button type="button" onClick={() => ir('/movies', { secao: 'series' })}>Séries</button>
+        <button type="button" onClick={() => ir('/movies', { secao: 'filmes' })}>Filmes</button>
+        <button type="button" onClick={() => ir('/movies', { secao: 'animes' })}>Animes</button>
+        <button type="button" onClick={() => ir('/favoritos')}>Minha lista</button>
+      </nav>
+    </header>
+  );
+}
 
 export function Inicio() {
   const navigate = useNavigate();
   const abrirVod = useAbrirVod();
-  const canais = useCanais();
+  const celular = useEhCelular();
   const links = useListas();
-  const temMinhas = useTemMinhasListas();
   const temVodListas = useTemVodDeListas();
   const temVod = Boolean(links.filmes) || temVodListas;
   const assinaturaVod = assinaturaVodListas();
-  const addons = useAddons();
+  const chaveAcervo = `${links.filmes ?? ''}|${assinaturaVod}`;
   const temAddons = useTemAddons();
-  const [filas, setFilas] = useState<FilaDestaque[]>([]);
-  const [favoritos] = useLocalStorage<string[]>('tv-favorites', []);
-  const [tic, tique] = useState(0);
+  const [populares, setPopulares] = useState<FilaPopular[] | null>(null);
+  const [filasCatalogo, setFilas] = useState<FilaDestaque[]>([]);
   const [sob, setSob] = useState<ItemDestaque | null>(null);
   const [vodFav, setVodFav] = useState(vodFavoritos);
   const [andamento, setAndamento] = useState(listaAndamento);
+  const [parecidosAchados, setParecidos] = useState<{ de: string; itens: ItemPopular[] } | null>(null);
   useEffect(() => aoMudarAndamento(() => setAndamento(listaAndamento())), []);
+  useEffect(() => aoMudarVodFav(() => setVodFav(vodFavoritos())), []);
+
   /** Uma fileira por tipo: Filmes, Séries, Animes, Doramas. */
   const fileirasAndamento = useMemo(() => TIPOS_ANDAMENTO
     .map((t) => ({ ...t, itens: andamento.filter((a) => tipoDoAndamento(a) === t.tipo) }))
     .filter((f) => f.itens.length > 0), [andamento]);
+
   // Novelinhas guardam o próprio ponto (episódio e segundo).
   const [novelinhas, setNovelinhas] = useState<{ n: Novelinha; ep: number }[]>([]);
   useEffect(() => {
@@ -71,30 +159,51 @@ export function Inicio() {
     return () => { vivo = false; };
   }, [temVod]);
 
+  // Os mais famosos (TMDB casado com o acervo).
   useEffect(() => {
     let vivo = true;
-    (async () => {
-      const base = temVod ? await destaques().catch(() => [] as FilaDestaque[]) : ([] as FilaDestaque[]);
-      if (!vivo) return;
-      if (!temAddons) {
-        setFilas(base);
-        return;
-      }
-      const [addonRails, tmdbRails] = await Promise.all([
-        loadAddonCatalogRails(4).catch(() => []),
-        !temVod ? discoverTmdbPopular().catch(() => []) : Promise.resolve([]),
-      ]);
-      if (!vivo) return;
-      const extras: FilaDestaque[] = addonRails.map((r) => ({ titulo: r.titulo, itens: r.itens }));
-      if (!temVod) {
-        for (const r of tmdbRails) {
-          extras.push({ titulo: r.title, itens: r.items.map(discoveryToItemDestaque) });
-        }
-      }
-      setFilas([...base, ...extras]);
-    })();
+    filasPopulares({ comAcervo: temVod, comAddons: temAddons, chaveAcervo })
+      .then((f) => { if (vivo) setPopulares(f); })
+      .catch(() => { if (vivo) setPopulares([]); });
     return () => { vivo = false; };
-  }, [temVod, assinaturaVod, temAddons, addons]);
+  }, [temVod, temAddons, chaveAcervo]);
+
+  // As fileiras do catálogo do Ovion vêm depois das famosas.
+  useEffect(() => {
+    if (!temVod) return;
+    let vivo = true;
+    destaques().then((f) => { if (vivo) setFilas(f); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [temVod, assinaturaVod]);
+
+  // "Porque você curtiu": recomendações do último título curtido.
+  const [versaoCurtidas, setVersaoCurtidas] = useState(0);
+  useEffect(() => {
+    const f = () => setVersaoCurtidas((n) => n + 1);
+    window.addEventListener(EVENTO_CURTIDAS, f);
+    return () => window.removeEventListener(EVENTO_CURTIDAS, f);
+  }, []);
+  useEffect(() => {
+    const ultimo = curtidos()[0];
+    if (!ultimo || (!temVod && !temAddons)) return;
+    let vivo = true;
+    (async () => {
+      const serie = ultimo.tipo === 's';
+      let id: number | null = null;
+      if (temVod) {
+        const g = await lerGeneros().catch(() => null);
+        if (g) id = idDaFicha(g, ultimo.titulo, serie);
+      }
+      if (!id) {
+        // Título fora das fichas: procura entre os famosos que já estão na tela.
+        id = (populares ?? []).flatMap((f) => f.itens).find((i) => i.titulo.toLowerCase() === ultimo.titulo.toLowerCase())?.tmdbId ?? null;
+      }
+      if (!id) return;
+      const itens = await parecidosCom(id, serie, { comAcervo: temVod, chaveAcervo });
+      if (vivo) setParecidos(itens.length >= 3 ? { de: ultimo.titulo, itens } : null);
+    })().catch(() => {});
+    return () => { vivo = false; };
+  }, [versaoCurtidas, temVod, temAddons, chaveAcervo, populares]);
 
   // Ajustes > Ao iniciar > último canal: só na entrada da visita, para o botão
   // Início continuar levando ao Início.
@@ -106,44 +215,110 @@ export function Inicio() {
       if (ao === 'ultimo' && localStorage.getItem('tv-last-channel')) navigate('/tv', { replace: true });
     } catch { /* valor ilegível: fica no Início */ }
   }, [navigate]);
-  useEffect(() => aoMudarVodFav(() => setVodFav(vodFavoritos())), []);
-  // O programa no ar muda sozinho: redesenha quando o guia chega e a cada minuto.
+
+  const filas = useMemo(() => (temVod ? filasCatalogo : []), [temVod, filasCatalogo]);
+  // Sem curtida nenhuma (ou a última foi desfeita), a fileira some.
+  const ultimoCurtido = useMemo(() => { void versaoCurtidas; return curtidos()[0]?.titulo ?? null; }, [versaoCurtidas]);
+  const parecidos = parecidosAchados && parecidosAchados.de === ultimoCurtido ? parecidosAchados : null;
+
+  const escolhido = useMemo(() => (populares ? sortearDestaque(populares) : null)
+    ?? filas[0]?.itens[0] ?? null, [populares, filas]);
+  // No computador o destaque acompanha o ponteiro; no celular fica o escolhido.
+  const itemHeroi = (!celular && sob) || escolhido;
+  const heroiBase = useHeroiVod(itemHeroi);
+  const heroi = useMemo(() => {
+    if (!heroiBase || !itemHeroi) return heroiBase;
+    const p = itemHeroi as ItemPopular;
+    return { ...heroiBase, fundo: heroiBase.fundo || p.fundo || null, sinopse: heroiBase.sinopse || p.sinopse };
+  }, [heroiBase, itemHeroi]);
+  const fichaHeroi = useFichaDe(escolhido);
+
+  // Arte do nome (logo) do destaque, quando o TMDB tem.
+  const [logo, setLogo] = useState<{ de: string; url: string | null } | null>(null);
+  const idHeroi = (itemHeroi as ItemPopular | null)?.tmdbId;
+  const chaveHeroi = itemHeroi ? `${itemHeroi.tipo}|${itemHeroi.titulo}` : '';
   useEffect(() => {
-    const parar = onEPGUpdate(() => tique((n) => n + 1));
-    const id = window.setInterval(() => tique((n) => n + 1), 60_000);
-    return () => { parar(); window.clearInterval(id); };
-  }, []);
+    if (!idHeroi || !itemHeroi) return;
+    let vivo = true;
+    const de = chaveHeroi;
+    logoDe(idHeroi, itemHeroi.tipo !== 'f').then((url) => { if (vivo) setLogo({ de, url }); });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idHeroi, chaveHeroi]);
+  const logoHeroi = logo && logo.de === chaveHeroi ? logo.url : null;
 
-  const noAr = useMemo(() => {
-    void tic; // o relógio do minuto: refaz a lista quando o programa no ar muda
-    const lista: { canal: Channel; titulo: string; progresso: number }[] = [];
-    for (const canal of canais) {
-      if (lista.length >= AO_VIVO_MAX) break;
-      const p = getCurrentProgram(canal.id);
-      if (p?.current) lista.push({ canal, titulo: p.current.title, progresso: p.progress });
+  const [favHeroi, alternarFavHeroi] = useFavorito(itemHeroi);
+  const botaoInfo = useRef<HTMLButtonElement>(null);
+
+  const assistir = (i: ItemDestaque) => navigate('/movies', { state: { abrir: i, tocar: true } });
+
+  const acoesHeroi = itemHeroi && (
+    <>
+      <button type="button" className="heroi-btn heroi-btn-play" onClick={() => assistir(itemHeroi)}>
+        <IconePlay /> {itemHeroi.tipo === 'f' ? 'Assistir' : 'Assistir à série'}
+      </button>
+      <button type="button" className={`heroi-btn heroi-btn-vidro${favHeroi ? ' ativo' : ''}`} onClick={alternarFavHeroi} aria-pressed={favHeroi}>
+        {favHeroi ? <IconeOk /> : <IconeMais />} Minha lista
+      </button>
+      {!celular && (
+        <button type="button" ref={botaoInfo} className="heroi-btn heroi-btn-vidro" data-abre-titulo="" onClick={() => abrirVod(itemHeroi)}>
+          <IconeInfo /> Mais informações
+        </button>
+      )}
+    </>
+  );
+
+  const linhaCartaz = useMemo(() => {
+    if (!escolhido) return [];
+    const l = [ROTULO_TIPO[escolhido.tipo] ?? 'Título'];
+    if (fichaHeroi?.generos?.length) l.push(...fichaHeroi.generos.slice(0, 3));
+    else if (escolhido.ano) l.push(escolhido.ano);
+    return l;
+  }, [escolhido, fichaHeroi]);
+
+  const semNada = !temVod && !temAddons;
+  const carregando = populares === null && !semNada;
+
+  const fileiraDe = (fila: FilaPopular) => {
+    if (fila.ranking) {
+      return (
+        <Fileira key={fila.id} titulo={fila.titulo} className="fileira-ranking">
+          {fila.itens.map((i, n) => (
+            <CartaoRanking key={`${i.tipo}${i.titulo}`} posicao={n + 1} titulo={i.titulo} capa={i.capa}
+              aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+          ))}
+        </Fileira>
+      );
     }
-    return lista;
-  }, [canais, tic]);
+    return (
+      <Fileira key={fila.id} titulo={fila.titulo}
+        aoVerTodos={() => navigate('/movies', { state: { secao: fila.id.endsWith('series') ? 'series' : 'filmes' } })}
+        rotuloVerTodos="Ver mais">
+        {fila.itens.map((i) => (
+          <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
+            rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+        ))}
+      </Fileira>
+    );
+  };
 
-  const favCanais = useMemo(
-    () => favoritos.map((id) => canais.find((c) => c.id === id)).filter((c): c is Channel => !!c),
-    [favoritos, canais]);
-
-  const primeiro = filas[0]?.itens[0] ?? null;
-  const heroi = useHeroiVod(sob ?? primeiro);
-
-  const abrirCanal = (c: Channel) => navigate(`/tv/${c.id}`);
+  const famosas = populares ?? [];
+  // Top 10 de filmes logo depois do Continue assistindo; o resto na ordem da lista.
+  const [primeiraFamosa, ...outrasFamosas] = famosas;
 
   return (
-    <div className="tela tela-com-barra">
+    <div className="tela tela-com-barra tela-inicio">
       <BarraTopo />
-      <Heroi item={heroi} />
+      {celular && <TopoCelular />}
+      {celular
+        ? <HeroiCartaz item={heroi} logo={logoHeroi} linha={linhaCartaz} acoes={acoesHeroi}
+            aoAbrir={() => { if (itemHeroi) abrirVod(itemHeroi); }} />
+        : <Heroi item={heroi} logo={logoHeroi} acoes={acoesHeroi} />}
 
-      {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
-      {!temVod && !temAddons && <SemLista tipo="filmes" />}
+      {semNada && <SemLista tipo="filmes" />}
 
       {fileirasAndamento.map((f) => (
-        <Fileira key={f.tipo} titulo={`Continue assistindo · ${f.titulo}`}>
+        <Fileira key={f.tipo} titulo={`Continuar assistindo · ${f.titulo}`} className="fileira-continuar">
           {f.itens.map((a) => (
             <CartaoCapa
               key={a.origem.titulo}
@@ -152,19 +327,20 @@ export function Inicio() {
               rotulo={rotuloDoAndamento(a)}
               progresso={a.fracao}
               // Toca direto de onde parou (série: o episódio em que parou).
-              aoAbrir={() => navigate('/movies', { state: { abrir: a.origem, tocar: true } })}
+              aoAbrir={() => assistir(a.origem)}
               aoPassar={() => setSob(a.origem)}
               aoRemover={() => {
                 removerAndamento(a.origem.titulo);
                 setAndamento(listaAndamento());
               }}
+              extra={<span className="cartao-capa-play" aria-hidden="true"><IconePlay /></span>}
             />
           ))}
         </Fileira>
       ))}
 
       {novelinhas.length > 0 && (
-        <Fileira titulo="Continue assistindo · Novelinhas">
+        <Fileira titulo="Continuar assistindo · Novelinhas" className="fileira-continuar">
           {novelinhas.map(({ n, ep }) => (
             <CartaoCapa
               key={n.id}
@@ -178,34 +354,21 @@ export function Inicio() {
         </Fileira>
       )}
 
-      {noAr.length > 0 && (
-        <Fileira titulo="Ao vivo agora" aoVerTodos={() => navigate('/tv')} rotuloVerTodos="Abrir Ao vivo">
-          {noAr.map(({ canal, titulo, progresso }) => (
-            <CartaoLargo
-              key={canal.id}
-              titulo={canal.name}
-              linha={titulo}
-              logo={canal.logo}
-              selo="AO VIVO"
-              progresso={progresso}
-              aoAbrir={() => abrirCanal(canal)}
-            />
+      {carregando && (
+        <div className="inicio-esqueleto" aria-hidden="true">
+          {[0, 1].map((k) => (
+            <section key={k} className="fileira">
+              <header><h2><i /></h2></header>
+              <div className="fileira-trilho">{Array.from({ length: 8 }, (_, i) => <div key={i} className="esqueleto-capa" />)}</div>
+            </section>
           ))}
-        </Fileira>
+        </div>
       )}
 
-      {favCanais.length > 0 && (
-        <Fileira titulo="Canais favoritos" aoVerTodos={() => navigate('/favoritos')}>
-          {favCanais.map((c) => (
-            <CartaoLargo key={c.id} titulo={c.name} logo={c.logo}
-              linha={getCurrentProgram(c.id)?.current?.title ?? c.category}
-              aoAbrir={() => abrirCanal(c)} />
-          ))}
-        </Fileira>
-      )}
+      {primeiraFamosa && fileiraDe(primeiraFamosa)}
 
       {vodFav.length > 0 && (
-        <Fileira titulo="Filmes e séries favoritos" aoVerTodos={() => navigate('/favoritos')}>
+        <Fileira titulo="Minha lista" aoVerTodos={() => navigate('/favoritos')}>
           {vodFav.slice(0, 20).map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
               rotulo={ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
@@ -213,8 +376,21 @@ export function Inicio() {
         </Fileira>
       )}
 
+      {outrasFamosas.slice(0, 3).map(fileiraDe)}
+
+      {parecidos && (
+        <Fileira titulo={`Porque você curtiu ${parecidos.de}`}>
+          {parecidos.itens.map((i) => (
+            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+          ))}
+        </Fileira>
+      )}
+
+      {outrasFamosas.slice(3).map(fileiraDe)}
+
       {filas.map((fila) => (
-        <Fileira key={fila.titulo} titulo={fila.titulo} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Abrir On Demand">
+        <Fileira key={fila.titulo} titulo={fila.titulo} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
           {fila.itens.map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
               rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />

@@ -7,7 +7,11 @@ import { ImagemLazy } from './ImagemLazy';
 import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { instalarAberturaTitulo } from '../plataforma/aberturaTitulo';
 import './Telas.css';
+
+// Guarda a capa tocada em qualquer fileira: a ficha nasce dela (VodCatalog).
+instalarAberturaTitulo();
 
 export interface Destaque {
   titulo: string;
@@ -18,7 +22,7 @@ export interface Destaque {
   capa?: string | null;
 }
 
-export function Heroi({ item }: { item: Destaque | null }) {
+export function Heroi({ item, acoes, logo }: { item: Destaque | null; acoes?: ReactNode; logo?: string | null }) {
   if (!item) return <div className="heroi heroi-vazio" />;
   const fundo = item.fundo || null;
   // A capa vem pequena das fileiras (w342): no destaque ela vai na maior.
@@ -56,14 +60,81 @@ export function Heroi({ item }: { item: Destaque | null }) {
         {!!item.selos?.length && (
           <div className="heroi-selos">{item.selos.map((s) => <span key={s}>{s}</span>)}</div>
         )}
-        <h1>{item.titulo}</h1>
+        {logo
+          ? <h1 className="heroi-logo"><img key={logo} src={logo} alt={item.titulo} referrerPolicy="no-referrer" /></h1>
+          : <h1>{item.titulo}</h1>}
         {item.sinopse && <p>{item.sinopse}</p>}
+        {acoes && <div className="heroi-acoes">{acoes}</div>}
       </div>
     </section>
   );
 }
 
-export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver todos' }: {
+/**
+ * O destaque do celular: um cartaz em pé, grande, com borda de vidro e o fundo
+ * da tela tingido pelas cores dele; embaixo, os gêneros separados por pontos e
+ * os dois botões.
+ */
+export function HeroiCartaz({ item, logo, linha, acoes, aoAbrir }: {
+  item: Destaque | null;
+  logo?: string | null;
+  linha?: string[];
+  acoes?: ReactNode;
+  aoAbrir?: () => void;
+}) {
+  if (!item) return <div className="heroi-cartaz heroi-cartaz-vazio" aria-hidden="true"><div className="heroi-cartaz-moldura" /></div>;
+  const capa = item.capa ? tmdbNoTamanho(item.capa, 'w780') : null;
+  return (
+    <section className="heroi-cartaz">
+      {capa && <img className="heroi-cartaz-aura" src={tmdbNoTamanho(capa, 'w185')} alt="" aria-hidden="true" referrerPolicy="no-referrer" />}
+      <div className="heroi-cartaz-moldura" data-abre-titulo="" onClick={aoAbrir} role="button" tabIndex={-1}>
+        {capa ? (
+          <img key={capa} className="heroi-cartaz-img" src={capa} srcSet={srcsetCapa(capa)} sizes="92vw" alt="" decoding="async" referrerPolicy="no-referrer" />
+        ) : item.fundo ? (
+          <img key={item.fundo} className="heroi-cartaz-img" src={tmdbNoTamanho(item.fundo, 'w780')} alt="" referrerPolicy="no-referrer" />
+        ) : null}
+        <div className="heroi-cartaz-veu" />
+        <div className="heroi-cartaz-texto">
+          {logo
+            ? <img key={logo} className="heroi-cartaz-logo" src={logo} alt={item.titulo} referrerPolicy="no-referrer" />
+            : <h1>{item.titulo}</h1>}
+          {!!linha?.length && (
+            <p className="heroi-cartaz-linha">{linha.map((t, i) => <span key={t} className={i === 0 ? 'forte' : ''}>{t}</span>)}</p>
+          )}
+          {acoes && <div className="heroi-cartaz-acoes" onClick={(e) => e.stopPropagation()}>{acoes}</div>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Cartão do Top 10: o número grande vazado atrás da capa. */
+export function CartaoRanking({ posicao, titulo, capa, aoAbrir, aoPassar }: {
+  posicao: number;
+  titulo: string;
+  capa?: string | null;
+  aoAbrir: () => void;
+  aoPassar?: () => void;
+}) {
+  return (
+    <button
+      className="cartao-ranking"
+      onClick={aoAbrir}
+      onPointerEnter={aoPassar ? (e) => { if (e.pointerType === 'mouse') aoPassar(); } : undefined}
+      onFocus={aoPassar}
+      title={titulo}
+      aria-label={`${posicao}º: ${titulo}`}
+    >
+      <span className="cartao-ranking-num" aria-hidden="true">{posicao}</span>
+      <div className="cartao-capa-img">
+        {capa ? <ImagemLazy src={capa} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{titulo.charAt(0)}</span>}
+      </div>
+    </button>
+  );
+}
+
+export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver todos', className = '' }: {
+  className?: string;
   titulo: string;
   children: ReactNode;
   aoVerTodos?: () => void;
@@ -90,7 +161,7 @@ export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver to
     trilho.current?.scrollBy({ left: sentido * trilho.current.clientWidth * 0.85, behavior: 'smooth' });
 
   return (
-    <section className="fileira">
+    <section className={`fileira ${className}`}>
       <header>
         <h2>{titulo}</h2>
         {aoVerTodos && <button className="fileira-ver" onClick={aoVerTodos}>{rotuloVerTodos} ›</button>}
@@ -105,7 +176,9 @@ export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver to
 }
 
 /** Capa vertical de filme/série, com o título embaixo. */
-export function CartaoCapa({ titulo, capa, rotulo, progresso, aoAbrir, aoPassar, aoRemover, extra }: {
+export function CartaoCapa({ titulo, capa, rotulo, progresso, aoAbrir, aoPassar, aoRemover, extra, selo }: {
+  /** Selo no canto da capa (ex.: "TOP 10", "Novidade"). */
+  selo?: string;
   titulo: string;
   capa?: string | null;
   rotulo?: string;
@@ -130,6 +203,7 @@ export function CartaoCapa({ titulo, capa, rotulo, progresso, aoAbrir, aoPassar,
         {capa
           ? <ImagemLazy src={capa} alt="" referrerPolicy="no-referrer" />
           : <span aria-hidden="true">{titulo.charAt(0)}</span>}
+        {selo && <em className="cartao-capa-selo">{selo}</em>}
         {progresso != null && <i className="cartao-capa-prog"><b style={{ width: `${Math.round(progresso * 100)}%` }} /></i>}
         {extra}
       </div>

@@ -1,0 +1,295 @@
+/**
+ * Os filmes e as séries mais famosos do momento, para o Início.
+ *
+ * A fama vem do TMDB (em alta no dia e na semana, populares e aclamados), pelo
+ * servidor do Ovion (/api/tmdb). Cada título é casado com o acervo: só entra o
+ * que existe aqui e abre de verdade. O casamento usa o id do TMDB que o gerador
+ * já resolveu (fichas.txt) e, para listas próprias, o nome e o ano.
+ *
+ * Sem acervo nenhum, mas com addons, os títulos vão direto do TMDB: os addons
+ * acham as fontes pelo id.
+ *
+ * O resultado bruto do TMDB fica 3 horas no armazenamento (é o mesmo para todos
+ * os perfis); o casamento com o acervo é refeito a cada visita, então o filtro
+ * do perfil Kids vale sempre.
+ */
+import { tmdbFetch } from './tmdbApi';
+import { generos, todos, type Achado, type ItemDestaque } from './vodService';
+import { ehKids } from '../perfis/kids';
+
+const IMG = 'https://image.tmdb.org/t/p/';
+const CHAVE_CACHE = 'ovion-populares-v1';
+const VALIDADE = 3 * 60 * 60 * 1000;
+
+/** Um título do TMDB, já enxuto. */
+interface Bruto {
+  id: number;
+  serie: boolean;
+  titulo: string;
+  original: string;
+  ano: string;
+  capa: string;
+  fundo: string;
+  sinopse: string;
+  nota: number;
+  generos: number[];
+}
+
+export interface ItemPopular extends ItemDestaque {
+  tmdbId?: number;
+  fundo?: string;
+  sinopse?: string;
+  nota?: number;
+}
+
+export interface FilaPopular {
+  id: string;
+  titulo: string;
+  itens: ItemPopular[];
+  /** Fileira de ranking: os 10 primeiros com o número grande ao lado. */
+  ranking?: boolean;
+}
+
+const LISTAS: { id: string; caminho: string; serie: boolean; paginas: number }[] = [
+  { id: 'dia-f', caminho: 'trending/movie/day', serie: false, paginas: 2 },
+  { id: 'dia-s', caminho: 'trending/tv/day', serie: true, paginas: 2 },
+  { id: 'semana-f', caminho: 'trending/movie/week', serie: false, paginas: 3 },
+  { id: 'semana-s', caminho: 'trending/tv/week', serie: true, paginas: 3 },
+  { id: 'pop-f', caminho: 'movie/popular', serie: false, paginas: 5 },
+  { id: 'pop-s', caminho: 'tv/popular', serie: true, paginas: 5 },
+  { id: 'top-f', caminho: 'movie/top_rated', serie: false, paginas: 3 },
+  { id: 'top-s', caminho: 'tv/top_rated', serie: true, paginas: 3 },
+];
+
+function enxugar(r: Record<string, unknown>, serie: boolean): Bruto | null {
+  const id = Number(r.id);
+  const titulo = String(r.title || r.name || '').trim();
+  if (!id || !titulo) return null;
+  const capa = typeof r.poster_path === 'string' && r.poster_path ? `${IMG}w342${r.poster_path}` : '';
+  const fundo = typeof r.backdrop_path === 'string' && r.backdrop_path ? `${IMG}w1280${r.backdrop_path}` : '';
+  if (!capa) return null;
+  return {
+    id,
+    serie,
+    titulo,
+    original: String(r.original_title || r.original_name || '').trim(),
+    ano: String(r.release_date || r.first_air_date || '').slice(0, 4),
+    capa,
+    fundo,
+    sinopse: String(r.overview || ''),
+    nota: Number(r.vote_average) || 0,
+    generos: Array.isArray(r.genre_ids) ? (r.genre_ids as number[]) : [],
+  };
+}
+
+async function pagina(caminho: string, serie: boolean, n: number): Promise<Bruto[]> {
+  const sep = caminho.includes('?') ? '&' : '?';
+  const res = await tmdbFetch(`${caminho}${sep}language=pt-BR&page=${n}`);
+  if (!res.ok) return [];
+  const dados = (await res.json()) as { results?: Record<string, unknown>[] };
+  return (dados.results ?? []).map((r) => enxugar(r, serie)).filter((b): b is Bruto => !!b);
+}
+
+async function lista(caminho: string, serie: boolean, paginas: number): Promise<Bruto[]> {
+  const todas = await Promise.all(
+    Array.from({ length: paginas }, (_, i) => pagina(caminho, serie, i + 1).catch(() => [] as Bruto[])),
+  );
+  const vistos = new Set<number>();
+  return todas.flat().filter((b) => (vistos.has(b.id) ? false : (vistos.add(b.id), true)));
+}
+
+let emVoo: Promise<Record<string, Bruto[]>> | null = null;
+
+/** As listas do TMDB, do armazenamento quando ainda valem. */
+function brutos(): Promise<Record<string, Bruto[]>> {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_CACHE) || 'null') as { em: number; listas: Record<string, Bruto[]> } | null;
+    if (salvo && Date.now() - salvo.em < VALIDADE && salvo.listas) return Promise.resolve(salvo.listas);
+  } catch { /* ilegível: pede de novo */ }
+  if (emVoo) return emVoo;
+  emVoo = Promise.all(LISTAS.map(async (l) => [l.id, await lista(l.caminho, l.serie, l.paginas)] as const))
+    .then((pares) => {
+      const listas = Object.fromEntries(pares);
+      if (pares.some(([, v]) => v.length)) {
+        try { localStorage.setItem(CHAVE_CACHE, JSON.stringify({ em: Date.now(), listas })); } catch { /* cheio */ }
+      }
+      return listas;
+    })
+    .finally(() => { emVoo = null; });
+  return emVoo;
+}
+
+/** Nome sem acento, caixa e pontuação, para casar "Duna: Parte Dois" com "Duna - Parte Dois". */
+export function normalizarNome(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\(\d{4}\)/g, '')
+    .replace(/&/g, 'e')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Casa títulos do TMDB com o acervo (ou devolve null quando não há acervo). */
+export interface Casador {
+  casar(b: { id: number; serie: boolean; titulo: string; original?: string; ano: string }): Achado | null;
+}
+
+let casadorEmVoo: Promise<Casador> | null = null;
+let casadorDe = '';
+
+export function criarCasador(chave: string): Promise<Casador> {
+  if (casadorEmVoo && casadorDe === chave) return casadorEmVoo;
+  casadorDe = chave;
+  casadorEmVoo = (async () => {
+    const [g, filmes, series] = await Promise.all([
+      generos().catch(() => null),
+      todos(false).catch(() => [] as Achado[]),
+      todos(true).catch(() => [] as Achado[]),
+    ]);
+    const porTitulo = new Map<string, Achado>();
+    const porNome = new Map<string, Achado[]>();
+    for (const a of [...filmes, ...series]) {
+      porTitulo.set(`${a.serie ? 's' : 'f'}|${a.titulo}`, a);
+      const k = `${a.serie ? 's' : 'f'}|${normalizarNome(a.titulo)}`;
+      const arr = porNome.get(k);
+      if (arr) arr.push(a); else porNome.set(k, [a]);
+    }
+    return {
+      casar(b) {
+        const m = b.serie ? 's' : 'f';
+        const doId = g?.porId.get(b.serie ? -b.id : b.id);
+        if (doId) {
+          const a = porTitulo.get(`${m}|${doId}`);
+          if (a) return a;
+        }
+        for (const nome of [b.titulo, b.original]) {
+          if (!nome) continue;
+          const candidatos = porNome.get(`${m}|${normalizarNome(nome)}`);
+          if (!candidatos?.length) continue;
+          // Mesmo nome, anos diferentes (refilmagens): só aceita o do ano (±1) ou o único.
+          const doAno = candidatos.find((a) => !a.ano || !b.ano || Math.abs(Number(a.ano) - Number(b.ano)) <= 1);
+          if (doAno) return doAno;
+          if (candidatos.length === 1 && !b.ano) return candidatos[0];
+        }
+        return null;
+      },
+    };
+  })();
+  return casadorEmVoo;
+}
+
+/** Gêneros do TMDB que o perfil Kids vê quando não há acervo para filtrar: Animação e Família. */
+const GENEROS_KIDS = new Set([16, 10751, 10762]);
+
+function paraItem(b: Bruto, a: Achado | null): ItemPopular {
+  if (a) {
+    return { tipo: a.serie ? 's' : 'f', titulo: a.titulo, letra: a.letra, ano: a.ano, capa: b.capa, tmdbId: b.id, fundo: b.fundo, sinopse: b.sinopse, nota: b.nota };
+  }
+  const primeira = b.titulo.charAt(0).toUpperCase();
+  return {
+    tipo: b.serie ? 's' : 'f',
+    titulo: b.titulo,
+    letra: /[A-Z]/.test(primeira) ? primeira : '#',
+    ano: b.ano,
+    capa: b.capa,
+    tmdbId: b.id,
+    fundo: b.fundo,
+    sinopse: b.sinopse,
+    nota: b.nota,
+  };
+}
+
+/**
+ * As fileiras do Início. `comAcervo`: há catálogo ou Minhas listas para casar;
+ * `comAddons`: sem acervo, os títulos vão direto do TMDB.
+ */
+export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: boolean; chaveAcervo: string }): Promise<FilaPopular[]> {
+  const { comAcervo, comAddons, chaveAcervo } = opcoes;
+  if (!comAcervo && !comAddons) return [];
+  const listas = await brutos();
+  const casador = comAcervo ? await criarCasador(chaveAcervo) : null;
+  const kids = ehKids();
+
+  const montar = (id: string, max: number, excluir?: Set<string>): ItemPopular[] => {
+    const out: ItemPopular[] = [];
+    const vistos = new Set<string>();
+    for (const b of listas[id] ?? []) {
+      if (out.length >= max) break;
+      let item: ItemPopular | null = null;
+      if (casador) {
+        const a = casador.casar(b);
+        if (a) item = paraItem(b, a);
+      } else if (!kids || b.generos.some((g) => GENEROS_KIDS.has(g))) {
+        item = paraItem(b, null);
+      }
+      if (!item) continue;
+      const k = `${item.tipo}|${item.titulo}`;
+      if (vistos.has(k) || excluir?.has(k)) continue;
+      vistos.add(k);
+      out.push(item);
+    }
+    return out;
+  };
+
+  const top10f = montar('dia-f', 10);
+  const top10s = montar('dia-s', 10);
+  const usados = new Set([...top10f, ...top10s].map((i) => `${i.tipo}|${i.titulo}`));
+  const filas: FilaPopular[] = [
+    { id: 'top-filmes', titulo: 'Top 10 filmes hoje', itens: top10f, ranking: true },
+    { id: 'alta-filmes', titulo: 'Filmes em alta', itens: montar('semana-f', 30, usados) },
+    { id: 'top-series', titulo: 'Top 10 séries hoje', itens: top10s, ranking: true },
+    { id: 'alta-series', titulo: 'Séries em alta', itens: montar('semana-s', 30, usados) },
+    { id: 'pop-filmes', titulo: 'Filmes populares', itens: montar('pop-f', 40) },
+    { id: 'pop-series', titulo: 'Séries populares', itens: montar('pop-s', 40) },
+    { id: 'aclamados-filmes', titulo: 'Filmes aclamados pela crítica', itens: montar('top-f', 30) },
+    { id: 'aclamados-series', titulo: 'Séries aclamadas pela crítica', itens: montar('top-s', 30) },
+  ];
+  // Ranking com menos de 5 não parece ranking: vira fileira comum.
+  return filas
+    .map((f) => (f.ranking && f.itens.length < 5 ? { ...f, ranking: false, titulo: f.titulo.replace('Top 10 ', '').replace(' hoje', ' do dia') } : f))
+    .filter((f) => f.itens.length >= 3);
+}
+
+/** Recomendações do TMDB para um título, casadas com o acervo. */
+export async function parecidosCom(
+  tmdbId: number,
+  serie: boolean,
+  opcoes: { comAcervo: boolean; chaveAcervo: string },
+): Promise<ItemPopular[]> {
+  const caminho = `${serie ? 'tv' : 'movie'}/${tmdbId}/recommendations`;
+  const brutosRec = await lista(caminho, serie, 2).catch(() => [] as Bruto[]);
+  const casador = opcoes.comAcervo ? await criarCasador(opcoes.chaveAcervo) : null;
+  const kids = ehKids();
+  const out: ItemPopular[] = [];
+  for (const b of brutosRec) {
+    if (casador) {
+      const a = casador.casar(b);
+      if (a) out.push(paraItem(b, a));
+    } else if (!kids || b.generos.some((g) => GENEROS_KIDS.has(g))) {
+      out.push(paraItem(b, null));
+    }
+    if (out.length >= 24) break;
+  }
+  return out;
+}
+
+/** O logotipo (arte do nome) de um título, quando o TMDB tem um em português ou inglês. */
+const logos = new Map<string, Promise<string | null>>();
+export function logoDe(tmdbId: number, serie: boolean): Promise<string | null> {
+  const k = `${serie ? 's' : 'f'}${tmdbId}`;
+  let p = logos.get(k);
+  if (!p) {
+    p = tmdbFetch(`${serie ? 'tv' : 'movie'}/${tmdbId}/images?include_image_language=pt,en,null`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { logos?: { file_path: string; iso_639_1: string | null }[] } | null) => {
+        const lista = d?.logos ?? [];
+        const melhor = lista.find((l) => l.iso_639_1 === 'pt') ?? lista.find((l) => l.iso_639_1 === 'en') ?? lista[0];
+        return melhor ? `${IMG}w500${melhor.file_path}` : null;
+      })
+      .catch(() => null);
+    logos.set(k, p);
+  }
+  return p;
+}

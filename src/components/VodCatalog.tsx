@@ -18,7 +18,7 @@
  *   menu de contexto de botão direito para favoritar.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react';
 import { ImagemLazy } from './ImagemLazy';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -106,7 +106,11 @@ import { aoMudarAssistidos, desmarcarAssistido, ehAssistido, marcarAssistido } f
 import { carregarDetalhes, detalheDe, faixasDeAno, type Detalhes } from '../services/infoDosTitulos';
 import { NovelinhasTela } from './Novelinhas';
 import { carregarNovelinhas } from '../services/novelinhas';
+import { animarAbertura, instalarAberturaTitulo } from '../plataforma/aberturaTitulo';
+import { BotaoAvaliar } from './Avaliar';
 import './VodCatalog.css';
+
+instalarAberturaTitulo();
 
 export type Secao = 'filmes' | 'series' | 'animes' | 'doramas' | 'novelas' | 'kids' | 'novelinhas' | 'extra';
 
@@ -432,6 +436,12 @@ export function VodCatalog({
   const [ator, setAtor] = useState<Pessoa | null>(null);
   const [filmografiaAchada, setFilmografiaAchada] = useState<{ ator: number; lista: Trabalho[] } | null>(null);
   const [perfilAchado, setPerfilAchado] = useState<{ ator: number; perfil: Perfil | null } | null>(null);
+
+  // A ficha nasce da capa tocada (só quando abre; trocar de título dentro dela não anima).
+  const fichaAberta = !!aberto;
+  useLayoutEffect(() => {
+    if (fichaAberta) animarAbertura(janelaRef.current);
+  }, [fichaAberta]);
 
   // Rolar modal para o topo sempre que abrir novo título
   useEffect(() => {
@@ -2455,13 +2465,38 @@ export function VodCatalog({
                             addonMetaId: aberto.addonMetaId,
                           };
                           const fav = ehFavorito(origemItem);
+                          const compartilhar = () => {
+                            const texto = `${semAno(aberto.titulo)} no Ovion`;
+                            const url = window.location.origin;
+                            if (navigator.share) { void navigator.share({ title: texto, text: texto, url }).catch(() => {}); return; }
+                            void navigator.clipboard?.writeText(`${texto} ${url}`).catch(() => {});
+                          };
                           return (
-                            <button
-                              className={`vod-btn-fav${fav ? ' ativo' : ''}`}
-                              onClick={() => alternarFavorito(origemItem)}
-                            >
-                              {fav ? '★ Nos favoritos' : '♡ Favoritar'}
-                            </button>
+                            <div className="vod-ficha-icones">
+                              <button
+                                type="button"
+                                className={`vod-acao-icone${fav ? ' ativo' : ''}`}
+                                onClick={() => alternarFavorito(origemItem)}
+                                aria-pressed={fav}
+                                title={fav ? 'Tirar da Minha lista' : 'Pôr na Minha lista'}
+                              >
+                                <span className="vod-acao-icone-bola">
+                                  {fav ? (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg>
+                                  ) : (
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                                  )}
+                                </span>
+                                <span className="vod-acao-icone-rotulo">Minha lista</span>
+                              </button>
+                              <BotaoAvaliar titulo={{ tipo: aberto.serie ? 's' : 'f', titulo: aberto.titulo, ano: aberto.ano || '' }} />
+                              <button type="button" className="vod-acao-icone" onClick={compartilhar} title="Compartilhar">
+                                <span className="vod-acao-icone-bola">
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7Z" /></svg>
+                                </span>
+                                <span className="vod-acao-icone-rotulo">Compartilhar</span>
+                              </button>
+                            </div>
                           );
                         })()}
                       </div>

@@ -239,3 +239,113 @@
   .heroi-capa { position: relative; z-index: 1; right: auto; top: auto; bottom: auto; width: 116px; height: auto; margin: 0 0 0.9rem 1rem; }
   .heroi-so-capa .heroi-texto { max-width: none; }
 }
+
+/* ═════════ Destaque com logo e botões ═════════ */
+.heroi-logo { margin: 0; line-height: 0; }
+.heroi-logo img {
+  display: block; max-width: min(460px, 70%); max-height: 150px; width: auto; height: auto; object-fit: contain; object-position: left bottom;
+  filter: drop-shadow(0 4px 24px rgba(0, 0, 0, 0.55)); animation: heroi-logo-entra 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes heroi-logo-entra { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+.heroi-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.1rem; }
+.heroi-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 22px;
+  border-radius: 10px; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s, opacity 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.heroi-btn:active { transform: scale(0.96); }
+.heroi-btn-play { background: #fff; color: #0a0b14; border: 0; }
+.heroi-btn-play:hover, .heroi-btn-play:focus-visible { background: rgba(255, 255, 255, 0.82); }
+.heroi-btn-vidro {
+  background: rgba(120, 124, 150, 0.38); color: #fff; border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.heroi-btn-vidro:hover, .heroi-btn-vidro:focus-visible { background: rgba(120, 124, 150, 0.55); }
+.heroi-btn-vidro.ativo svg { color: #4ff3e0; animation: acao-pula-heroi 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes acao-pula-heroi { from { transform: scale(0.3) rotate(-25deg); } to { transform: none; } }
+
+/* ═════════ Cartaz do celular ═════════ */
+.heroi-cartaz { position: relative; padding: 4px 16px 6px; margin-bottom: 1.4rem; }
+.heroi-cartaz-aura {
+  position: absolute; left: 0; right: 0; top: calc(-1 * (env(safe-area-inset-top, 0px) + 130px)); height: 120vw; width: 100%;
+  object-fit: cover; filter: blur(60px) saturate(1.6); opacity: 0.55; transform: scale(1.3); pointer-events: none; z-index: 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 100%); mask-image: linear-gradient(180deg, #000 30%, transparent 100%);
+}
+.heroi-cartaz-moldura {
+  position: relative; z-index: 1; aspect-ratio: 2 / 3; max-height: min(64vh, 600px); margin: 0 auto; overflow: hidden;
+  border-radius: 16px; background: linear-gradient(135deg, #1b1e36, #12142a);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.heroi-cartaz-moldura:active { transform: scale(0.985); }
+.heroi-cartaz-vazio .heroi-cartaz-moldura { animation: esqueleto-brilho 1.4s ease-in-out infinite; }
+.heroi-cartaz-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: cartaz-entra 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes cartaz-entra { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.heroi-cartaz-veu {
+  position: absolute; inset: 0;
+  background: linear-gradient(0deg, rgba(6, 7, 14, 0.96) 0%, rgba(6, 7, 14, 0.78) 22%, rgba(6, 7, 14, 0.15) 48%, transparent 62%);
+}
+.heroi-cartaz-texto {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 16px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
+}
+.heroi-cartaz-logo {
+  max-width: 78%; max-height: 112px; width: auto; height: auto; object-fit: contain;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.6)); animation: heroi-logo-entra 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.heroi-cartaz-texto h1 {
+  font-size: clamp(1.7rem, 8.5vw, 2.4rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.02;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); overflow-wrap: anywhere;
+}
+.heroi-cartaz-linha { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 0.86rem; color: rgba(255, 255, 255, 0.86); }
+.heroi-cartaz-linha span + span::before { content: '•'; margin-right: 8px; color: rgba(255, 255, 255, 0.55); }
+.heroi-cartaz-linha .forte { font-weight: 800; color: #fff; }
+.heroi-cartaz-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.heroi-cartaz-acoes .heroi-btn { height: 46px; padding: 0 10px; font-size: 0.98rem; border-radius: 999px; min-width: 0; }
+.heroi-cartaz-acoes .heroi-btn-vidro { background: rgba(110, 114, 140, 0.42); }
+
+/* ═════════ Top 10 ═════════ */
+.cartao-ranking {
+  position: relative; flex: 0 0 auto; display: flex; align-items: flex-end; width: 214px; padding: 0;
+  scroll-snap-align: start; text-align: left; -webkit-tap-highlight-color: transparent;
+}
+.cartao-ranking-num {
+  flex: 0 0 auto; width: 92px; margin-right: -26px; font-size: 9.5rem; font-weight: 900; line-height: 0.78;
+  letter-spacing: -0.08em; text-align: right; color: #0a0b14; font-family: 'Arial Black', 'Helvetica Neue', system-ui, sans-serif;
+  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.85); paint-order: stroke fill;
+  text-shadow: 0 0 30px rgba(79, 243, 224, 0.18); user-select: none;
+}
+.cartao-ranking .cartao-capa-img { position: relative; z-index: 1; width: 132px; flex: 0 0 auto; box-shadow: -10px 0 24px rgba(0, 0, 0, 0.55); }
+.cartao-ranking:hover .cartao-capa-img, .cartao-ranking:focus-visible .cartao-capa-img {
+  transform: translateY(-4px); border-color: #4ff3e0; box-shadow: 0 10px 28px rgba(79, 243, 224, 0.22);
+}
+.cartao-ranking:nth-child(10) .cartao-ranking-num { letter-spacing: -0.14em; width: 128px; font-size: 8rem; }
+.cartao-ranking:nth-child(10) { width: 246px; }
+
+/* Selo no canto da capa e o play do Continuar assistindo. */
+.cartao-capa-selo {
+  position: absolute; top: 6px; left: 6px; z-index: 2; padding: 2px 7px; border-radius: 6px; font-style: normal;
+  font-size: 0.62rem; font-weight: 900; letter-spacing: 0.04em; color: #0a0b14; background: linear-gradient(135deg, #4ff3e0, #a35cf0);
+}
+.cartao-capa-play {
+  position: absolute; left: 50%; top: 50%; z-index: 2; width: 46px; height: 46px; margin: -23px 0 0 -23px; display: grid; place-items: center;
+  border-radius: 50%; color: #fff; background: rgba(0, 0, 0, 0.45); border: 1.5px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: transform 0.2s, background 0.2s;
+}
+.cartao-capa-play svg { width: 20px; height: 20px; margin-left: 2px; }
+.cartao-capa:hover .cartao-capa-play { transform: scale(1.1); background: rgba(79, 243, 224, 0.4); }
+
+/* Toque numa capa: afunda um pouco antes de abrir. */
+.cartao-capa:active .cartao-capa-img, .cartao-ranking:active .cartao-capa-img { transform: scale(0.95); transition-duration: 0.08s; }
+
+/* Esqueleto enquanto as fileiras chegam. */
+.esqueleto-capa { flex: 0 0 auto; width: 154px; aspect-ratio: 2 / 3; border-radius: 14px; background: rgba(255, 255, 255, 0.06); animation: esqueleto-brilho 1.4s ease-in-out infinite; }
+.inicio-esqueleto h2 i { display: block; width: 180px; height: 18px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); animation: esqueleto-brilho 1.4s ease-in-out infinite; }
+@keyframes esqueleto-brilho { 50% { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .heroi-cartaz-img, .heroi-logo img, .heroi-cartaz-logo, .esqueleto-capa, .inicio-esqueleto h2 i { animation: none; }
+}
