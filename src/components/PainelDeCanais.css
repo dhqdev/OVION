@@ -356,6 +356,11 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Dica de mouse e teclado: não serve no toque (e ficava atrás da barra de baixo). */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .painel-rodape { display: none; }
+}
+
 .painel-vazio {
   padding: 30px 10px;
   text-align: center;

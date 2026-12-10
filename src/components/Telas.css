@@ -1,6 +1,8 @@
 /* Telas em fileiras: destaque, fileiras com setas de vidro, cartões. */
 .tela {
   min-height: 100vh;
+  /* A margem do 1º título não vaza para fora (deixava uma faixa escura no topo do celular). */
+  display: flow-root;
   background:
     radial-gradient(circle at 80% -10%, rgba(163, 92, 240, 0.12), transparent 36rem),
     radial-gradient(circle at 10% 0%, rgba(79, 243, 224, 0.08), transparent 30rem),
@@ -66,6 +68,8 @@
 .fileira-trilho {
   display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity;
   padding: 6px clamp(1rem, 3vw, 3rem) 10px; scrollbar-width: none;
+  /* Sem isto o snap alinha o 1º cartão na borda e esconde o recuo. */
+  scroll-padding-inline: clamp(1rem, 3vw, 3rem);
 }
 .fileira-trilho::-webkit-scrollbar { display: none; }
 .fileira-seta {
@@ -153,7 +157,7 @@
 
 @media (max-width: 768px) {
   .heroi { margin-top: 0; height: 260px; }
-  .tela-com-barra { padding-top: 0; }
+  .tela-com-barra { padding-top: env(safe-area-inset-top); }
 }
 
 /* ---------- Grade (Favoritos) ---------- */

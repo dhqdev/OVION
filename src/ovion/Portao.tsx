@@ -45,6 +45,15 @@ export function Portao({ children }: { children: ReactNode }) {
   const [tentativa, setTentativa] = useState(0);
   const carregando = conferidoPara !== sessao.token;
   const [erro, setErro] = useState('');
+  // Trocou de conta (saiu e entrou com outra): não reaproveita a conta anterior.
+  const [tokenDaConta, setTokenDaConta] = useState(sessao.token);
+  if (tokenDaConta !== sessao.token) {
+    setTokenDaConta(sessao.token);
+    setConta(sessao.token ? lerCache(sessao.email) : null);
+  }
+  const liberado = !!conta?.liberado && !!sessao.token;
+  // Ao liberar, o app abre do topo (a tela de entrada podia ter ficado rolada).
+  useEffect(() => { if (liberado) window.scrollTo(0, 0); }, [liberado]);
 
   const conferir = useCallback(async () => {
     if (!sessao.token) return;
@@ -73,7 +82,7 @@ export function Portao({ children }: { children: ReactNode }) {
   }, [conferir, tentativa]);
 
   if (!sessao.token) return <TelaEntrada />;
-  if (conta?.liberado) return <>{children}</>;
+  if (liberado) return <>{children}</>;
   if (carregando) return <div className="ovion-tela"><MarcaOvion tamanho={72} className="ovion-pulsa" /></div>;
   if (!conta) {
     return (

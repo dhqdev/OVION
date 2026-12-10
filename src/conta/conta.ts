@@ -353,7 +353,7 @@ export function iniciarConta(a: Adaptador): void {
 /* ───────────── Ovion: assinatura e painel ───────────── */
 
 /** Chamada livre à API do servidor (painel do admin). Usa o token da sessão. */
-export function chamarConta<T = any>(metodo: string, rota: string, corpo?: unknown): Promise<T> {
+export function chamarConta<T = unknown>(metodo: string, rota: string, corpo?: unknown): Promise<T> {
   return api(metodo, rota, corpo);
 }
 

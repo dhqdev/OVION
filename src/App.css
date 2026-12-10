@@ -328,8 +328,9 @@
     padding-bottom: 0;
   }
 
+  /* No celular a barra do topo não aparece (fica a de baixo): sem faixa vazia em cima. */
   .tv-page {
-    padding-top: 52px;
+    padding-top: env(safe-area-inset-top);
   }
 
   .tv-page.theater-mode {
@@ -339,8 +340,8 @@
   .tv-layout {
     flex: none;
     flex-direction: column;
-    height: calc(100vh - 52px - 65px);
-    height: calc(100dvh - 52px - 65px - env(safe-area-inset-bottom));
+    height: calc(100vh - 65px);
+    height: calc(100dvh - 65px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height: none;
   }
 

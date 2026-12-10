@@ -297,7 +297,7 @@ function Heroi() {
             jogos do dia, em 10 tipos de tela.
           </p>
           <div className="heroi-botoes rv d3">
-            <a className="botao botao-principal" href="#baixar"><Icone nome="baixar" tamanho={18} /> Baixar grátis</a>
+            <a className="botao botao-principal" href="/home"><Icone nome="play" tamanho={18} /> Entrar e assistir</a>
             <a className="botao botao-vidro" href="#tudo"><Icone nome="play" tamanho={16} /> Ver tudo o que ele faz</a>
           </div>
           <div className="heroi-comunidade rv d3">

@@ -139,7 +139,7 @@ function Painel({ irPara }: { irPara: (a: Aba) => void }) {
             <table className="adm-tabela"><tbody>
               {r.vencendo.map((a) => (
                 <tr key={a.id}><td>{a.nome || a.email}<small className="adm-fraco"> {a.nome ? a.email : ''}</small></td>
-                  <td>{a.plano?.nome ?? '—'}</td><td><Vencimento a={a} /></td></tr>
+                  <td data-rotulo="Plano">{a.plano?.nome ?? '—'}</td><td data-rotulo="Vence"><Vencimento a={a} /></td></tr>
               ))}
             </tbody></table>
           )}
@@ -192,11 +192,11 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
                         <small className="adm-fraco">{u.email}</small></div>
                     </div>
                   </td>
-                  <td>{u.papel === 'usuario' ? <Selo s={u.assinatura} /> : <span className="adm-fraco">Livre</span>}</td>
-                  <td>{u.assinatura?.plano?.nome ?? '—'}</td>
-                  <td><Vencimento a={u.assinatura} /></td>
-                  <td>{dataHora(u.ultimoAcessoEm)}</td>
-                  <td>{u.sessoes}</td>
+                  <td data-rotulo="Assinatura">{u.papel === 'usuario' ? <Selo s={u.assinatura} /> : <span className="adm-fraco">Livre</span>}</td>
+                  <td data-rotulo="Plano">{u.assinatura?.plano?.nome ?? '—'}</td>
+                  <td data-rotulo="Vence"><Vencimento a={u.assinatura} /></td>
+                  <td data-rotulo="Último acesso">{dataHora(u.ultimoAcessoEm)}</td>
+                  <td data-rotulo="Aparelhos">{u.sessoes}</td>
                 </tr>
               ))}
             </tbody>
@@ -363,19 +363,19 @@ function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]
           {lista.map((a) => (
             <tr key={a.id}>
               {!semUsuario && <td><strong>{a.nome || a.email?.split('@')[0]}</strong><small className="adm-fraco">{a.email}</small></td>}
-              <td>{a.plano?.nome ?? 'Personalizada'}{a.observacao && <small className="adm-fraco">{a.observacao}</small>}</td>
-              <td><Selo s={a} /></td>
-              <td>{data(a.inicioEm)}</td>
-              <td><Vencimento a={a} /></td>
-              <td>{reais(a.valorCentavos)}</td>
-              <td className="adm-botoes">
+              <td data-rotulo="Plano">{a.plano?.nome ?? 'Personalizada'}{a.observacao && <small className="adm-fraco">{a.observacao}</small>}</td>
+              <td data-rotulo="Situação"><Selo s={a} /></td>
+              <td data-rotulo="Início">{data(a.inicioEm)}</td>
+              <td data-rotulo="Vence"><Vencimento a={a} /></td>
+              <td data-rotulo="Valor">{reais(a.valorCentavos)}</td>
+              <td className="adm-acoes-celula"><div className="adm-botoes">
                 <button onClick={() => renovar(a)}>Renovar</button>
                 {a.status === 'ativa'
                   ? <button onClick={() => status(a, 'suspensa', 'Assinatura suspensa')}>Suspender</button>
                   : <button onClick={() => status(a, 'ativa', 'Assinatura reativada')}>Reativar</button>}
                 <button onClick={() => setEditando(a)}>Editar</button>
                 {a.status !== 'cancelada' && <button className="perigo" onClick={() => status(a, 'cancelada', 'Assinatura cancelada')}>Cancelar</button>}
-              </td>
+              </div></td>
             </tr>
           ))}
         </tbody>
@@ -573,12 +573,12 @@ function TabelaAcessos({ lista, compacta }: { lista: Acesso[]; compacta?: boolea
         <tbody>
           {lista.map((a) => (
             <tr key={a.id}>
-              <td>{dataHora(a.em)}</td>
-              <td>{a.email}</td>
-              <td>{a.sucesso ? <span className="adm-selo verde">Entrou</span> : <span className="adm-selo vermelho">{MOTIVOS[a.motivo] ?? 'Recusado'}</span>}</td>
-              {!compacta && <td>{{ senha: 'Senha', cadastro: 'Cadastro', codigo: 'Código', qr: 'QR da TV' }[a.metodo] ?? a.metodo}</td>}
-              {!compacta && <td>{aparelhoCurto(a.agente, a.aparelho)}</td>}
-              {!compacta && <td className="adm-mono">{a.ip || '—'}</td>}
+              <td data-rotulo="Quando">{dataHora(a.em)}</td>
+              <td data-rotulo="E-mail">{a.email}</td>
+              <td data-rotulo="Resultado">{a.sucesso ? <span className="adm-selo verde">Entrou</span> : <span className="adm-selo vermelho">{MOTIVOS[a.motivo] ?? 'Recusado'}</span>}</td>
+              {!compacta && <td data-rotulo="Como">{{ senha: 'Senha', cadastro: 'Cadastro', codigo: 'Código', qr: 'QR da TV' }[a.metodo] ?? a.metodo}</td>}
+              {!compacta && <td data-rotulo="Aparelho">{aparelhoCurto(a.agente, a.aparelho)}</td>}
+              {!compacta && <td data-rotulo="IP" className="adm-mono">{a.ip || '—'}</td>}
             </tr>
           ))}
         </tbody>
@@ -597,12 +597,12 @@ function TabelaSessoes({ lista, aoMudar, comEmail }: { lista: Sessao[]; aoMudar:
         <tbody>
           {lista.map((s) => (
             <tr key={s.id}>
-              {comEmail && <td>{s.email}</td>}
-              <td>{agora - s.vistaEm < 15 * 60_000 && <span className="adm-online" title="Online" />} {aparelhoCurto(s.agente, s.aparelho)}</td>
-              <td>{dataHora(s.vistaEm)}</td>
-              <td>{dataHora(s.criadaEm)}</td>
-              <td className="adm-mono">{s.ip || '—'}</td>
-              <td className="adm-botoes"><button className="perigo" onClick={async () => { if (await tentar(() => adminApi.encerrarSessao(s.id), 'Aparelho desconectado')) aoMudar(); }}>Desconectar</button></td>
+              {comEmail && <td data-rotulo="Usuário">{s.email}</td>}
+              <td data-rotulo="Aparelho">{agora - s.vistaEm < 15 * 60_000 && <span className="adm-online" title="Online" />} {aparelhoCurto(s.agente, s.aparelho)}</td>
+              <td data-rotulo="Visto">{dataHora(s.vistaEm)}</td>
+              <td data-rotulo="Entrou">{dataHora(s.criadaEm)}</td>
+              <td data-rotulo="IP" className="adm-mono">{s.ip || '—'}</td>
+              <td className="adm-acoes-celula"><div className="adm-botoes"><button className="perigo" onClick={async () => { if (await tentar(() => adminApi.encerrarSessao(s.id), 'Aparelho desconectado')) aoMudar(); }}>Desconectar</button></div></td>
             </tr>
           ))}
         </tbody>

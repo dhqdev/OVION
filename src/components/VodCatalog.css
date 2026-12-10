@@ -336,6 +336,7 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
   scroll-behavior: smooth;
   scroll-snap-type: x proximity;
   padding: 8px clamp(1.2rem, 3.5vw, 3.5rem) 16px;
+  scroll-padding-inline: clamp(1.2rem, 3.5vw, 3.5rem);
   scrollbar-width: none;
 }
 
@@ -1668,6 +1669,8 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 
 /* Filtros: ano, idade, nota e ordem */
 .vod-filtros-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 16px; }
+/* No topo das fileiras a barra fica com o mesmo recuo dos títulos. */
+.vod-filtros-barra.vod-filtros-topo { padding: 0 clamp(1.2rem, 3.5vw, 3.5rem); margin: 0; }
 .vod-filtro { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 14px; border-radius: 19px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: #fff; font-size: 13px; }
 .vod-filtro > span { color: rgba(255,255,255,.6); font-weight: 600; }
 .vod-filtro select { background: transparent; color: #fff; border: 0; font-size: 13px; font-weight: 600; padding: 6px 4px; cursor: pointer; outline: none; }
