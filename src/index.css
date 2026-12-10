@@ -30,23 +30,16 @@ body {
   outline-offset: 0px;
 }
 
-/* Scrollbar styles */
+/* Sem barra de rolagem à vista (pedido do david): a rolagem continua pela
+   roda, trackpad, dedo e teclado. Vale para a página e para as listas. */
+* {
+  scrollbar-width: none !important;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.15);
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Selection */

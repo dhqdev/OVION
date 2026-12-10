@@ -2215,3 +2215,57 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   background: rgba(11, 15, 25, 0.15);
 }
 .vod-btn-assistir-barra i { display: block; height: 100%; background: #e50914; border-radius: 0 2px 2px 0; }
+
+/* ── Ficha no notebook e em telas baixas ────────────────────────────────────
+   O hero ocupava 58% da altura com espaço vazio em cima e os episódios
+   ficavam cortados embaixo. Aqui o hero encolhe, a capa fica menor e os
+   episódios aparecem já na primeira olhada. */
+.vod-episodios-acoes-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.vod-episodios-acoes-topo .vod-pilulas-grupo { margin-bottom: 0; }
+.vod-episodios-cabecalho { align-items: center; }
+
+/* Episódio sem foto própria: a arte da série escurecida, com o número por cima. */
+.vod-ep-thumb img.vod-ep-thumb-reserva {
+  position: absolute;
+  inset: 0;
+  object-position: center 25%;
+  filter: brightness(0.42) saturate(1.1);
+  transform: scale(1.04);
+}
+.vod-ep-thumb .vod-ep-thumb-reserva + .vod-ep-numero-grande {
+  position: relative;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+
+@media (min-width: 769px) and (max-height: 920px) {
+  .vod-modal-backdrop { padding-top: 2.5vh; padding-bottom: 2.5vh; }
+  .vod-modal-janela { max-height: 95vh; }
+  .vod-ficha-hero {
+    min-height: 0;
+    padding: 2rem 2.4rem 1.6rem;
+  }
+  .vod-ficha-hero-corpo { align-items: center; gap: 28px; }
+  .vod-ficha-hero-capa { width: 180px; height: 270px; flex-shrink: 0; }
+  .vod-ficha-titulo { font-size: clamp(1.8rem, 3.2vw, 2.6rem); }
+  .vod-ficha-sinopse {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .vod-ficha-corpo { padding-top: 0.6rem; }
+  .vod-ep-card { width: 248px; flex-basis: 248px; }
+  .vod-ep-thumb { width: 248px; height: 140px; }
+}
+
+@media (min-width: 769px) and (max-height: 720px) {
+  .vod-ficha-hero { padding: 1.5rem 2rem 1.2rem; }
+  .vod-ficha-hero-capa { width: 140px; height: 210px; }
+  .vod-ficha-sinopse { -webkit-line-clamp: 3; }
+}

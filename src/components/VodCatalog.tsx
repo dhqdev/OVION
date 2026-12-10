@@ -1700,6 +1700,11 @@ export function VodCatalog({
     return lista;
   }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, colecaoFiltro, colecoes, ordemFiltro, detalhes]);
 
+  // Episódio sem foto própria: a arte da série (fundo largo de preferência, senão a capa).
+  const arteDaSerie = aberto?.serie
+    ? (ficha?.fundo || ficha?.capa || aberto.capa || (generos ? capaDaFicha(generos, aberto.titulo, true) : null) || null)
+    : null;
+  const artePadraoEp = arteDaSerie ? tmdbNoTamanho(arteDaSerie, ficha?.fundo ? 'w780' : 'w342') : null;
 
   return (
     <div className="vod-catalog">
@@ -2609,7 +2614,12 @@ export function VodCatalog({
                                 {infoEp?.imagem ? (
                                   <img src={infoEp.imagem} alt="" loading="lazy" />
                                 ) : (
-                                  <span className="vod-ep-numero-grande">{e.numero}</span>
+                                  <>
+                                    {artePadraoEp && (
+                                      <img className="vod-ep-thumb-reserva" src={artePadraoEp} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                                    )}
+                                    <span className="vod-ep-numero-grande">{e.numero}</span>
+                                  </>
                                 )}
                                 {ehDestaque && (
                                   <span className="vod-ep-badge continuar">
