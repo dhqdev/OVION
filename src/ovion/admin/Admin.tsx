@@ -10,9 +10,10 @@ import { TelaEntrada } from '../Portao';
 import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
 import {
-  adminApi, data, dataHora, deInputData, DIA, paraInputData, reais,
-  type Acesso, type Assinatura, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario,
+  adminApi, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
+  type Acesso, type Assinatura, type Atualizacao, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
+import { chamarConta } from '../../conta/conta';
 import './admin.css';
 
 type Aba = 'painel' | 'usuarios' | 'planos' | 'acessos';
@@ -173,6 +174,8 @@ function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
     { rotulo: 'Online agora', valor: r.online, ir: { aba: 'acessos', filtro: 'sessoes' } },
     { rotulo: 'Logins em 24 h', valor: r.logins24h, ir: { aba: 'acessos' } },
     { rotulo: 'Falhas em 24 h', valor: r.falhas24h, ir: { aba: 'acessos', filtro: 'falhas' }, alerta: r.falhas24h > 10 },
+    ...(r.uso30Dias ? [{ rotulo: 'Uso em 30 dias', valor: tamanho(r.uso30Dias.bytes), ir: { aba: 'usuarios' as Aba },
+      dica: `${duracao(r.uso30Dias.segundos)} assistidas, todos os clientes` }] : []),
   ];
   return (
     <>
@@ -249,7 +252,7 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
       {!lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
         <div className="adm-rolagem">
           <table className="adm-tabela clicavel">
-            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th><th /></tr></thead>
+            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th><th title="Dados que passaram pelo servidor nos últimos 30 dias">Uso 30 dias</th><th /></tr></thead>
             <tbody>
               {lista.map((u) => (
                 <tr key={u.id} onClick={() => abrir(u.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && abrir(u.id)}>
@@ -266,6 +269,7 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
                   <td data-rotulo="Vence"><Vencimento a={u.assinatura} /></td>
                   <td data-rotulo="Último acesso">{dataHora(u.ultimoAcessoEm)}</td>
                   <td data-rotulo="Conectados">{u.sessoes}</td>
+                  <td data-rotulo="Uso 30 dias">{u.trafego30Dias ? tamanho(u.trafego30Dias) : '—'}</td>
                   <td className="adm-acoes-celula"><div className="adm-botoes">
                     {u.papel === 'usuario' && (
                       <button className="adm-entrar" title="Abrir o app logado como este cliente"
@@ -356,7 +360,7 @@ function EscolhaPapel({ valor, aoMudar, travado }: { valor: string; aoMudar: (v:
 
 /* ───────────── um usuário, por inteiro ───────────── */
 
-type AbaUsuario = 'resumo' | 'assinatura' | 'perfis' | 'aparelhos' | 'acessos' | 'dados';
+type AbaUsuario = 'resumo' | 'uso' | 'assinatura' | 'perfis' | 'aparelhos' | 'acessos' | 'dados';
 type DetalheApi = Awaited<ReturnType<typeof adminApi.usuario>>;
 
 function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[]; aoVoltar: () => void }) {
@@ -380,6 +384,7 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
   const criados = d.perfis.filter((p) => !p.principal).length;
   const abas: [AbaUsuario, string][] = [
     ['resumo', 'Resumo'],
+    ...(d.uso ? [['uso', 'Uso'] as [AbaUsuario, string]] : []),
     ...(cliente ? [['assinatura', `Assinatura${d.assinaturas.length ? ` (${d.assinaturas.length})` : ''}`] as [AbaUsuario, string]] : []),
     ['perfis', `Perfis (${d.perfis.length})`],
     ['aparelhos', `Aparelhos (${d.sessoes.length})`],
@@ -414,6 +419,12 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
         {cliente && <div className="adm-kpi"><span>Vence</span><strong><Vencimento a={a} /></strong><small>{a ? `desde ${data(a.inicioEm)}` : '—'}</small></div>}
         {cliente && <div className="adm-kpi"><span>Telas ao mesmo tempo</span><strong>{textoTelas(a)}</strong><small>{d.sessoes.filter((s) => s.assistindo).length} assistindo · {u.sessoes} conectada{u.sessoes === 1 ? '' : 's'}</small></div>}
         <div className="adm-kpi"><span>Perfis</span><strong>{d.perfis.length || 1}{cliente && a?.perfis ? ` de ${a.perfis}` : ''}</strong><small>{criados ? `principal + ${criados} criado${criados > 1 ? 's' : ''}` : 'só o principal'}{a?.perfisExtras ? ` · ${a.perfisExtras} extra${a.perfisExtras > 1 ? 's' : ''}` : ''}</small></div>
+        {d.uso && (
+          <button className="adm-kpi clicavel" onClick={() => setAba('uso')} title="Ver o uso detalhado">
+            <span>Uso em 30 dias</span><strong>{tamanho(d.uso.trafego.dias30)}</strong>
+            <small>{duracao(d.uso.assistido.dias30)} assistidas · {tamanho(d.uso.armazenamento.totalBytes)} guardados</small>
+          </button>
+        )}
         <div className="adm-kpi"><span>Último acesso</span><strong>{dataHora(u.ultimoAcessoEm)}</strong><small>{d.acessos.length} acesso{d.acessos.length === 1 ? '' : 's'} registrado{d.acessos.length === 1 ? '' : 's'}</small></div>
       </div>
 
@@ -447,6 +458,7 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
           </section>
         </div>
       )}
+      {aba === 'uso' && d.uso && <UsoDoCliente uso={d.uso} telas={a?.telas ?? null} nome={u.nome?.split(' ')[0] || 'o cliente'} />}
       {aba === 'assinatura' && (
         <>
           <button className="adm-primario pequeno" onClick={() => setNovaAss(true)}>+ Nova assinatura</button>
@@ -939,6 +951,161 @@ function Acessos({ inicial }: { inicial: string }) {
 
 /* ───────────── moldura ───────────── */
 
+
+/* ───────────── uso do cliente ───────────── */
+
+const diaCurto = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+
+function UsoDoCliente({ uso, telas, nome }: { uso: UsoCliente; telas: number | null; nome: string }) {
+  const [medida, setMedida] = useState<'bytes' | 'segundos'>('bytes');
+  const [foco, setFoco] = useState<number | null>(null);
+  const arm = uso.armazenamento;
+  const fmt = medida === 'bytes' ? tamanho : duracao;
+  const maior = Math.max(1, ...uso.porDia.map((x) => x[medida]));
+  const sel = foco !== null ? uso.porDia[foco] : null;
+  const pctDados = Math.min(100, (arm.dadosBytes / Math.max(1, arm.limiteDadosBytes)) * 100);
+  const linhas: [string, { hoje: number; dias7: number; dias30: number; total: number }, (n: number) => string][] = [
+    ['Dados pelo servidor', uso.trafego, tamanho],
+    ['Tempo assistido', uso.assistido, duracao],
+  ];
+  return (
+    <div className="adm-uso">
+      <div className="adm-duas">
+        <section className="adm-bloco">
+          <h3>Consumo</h3>
+          <div className="adm-rolagem">
+            <table className="adm-tabela adm-uso-tabela">
+              <thead><tr><th /><th>Hoje</th><th>7 dias</th><th>30 dias</th><th>Total</th></tr></thead>
+              <tbody>
+                {linhas.map(([rot, v, f]) => (
+                  <tr key={rot}><td><strong>{rot}</strong></td><td data-rotulo="Hoje">{f(v.hoje)}</td><td data-rotulo="7 dias">{f(v.dias7)}</td>
+                    <td data-rotulo="30 dias">{f(v.dias30)}</td><td data-rotulo="Total">{f(v.total)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="adm-fraco adm-nota">Telas assistindo agora: <strong className="adm-total">{uso.telasAgora}{telas ? ` de ${telas}` : ''}</strong>
+            {uso.medindoDesde ? ` · medindo desde ${data(new Date(`${uso.medindoDesde}T12:00:00`).getTime())}` : ' · ainda sem uso medido'}</p>
+        </section>
+        <section className="adm-bloco">
+          <h3>Armazenamento no servidor</h3>
+          <div className="adm-uso-arm">
+            <strong>{tamanho(arm.totalBytes)}</strong><small className="adm-fraco">ocupados por {nome}</small>
+          </div>
+          <div className="adm-uso-item">
+            <span>Dados sincronizados do app <small className="adm-fraco">(perfis, favoritos, onde parou, listas)</small></span>
+            <b>{tamanho(arm.dadosBytes)} de {tamanho(arm.limiteDadosBytes)}</b>
+          </div>
+          <div className="adm-barra-tempo" title={`${pctDados.toFixed(1)}% do limite da conta`}><i style={{ width: `${Math.max(pctDados, arm.dadosBytes ? 1 : 0)}%` }} /></div>
+          <div className="adm-uso-item"><span>Histórico <small className="adm-fraco">(aprox.)</small></span><b>{tamanho(arm.outrosBytes)}</b></div>
+          <ul className="adm-uso-registros">
+            <li><b>{arm.sessoes}</b> aparelho{arm.sessoes === 1 ? '' : 's'} conectado{arm.sessoes === 1 ? '' : 's'}</li>
+            <li><b>{arm.acessos}</b> registro{arm.acessos === 1 ? '' : 's'} de acesso</li>
+            <li><b>{arm.assinaturas}</b> assinatura{arm.assinaturas === 1 ? '' : 's'}</li>
+            <li><b>{arm.diasDeUso}</b> dia{arm.diasDeUso === 1 ? '' : 's'} com uso</li>
+          </ul>
+        </section>
+      </div>
+
+      <section className="adm-bloco">
+        <div className="adm-uso-cabeca">
+          <h3>{medida === 'bytes' ? 'Dados por dia' : 'Tempo assistido por dia'}, últimos 30 dias</h3>
+          <div className="adm-filtros">
+            <button className={medida === 'bytes' ? 'ativo' : ''} onClick={() => setMedida('bytes')}>Dados</button>
+            <button className={medida === 'segundos' ? 'ativo' : ''} onClick={() => setMedida('segundos')}>Tempo</button>
+          </div>
+        </div>
+        <p className="adm-uso-leitura" aria-live="polite">
+          {sel ? <><strong>{diaCurto(sel.dia)}</strong> · {fmt(sel[medida])}</> : <span className="adm-fraco">Passe o dedo ou o mouse nas barras · maior dia: {fmt(maior === 1 && !uso.porDia.some((x) => x[medida]) ? 0 : maior)}</span>}
+        </p>
+        <div className="adm-uso-grafico" role="img" aria-label={`${medida === 'bytes' ? 'Dados' : 'Tempo assistido'} por dia nos últimos 30 dias`}
+          onMouseLeave={() => setFoco(null)}>
+          {uso.porDia.map((x, i) => (
+            <button key={x.dia} className={`adm-uso-coluna ${foco === i ? 'foco' : ''}`} onMouseEnter={() => setFoco(i)} onFocus={() => setFoco(i)}
+              onClick={() => setFoco(i)} aria-label={`${diaCurto(x.dia)}: ${fmt(x[medida])}`}>
+              <i style={{ height: x[medida] ? `${Math.max(2, (x[medida] / maior) * 100)}%` : 0 }} />
+            </button>
+          ))}
+        </div>
+        <div className="adm-uso-eixo adm-fraco"><span>{diaCurto(uso.porDia[0]?.dia ?? '')}</span><span>hoje</span></div>
+      </section>
+
+      <p className="adm-fraco adm-nota">Dados = vídeo e listas que passaram pelo servidor (proxy). Vídeo que o aparelho busca direto da origem não passa por aqui
+        e não entra na conta. Tempo assistido vem do aviso que o app manda a cada 30 s enquanto toca.</p>
+    </div>
+  );
+}
+
+/* ───────────── atualização ───────────── */
+
+const curto = (sha: string | undefined) => (sha ? sha.slice(0, 7) : '—');
+
+function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; aoFechar: () => void; aoVerificar: () => Promise<void> }) {
+  const [estado, setEstado] = useState<'parado' | 'conferindo' | 'aplicando' | 'demorou'>('parado');
+  const alvo = info.ultima?.commit;
+
+  const aplicar = async () => {
+    if (!confirm('O servidor vai baixar a versão nova e reiniciar (cerca de 1 minuto). Quem estiver assistindo pode ter uma pausa curta. Continuar?')) return;
+    if (!(await tentar(adminApi.aplicarAtualizacao))) return;
+    setEstado('aplicando');
+    const fim = Date.now() + 5 * 60_000;
+    // Espera o servidor voltar com o commit novo e recarrega o painel na versão nova.
+    while (Date.now() < fim) {
+      await new Promise((r) => setTimeout(r, 5000));
+      try {
+        const v = await chamarConta<{ commit?: string }>('GET', '/api/versao');
+        if (v.commit && v.commit === alvo) { location.reload(); return; }
+      } catch { /* reiniciando */ }
+    }
+    setEstado('demorou');
+  };
+
+  return (
+    <Modal titulo={info.nova ? 'Nova atualização disponível' : 'Atualização do Ovion'} aoFechar={aoFechar}>
+      <div className="adm-atualizacao">
+        {info.nova === true && <p>Uma versão nova do Ovion foi publicada{info.ultima?.criadaEm ? ` em ${dataHora(Date.parse(info.ultima.criadaEm))}` : ''}.</p>}
+        {info.nova === false && <p>Você já está na versão mais nova. 🎉</p>}
+        {info.nova === null && !info.erro && <p>Não dá para comparar: este servidor roda uma imagem antiga, sem o número do commit. Atualize uma vez e daí em diante o aviso funciona sozinho.</p>}
+        {info.erro && <p className="adm-erro-texto">{info.erro}</p>}
+
+        <div className="adm-versoes">
+          <div><span>Rodando agora</span><strong>v{info.atual.versao} · {curto(info.atual.commit)}</strong>
+            <small className="adm-fraco">{info.atual.construidaEm ? `construída em ${dataHora(Date.parse(info.atual.construidaEm))}` : 'data desconhecida'}</small></div>
+          {info.ultima && <div><span>Última publicada</span><strong>{curto(info.ultima.commit)}</strong>
+            <small className="adm-fraco">{info.ultima.mensagem || 'sem descrição'}</small></div>}
+        </div>
+
+        {info.nova !== false && (info.podeAplicar ? (
+          <>
+            {estado === 'aplicando' && <p className="adm-fraco">Atualizando… o painel recarrega sozinho quando o servidor voltar.</p>}
+            {estado === 'demorou' && <p className="adm-erro-texto">O servidor ainda não voltou com a versão nova. Confira o Portainer e recarregue a página.</p>}
+            <button className="adm-primario" disabled={estado === 'aplicando' || !info.nova} onClick={() => void aplicar()}>
+              {estado === 'aplicando' ? 'Atualizando…' : 'Atualizar agora'}
+            </button>
+          </>
+        ) : (
+          <div className="adm-como">
+            <strong>Como atualizar</strong>
+            <ul>
+              <li><b>Portainer:</b> Stacks › ovion › <i>Update the stack</i> com <i>Re-pull image</i> ligado.</li>
+              <li><b>Docker Compose / install.sh:</b> <code>sudo bash install.sh atualizar</code> (ou <code>docker compose pull &amp;&amp; docker compose up -d</code>).</li>
+            </ul>
+            <small className="adm-fraco">Para atualizar com um clique daqui, crie o webhook do serviço no Portainer e coloque o endereço em <code>OVION_WEBHOOK_ATUALIZAR</code>.</small>
+          </div>
+        ))}
+
+        <div className="adm-botoes">
+          <small className="adm-fraco">Conferido em {dataHora(info.conferidoEm)}</small>
+          <button className="adm-secundario pequeno" disabled={estado === 'conferindo' || estado === 'aplicando'}
+            onClick={async () => { setEstado('conferindo'); await aoVerificar(); setEstado('parado'); }}>
+            {estado === 'conferindo' ? 'Conferindo…' : 'Verificar de novo'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export default function Admin() {
   const sessao = useConta();
   // A conta conferida e para qual token: token diferente do atual = ainda carregando.
@@ -947,6 +1114,8 @@ export default function Admin() {
   const [planos, setPlanos] = useState<Plano[]>([]);
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [mais, setMais] = useState(false);
+  const [atualizacao, setAtualizacao] = useState<Atualizacao | null>(null);
+  const [verAtualizacao, setVerAtualizacao] = useState(false);
   const abriuAqui = useRef(false);
 
   useEffect(() => { document.title = 'Painel · Ovion'; }, []);
@@ -964,6 +1133,17 @@ export default function Admin() {
   const carregarPlanos = useCallback(() => { void tentar(adminApi.planos).then((r) => r && setPlanos(r.planos)); }, []);
   const ehAdmin = !!eu && eu.papel === 'superadmin';
   useEffect(() => { if (ehAdmin) carregarPlanos(); }, [ehAdmin, carregarPlanos]);
+  // Tem versão nova publicada? Confere ao abrir e a cada 30 min (o servidor guarda a resposta por 10 min).
+  const conferirAtualizacao = useCallback(async (forcar = false) => {
+    try { setAtualizacao(await adminApi.atualizacao(forcar)); } catch { /* sem aviso */ }
+  }, []);
+  useEffect(() => {
+    if (!ehAdmin) return;
+    const conferir = () => { adminApi.atualizacao().then(setAtualizacao).catch(() => {}); };
+    conferir();
+    const t = window.setInterval(conferir, 30 * 60_000);
+    return () => window.clearInterval(t);
+  }, [ehAdmin]);
   // O resumo alimenta o Painel e os números do menu e do Mais; renova a cada troca de aba.
   useEffect(() => { if (ehAdmin) void tentar(adminApi.resumo).then((x) => x && setResumo(x)); }, [ehAdmin, rota.aba]);
 
@@ -1033,6 +1213,12 @@ export default function Admin() {
           <span className="adm-avatar">{nomeEu.charAt(0).toUpperCase()}</span>
           <div><strong>{nomeEu}</strong><small>{eu.email}</small></div>
         </div>
+        {atualizacao && (
+          <button className="adm-versao" onClick={() => setVerAtualizacao(true)}>
+            Versão {atualizacao.atual.versao}{atualizacao.atual.commit ? ` · ${atualizacao.atual.commit.slice(0, 7)}` : ''}
+            <span className={atualizacao.nova ? 'nova' : ''}>{atualizacao.nova ? 'Atualizar' : atualizacao.nova === false ? 'Em dia' : 'Verificar'}</span>
+          </button>
+        )}
         <div className="adm-lateral-acoes">
           <a className="adm-sair" href="/home">{Icone.app}Abrir o app</a>
           <button className="adm-sair" onClick={() => void sair()}>{Icone.sair}Sair</button>
@@ -1042,6 +1228,11 @@ export default function Admin() {
         <header className="adm-topo">
           <MarcaOvion tamanho={28} className="adm-topo-marca" />
           <h1>{titulo}</h1>
+          {atualizacao?.nova && (
+            <button className="adm-atualizar" onClick={() => setVerAtualizacao(true)} title="Ver o que mudou e atualizar">
+              <i aria-hidden="true" /><span>Nova atualização disponível</span>
+            </button>
+          )}
           <button className="adm-topo-eu" onClick={() => setMais(true)} aria-label="Minha conta">{nomeEu.charAt(0).toUpperCase()}</button>
         </header>
         <div className="adm-conteudo">
@@ -1069,6 +1260,9 @@ export default function Admin() {
         })}
         <button className={mais ? 'ativa' : ''} onClick={() => setMais((m) => !m)} aria-expanded={mais}>{Icone.mais}<span>Mais</span></button>
       </nav>
+      {verAtualizacao && atualizacao && (
+        <ModalAtualizacao info={atualizacao} aoFechar={() => setVerAtualizacao(false)} aoVerificar={() => conferirAtualizacao(true)} />
+      )}
       {mais && (
         <div className="adm-folha-fundo" onClick={() => setMais(false)}>
           <div className="adm-folha" role="dialog" aria-label="Mais" onClick={(e) => e.stopPropagation()}>

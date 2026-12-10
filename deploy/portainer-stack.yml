@@ -35,6 +35,10 @@ services:
       # --- Fuso ---
       - TZ=America/Sao_Paulo
       # --- E-mail (opcional: código de acesso por e-mail) ---
+      # --- Botão "Atualizar agora" no painel (opcional) ---
+      # Portainer > Services > ovion_ovion-app > "Service webhook" ligado: copie o endereço para cá.
+      # Vazio: o painel só avisa que tem versão nova e mostra como atualizar.
+      - OVION_WEBHOOK_ATUALIZAR=
       - SMTP_HOST=
       - SMTP_PORTA=587
       - SMTP_USUARIO=

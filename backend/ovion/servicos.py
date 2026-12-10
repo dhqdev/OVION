@@ -203,6 +203,8 @@ def reservar_tela(db: Session, s: Sessao, perfil: str, perfil_nome: str, titulo:
             db.commit()
             raise TelaRecusada("telas", f"Suas {limite} tela{'s' if limite > 1 else ''} já estão em uso ({onde}). "
                                         "Pare em um deles ou peça uma tela extra.")
+    # Tempo assistido: o que passou desde o aviso anterior deste aparelho (o "entrar como" do admin não conta).
+    assistido_s = (agora - minha.vista_em) // 1000 if minha is not None and s.por_admin_id is None else 0
     if minha is None:
         minha = Reproducao(sessao_id=s.id, usuario_id=u.id, iniciada_em=agora)
         db.add(minha)
@@ -210,6 +212,9 @@ def reservar_tela(db: Session, s: Sessao, perfil: str, perfil_nome: str, titulo:
         minha.iniciada_em = agora
     minha.perfil, minha.perfil_nome, minha.titulo, minha.vista_em = (perfil or "principal")[:64], perfil_nome[:40], titulo[:200], agora
     db.commit()
+    if assistido_s > 0:
+        from .uso import somar_assistido
+        somar_assistido(db, u.id, assistido_s)
 
 
 def soltar_tela(db: Session, s: Sessao) -> None:
