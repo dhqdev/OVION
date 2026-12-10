@@ -39,26 +39,48 @@ function rolagemTravada(): boolean {
   return b.overflowY === 'hidden' || h.overflowY === 'hidden'
 }
 
-/** O gesto começou num lugar que tem rolagem ou comportamento próprio? */
-function alvoBloqueado(alvo: EventTarget | null): boolean {
+/**
+ * Onde o gesto vai esticar. `null` = bloqueado (campo, player, janela por
+ * cima); `document` = a página; um elemento = lista com rolagem própria (a
+ * lista de canais do Ao vivo, por exemplo).
+ *
+ * Fileiras de lado (overflow-x) também têm overflow-y "auto" calculado e,
+ * às vezes, uns pixels a mais de altura: antes elas contavam como lista em pé
+ * e bloqueavam a mola em quase toda a tela do iPhone (Início, Filmes).
+ */
+type Alvo = Document | HTMLElement
+
+function acharAlvo(alvo: EventTarget | null): Alvo | null {
   let el = alvo instanceof Element ? alvo : null
+  let lista: HTMLElement | null = null
   while (el && el !== document.body && el !== document.documentElement) {
-    if (el.matches('input, textarea, select, video, [contenteditable="true"], [data-sem-puxar]')) return true
+    if (el.matches('input, textarea, select, video, [contenteditable="true"], [data-sem-puxar]')) return null
     const est = getComputedStyle(el)
-    // Player, janelas, menus e barras presas na tela.
-    if (est.position === 'fixed') return true
-    // Lista que rola sozinha (e tem o que rolar): o gesto é dela.
-    if ((est.overflowY === 'auto' || est.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1) return true
+    // Player, janelas, menus e barras presas na tela. Exceção: tela inteira
+    // presa (o Ao vivo é um bloco fixo) com uma lista que rola dentro dela.
+    if (est.position === 'fixed') {
+      return lista && !lista.closest('[role="dialog"], [aria-modal="true"]') ? lista : null
+    }
+    if (!lista && el instanceof HTMLElement && (est.overflowY === 'auto' || est.overflowY === 'scroll')) {
+      const sobraY = el.scrollHeight - el.clientHeight
+      const deLado = (est.overflowX === 'auto' || est.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1
+      if (sobraY > 8 && !(deLado && sobraY < 40)) lista = el
+    }
     el = el.parentElement
   }
-  return false
+  return lista ?? document
 }
 
 const rolagem = () => document.scrollingElement || document.documentElement
-const noTopo = () => rolagem().scrollTop <= 0
-const noFim = () => {
-  const r = rolagem()
-  return r.scrollTop + window.innerHeight >= r.scrollHeight - 2
+const posicao = (a: Alvo) => (a === document ? rolagem().scrollTop : (a as HTMLElement).scrollTop)
+const noTopo = (a: Alvo) => posicao(a) <= 0
+const noFim = (a: Alvo) => {
+  if (a === document) {
+    const r = rolagem()
+    return r.scrollTop + window.innerHeight >= r.scrollHeight - 2
+  }
+  const el = a as HTMLElement
+  return el.scrollTop + el.clientHeight >= el.scrollHeight - 2
 }
 
 /** Borracha: estica fácil no começo e cada vez mais duro (fórmula do iOS). */
@@ -86,7 +108,16 @@ export function iniciarElastico(): void {
   let ultimo = 0
   let segurando = false
 
+  // Quem se mexe agora: a página (#root) ou uma lista com rolagem própria.
+  let movendo: Alvo = document
+
   const aplicar = (valor: number) => {
+    if (movendo !== document) {
+      const el = movendo as HTMLElement
+      if (Math.abs(valor) < 0.5) el.style.removeProperty('transform')
+      else el.style.transform = `translate3d(0, ${valor.toFixed(1)}px, 0)`
+      return
+    }
     raiz = raiz?.isConnected ? raiz : document.getElementById('root')
     if (!raiz) return
     if (Math.abs(valor) < 0.5) {
@@ -96,6 +127,14 @@ export function iniciarElastico(): void {
       raiz.style.position = 'relative'
       raiz.style.top = `${valor.toFixed(1)}px`
     }
+  }
+
+  /** Troca quem se mexe; o anterior volta ao lugar na hora. */
+  const moverEm = (a: Alvo) => {
+    if (a === movendo) return
+    if (x !== 0) aplicar(0)
+    x = 0; v = 0
+    movendo = a
   }
 
   const passo = (t: number) => {
@@ -118,8 +157,9 @@ export function iniciarElastico(): void {
   }
 
   /** Empurrão de embalo (rolagem rápida ou roda batendo na ponta). */
-  const quicar = (velocidade: number) => {
+  const quicar = (a: Alvo, velocidade: number) => {
     if (segurando || semAnimacao() || rolagemTravada()) return
+    moverEm(a)
     // Velocidade inicial que leva a mola até ~MAX_QUIQUE px, no máximo.
     const teto = MAX_QUIQUE * 9
     v = Math.max(-teto, Math.min(teto, v + velocidade))
@@ -129,25 +169,26 @@ export function iniciarElastico(): void {
   if (toque) iniciarDedo()
   else iniciarRoda()
 
-  // ── Embalo: a rolagem chegou na ponta ainda rápida ──
-  let ultimaPos = rolagem().scrollTop
-  let ultimaHora = performance.now()
-  let velRolagem = 0
+  // ── Embalo: a rolagem (da página ou de uma lista) chegou na ponta ainda rápida ──
+  const ultimas = new WeakMap<object, { pos: number; hora: number }>()
   let dedoNaTela = false
-  window.addEventListener('scroll', () => {
+  document.addEventListener('scroll', (e) => {
+    const a: Alvo = e.target === document || e.target === document.documentElement || e.target === document.body
+      ? document : e.target as HTMLElement
     const agora = performance.now()
-    const pos = rolagem().scrollTop
-    const dt = agora - ultimaHora
-    const salto = pos - ultimaPos
+    const pos = posicao(a)
+    const antes = ultimas.get(a)
+    ultimas.set(a, { pos, hora: agora })
+    if (!antes || dedoNaTela || !toque) return
+    const dt = agora - antes.hora
+    const salto = pos - antes.pos
     // Só rolagem contínua conta: um pulo (troca de tela, scrollTo) não quica.
-    velRolagem = dt > 0 && dt < 80 && Math.abs(salto) < 400 ? salto / dt : 0 // px/ms
-    ultimaPos = pos
-    ultimaHora = agora
-    if (dedoNaTela || !toque) return
-    if (Math.abs(velRolagem) < 1.2) return
-    if (velRolagem < 0 && noTopo()) quicar(Math.min(4, -velRolagem) * 90)
-    else if (velRolagem > 0 && noFim()) quicar(-Math.min(4, velRolagem) * 90)
-  }, { passive: true })
+    const vel = dt > 0 && dt < 80 && Math.abs(salto) < 400 ? salto / dt : 0 // px/ms
+    if (Math.abs(vel) < 1.2) return
+    if (a !== document && acharAlvo(a) !== a) return // lista dentro de janela por cima
+    if (vel < 0 && noTopo(a)) quicar(a, Math.min(4, -vel) * 90)
+    else if (vel > 0 && noFim(a)) quicar(a, -Math.min(4, vel) * 90)
+  }, { passive: true, capture: true })
 
   // ── Dedo (celular e tablet) ──
   function iniciarDedo() {
@@ -163,6 +204,7 @@ export function iniciarElastico(): void {
     let inicioY = 0
     let base = 0 // onde o dedo estava quando a ponta foi alcançada
     let ponta: 'topo' | 'fim' | null = null
+    let alvoGesto: Alvo = document
     let estado: 'parado' | 'decidindo' | 'vertical' | 'recarregando' = 'parado'
     let podeRecarregar = false
     let distancia = 0
@@ -191,12 +233,16 @@ export function iniciarElastico(): void {
       estado = 'parado'
       ponta = null
       if (e.touches.length !== 1) return
-      if (semAnimacao() || rolagemTravada() || alvoBloqueado(e.target)) return
+      if (semAnimacao() || rolagemTravada()) return
+      const achado = acharAlvo(e.target)
+      if (!achado) return
+      alvoGesto = achado
       inicioX = e.touches[0].clientX
       inicioY = e.touches[0].clientY
-      podeRecarregar = noTopo()
+      // Recarregar só puxando a página, não uma lista.
+      podeRecarregar = alvoGesto === document && noTopo(document)
       // Pegou a página ainda voltando: continua dali, sem pulo.
-      if (x !== 0) {
+      if (x !== 0 && movendo === alvoGesto) {
         segurando = true
         ponta = x > 0 ? 'topo' : 'fim'
         // Acha o "base" que daria o x de agora com o dedo onde está.
@@ -223,9 +269,10 @@ export function iniciarElastico(): void {
 
       if (!ponta) {
         // Rolando normal até bater numa ponta, no mesmo gesto.
-        if (dy > 0 && noTopo()) { ponta = 'topo'; base = y }
-        else if (dy < 0 && noFim()) { ponta = 'fim'; base = y }
+        if (dy > 0 && noTopo(alvoGesto)) { ponta = 'topo'; base = y }
+        else if (dy < 0 && noFim(alvoGesto)) { ponta = 'fim'; base = y }
         else return
+        moverEm(alvoGesto)
         segurando = true
         v = 0
         if (quadro) { cancelAnimationFrame(quadro); quadro = 0 }
@@ -288,11 +335,12 @@ export function iniciarElastico(): void {
       const agora = performance.now()
       if (agora - ultimoQuique < 250) return // um quique por "batida", não um por tique da roda
       const paraCima = e.deltaY < 0
-      if (paraCima ? !noTopo() : !noFim()) return
-      if (alvoBloqueado(e.target)) return
+      const alvo = acharAlvo(e.target)
+      if (!alvo) return
+      if (paraCima ? !noTopo(alvo) : !noFim(alvo)) return
       ultimoQuique = agora
       const forca = Math.min(1, Math.abs(e.deltaY) / 100)
-      quicar((paraCima ? 1 : -1) * (180 + 220 * forca))
+      quicar(alvo, (paraCima ? 1 : -1) * (180 + 220 * forca))
     }, { passive: true })
   }
 }

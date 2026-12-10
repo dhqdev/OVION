@@ -30,6 +30,7 @@ import { aplicarEstiloDeLegenda } from './plataforma/legendaEstilo'
 import { vigiarAtualizacao } from './plataforma/atualizacao'
 import { iniciarElastico } from './plataforma/elastico'
 import { iniciarTravas } from './plataforma/travas'
+import { iniciarFaixaTopo } from './plataforma/faixaTopo'
 
 // Sem zoom de pinça, sem seleção de texto e atalhos do DevTools bloqueados.
 // (Também trava o zoom automático do iPhone ao girar e ao tocar num campo.)
@@ -53,6 +54,7 @@ try {
   iniciarNovosEpisodios()
   // Mola nas pontas da rolagem; no celular, puxar no topo recarrega.
   try { iniciarElastico() } catch { /* nunca impede o app de abrir */ }
+  try { iniciarFaixaTopo() } catch { /* idem */ }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ProtecaoDeFalha>

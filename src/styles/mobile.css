@@ -16,9 +16,11 @@ html {
 }
 
 /* ═════════ Faixa da Dynamic Island / barra de status ═════════
-   Um vidro na cor do app atrás da ilha: o conteúdo que rola por baixo não
-   aparece embaralhado com o relógio e a bateria. Altura zero fora do iPhone
-   (e com o celular deitado, quando a margem de cima é zero). */
+   No topo da página a faixa é transparente: a cor da tela sobe até a borda,
+   por trás da ilha. Ao rolar (html.rolou-pagina, plataforma/faixaTopo.ts)
+   vira um vidro na cor do app, para o conteúdo que passa por baixo não
+   embaralhar com o relógio e a bateria. Altura zero fora do iPhone (e com o
+   celular deitado, quando a margem de cima é zero). */
 @media (max-width: 768px) {
   body::before {
     content: '';
@@ -29,6 +31,11 @@ html {
     height: env(safe-area-inset-top);
     z-index: 2000;
     pointer-events: none;
+    background: transparent;
+    transition: background-color 0.25s ease;
+  }
+
+  html.rolou-pagina body::before {
     background: rgba(10, 11, 20, 0.86);
     backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
