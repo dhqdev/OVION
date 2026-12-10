@@ -18,7 +18,7 @@ import {
 } from '../perfis/perfis';
 import { carregarVitrine, useVitrine, type ItemVitrine } from '../perfis/vitrine';
 import { carregarCapasGeneros } from './capasGeneros';
-import { useAlturaDoTeclado } from '../plataforma/teclado';
+import { useAlturaDoTeclado, useCelular } from '../plataforma/teclado';
 import { GradeGeneros } from './GradeGeneros';
 import { definirGostos, gostosDe } from '../perfis/gostos';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
@@ -187,25 +187,12 @@ function PassoBoas({ nome, aoSeguir }: { nome: string; aoSeguir: () => void }) {
 
 /** Onde o rodapé vai no celular: direto na raiz do onboarding (o cartão tem blur e animação, que prenderiam o position: fixed). */
 const AlvoDoRodape = createContext<HTMLElement | null>(null);
-const CELULAR = '(max-width: 700px)';
-
-function useCelular(): boolean {
-  const [e, setE] = useState(() => window.matchMedia(CELULAR).matches);
-  useEffect(() => {
-    const m = window.matchMedia(CELULAR);
-    const f = () => setE(m.matches);
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
-  }, []);
-  return e;
-}
-
 /** Os botões do passo: no celular ficam presos embaixo, largos, e sobem com o teclado. */
 function Rodape({ aoVoltar, children }: { aoVoltar?: () => void; children: ReactNode }) {
   const alvo = useContext(AlvoDoRodape);
   const celular = useCelular();
   const rodape = (
-    <div className="onb-rodape">
+    <div className="onb-rodape" data-rodape-teclado>
       {aoVoltar && <button type="button" className="onb-botao secundario onb-rodape-voltar" onClick={aoVoltar} data-focusable="true">Voltar</button>}
       {children}
     </div>

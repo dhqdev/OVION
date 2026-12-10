@@ -14,7 +14,8 @@ import { EntrarComQrOuEmail } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { PagarComPix } from './PagarComPix';
-import { useAlturaDoTeclado } from '../plataforma/teclado';
+import { useAlturaDoTeclado, useCelular } from '../plataforma/teclado';
+import { createPortal } from 'react-dom';
 import './ovion.css';
 
 const CACHE = 'ovion-liberado-v1';
@@ -163,6 +164,7 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
   const [ocupado, setOcupado] = useState(false);
   const dias = info.diasDeTeste > 0 ? info.diasDeTeste : 1;
   useAlturaDoTeclado();
+  const celular = useCelular('(max-width: 600px)');
 
   const ir = (p: number) => { setAviso(''); setPasso(p); };
 
@@ -196,10 +198,20 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
     }
   };
 
+  // No celular os botões vão para o <body>: dentro do cartão (que tem blur) o position: fixed
+  // ficaria preso ao cartão e não à tela, e o botão subia para o topo com o teclado aberto.
+  const rodape = (
+    <div className={`ovion-rodape ${celular ? 'fixo' : ''}`} data-rodape-teclado>
+      {passo > 1 && <button type="button" className="ovion-botao ovion-botao-voltar" onClick={() => ir(passo - 1)}>Voltar</button>}
+      <button className="ovion-botao" type="submit" form="ovion-cadastro" disabled={ocupado}>
+        {ocupado ? 'Criando a conta…' : passo === 4 ? 'Criar conta' : 'Continuar'}
+      </button>
+    </div>
+  );
   const titulos = ['', 'Qual é o seu nome completo?', 'Qual é o seu e-mail?', 'Crie uma senha', 'Bem-vindo ao Ovion'];
   const primeiro = nome.trim().split(/\s+/)[0] ?? '';
   return (
-    <form className={`ovion-cartao ovion-cadastro ${passo === 4 ? 'largo' : ''}`} onSubmit={avancar} noValidate>
+    <form id="ovion-cadastro" className={`ovion-cartao ovion-cadastro ${passo === 4 ? 'largo' : ''}`} onSubmit={avancar} noValidate>
       <MarcaOvion tamanho={56} />
       <div className="ovion-nome">OVION</div>
       <div className="ovion-passos" aria-label={`Passo ${passo} de 4`}>
@@ -254,12 +266,7 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
         </div>
       )}
       {aviso && <p className="ovion-erro">{aviso}</p>}
-      <div className="ovion-rodape">
-        {passo > 1 && <button type="button" className="ovion-botao ovion-botao-voltar" onClick={() => ir(passo - 1)}>Voltar</button>}
-        <button className="ovion-botao" type="submit" disabled={ocupado}>
-          {ocupado ? 'Criando a conta…' : passo === 4 ? 'Criar conta' : 'Continuar'}
-        </button>
-      </div>
+      {celular ? createPortal(rodape, document.body) : rodape}
       {passo === 1 && (
         <div className="ovion-opcoes">
           <button type="button" className="ovion-link" onClick={aoVoltarParaEntrar}>Já tenho conta</button>
