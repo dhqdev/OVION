@@ -47,7 +47,7 @@ export function mostrarFalha(erro: unknown): void {
   botoes.style.cssText = 'display:flex;gap:12px;flex-wrap:wrap;justify-content:center;';
   const limpar = document.createElement('button');
   limpar.textContent = 'Limpar os dados do site e recarregar';
-  limpar.style.cssText = 'padding:12px 18px;border-radius:10px;border:0;background:#4fe3d0;color:#071311;font-weight:700;cursor:pointer;';
+  limpar.style.cssText = 'padding:12px 18px;border-radius:10px;border:0;background:#a78bfa;color:#120a24;font-weight:700;cursor:pointer;';
   limpar.onclick = () => { void limparTudo(); };
   const recarregar = document.createElement('button');
   recarregar.textContent = 'Tentar de novo';

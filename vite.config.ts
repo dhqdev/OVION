@@ -28,14 +28,20 @@ function versaoDoBuild() {
 }
 
 /**
- * Tema: troca as cores de destaque escritas à mão no CSS por variáveis
- * (`var(--saimo-acento, #4fe3d0)`), com a cor original de reserva. Sem tema
- * escolhido nada muda; com ele, `plataforma/tema.ts` define as variáveis.
- * A página de apresentação (landing) tem paleta própria e fica de fora.
+ * Cor do sistema: troca as cores de destaque escritas à mão no CSS por
+ * variáveis (`var(--saimo-acento, #4fe3d0)`). As variáveis têm um valor só,
+ * fixo, definido em `src/index.css` (:root): o gradiente violeta do Ovion.
+ * A pessoa não escolhe cor. A página de apresentação (landing) tem paleta
+ * própria e fica de fora.
  */
 function temaCss() {
   const HEX: Record<string, string> = {
     '#4fe3d0': '--saimo-acento',
+    '#4ff3e0': '--saimo-acento',
+    '#2dd4bf': '--saimo-acento',
+    '#5eead4': '--saimo-acento',
+    '#06b6d4': '--saimo-acento',
+    '#a35cf0': '--saimo-roxo',
     '#8b5cf6': '--saimo-roxo',
     '#a855f7': '--saimo-roxo',
     '#a78bfa': '--saimo-roxo-claro',
@@ -49,6 +55,8 @@ function temaCss() {
     [/\b(rgba?)\(\s*79\s*,\s*227\s*,\s*208\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-acento-rgb', '79, 227, 208'],
     [/\b(rgba?)\(\s*139\s*,\s*92\s*,\s*246\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-roxo-rgb', '139, 92, 246'],
     [/\b(rgba?)\(\s*168\s*,\s*85\s*,\s*247\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-roxo-rgb', '139, 92, 246'],
+    [/\b(rgba?)\(\s*79\s*,\s*243\s*,\s*224\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-acento-rgb', '79, 227, 208'],
+    [/\b(rgba?)\(\s*163\s*,\s*92\s*,\s*240\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-roxo-rgb', '139, 92, 246'],
   ]
   return {
     postcssPlugin: 'saimo-tema',

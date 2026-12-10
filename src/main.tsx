@@ -18,7 +18,6 @@ import { iniciar as iniciarTelemetria } from './services/telemetria'
 import { migrarUmaVez } from './services/listas'
 import { iniciarTv } from './plataforma/tv'
 import { vigiarExtensoes } from './plataforma/bloqueioExtensoes'
-import { iniciarBrilho } from './plataforma/brilho'
 import { iniciarConta } from './conta/conta'
 // TMDB pelo servidor (a chave fica lá): configura antes de qualquer busca.
 import './services/tmdbApi'
@@ -45,7 +44,8 @@ try {
   // Antes de tudo: extensão que captura os endereços (FlowPick) bloqueia o site.
   vigiarExtensoes()
   iniciarTv()
-  iniciarBrilho()
+  // O brilho do app saiu dos Ajustes junto com a Aparência: quem o tinha baixado volta ao normal.
+  try { localStorage.removeItem('saimo-brilho') } catch { /* sem armazenamento */ }
   iniciarTema()
   aplicarEstiloDeLegenda()
   iniciarTelemetria()

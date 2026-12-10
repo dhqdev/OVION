@@ -84,6 +84,8 @@ import {
   episodiosDaTemporada,
   srcsetCapa,
   srcsetFundo,
+  precarregarFundo,
+  TAMANHOS_FUNDO_FICHA,
   tmdbNoTamanho,
   type Ficha,
   type Pessoa,
@@ -106,11 +108,10 @@ import { aoMudarAssistidos, desmarcarAssistido, ehAssistido, marcarAssistido } f
 import { carregarDetalhes, detalheDe, faixasDeAno, type Detalhes } from '../services/infoDosTitulos';
 import { NovelinhasTela } from './Novelinhas';
 import { carregarNovelinhas } from '../services/novelinhas';
-import { animarAbertura, expandirTitulo, instalarAberturaTitulo } from '../plataforma/aberturaTitulo';
+import { animarAbertura } from '../plataforma/aberturaTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import './VodCatalog.css';
 
-instalarAberturaTitulo();
 
 export type Secao = 'filmes' | 'series' | 'animes' | 'doramas' | 'novelas' | 'kids' | 'novelinhas' | 'extra';
 
@@ -154,6 +155,8 @@ interface Item {
   letra: string;
   ano?: string;
   capa?: string;
+  /** O banner largo (TMDB) que já estava na tela quando a pessoa tocou: a ficha abre com ele. */
+  fundo?: string;
   tmdbId?: number;
   imdbId?: string;
   addonMetaId?: string;
@@ -458,8 +461,6 @@ export function VodCatalog({
 
   // Abertura de Item
   const abrirItem = useCallback(async (item: Item) => {
-    // Ficha fechada: a capa tocada cresce até virar a ficha (antes de montar).
-    if (!janelaRef.current) await expandirTitulo();
     setErroModal(null);
     setAberto(item);
     setEpisodiosAbertos(null);
@@ -628,10 +629,12 @@ export function VodCatalog({
         letra: destaqueItem.letra,
         ano: destaqueItem.ano,
         capa: destaqueItem.capa,
+        fundo: (destaqueItem as { fundo?: string }).fundo || undefined,
         tmdbId: ext.tmdbId,
         imdbId: ext.imdbId,
         addonMetaId: ext.addonMetaId,
       };
+      if (base.fundo) precarregarFundo(base.fundo);
 
       if (destaqueItem.tipo !== 'a' && destaqueItem.tipo !== 'd') {
         await abrirItem(base);
@@ -639,7 +642,6 @@ export function VodCatalog({
       }
 
       const tipoColecao = destaqueItem.tipo === 'a' ? 'animes' : 'doramas';
-      if (!janelaRef.current) await expandirTitulo();
       setAberto(base);
       setModalCarregando(true);
       setErroModal(null);
@@ -670,7 +672,24 @@ export function VodCatalog({
   const temAddons = useTemAddons();
   const temListaFilmes = temSaimoFilmes || temVodListas;
 
+  // Aberto do Início (ou de outra tela) direto num título: só a ficha monta.
+  // O catálogo inteiro (fileiras, coleções de 15 MB, índice de 30 mil títulos)
+  // esperava junto e o toque travava. Ele carrega quando a ficha fecha.
+  const [soFicha, setSoFicha] = useState(() => !!(local.state as { abrir?: unknown } | null)?.abrir);
   useEffect(() => {
+    if (!soFicha) return;
+    // Se a ficha não chegar a abrir, o catálogo não fica esperando.
+    const id = window.setTimeout(() => { if (!janelaRef.current) setSoFicha(false); }, 2500);
+    return () => window.clearTimeout(id);
+  }, [soFicha]);
+
+  useEffect(() => {
+    if (soFicha) {
+      // Só o arquivo de fichas (para achar o id no TMDB); quase sempre já em memória.
+      let vivo = true;
+      if (temListaFilmes) lerGeneros().then((g) => { if (vivo && g) setGeneros(g); }).catch(() => {});
+      return () => { vivo = false; };
+    }
     let ativo = true;
     // Com o cache na tela não há "carregando": a novidade entra quando chegar.
     if (!memoriaOnDemand.filasDestaque?.length) setCarregandoDados(true);
@@ -762,7 +781,7 @@ export function VodCatalog({
       ativo = false;
       clearTimeout(timerBusca);
     };
-  }, [temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
+  }, [soFicha, temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
 
   // Títulos do acervo em cada categoria. Animes e doramas somam-se às coleções
   // (sem repetir o que a coleção já tem); novelas e kids vêm só do acervo.
@@ -1274,6 +1293,7 @@ export function VodCatalog({
 
   const fecharModal = useCallback(() => {
     aberturaRef.current += 1;
+    setSoFicha(false);
     setAberto(null);
     setEpisodiosAbertos(null);
     setFontesAbertas(null);
@@ -1810,7 +1830,7 @@ export function VodCatalog({
       {secao === 'novelinhas' && <NovelinhasTela abrirId={novelinhaPedida} />}
 
       {/* ── Exibição: FILEIRAS (Modo Principal) ── */}
-      {modo === 'fileiras' && secao !== 'novelinhas' && (
+      {!soFicha && modo === 'fileiras' && secao !== 'novelinhas' && (
         <div className="vod-conteudo-fileiras">
           {/* Fileira 1: Categorias (Quando na raiz On Demand) */}
           {secao === null && (
@@ -1834,7 +1854,7 @@ export function VodCatalog({
                     </div>
                     <div className="vod-card-secao-veu" />
                     <div className="vod-card-secao-info">
-                      <div className="vod-card-secao-icone" style={{ background: '#4fe3d0' }}>
+                      <div className="vod-card-secao-icone" style={{ background: 'var(--saimo-acento)' }}>
                         <svg viewBox="0 0 24 24" fill="currentColor">
                           <path d="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 2v3h3V5H6zm5 0v3h3V5h-3zm5 0v3h3V5h-3zM4 10v4h16v-4H4zm2 6v3h3v-3H6zm5 0v3h3v-3h-3zm5 0v3h3v-3h-3z" />
                         </svg>
@@ -2113,7 +2133,7 @@ export function VodCatalog({
                   onClick={() => { setSecao('filmes'); setModo('explorar'); }}
                 >
                   <div className="vod-card-secao-info">
-                    <div className="vod-card-secao-icone" style={{ background: '#4fe3d0' }}>
+                    <div className="vod-card-secao-icone" style={{ background: 'var(--saimo-acento)' }}>
                       <span style={{ fontSize: '1.2rem', fontWeight: 800 }}>A-Z</span>
                     </div>
                     <div>
@@ -2214,7 +2234,7 @@ export function VodCatalog({
       )}
 
       {/* ── Exibição: EXPLORAR / GRADE A-Z (Modo Grade) ── */}
-      {modo === 'explorar' && secao !== 'novelinhas' && (
+      {!soFicha && modo === 'explorar' && secao !== 'novelinhas' && (
         <div className="vod-conteudo-grade">
           {/* Grade de Cartões */}
           <div className="vod-grade-cards">
@@ -2347,19 +2367,27 @@ export function VodCatalog({
               <>
                 {(() => {
                   const capaFicha = ficha?.capa || aberto.capa || (generos ? capaDaFicha(generos, aberto.titulo, aberto.serie) : null) || null;
+                  // O banner que estava na tela (Início, destaque) vale até a ficha chegar:
+                  // a ficha abre já com a imagem certa, sem trocar no meio.
+                  const fundoFicha = aberto.fundo || ficha?.fundo || null;
+                  // A capa borrada só quando já se sabe que não há banner (antes ela
+                  // aparecia por um instante e depois virava outra imagem).
+                  const semBanner = chaveFicha ? fichaAchada?.chave === chaveFicha : !modalCarregando;
                   return (
-                <div className={`vod-ficha-hero${ficha?.fundo ? ' com-fundo' : ''}`}>
-                  {ficha?.fundo ? (
+                <div className={`vod-ficha-hero${fundoFicha ? ' com-fundo' : ''}`}>
+                  {fundoFicha ? (
                     <img
+                      key={fundoFicha}
                       className="vod-ficha-hero-fundo"
-                      src={ficha.fundo}
-                      srcSet={srcsetFundo(ficha.fundo)}
-                      sizes="(max-width: 1100px) 100vw, min(1240px, 96vw)"
+                      src={fundoFicha}
+                      srcSet={srcsetFundo(fundoFicha)}
+                      sizes={TAMANHOS_FUNDO_FICHA}
                       alt=""
                       decoding="async"
+                      fetchPriority="high"
                       referrerPolicy="no-referrer"
                     />
-                  ) : capaFicha ? (
+                  ) : capaFicha && semBanner ? (
                     <img className="vod-ficha-hero-fundo borrado" src={tmdbNoTamanho(capaFicha, 'w342')} alt="" referrerPolicy="no-referrer" />
                   ) : null}
                   <div className="vod-ficha-hero-veu" />

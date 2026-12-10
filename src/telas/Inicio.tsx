@@ -8,7 +8,7 @@
  *
  * A fama vem do TMDB e só entra o que existe no acervo (services/populares.ts).
  */
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
@@ -34,7 +34,7 @@ import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtu
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { trocarTela } from '../plataforma/transicaoTela';
-import { esquecerCatalogo, generos as lerGeneros, idDaFicha } from '../services/vodService';
+import { generos as lerGeneros, idDaFicha } from '../services/vodService';
 import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
 import './Inicio.css';
 
@@ -107,7 +107,7 @@ function TopoCelular() {
           <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="inicioLogoGrad" x1="5" y1="5" x2="27" y2="24" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#4ff3e0" /><stop offset="1" stopColor="#a35cf0" />
+                <stop stopColor="#a78bfa" /><stop offset="1" stopColor="#7c3aed" />
               </linearGradient>
             </defs>
             <circle cx="16" cy="16" r="11.5" stroke="url(#inicioLogoGrad)" strokeWidth="3.6" />
@@ -202,12 +202,24 @@ export function Inicio() {
   useEffect(() => { atuais.current = { temVod, temAddons, chaveAcervo }; }, [temVod, temAddons, chaveAcervo]);
   useEffect(() => {
     const aoPuxar = (e: Event) => {
+      const detalhe = (e as CustomEvent<DetalhePuxarAtualizar>).detail;
       const { temVod: comAcervo, temAddons: comAddons, chaveAcervo: chave } = atuais.current;
+      // Só as fileiras de famosos são buscadas de novo. O catálogo em memória
+      // se renova sozinho a cada 5 minutos: apagá-lo aqui fazia ler e montar
+      // o acervo inteiro de novo a cada puxão (o celular travava).
       esquecerPopulares();
-      if (comAcervo) esquecerCatalogo();
-      (e as CustomEvent<DetalhePuxarAtualizar>).detail?.esperar(Promise.allSettled([
-        filasPopulares({ comAcervo, comAddons, chaveAcervo: chave }).then((f) => { if (f.length) setPopulares((v) => (igual(v, f) ? v : f)); }),
-        comAcervo ? destaques().then((f) => { if (f.length) setFilas((v) => (igual(v, f) ? v : f)); }) : Promise.resolve(),
+      // As fileiras novas só entram depois que a página voltou ao lugar:
+      // redesenhar centenas de capas no meio da mola é o que engasgava.
+      const aplicar = (fn: () => void) => {
+        if (detalhe?.depois) detalhe.depois(() => startTransition(fn));
+        else startTransition(fn);
+      };
+      detalhe?.esperar(Promise.allSettled([
+        filasPopulares({ comAcervo, comAddons, chaveAcervo: chave })
+          .then((f) => { if (f.length) aplicar(() => setPopulares((v) => (igual(v, f) ? v : f))); }),
+        comAcervo
+          ? destaques().then((f) => { if (f.length) aplicar(() => setFilas((v) => (igual(v, f) ? v : f))); })
+          : Promise.resolve(),
       ]));
     };
     window.addEventListener(EVENTO_PUXAR_ATUALIZAR, aoPuxar);
@@ -289,7 +301,7 @@ export function Inicio() {
   const [favHeroi, alternarFavHeroi] = useFavorito(itemHeroi);
   const botaoInfo = useRef<HTMLButtonElement>(null);
 
-  const assistir = (i: ItemDestaque) => abrirVod(i, true);
+  const assistir = (i: ItemDestaque) => abrirVod({ ...i, fundo: heroi?.fundo }, true);
 
   const acoesHeroi = itemHeroi && (
     <>
@@ -300,7 +312,7 @@ export function Inicio() {
         {favHeroi ? <IconeOk /> : <IconeMais />} Minha lista
       </button>
       {!celular && (
-        <button type="button" ref={botaoInfo} className="heroi-btn heroi-btn-vidro" data-abre-titulo="" onClick={() => abrirVod(itemHeroi)}>
+        <button type="button" ref={botaoInfo} className="heroi-btn heroi-btn-vidro" onClick={() => abrirVod({ ...itemHeroi, fundo: heroi?.fundo })}>
           <IconeInfo /> Mais informações
         </button>
       )}
@@ -351,7 +363,7 @@ export function Inicio() {
       {celular && <TopoCelular />}
       {celular
         ? <HeroiCartaz item={heroi} logo={logoHeroi} linha={linhaCartaz} acoes={acoesHeroi}
-            aoAbrir={() => { if (itemHeroi) abrirVod(itemHeroi); }} />
+            aoAbrir={() => { if (itemHeroi) abrirVod({ ...itemHeroi, fundo: heroi?.fundo }); }} />
         : <Heroi item={heroi} logo={logoHeroi} acoes={acoesHeroi} />}
 
       {semNada && <SemLista tipo="filmes" />}

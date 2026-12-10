@@ -1,4 +1,4 @@
-/* Barra de busca universal: um botão com cara de campo que cresce ao tocar. */
+/* Barra de busca universal: um campo que cresce e ocupa a linha ao tocar. */
 .busca-universal-lugar { position: relative; }
 .busca-universal {
   display: flex; align-items: center; gap: 10px;
@@ -7,34 +7,44 @@
   color: rgba(255, 255, 255, 0.55);
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  transition:
-    width 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15),
-    transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15),
-    background 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease, color 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease, color 0.2s ease;
 }
-.busca-universal svg { flex: none; width: 18px; height: 18px; transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15), color 0.2s; }
-.busca-universal-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.busca-universal svg { flex: none; width: 18px; height: 18px; transition: color 0.2s; }
+.busca-universal-campo {
+  flex: 1; min-width: 0; height: 100%;
+  font: inherit; color: #fff;
+  background: none; border: 0; outline: none; padding: 0;
+  -webkit-appearance: none; appearance: none;
+}
+.busca-universal-campo::placeholder { color: rgba(255, 255, 255, 0.55); opacity: 1; }
+.busca-universal-campo::-webkit-search-cancel-button,
+.busca-universal-campo::-webkit-search-decoration { -webkit-appearance: none; display: none; }
 .busca-universal:hover {
   color: rgba(255, 255, 255, 0.8);
   background: rgba(255, 255, 255, 0.11);
   border-color: rgba(255, 255, 255, 0.2);
 }
-.busca-universal:focus-visible { outline: none; border-color: var(--saimo-acento, #4fe3d0); }
 
-/* Expandindo: cresce, acende a borda e a lupa dá um pulo; depois vira a Busca. */
-.busca-universal.expandindo {
+/* Aberta: borda acesa, a lupa na cor do Ovion e o × para fechar. */
+.busca-universal.aberta {
   color: #fff;
-  border-color: var(--saimo-acento, #4fe3d0);
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 0 0 4px rgba(79, 227, 208, 0.16), 0 12px 34px rgba(0, 0, 0, 0.45);
-  view-transition-name: busca-universal;
+  border-color: rgba(var(--saimo-acento-rgb), 0.7);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 4px rgba(var(--saimo-acento-rgb), 0.14);
 }
-.busca-universal.expandindo svg { color: var(--saimo-acento, #4fe3d0); transform: scale(1.18) rotate(-8deg); }
+.busca-universal.aberta svg { color: var(--saimo-acento); }
+.busca-universal-fechar {
+  flex: none; width: 30px; height: 30px; margin-right: -6px;
+  display: grid; place-items: center; border-radius: 50%;
+  color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.08);
+  -webkit-tap-highlight-color: transparent;
+}
+.busca-universal-fechar svg { width: 15px; height: 15px; color: inherit !important; }
+.busca-universal-fechar:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
 
-/* No topo (notebook e tablet): compacta, no lugar da lupa; cresce para a esquerda por cima das abas. */
+/* No topo (notebook e tablet): compacta, ao lado do perfil. */
 .busca-universal-lugar.bu-topo { width: 210px; height: 36px; }
 .busca-universal.bu-topo {
-  position: absolute; top: 0; right: 0; z-index: 2;
   height: 36px; padding: 0 8px 0 12px; border-radius: 18px;
   font-size: 0.84rem;
 }
@@ -45,40 +55,79 @@
   color: rgba(255, 255, 255, 0.6);
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
 }
-.busca-universal.bu-topo.expandindo { width: min(460px, 46vw); background: rgba(24, 26, 44, 0.98); }
 @media (max-width: 1060px) {
   .busca-universal-lugar.bu-topo { width: 150px; }
   .busca-universal.bu-topo kbd { display: none; }
 }
 
-/* Nas abas do celular: larga, como a de Filmes. */
+/* Aberta no topo: a barra ocupa a linha toda; logo, abas, rádio, perfil e relógio saem. */
+.barra-topo.buscando > .barra-logo,
+.barra-topo.buscando > .barra-abas,
+.barra-topo.buscando .barra-radio,
+.barra-topo.buscando .barra-perfil,
+.barra-topo.buscando .barra-relogio { display: none; }
+.barra-topo.buscando > .barra-direita { flex: 1; min-width: 0; }
+.barra-topo.buscando .busca-universal-lugar.bu-topo { width: 100%; height: 38px; animation: busca-cresce 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; transform-origin: right center; }
+.barra-topo.buscando .busca-universal.bu-topo { height: 38px; font-size: 0.95rem; padding-left: 14px; }
+@keyframes busca-cresce {
+  from { opacity: 0.6; transform: scaleX(0.4); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Nas abas do celular: larga. */
 .busca-universal-lugar.bu-tela { margin: 0.4rem 0 1rem; }
 .busca-universal.bu-tela {
-  height: 48px; padding: 0 16px; border-radius: 14px;
-  font-size: 16px;
+  height: 48px; padding: 0 12px 0 16px; border-radius: 14px;
+  font-size: 16px; /* 16px: o iPhone não dá zoom ao focar */
   background: rgba(255, 255, 255, 0.07);
 }
-.busca-universal.bu-tela.expandindo { transform: scale(1.025); }
-.busca-universal.bu-tela:active { transform: scale(0.985); }
 
 /* A barra larga é só do celular: no notebook a busca fica no topo. */
 @media (min-width: 769px) { .busca-universal-lugar.bu-tela { display: none; } }
 
-/* O campo da tela de Busca: chega expandido (com View Transitions, a barra
-   tocada se transforma nele; sem elas, ele abre crescendo). */
-.busca-campo-universal { view-transition-name: busca-universal; animation: busca-expandir 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.1) both; transform-origin: center top; }
+/* Aberta no topo do Início (celular): a barra sobe para a primeira linha; título, perfil e atalhos saem. */
+.inicio-topo.buscando .inicio-topo-linha,
+.inicio-topo.buscando .inicio-pilulas { display: none; }
+.inicio-topo.buscando { z-index: 960; }
+.inicio-topo.buscando::before { opacity: 1; }
+.inicio-topo.buscando .busca-universal-lugar.bu-tela { margin: 0; animation: busca-sobe 0.26s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes busca-sobe {
+  from { opacity: 0.5; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* O painel de resultados: logo abaixo da barra, por cima da tela. */
+html.busca-aberta, html.busca-aberta body { overflow: hidden; }
+.barra-topo.buscando { z-index: 960; }
+.busca-painel {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 950;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: rgba(11, 10, 18, 0.97);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  animation: busca-painel-entra 0.22s ease-out both;
+}
+.busca-painel-miolo { max-width: 1240px; margin: 0 auto; padding-top: 6px; }
+@keyframes busca-painel-entra {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.busca-miolo { max-width: 760px; margin: 0 auto; }
+.busca-dica { color: rgba(255, 255, 255, 0.5); font-size: 0.92rem; margin: 0.6rem 0 1rem; }
+@media (max-width: 768px) {
+  .busca-painel { background: var(--saimo-fundo); }
+  .busca-painel .tela-miolo { padding-left: 16px; padding-right: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busca-painel, .barra-topo.buscando .busca-universal-lugar.bu-topo, .inicio-topo.buscando .busca-universal-lugar.bu-tela { animation: none; }
+}
+
+/* O campo da tela /busca. */
+.busca-campo-universal { animation: busca-expandir 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.1) both; transform-origin: center top; }
 @keyframes busca-expandir {
   from { opacity: 0.4; transform: scaleX(0.86) translateY(-6px); }
   to { opacity: 1; transform: none; }
 }
-::view-transition-group(busca-universal) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.05); }
-::view-transition-old(busca-universal),
-::view-transition-new(busca-universal) { height: 100%; }
-html[data-animacoes='reduzidas'] .busca-campo-universal { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .busca-campo-universal { animation: none; }
-  .busca-universal, .busca-universal svg { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .busca-campo-universal { animation: none; } }
 
 /* Tela de Busca no celular: título compacto e o campo logo no alto. */
 @media (max-width: 768px) {

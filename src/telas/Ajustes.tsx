@@ -1,11 +1,11 @@
 /**
- * Ajustes: o que abrir ao iniciar, importar/exportar canais,
- * atalhos, limpezas e links.
+ * Ajustes: abre com o cartão de quem está assistindo e os grupos em cartões
+ * (ícone, nome, uma linha do que tem dentro e a seta). Cada grupo tem a
+ * própria página (/ajustes#grupo).
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
-import { BuscaUniversal } from '../components/BuscaUniversal';
 import { FormListas } from '../components/FormListas';
 import { AddonsModal } from '../components/AddonsModal';
 import { useAddons } from '../services/addons';
@@ -33,9 +33,9 @@ import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
 import { PedirCodigo } from '../perfis/PedirCodigo';
 import { pedeCodigo } from '../perfis/perfis';
-import { AcessibilidadeAjustes, AparenciaAjustes, EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
-import { brilho as brilhoGuardado, definirBrilho, aoMudarBrilho } from '../plataforma/brilho';
+import { EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
 import { CartaoPerfil, PainelAssinatura } from '../ovion/CartaoAssinatura';
+import { PrivacidadeEDados } from './PrivacidadeEDados';
 
 export type AoIniciar = 'inicio' | 'ultimo';
 export const CHAVE_AO_INICIAR = 'saimo-ao-iniciar';
@@ -58,35 +58,28 @@ export function Ajustes() {
   );
 }
 
-const LIMPAR: { rotulo: string; chaves: string[]; aviso: string }[] = [
-  { rotulo: 'Limpar “Continue assistindo”', chaves: ['saimo-continuar'], aviso: 'Histórico limpo' },
-  { rotulo: 'Limpar buscas recentes', chaves: ['saimo-buscas-recentes'], aviso: 'Buscas limpas' },
-  { rotulo: 'Limpar rádios ouvidas', chaves: ['saimo-radios-recentes'], aviso: 'Rádios limpas' },
-  { rotulo: 'Limpar favoritos', chaves: ['tv-favorites', 'saimo-vod-favoritos'], aviso: 'Favoritos limpos' },
-];
+type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'reproducao' | 'legendas' | 'perfis' | 'privacidade' | 'mais' | 'parental';
 
-
-type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'reproducao' | 'legendas' | 'aparencia' | 'perfis' | 'mais' | 'parental';
-
-/** Os grupos da tela de Ajustes: ela abre com a lista deles e cada um tem a própria página (#grupo). */
+/** Os grupos da tela de Ajustes, na ordem dos cartões. */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean; oculto?: boolean }[] = [
-  { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'nuvem', semKids: true },
+  { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'monitor', semKids: true },
   { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
-  // Oculto da lista de grupos (continua abrindo por /ajustes#listas).
-  { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
   { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao iniciar, nitidez, volume e atraso do ao vivo', icone: 'reproducao' },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
-  { id: 'aparencia', nome: 'Aparência e acessibilidade', sobre: 'Tamanho do texto, cores, fundo, animações e brilho', icone: 'acessibilidade' },
-  { id: 'perfis', nome: 'Perfis e dados', sobre: 'Perfis, episódios novos, estatísticas e limpezas', icone: 'grupo' },
+  { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, episódios novos e estatísticas', icone: 'grupo' },
+  { id: 'privacidade', nome: 'Privacidade e dados', sobre: 'O que guardamos, onde fica e como apagar', icone: 'privacidade' },
   { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, ajuda e sobre', icone: 'mais' },
   { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto e senha', icone: 'escudo', semKids: true },
+  // Fora da lista (continua abrindo por /ajustes#listas).
+  { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
 ];
 
-/** Endereços antigos (#minhas-listas, #addons) caem no grupo deles. */
+/** Endereços antigos (#minhas-listas, #addons, #aparencia) caem num grupo que existe. */
 function grupoDoEndereco(hash: string): IdGrupo | null {
   const h = hash.replace('#', '');
   if (h === 'minhas-listas' || h === 'addons') return 'listas';
   if (h === 'conta-saimo') return 'conta';
+  if (h === 'dados') return 'privacidade';
   return GRUPOS.some((g) => g.id === h) ? (h as IdGrupo) : null;
 }
 
@@ -100,9 +93,15 @@ function voltarAosGrupos(navigate: ReturnType<typeof useNavigate>, de: IdGrupo, 
 /** O grupo de onde se saiu por último: o foco volta para ele na lista. */
 let ultimoGrupo: IdGrupo | null = null;
 
+const MAIS: { rota: string; titulo: string; sobre: string; icone: NomeIcone }[] = [
+  { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Roku, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
+  { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' },
+  { rota: '/novidades', titulo: 'Novidades', sobre: 'O que mudou nas últimas versões', icone: 'dica' },
+  { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Perguntas frequentes e contato', icone: 'ajuda' },
+  { rota: '/sobre', titulo: 'Sobre o Ovion', sobre: 'O que é, onde funciona e planos', icone: 'filme' },
+];
+
 function AjustesConteudo() {
-  const [brilhoApp, setBrilhoApp] = useState(brilhoGuardado());
-  useEffect(() => aoMudarBrilho(setBrilhoApp), []);
   const navigate = useNavigate();
   const location = useLocation();
   const canais = useCanais();
@@ -147,16 +146,13 @@ function AjustesConteudo() {
     }
   }, [location.hash]);
 
+  const avisoTimer = useRef(0);
   const notificar = (msg: string) => {
     setAviso(msg);
-    window.setTimeout(() => setAviso(''), 3000);
+    window.clearTimeout(avisoTimer.current);
+    avisoTimer.current = window.setTimeout(() => setAviso(''), 3000);
   };
-
-  const limparDados = (chaves: string[], texto: string) => {
-    chaves.forEach((c) => localStorage.removeItem(c));
-    window.dispatchEvent(new Event('saimo-vod-favoritos-mudou'));
-    notificar(texto);
-  };
+  useEffect(() => () => window.clearTimeout(avisoTimer.current), []);
 
   const handleExportarTodos = () => {
     exportarM3U(canais, 'saimo-tv-todos-canais.m3u');
@@ -218,30 +214,35 @@ function AjustesConteudo() {
         const alvo = document.querySelector('.ajustes .ajustes-grupo-topo ~ * :is(button, input, a, select)') as HTMLElement | null;
         alvo?.focus();
       } else if (ultimoGrupo) {
-        (document.querySelector(`.ajustes-grupo-botao[data-grupo="${ultimoGrupo}"]`) as HTMLElement | null)?.focus();
+        (document.querySelector(`.ajc-cartao[data-grupo="${ultimoGrupo}"]`) as HTMLElement | null)?.focus();
       }
     }, 0);
     return () => window.clearTimeout(t);
   }, [grupoAberto]);
 
+  const abrirGrupo = (id: IdGrupo) => navigate(`/ajustes#${id}`, { state: { deGrupos: true } });
+  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids));
+
   return (
     <div className="tela tela-com-barra">
       <BarraTopo />
-      <div className="tela-miolo ajustes">
-        {aviso && <div className="ajustes-aviso">{aviso}</div>}
+      <div className={`tela-miolo ajustes${g ? ' ajustes-dentro' : ''}`}>
+        {aviso && <div className="ajustes-aviso" role="status">{aviso}</div>}
         {!g && (<>
-          <BuscaUniversal />
-          <h1 className="tela-titulo">Ajustes</h1>
-            {!perfil.kids && conta.token && <CartaoPerfil />}
-            <nav className="ajustes-grupos" aria-label="Grupos de ajustes">
-            {GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids)).map((x, n) => (
+          <h1 className="tela-titulo ajustes-titulo">Ajustes</h1>
+          <CartaoPerfil />
+          <nav className="ajc-grade" aria-label="Grupos de ajustes">
+            {visiveis.map((x, n) => (
               <button key={x.id} type="button" data-grupo={x.id}
-                className={`ajustes-grupo-botao${x.id === 'conta' && !conta.token ? ' destaque' : ''}`}
+                className={`ajc-cartao${x.id === 'conta' ? ' destaque' : ''}`}
                 autoFocus={n === 0}
-                onClick={() => navigate(`/ajustes#${x.id}`, { state: { deGrupos: true } })}>
-                <span className="ajustes-grupo-quadro" data-grupo={x.id}><IconeMaterial nome={x.icone} className="ajustes-grupo-icone" /></span>
-                <span className="ajustes-grupo-texto"><strong>{x.nome}</strong><span>{x.id === 'conta' && conta.token ? 'Conectada: tudo guardado na sua conta' : x.sobre}</span></span>
-                <IconeMaterial nome="seta" className="ajustes-grupo-seta" />
+                onClick={() => abrirGrupo(x.id)}>
+                <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
+                <span className="ajc-texto">
+                  <strong>{x.nome}</strong>
+                  <span>{x.id === 'conta' && conta.token ? 'Conectada: tudo guardado na sua conta' : x.sobre}</span>
+                </span>
+                <IconeMaterial nome="seta" className="ajc-seta" />
               </button>
             ))}
           </nav>
@@ -251,6 +252,7 @@ function AjustesConteudo() {
             <button type="button" className="ajustes-voltar" aria-label="Voltar aos ajustes" onClick={() => voltarAosGrupos(navigate, g.id, Boolean((location.state as { deGrupos?: boolean } | null)?.deGrupos))}>
               <IconeMaterial nome="voltar" />
             </button>
+            <span className="ajustes-grupo-icone" aria-hidden="true"><IconeMaterial nome={g.icone} /></span>
             <h1 className="tela-titulo">{g.nome}</h1>
           </div>
           <div className="ajustes-grupo-corpo" data-grupo={g.id}>
@@ -364,19 +366,6 @@ function AjustesConteudo() {
                 </section>
           </>)}
           {g.id === 'legendas' && <LegendasAjustes />}
-          {g.id === 'aparencia' && (<>
-            <AcessibilidadeAjustes />
-            <AparenciaAjustes />
-                <section className="ajustes-bloco">
-                  <h2>Tela</h2>
-                  <label className="ajustes-brilho">
-                    <span>Brilho: <strong>{brilhoApp}%</strong></span>
-                    <input type="range" min={0} max={100} step={5} value={brilhoApp}
-                      onChange={(e) => setBrilhoApp(Number(e.target.value))}
-                      onPointerUp={() => definirBrilho(brilhoApp)} onKeyUp={() => definirBrilho(brilhoApp)} />
-                  </label>
-                </section>
-          </>)}
           {g.id === 'perfis' && (<>
                 <section className="ajustes-bloco" id="perfis">
                   <h2>Perfis</h2>
@@ -410,34 +399,22 @@ function AjustesConteudo() {
                 </section>
             <NotificacoesAjustes />
             <EstatisticasPessoais />
-                <section className="ajustes-bloco">
-                  <h2>Dados deste perfil</h2>
-                  <div className="ajustes-botoes">
-                    {LIMPAR.map((l) => (
-                      <button key={l.rotulo} className="ajustes-botao" onClick={() => limparDados(l.chaves, l.aviso)}>{l.rotulo}</button>
-                    ))}
-                  </div>
-                </section>
           </>)}
+          {g.id === 'privacidade' && <PrivacidadeEDados aviso={notificar} />}
           {g.id === 'mais' && (
-            <nav className="ajustes-mais" aria-label="Mais opções">
-              {[
-                { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' as NomeIcone, cor: '163, 92, 240' },
-                { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Roku, Smart TVs, celular e PC/Mac', icone: 'telas' as NomeIcone, cor: '79, 227, 208' },
-                { rota: '/novidades', titulo: 'Novidades', sobre: 'O que mudou nas últimas versões', icone: 'dica' as NomeIcone, cor: '251, 191, 36' },
-                { rota: '/privacidade', titulo: 'Privacidade e termos', sobre: 'Como cuidamos dos seus dados', icone: 'escudo' as NomeIcone, cor: '148, 163, 184' },
-              ].map((x) => (
-                <button key={x.rota} type="button" className="ajustes-grupo-botao" onClick={() => navigate(x.rota)}>
-                  <span className="ajustes-grupo-quadro" style={{ '--c': x.cor } as React.CSSProperties}><IconeMaterial nome={x.icone} className="ajustes-grupo-icone" /></span>
-                  <span className="ajustes-grupo-texto"><strong>{x.titulo}</strong><span>{x.sobre}</span></span>
-                  <IconeMaterial nome="seta" className="ajustes-grupo-seta" />
+            <nav className="ajc-grade ajc-grade-mais" aria-label="Mais opções">
+              {MAIS.map((x) => (
+                <button key={x.rota} type="button" className="ajc-cartao" onClick={() => navigate(x.rota)}>
+                  <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
+                  <span className="ajc-texto"><strong>{x.titulo}</strong><span>{x.sobre}</span></span>
+                  <IconeMaterial nome="seta" className="ajc-seta" />
                 </button>
               ))}
               {listas.canais && (
-                <a className="ajustes-grupo-botao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">
-                  <span className="ajustes-grupo-quadro" style={{ '--c': '244, 114, 182' } as React.CSSProperties}><IconeMaterial nome="tv" className="ajustes-grupo-icone" /></span>
-                  <span className="ajustes-grupo-texto"><strong>Lista de canais</strong><span>Todos os canais em texto</span></span>
-                  <IconeMaterial nome="novaAba" className="ajustes-grupo-seta" />
+                <a className="ajc-cartao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">
+                  <span className="ajc-icone"><IconeMaterial nome="lista" /></span>
+                  <span className="ajc-texto"><strong>Lista de canais</strong><span>Todos os canais em texto</span></span>
+                  <IconeMaterial nome="novaAba" className="ajc-seta" />
                 </a>
               )}
             </nav>

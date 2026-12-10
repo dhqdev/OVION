@@ -7,11 +7,9 @@ import { ImagemLazy } from './ImagemLazy';
 import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { instalarAberturaTitulo } from '../plataforma/aberturaTitulo';
 import './Telas.css';
 
 // Guarda a capa tocada em qualquer fileira: a ficha nasce dela (VodCatalog).
-instalarAberturaTitulo();
 
 export interface Destaque {
   titulo: string;

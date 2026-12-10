@@ -4,6 +4,21 @@
   box-sizing: border-box;
 }
 
+/* ═════════ A cor do Ovion: uma só, fixa (sem escolha nos Ajustes) ═════════
+   Um gradiente violeta, minimalista: lilás → violeta. Os destaques escritos
+   à mão no CSS viram estas variáveis na compilação (vite.config.ts, temaCss). */
+:root {
+  --saimo-acento: #a78bfa;
+  --saimo-acento-rgb: 167, 139, 250;
+  --saimo-roxo: #8b5cf6;
+  --saimo-roxo-rgb: 139, 92, 246;
+  --saimo-roxo-claro: #c4b5fd;
+  --saimo-roxo-escuro: #6d28d9;
+  --saimo-fundo: #0b0a12;
+  --ovion-gradiente: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+  --ovion-gradiente-suave: linear-gradient(135deg, rgba(167, 139, 250, 0.22) 0%, rgba(124, 58, 237, 0.3) 100%);
+}
+
 html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
@@ -148,20 +163,12 @@ ol {
 }
 
 
-/* Fundo escolhido nos Ajustes (cor padrão: #0a0a0a) */
-body { background: var(--saimo-fundo, #0a0a0a); }
+/* Fundo do sistema (fixo) */
+body { background: var(--saimo-fundo); }
 
-/* Transição suave entre telas; "Animações reduzidas" (ou o pedido do sistema) a desliga */
+/* Transição suave entre telas (o pedido do sistema por menos movimento a desliga) */
 @keyframes saimo-entrada { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .tela { animation: saimo-entrada 0.28s ease both; }
-html[data-animacoes='reduzidas'] *,
-html[data-animacoes='reduzidas'] *::before,
-html[data-animacoes='reduzidas'] *::after {
-  animation-duration: 0.001ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.001ms !important;
-  scroll-behavior: auto !important;
-}
 @media (prefers-reduced-motion: reduce) {
   .tela { animation: none; }
 }
@@ -182,60 +189,3 @@ video.tela-4x3 {
 video.tela-16x9 { aspect-ratio: 16 / 9; }
 video.tela-4x3 { aspect-ratio: 4 / 3; }
 
-/* Acessibilidade (Ajustes > Aparência e acessibilidade). Cada regra vale no
-   app inteiro (<html data-…>) e também na prévia dos Ajustes (.previa-acess
-   data-…), para a pessoa ver antes de aplicar. O player não cresce, para sempre caber. */
-html[data-tamanho='grande'] .tela > :not(.barra-topo),
-html[data-tamanho='grande'] .vod-catalog > :not(.vod-fundo-destaque),
-.previa-acess[data-tamanho='grande'] .previa-miolo { zoom: 1.15; }
-html[data-tamanho='muito-grande'] .tela > :not(.barra-topo),
-html[data-tamanho='muito-grande'] .vod-catalog > :not(.vod-fundo-destaque),
-.previa-acess[data-tamanho='muito-grande'] .previa-miolo { zoom: 1.3; }
-html[data-tamanho='enorme'] .tela > :not(.barra-topo),
-html[data-tamanho='enorme'] .vod-catalog > :not(.vod-fundo-destaque),
-.previa-acess[data-tamanho='enorme'] .previa-miolo { zoom: 1.5; }
-
-/* O menu do topo cresce junto com o tamanho escolhido, em qualquer janela. Ele já
-   ocupa ~1220 px com os nomes: quando o aumento não deixa caber, as abas ficam só
-   com o ícone (o nome continua na dica ao passar o mouse). */
-html[data-tamanho='grande'] .barra-topo { zoom: 1.15; width: min(1240px, calc((100vw - 32px) / 1.15)); }
-html[data-tamanho='muito-grande'] .barra-topo { zoom: 1.3; width: min(1240px, calc((100vw - 32px) / 1.3)); }
-html[data-tamanho='enorme'] .barra-topo { zoom: 1.45; width: min(1240px, calc((100vw - 32px) / 1.45)); }
-@media (max-width: 1440px) { html[data-tamanho='grande'] .barra-abas button > span:not(.barra-aba-dot) { display: none; } }
-@media (max-width: 1625px) { html[data-tamanho='muito-grande'] .barra-abas button > span:not(.barra-aba-dot) { display: none; } }
-@media (max-width: 1815px) { html[data-tamanho='enorme'] .barra-abas button > span:not(.barra-aba-dot) { display: none; } }
-
-/* Texto em negrito: o texto corrido fica mais grosso (títulos já são). */
-html[data-negrito] :is(p, span, small, label, li, dd, dt, a, button, input, td),
-.previa-acess[data-negrito] :is(p, span, small, label, li, a, button) { font-weight: 650 !important; }
-
-/* Alto contraste: texto branco puro, fundos de cartão mais escuros, bordas visíveis. */
-html[data-contraste] :is(p, span, small, label, li, dd, dt, td, h1, h2, h3, h4),
-.previa-acess[data-contraste] :is(p, span, small, label, li, h1, h2, h3) { color: #fff !important; text-shadow: 0 1px 2px #000; }
-html[data-contraste] :is(.ajustes-bloco, .ajustes-grupo-botao, .vod-card-poster, .tela-vazio, button),
-.previa-acess[data-contraste] :is(.previa-cartao, button) { border-color: rgba(255, 255, 255, 0.75) !important; }
-html[data-contraste] :is(.ajustes-bloco, .ajustes-grupo-botao),
-.previa-acess[data-contraste] .previa-cartao { background: #000 !important; }
-html[data-contraste] .vod-fundo-destaque img { opacity: 0.25 !important; }
-
-/* Foco reforçado: onde o controle está fica impossível de perder. */
-html[data-foco-forte] :focus-visible,
-html[data-foco-forte] :focus,
-.previa-acess[data-foco-forte] .previa-focado {
-  outline: 5px solid #ffd400 !important; outline-offset: 4px !important; box-shadow: 0 0 0 9px rgba(0, 0, 0, 0.85) !important;
-}
-
-/* Mais espaço entre letras, palavras e linhas (ajuda na dislexia e na vista cansada). */
-html[data-espacado] :is(p, span, small, label, li, dd, a, button, h1, h2, h3),
-.previa-acess[data-espacado] :is(p, span, small, label, li, a, button, h1, h2, h3) {
-  letter-spacing: 0.04em !important; word-spacing: 0.12em !important; line-height: 1.65 !important;
-}
-
-/* Fonte mais legível: letras abertas e simples (Verdana/Tahoma), sem estilo. */
-html[data-legivel] body, html[data-legivel] :is(button, input, select, textarea, h1, h2, h3, h4, p, span, a, li, small, label),
-.previa-acess[data-legivel] :is(*) { font-family: Verdana, Tahoma, 'DejaVu Sans', Arial, sans-serif !important; }
-
-/* Destacar botões e links: sublinhado e borda visível em tudo que se clica. */
-html[data-destacar] a:not(.barra-logo) { text-decoration: underline !important; text-underline-offset: 3px; }
-html[data-destacar] button:not(.barra-logo):not(.vod-card), html[data-destacar] [role='button'] { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
-.previa-acess[data-destacar] button { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }

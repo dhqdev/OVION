@@ -27,7 +27,16 @@ import { conferirAtualizacao } from './atualizacao'
  * Se nenhuma tela ouvir, recarrega a página como antes.
  */
 export const EVENTO_PUXAR_ATUALIZAR = 'ovion:puxar-atualizar'
-export interface DetalhePuxarAtualizar { esperar(p: Promise<unknown>): void }
+export interface DetalhePuxarAtualizar {
+  /** Segura a bolinha girando até a promessa acabar. */
+  esperar(p: Promise<unknown>): void
+  /**
+   * Roda `fn` só depois que a página voltou ao lugar. Trocar as fileiras
+   * enquanto a mola volta fazia o React redesenhar centenas de capas no meio
+   * da animação: era o engasgo ao soltar o dedo.
+   */
+  depois(fn: () => void): void
+}
 
 const LIMIAR = 70 // px de puxão (já amortecido) para recarregar
 const FOLGA = 8 // px de dedo antes de decidir se é de lado ou em pé
@@ -40,8 +49,7 @@ function ehToque(): boolean {
 }
 
 function semAnimacao(): boolean {
-  return document.documentElement.dataset.animacoes === 'reduzidas'
-    || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
 function rolagemTravada(): boolean {
@@ -111,69 +119,166 @@ export function iniciarElastico(): void {
 
   if (toque) document.documentElement.classList.add('elastico-ativo')
 
-  // ── A mola: posição e velocidade do #root, animadas por quadro ──
-  let raiz: HTMLElement | null = null
+  // ── A mola ──
+  // Quem se mexe é a tela aberta (cada filho dela que não é fixo) ou a lista,
+  // só com `translate`: nada de refazer o layout nem pintar a página a cada
+  // quadro. Antes era `top` no #root, que repintava o Início inteiro (centenas
+  // de capas) em todo quadro do puxão: no celular, travava muito.
+  // A volta é uma animação do navegador (Web Animations) com a trajetória da
+  // mola já calculada: o compositor a faz sozinho, mesmo com o app ocupado
+  // desenhando as fileiras novas.
   let x = 0
   let v = 0
-  let quadro = 0
-  let ultimo = 0
   let segurando = false
-
-  // Quem se mexe agora: a página (#root) ou uma lista com rolagem própria.
+  // Quem se mexe agora: a página ou uma lista com rolagem própria.
   let movendo: Alvo = document
+  let camadas: HTMLElement[] = []
+  let animacoes: Animation[] = []
+  let trajeto: { pontos: number[]; inicio: number } | null = null
+  let fimDoTrajeto = 0
+  let rafTrajeto = 0
+  const QUADRO_MS = 1000 / 60
+  const TEM_TRANSLATE = typeof CSS !== 'undefined' && !!CSS.supports?.('translate', '0px 1px')
+  const TEM_WAAPI = typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function'
 
+  /** O que se move: os filhos da tela aberta que não são fixos (a barra de baixo e o topo fixo ficam). */
+  const camadasDe = (a: Alvo): HTMLElement[] => {
+    if (a !== document) return [a as HTMLElement]
+    const tela = document.querySelector<HTMLElement>('#root .tela, #root .page-container')
+    const pai = tela ?? document.getElementById('root')
+    if (!pai) return []
+    const out: HTMLElement[] = []
+    for (const el of Array.from(pai.children)) {
+      if (!(el instanceof HTMLElement)) continue
+      const est = getComputedStyle(el)
+      if (est.position === 'fixed' || est.display === 'none') continue
+      out.push(el)
+    }
+    return out
+  }
+
+  const valorCss = (p: number) => (TEM_TRANSLATE ? `0 ${p.toFixed(1)}px` : `translate3d(0, ${p.toFixed(1)}px, 0)`)
+
+  /** Põe a posição nas camadas (sem animação). Em zero, devolve tudo como era. */
   const aplicar = (valor: number) => {
-    if (movendo !== document) {
-      const el = movendo as HTMLElement
-      if (Math.abs(valor) < 0.5) el.style.removeProperty('transform')
-      else el.style.transform = `translate3d(0, ${valor.toFixed(1)}px, 0)`
+    if (Math.abs(valor) < 0.5) {
+      for (const el of camadas) {
+        if (TEM_TRANSLATE) el.style.removeProperty('translate')
+        else el.style.removeProperty('transform')
+        el.style.removeProperty('will-change')
+      }
+      camadas = []
       return
     }
-    raiz = raiz?.isConnected ? raiz : document.getElementById('root')
-    if (!raiz) return
-    if (Math.abs(valor) < 0.5) {
-      raiz.style.removeProperty('position')
-      raiz.style.removeProperty('top')
+    if (!camadas.length || !camadas[0].isConnected) {
+      camadas = camadasDe(movendo)
+      for (const el of camadas) el.style.willChange = 'transform'
+    }
+    const css = valorCss(valor)
+    for (const el of camadas) {
+      if (TEM_TRANSLATE) el.style.translate = css
+      else el.style.transform = css
+    }
+  }
+
+  const pararAnimacoes = () => {
+    for (const an of animacoes) { try { an.cancel() } catch { /* já foi */ } }
+    animacoes = []
+    trajeto = null
+    window.clearTimeout(fimDoTrajeto)
+    cancelAnimationFrame(rafTrajeto)
+  }
+
+  const posicaoAgora = (): number => {
+    if (!trajeto) return x
+    const i = Math.min(trajeto.pontos.length - 1, Math.max(0, Math.round((performance.now() - trajeto.inicio) / QUADRO_MS)))
+    return trajeto.pontos[i]
+  }
+
+  /** Para a mola onde ela está agora (o dedo voltou a pegar a página). */
+  const pararMola = () => {
+    if (!trajeto) return
+    const agora = posicaoAgora()
+    pararAnimacoes()
+    x = agora; v = 0
+    aplicar(x)
+  }
+
+  /** A trajetória da mola, quadro a quadro, de `x0` (com velocidade `v0`) até `alvo`. */
+  const trajetoDaMola = (x0: number, v0: number, alvo: number): number[] => {
+    const pontos = [x0]
+    let p = x0 - alvo
+    let vel = v0
+    const dt = 1 / 240
+    for (let q = 0; q < 150; q++) {
+      for (let i = 0; i < 4; i++) { vel += (-RIGIDEZ * p - AMORTECIMENTO * vel) * dt; p += vel * dt }
+      pontos.push(p + alvo)
+      if (Math.abs(p) < 0.4 && Math.abs(vel) < 4) break
+    }
+    pontos[pontos.length - 1] = alvo
+    return pontos
+  }
+
+  /** Anima as camadas pela trajetória; ao fim, fica parado no último ponto. */
+  const animar = (pontos: number[], aoAcabar?: () => void) => {
+    pararAnimacoes()
+    const final = pontos[pontos.length - 1]
+    const acabar = () => {
+      pararAnimacoes()
+      x = final; v = 0
+      aplicar(final)
+      aoAcabar?.()
+    }
+    if (pontos.length < 2) { acabar(); return }
+    if (!camadas.length || !camadas[0].isConnected) aplicar(pontos[0] || 0.6)
+    const duracao = (pontos.length - 1) * QUADRO_MS
+    trajeto = { pontos, inicio: performance.now() }
+    if (TEM_WAAPI && camadas.length) {
+      const quadros = pontos.map((p) => (TEM_TRANSLATE ? { translate: valorCss(p) } : { transform: valorCss(p) }))
+      animacoes = camadas.map((el) => el.animate(quadros, { duration: duracao, easing: 'linear', fill: 'forwards' }))
+      // O fim vem pelo relógio (e não por onfinish): uma aba em segundo plano não segura a página fora do lugar.
+      fimDoTrajeto = window.setTimeout(acabar, duracao + 16)
     } else {
-      raiz.style.position = 'relative'
-      raiz.style.top = `${valor.toFixed(1)}px`
+      const quadro = () => {
+        if (!trajeto) return
+        const i = Math.round((performance.now() - trajeto.inicio) / QUADRO_MS)
+        if (i >= pontos.length - 1) { acabar(); return }
+        aplicar(pontos[i])
+        rafTrajeto = requestAnimationFrame(quadro)
+      }
+      rafTrajeto = requestAnimationFrame(quadro)
     }
   }
 
   /** Troca quem se mexe; o anterior volta ao lugar na hora. */
   const moverEm = (a: Alvo) => {
     if (a === movendo) return
+    pararAnimacoes()
     if (x !== 0) aplicar(0)
+    camadas = []
     x = 0; v = 0
     movendo = a
   }
 
-  const passo = (t: number) => {
-    const dt = Math.min(0.032, Math.max(0.001, (t - ultimo) / 1000))
-    ultimo = t
-    if (segurando) { quadro = 0; return }
-    v += (-RIGIDEZ * x - AMORTECIMENTO * v) * dt
-    x += v * dt
-    if (Math.abs(x) < 0.4 && Math.abs(v) < 4) {
-      x = 0; v = 0; aplicar(0); quadro = 0
-      return
-    }
-    aplicar(x)
-    quadro = requestAnimationFrame(passo)
+  const soltarMola = (aoAcabar?: () => void) => {
+    segurando = false
+    animar(trajetoDaMola(x, v, 0), aoAcabar)
   }
 
-  const soltarMola = () => {
-    segurando = false
-    if (!quadro) { ultimo = performance.now(); quadro = requestAnimationFrame(passo) }
+  /** Leva a página até `alvo` e a deixa parada lá (enquanto atualiza). */
+  const segurarEm = (alvo: number) => {
+    segurando = true
+    animar(trajetoDaMola(x, 0, alvo))
   }
 
   /** Empurrão de embalo (rolagem rápida ou roda batendo na ponta). */
   const quicar = (a: Alvo, velocidade: number) => {
     if (segurando || semAnimacao() || rolagemTravada()) return
     moverEm(a)
+    pararMola()
     // Velocidade inicial que leva a mola até ~MAX_QUIQUE px, no máximo.
     const teto = MAX_QUIQUE * 9
-    v = Math.max(-teto, Math.min(teto, v + velocidade))
+    v = Math.max(-teto, Math.min(teto, velocidade))
     soltarMola()
   }
 
@@ -254,6 +359,7 @@ export function iniciarElastico(): void {
       // Recarregar só puxando a página, não uma lista.
       podeRecarregar = alvoGesto === document && noTopo(document)
       // Pegou a página ainda voltando: continua dali, sem pulo.
+      if (movendo === alvoGesto) pararMola()
       if (x !== 0 && movendo === alvoGesto) {
         segurando = true
         ponta = x > 0 ? 'topo' : 'fim'
@@ -285,9 +391,9 @@ export function iniciarElastico(): void {
         else if (dy < 0 && noFim(alvoGesto)) { ponta = 'fim'; base = y }
         else return
         moverEm(alvoGesto)
+        pararMola()
         segurando = true
         v = 0
-        if (quadro) { cancelAnimationFrame(quadro); quadro = 0 }
       }
 
       const puxao = ponta === 'topo' ? y - base : base - y
@@ -347,11 +453,8 @@ export function iniciarElastico(): void {
         bolinha.style.transform = `translate(-50%, ${LIMIAR - 56}px)`
         bolinha.style.opacity = '1'
         // A página fica um pouco aberta enquanto recarrega, como no iPhone.
-        x = Math.max(x, LIMIAR * 0.8)
-        aplicar(x)
-        // A página fica parada um pouco aberta (sem mola) enquanto atualiza.
-        segurando = true
-        if (quadro) { cancelAnimationFrame(quadro); quadro = 0 }
+        pararMola()
+        segurarEm(LIMIAR * 0.8)
         void atualizarNaTela()
         return
       }
@@ -362,7 +465,11 @@ export function iniciarElastico(): void {
 
     async function atualizarNaTela() {
       const tarefas: Promise<unknown>[] = []
-      const detalhe: DetalhePuxarAtualizar = { esperar: (p) => { tarefas.push(p) } }
+      const finais: (() => void)[] = []
+      const detalhe: DetalhePuxarAtualizar = {
+        esperar: (p) => { tarefas.push(p) },
+        depois: (fn) => { finais.push(fn) },
+      }
       window.dispatchEvent(new CustomEvent(EVENTO_PUXAR_ATUALIZAR, { detail: detalhe }))
       if (!tarefas.length) {
         setTimeout(() => window.location.reload(), 150)
@@ -379,7 +486,9 @@ export function iniciarElastico(): void {
       distancia = 0
       bolinha.classList.remove('girando')
       recolherBolinha()
-      soltarMola()
+      soltarMola(() => {
+        for (const fn of finais) { try { fn() } catch (e) { console.error(e) } }
+      })
     }
 
     document.addEventListener('touchend', (e) => {

@@ -16,13 +16,10 @@ import { SpatialNav } from '../core/SpatialNav';
 import { caixaDeCodigo } from './PerfisScreen';
 import { ativo as perfilAtivo, conferirCodigo, pedeCodigo, perfis } from '../../../src/perfis/perfis';
 import { conferirSenha, senhaEhPadrao, trocarSenha } from '../../../src/perfis/parental';
-import { brilho, definirBrilho } from '../../../src/plataforma/brilho';
 import { ehKids } from '../../../src/perfis/kids';
 import { caixaDaConta, resumoDaConta } from './ContaTela';
-import { caixaDeAcessibilidade } from './AcessibilidadeTela';
 import { Platform as PlataformaTv } from '../core/Platform';
 import { estadoConta } from '../../../src/conta/conta';
-import { DESTAQUES, FUNDOS, TAMANHOS, definirTema, temaAtual } from '../../../src/plataforma/tema';
 import { OPCOES, definirEstiloDeLegenda, estiloAtual, type EstiloDeLegenda } from '../../../src/plataforma/legendaEstilo';
 import { resumoNovosEpisodios, dispensarNovosEpisodios } from '../core/NovosEpisodios';
 import { duracaoLegivel, estatisticas, limparAssistidos } from '../../../src/services/assistidos';
@@ -179,7 +176,6 @@ export class SettingsScreen {
     const grupos: { id: string; nome: string; sobre: string; ocultoKids?: boolean }[] = [
       { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao abrir, atraso do ao vivo, áudio, abertura e próximo episódio' },
       { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição' },
-      { id: 'aparencia', nome: 'Aparência e acessibilidade', sobre: 'Tamanho do texto e do menu, negrito, contraste, foco, cores e brilho' },
       { id: 'listas', nome: 'Listas e fontes', sobre: LOJA ? 'Minhas listas' : 'Minhas listas, addons e Debrid' },
       { id: 'perfis', nome: 'Perfis e estatísticas', sobre: 'Trocar e criar perfis, seu tempo e episódios novos' },
       { id: 'sistema', nome: 'Sistema', sobre: 'Limpezas, versão e dados do aparelho' },
@@ -308,50 +304,6 @@ export class SettingsScreen {
       addOption(`legenda-${campo}`, `${nomes[campo]} da legenda`, rotuloDe(lista, leg[campo]), () => {
         definirEstiloDeLegenda({ [campo]: seguinte(lista, leg[campo]) } as Partial<EstiloDeLegenda>);
       });
-    });
-
-    }
-
-    if (g === 'aparencia') {
-      addOption('acessibilidade', 'Acessibilidade', (() => {
-        const t = temaAtual();
-        const partes = [TAMANHOS.find((x) => x.id === t.tamanho)!.nome];
-        if (t.negrito) partes.push('negrito');
-        if (t.contraste) partes.push('alto contraste');
-        if (t.focoForte) partes.push('foco reforçado');
-        return `${partes.join(' · ')} · com prévia antes de aplicar`;
-      })(), () => {
-        this.mostrarCaixa(caixaDeAcessibilidade(() => {
-          this.mostrarCaixa(null);
-          this.renderSettings();
-          setTimeout(() => { const i = document.getElementById('setting-acessibilidade'); if (i) SpatialNav.focus(i); }, 50);
-        }));
-      });
-    // APARÊNCIA
-    addSection('Aparência');
-    const tema = temaAtual();
-    const destaques = DESTAQUES.map((d) => [d.id, d.nome] as const);
-    const fundos = FUNDOS.map((f) => [f.id, f.nome] as const);
-    const animacoes = [['suaves', 'Suaves'], ['reduzidas', 'Reduzidas']] as const;
-    addOption('tema-cor', 'Cor de destaque', rotuloDe(destaques, tema.destaque), () => {
-      definirTema({ destaque: seguinte(destaques, tema.destaque) });
-    });
-    addOption('tema-fundo', 'Fundo', rotuloDe(fundos, tema.fundo), () => {
-      definirTema({ fundo: seguinte(fundos, tema.fundo) as typeof tema.fundo });
-    });
-    addOption('tema-anim', 'Animações entre telas', rotuloDe(animacoes, tema.animacoes), () => {
-      definirTema({ animacoes: seguinte(animacoes, tema.animacoes) });
-    });
-
-    // Brilho do app (não o da TV): 100 -> 75 -> 50 -> 25 -> 0 -> 100. Em 0 qualquer botão volta.
-    const textoBrilho = (v: number) => (v >= 100 ? '100% (normal) · OK diminui 25%' : `${v}% · OK muda · em 0% qualquer botão volta`);
-    addSection('Tela');
-    addOption('brilho', 'Brilho do app', textoBrilho(brilho()), () => {
-      const atual = brilho();
-      const novo = atual <= 0 ? 100 : Math.max(0, atual - 25);
-      definirBrilho(novo);
-      const valor = document.querySelector('#setting-brilho .tv-settings-item-value');
-      if (valor) valor.textContent = textoBrilho(novo);
     });
 
     }

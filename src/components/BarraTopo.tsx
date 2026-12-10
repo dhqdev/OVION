@@ -221,7 +221,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
           <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="barraLogoGrad" x1="5" y1="5" x2="27" y2="24" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#4ff3e0" /><stop offset="1" stopColor="#a35cf0" />
+                <stop stopColor="#a78bfa" /><stop offset="1" stopColor="#7c3aed" />
               </linearGradient>
             </defs>
             <circle cx="16" cy="16" r="11.5" stroke="url(#barraLogoGrad)" strokeWidth="3.6" />

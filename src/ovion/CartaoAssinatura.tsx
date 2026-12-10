@@ -1,14 +1,13 @@
 /**
  * Perfil e assinatura do cliente em Ajustes: o cartão do topo (perfil em uso,
- * conta e situação da assinatura) e a página "Assinatura" com os detalhes.
+ * selo da conta e se está online) e a página "Assinatura" com os detalhes.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { infoDoServidor, minhaConta, type AssinaturaOvion, type ContaOvion, type InfoDoServidor } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
 import { IconeMaterial } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
-import { abrirEscolha, assinar, ativo, perfis, sairDoPerfil, versaoAtual } from '../perfis/perfis';
+import { abrirEscolha, assinar, ativo, sairDoPerfil, versaoAtual } from '../perfis/perfis';
 import './cartao-assinatura.css';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -77,57 +76,66 @@ function Selo({ s }: { s: Situacao }) {
   return <span className={`ca-selo ${s.cor}`}><span className="ca-selo-ponto" aria-hidden="true" />{s.rotulo}</span>;
 }
 
-/** Cartão do topo de Ajustes: perfil em uso, conta e assinatura. */
+/** Online de verdade: com conta e com internet. */
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
+  useEffect(() => {
+    const sim = () => setOnline(true);
+    const nao = () => setOnline(false);
+    window.addEventListener('online', sim);
+    window.addEventListener('offline', nao);
+    return () => { window.removeEventListener('online', sim); window.removeEventListener('offline', nao); };
+  }, []);
+  return online;
+}
+
+/** O selo embaixo do nome: o papel da conta (admin) ou o plano. */
+function seloDaConta(conta: ContaOvion | null): string | null {
+  if (!conta) return null;
+  if (conta.papel === 'superadmin') return 'Super Admin';
+  if (conta.papel === 'admin') return 'Admin';
+  const a = conta.assinatura;
+  if (a?.vigente) return a.plano?.nome || 'Assinante';
+  return null;
+}
+
+/**
+ * O cartão do topo de Ajustes: quem está assistindo, o selo da conta, se está
+ * online, e os atalhos para trocar de perfil e sair.
+ */
 export function CartaoPerfil() {
-  const navigate = useNavigate();
   useSyncExternalStore(assinar, versaoAtual);
   const perfil = ativo();
-  const { conta } = useMinhaConta();
   const sessao = useConta();
-  const [agora] = useState(() => Date.now());
-  const s = situacao(conta);
-  const a = conta?.assinatura;
-  const p = progresso(a, agora);
-  const admin = conta && conta.papel !== 'usuario';
+  const { conta } = useMinhaConta();
+  const online = useOnline();
+  const selo = seloDaConta(conta);
+  const estado = !sessao.token ? 'Sem conta' : online ? 'Online' : 'Offline';
 
   return (
-    <section className="ca-heroi" aria-label="Seu perfil e sua assinatura">
-      <div className="ca-perfil">
-        <Avatar perfil={perfil} tamanho={68} />
-        <div className="ca-perfil-texto">
-          <small>Assistindo como</small>
-          <strong>{perfil.nome}</strong>
-          <span>{conta?.nome || sessao.email || 'Conta Ovion'}</span>
-        </div>
-        <button type="button" className="ca-botao" onClick={() => abrirEscolha()}>
-          <IconeMaterial nome="grupo" /> {perfis().length > 1 ? 'Trocar' : 'Perfis'}
-        </button>
-        <button type="button" className="ca-botao ca-sair" onClick={sairDoPerfil} title="Sair do perfil" aria-label="Sair do perfil">
-          <IconeMaterial nome="sair" />
-        </button>
+    <section className="ajc-perfil" aria-label="Seu perfil">
+      <div className="ajc-perfil-avatar"><Avatar perfil={perfil} tamanho={84} /></div>
+      <span className="ajc-perfil-divisor" aria-hidden="true" />
+      <div className="ajc-perfil-texto">
+        <small>Assistindo como</small>
+        <strong>{perfil.nome}</strong>
+        {selo
+          ? <span className="ajc-selo"><IconeMaterial nome="estrela" /> {selo}</span>
+          : perfil.kids ? <span className="ajc-selo"><IconeMaterial nome="estrela" /> Kids</span> : null}
       </div>
-
-      <button type="button" className={`ca-assinatura ${s.cor}`} onClick={() => navigate(admin ? '/admin' : '/ajustes#assinatura', { state: { deGrupos: true } })}>
-        <div className="ca-assinatura-topo">
-          <span className="ca-icone"><IconeMaterial nome={admin ? 'escudo' : 'cartao'} /></span>
-          <span className="ca-rotulo">{admin ? 'Administrador' : 'Assinatura'}</span>
-          <Selo s={s} />
+      <div className="ajc-perfil-lado">
+        <span className={`ajc-estado${estado === 'Online' ? ' on' : ''}`} role="status">
+          <i aria-hidden="true" /> {estado}
+        </span>
+        <div className="ajc-perfil-botoes">
+          <button type="button" className="ajc-botao" onClick={() => abrirEscolha()}>
+            <IconeMaterial nome="grupo" /> Perfis
+          </button>
+          <button type="button" className="ajc-botao ajc-sair" onClick={sairDoPerfil} title="Sair do perfil" aria-label="Sair do perfil">
+            <IconeMaterial nome="sair" />
+          </button>
         </div>
-        {admin ? (
-          <div className="ca-plano">Acesso livre<small>Toque para abrir o painel</small></div>
-        ) : (
-          <>
-            <div className="ca-plano">{a?.plano?.nome ?? (a ? 'Personalizada' : 'Nenhum plano')}
-              <small>{a ? (a.expiraEm ? `até ${dataBr(a.expiraEm)}` : 'sem vencimento') : 'Fale com o administrador'}</small>
-            </div>
-            <div className="ca-dados">
-              <span><IconeMaterial nome="telas" /> {textoTelas(a)}</span>
-              {a?.vigente && a.diasRestantes !== null && <span>{a.diasRestantes} {a.diasRestantes === 1 ? 'dia' : 'dias'} restantes</span>}
-            </div>
-            {p !== null && a?.vigente && <div className="ca-barra" aria-hidden="true"><i style={{ width: `${Math.round((1 - p) * 100)}%` }} /></div>}
-          </>
-        )}
-      </button>
+      </div>
     </section>
   );
 }

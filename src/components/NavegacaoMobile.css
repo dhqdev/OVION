@@ -74,53 +74,60 @@
   }
 }
 
-/* ═════════ Barra suspensa, com pílula que desliza entre os botões ═════════
+/* ═════════ Barra suspensa, só com ícones, e a pílula que desliza ═════════
    Solta da borda: sobe acima da barra de gestos do iPhone/Android (a margem
    segura) com folga, centralizada e com largura máxima, como as barras
-   flutuantes dos apps nativos. */
+   flutuantes dos apps nativos.
+
+   Sem backdrop-filter: o desfoque de fundo era refeito a cada quadro da
+   rolagem por baixo da barra e pesava nos celulares mais simples. O fundo
+   quase opaco dá o mesmo efeito, de graça. */
 @media (max-width: 768px) {
   :root {
     /* Altura da barra + o vão até a borda: as telas usam para não ficar nada por baixo. */
-    --nav-mobile-folga: max(16px, calc(env(safe-area-inset-bottom) + 8px));
-    --nav-mobile-altura: 62px;
+    --nav-mobile-folga: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+    --nav-mobile-altura: 58px;
     --nav-mobile-espaco: calc(var(--nav-mobile-altura) + var(--nav-mobile-folga) + 14px);
   }
 
   .navegacao-mobile {
-    left: max(14px, env(safe-area-inset-left));
-    right: max(14px, env(safe-area-inset-right));
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
     bottom: var(--nav-mobile-folga);
     width: auto;
-    max-width: 480px;
+    max-width: 420px;
     margin: 0 auto;
     height: var(--nav-mobile-altura);
-    padding: 5px;
+    padding: 6px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    /* Desfoque leve: a barra fica por cima da rolagem e o desfoque é refeito a cada quadro. */
-    background: rgba(24, 25, 32, 0.88);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(20, 18, 32, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     box-shadow:
-      0 18px 40px rgba(0, 0, 0, 0.55),
+      0 16px 36px rgba(0, 0, 0, 0.55),
       0 2px 8px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
     isolation: isolate;
+    /* A barra é uma camada própria: a rolagem por baixo não a redesenha. */
+    transform: translateZ(0);
+    contain: layout paint;
+    touch-action: manipulation;
   }
 
   .navegacao-mobile-indicador {
     position: absolute;
     z-index: -1;
-    top: 5px;
-    bottom: 5px;
-    left: 5px;
-    width: calc((100% - 10px) / var(--itens));
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc((100% - 12px) / var(--itens));
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: var(--ovion-gradiente);
+    box-shadow: 0 6px 16px rgba(124, 58, 237, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
     transform: translateX(calc(100% * var(--ativo)));
-    transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.2s ease;
+    transition: transform 0.34s cubic-bezier(0.3, 1.25, 0.5, 1), opacity 0.2s ease;
+    will-change: transform;
   }
   .navegacao-mobile-indicador.some { opacity: 0; }
 
@@ -128,30 +135,20 @@
     min-height: 0;
     min-width: 0;
     height: 100%;
-    gap: 2px;
-    padding: 0 2px;
+    gap: 0;
+    padding: 0;
     border-radius: 999px;
-    font-size: 10.5px;
-    letter-spacing: 0.01em;
-    transition: color 0.25s ease, transform 0.2s ease;
+    color: rgba(255, 255, 255, 0.55);
+    transition: color 0.2s ease, transform 0.15s ease;
   }
-  .navegacao-mobile-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .navegacao-mobile-item svg { width: 21px; height: 21px; }
-  .navegacao-mobile-item:active { background: transparent; transform: scale(0.94); }
-  .navegacao-mobile-item svg { transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.5, 1), color 0.25s ease; }
-  .navegacao-mobile-item.ativa svg { transform: translateY(-1px) scale(1.06); color: #fff; }
+  .navegacao-mobile-item svg { width: 23px; height: 23px; transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.5, 1); }
+  .navegacao-mobile-item:active { background: transparent; transform: scale(0.9); }
+  .navegacao-mobile-item.ativa { color: #fff; }
+  .navegacao-mobile-item.ativa svg { color: #fff; transform: scale(1.04); }
 
   body { padding-bottom: var(--nav-mobile-espaco); }
 
   @media (prefers-reduced-motion: reduce) {
     .navegacao-mobile-indicador, .navegacao-mobile-item svg { transition: none; }
-  }
-}
-
-/* Seis seções: em tela bem estreita (iPhone SE) o nome encolhe um pouco para caber inteiro. */
-@media (max-width: 360px) {
-  .navegacao-mobile-item {
-    font-size: 9.5px;
-    letter-spacing: -0.02em;
   }
 }

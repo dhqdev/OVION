@@ -49,8 +49,8 @@ export function Abertura() {
         <svg ref={marca} className="abertura-marca" viewBox="0 0 100 100" aria-hidden="true">
           <defs>
             <linearGradient id="ab-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#4fe3d0" />
-              <stop offset="1" stopColor="#8b5cf6" />
+              <stop offset="0" stopColor="#a78bfa" />
+              <stop offset="1" stopColor="#7c3aed" />
             </linearGradient>
           </defs>
           <circle cx="50" cy="50" r="38" fill="none" stroke="url(#ab-grad)" strokeWidth="18" opacity="0">

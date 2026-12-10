@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './NavegacaoMobile.css';
 import { trocarTela } from '../plataforma/transicaoTela';
@@ -5,9 +7,8 @@ import { trocarTela } from '../plataforma/transicaoTela';
 /*
  * A barra de baixo do celular, a mesma em todas as telas — como nos apps.
  *
- * Antes cada tela tinha o seu topo, parte só com ícones, e para ir da TV ao
- * catálogo era preciso achar a casinha, voltar ao início e escolher de novo.
- * Aqui as seções ficam a um toque do polegar, com nome escrito.
+ * As seções ficam a um toque do polegar, só com os ícones (o nome vai no
+ * aria-label e na dica), numa barra solta da borda com a pílula que desliza.
  *
  * Some sozinha (pelo CSS) quando um vídeo ocupa a tela inteira.
  */
@@ -61,37 +62,52 @@ export function NavegacaoMobile() {
 
   const ehAtiva = (caminho: string) =>
     caminho === '/home' ? (pathname === '/home' || pathname === '/') : pathname.startsWith(caminho);
-  const indice = ITENS.findIndex((i) => ehAtiva(i.caminho));
+  const indiceDaRota = ITENS.findIndex((i) => ehAtiva(i.caminho));
+  // O botão tocado acende na hora: a pílula já desliza enquanto a tela nova
+  // monta. Antes ela só andava depois da tela nova pronta, e parecia travada.
+  const [pedido, setPedido] = useState<{ para: number; de: string } | null>(null);
+  const indice = pedido && pedido.de === pathname ? pedido.para : indiceDaRota;
+  const trocando = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(trocando.current), []);
 
   return (
     <nav className="navegacao-mobile" aria-label="Seções"
       style={{ '--itens': ITENS.length, '--ativo': Math.max(0, indice) } as React.CSSProperties}>
       {/* A pílula desliza até o botão tocado. */}
       <span className={`navegacao-mobile-indicador${indice < 0 ? ' some' : ''}`} aria-hidden="true" />
-      {ITENS.map((item) => {
-        const ativa = ehAtiva(item.caminho);
+      {ITENS.map((item, n) => {
+        const ativa = n === indice;
         return (
           <button
             key={item.caminho}
             type="button"
             className={`navegacao-mobile-item${ativa ? ' ativa' : ''}`}
-            aria-current={ativa ? 'page' : undefined}
+            aria-current={ehAtiva(item.caminho) ? 'page' : undefined}
+            aria-label={item.rotulo}
+            title={item.rotulo}
             onClick={() => {
               // Um campo de texto em foco (o teclado aberto no iPhone) engolia o
               // primeiro toque na barra: solta o foco antes de trocar de tela.
               (document.activeElement as HTMLElement | null)?.blur?.();
               // Já na seção e no topo dela (sem sub-aba, como Ajustes > Reprodução):
               // o toque só sobe a página. Dentro de uma sub-aba, volta à raiz da seção.
-              if (ativa && pathname === item.caminho && !hash) {
+              if (ehAtiva(item.caminho) && pathname === item.caminho && !hash) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;
               }
-              const para = ITENS.indexOf(item);
-              trocarTela(() => navigate(item.caminho), indice < 0 || indice === para ? 0 : para > indice ? 1 : -1);
+              const de = indiceDaRota;
+              // 1. A pílula vai para o botão agora (um desenho só, barato).
+              flushSync(() => setPedido({ para: n, de: pathname }));
+              // 2. Com ela já andando (o compositor cuida da animação), a tela troca.
+              cancelAnimationFrame(trocando.current);
+              trocando.current = requestAnimationFrame(() => {
+                window.setTimeout(() => {
+                  trocarTela(() => navigate(item.caminho), de < 0 || de === n ? 0 : n > de ? 1 : -1);
+                }, 0);
+              });
             }}
           >
             {item.icone}
-            <span>{item.rotulo}</span>
           </button>
         );
       })}

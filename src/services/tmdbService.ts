@@ -220,6 +220,20 @@ export function srcsetFundo(url: string | null | undefined): string | undefined 
   return `${tmdbNoTamanho(url, 'w780')} 780w, ${tmdbNoTamanho(url, 'w1280')} 1280w, ${tmdbNoTamanho(url, 'original')} 1920w`;
 }
 
+/** O tamanho do banner da ficha, igual ao do `<img>` dela (o mesmo arquivo sai do cache). */
+export const TAMANHOS_FUNDO_FICHA = '(max-width: 1100px) 100vw, min(1240px, 96vw)';
+
+/** Começa a baixar o banner da ficha antes de ela abrir: abre já com a imagem. */
+export function precarregarFundo(url: string | null | undefined): void {
+  if (!url || typeof Image === 'undefined') return;
+  const img = new Image();
+  img.referrerPolicy = 'no-referrer';
+  img.decoding = 'async';
+  const conjunto = srcsetFundo(url);
+  if (conjunto) { img.sizes = TAMANHOS_FUNDO_FICHA; img.srcset = conjunto; }
+  img.src = url;
+}
+
 /** srcset de uma capa em pé do TMDB. */
 export function srcsetCapa(url: string | null | undefined): string | undefined {
   if (!ehTmdb(url)) return undefined;

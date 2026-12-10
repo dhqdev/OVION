@@ -1,20 +1,22 @@
 import { useNavigate } from 'react-router-dom';
-import { expandirTitulo } from '../plataforma/aberturaTitulo';
 import type { Destaque } from '../components/Telas';
 import { useFichaDe } from '../hooks/useFichaDe';
+import { precarregarFundo } from '../services/tmdbService';
 import type { ItemDestaque } from '../services/vodService';
 
 export const ROTULO_TIPO: Record<string, string> = { f: 'Filme', s: 'Série', a: 'Anime', d: 'Dorama' };
 
 /**
- * Abre a ficha de um título. Primeiro começa o efeito de expandir a partir da
- * capa tocada (plataforma/aberturaTitulo.ts) e só depois troca de tela: assim
- * a animação já roda sozinha enquanto o catálogo e a ficha montam.
+ * Abre a ficha de um título, na hora. Quando a tela já mostrava o banner largo
+ * do título (`fundo`), ele vai junto e a ficha abre já com essa imagem.
  */
 export function useAbrirVod() {
   const navigate = useNavigate();
-  return (item: ItemDestaque, tocar = false) => {
-    void expandirTitulo().then(() => navigate('/movies', { state: tocar ? { abrir: item, tocar: true } : { abrir: item } }));
+  return (item: ItemDestaque & { fundo?: string | null }, tocar = false) => {
+    const fundo = item.fundo || undefined;
+    if (fundo) precarregarFundo(fundo);
+    const abrir = { ...item, fundo };
+    navigate('/movies', { state: tocar ? { abrir, tocar: true } : { abrir } });
   };
 }
 

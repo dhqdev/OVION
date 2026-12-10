@@ -67,60 +67,86 @@ export function Privacidade() {
       id: 'quem', titulo: 'Quem somos e a quem este texto se aplica',
       corpo: (
         <>
-          <p>Esta Política de Privacidade explica como o <strong>{SITE.nomeCompleto}</strong> (o “Ovion”, o “aplicativo” ou “nós”) trata informações quando você usa os nossos aplicativos
-            (Android, Android TV e TV Box, Samsung Tizen, LG webOS, Roku, Mac, Windows e, em breve, iPhone e iPad) e o site <strong>{SITE.endereco.replace('https://', '')}</strong>.</p>
-          <p>O responsável pelo aplicativo é <strong>{SITE.responsavel}</strong>. Para qualquer assunto sobre privacidade, fale conosco por <Contato />.</p>
-          <p>O Ovion é um <strong>reprodutor de mídia</strong>: ele não fornece conteúdo e foi desenhado para coletar o mínimo possível sobre você. Esta política vale para as versões 3.0 e posteriores.</p>
+          <p>Esta Política de Privacidade explica quais dados o <strong>{SITE.nomeCompleto}</strong> (o “Ovion”, o “aplicativo” ou “nós”) trata quando você usa o site <strong>{SITE.endereco.replace('https://', '')}</strong>,
+            o aplicativo instalado no celular, no computador ou na TV, e a <strong>Conta Ovion</strong>.</p>
+          <p>O responsável pelo tratamento é <strong>{SITE.responsavel}</strong>. Para qualquer assunto sobre privacidade, fale conosco por <Contato />.</p>
+          <p>O princípio é simples: guardamos só o necessário para a sua conta e a sua assinatura funcionarem, e o resto fica no seu aparelho.</p>
         </>
       ),
     },
     {
-      id: 'nao-coletamos', titulo: 'O que nós NÃO coletamos',
+      id: 'conta', titulo: 'Dados da sua Conta Ovion',
       corpo: (
         <>
-          <p>Não existe conta, cadastro ou login no Ovion. Por isso, <strong>nós não coletamos nem recebemos</strong>:</p>
+          <p>Ao criar a conta e usar o Ovion, guardamos no nosso servidor:</p>
           <ul>
-            <li>nome, e-mail, telefone, endereço, documentos ou qualquer dado de cadastro;</li>
-            <li>localização, contatos, fotos, arquivos pessoais, microfone ou câmera;</li>
-            <li>identificadores de publicidade e dados para anúncios (o Ovion não exibe anúncios);</li>
-            <li>dados de uso, de análise (analytics), de comportamento ou de navegação dentro do aplicativo;</li>
-            <li>o conteúdo que você assiste, os canais que você abre ou as listas que você adiciona;</li>
-            <li>relatórios de falha enviados automaticamente.</li>
+            <li><strong>Cadastro</strong>: e-mail, nome e a senha, que é guardada apenas como um resumo criptográfico (hash) e nunca em texto. Usamos o e-mail para entrar, para enviar códigos de verificação e para avisos sobre a conta;</li>
+            <li><strong>Assinatura</strong>: o plano, as datas de início e de vencimento, o valor combinado, as telas e os perfis extras. O pagamento não passa pelo aplicativo, e nós não guardamos dados de cartão ou de banco;</li>
+            <li><strong>Dados sincronizados</strong>: os perfis, os favoritos, o ponto em que você parou de assistir, as listas que você adicionou por link e os addons e serviços Debrid que você configurou (com as chaves de acesso que você informar), para que apareçam iguais em todos os seus aparelhos;</li>
+            <li><strong>Aparelhos conectados</strong>: para cada sessão, o nome do aparelho, o endereço IP, o navegador ou sistema e quando ela foi usada pela última vez. É assim que o limite de telas do plano funciona e que acessos estranhos podem ser identificados;</li>
+            <li><strong>O que está tocando agora</strong>: o título e o perfil de cada tela em reprodução, só enquanto ela está ativa, para respeitar o limite de telas simultâneas;</li>
+            <li><strong>Uso diário</strong>: o total de tempo assistido e o volume de dados transmitido por dia, sem a lista do que foi assistido, para dimensionar o serviço e evitar abuso;</li>
+            <li><strong>Tentativas de entrada</strong>: data, IP, aparelho e se a tentativa deu certo, para proteger a conta contra acessos indevidos.</li>
           </ul>
-          <p>O aplicativo não inclui SDKs de publicidade, de análise ou de rastreamento de terceiros.</p>
         </>
       ),
     },
     {
-      id: 'no-aparelho', titulo: 'O que fica guardado no seu aparelho',
+      id: 'no-aparelho', titulo: 'O que fica só no seu aparelho',
       corpo: (
         <>
-          <p>Para funcionar, o aplicativo guarda informações <strong>somente no armazenamento local do seu aparelho</strong> (e, no site, no armazenamento do seu navegador). Elas não são enviadas a nós:</p>
+          <p>Algumas informações ficam <strong>apenas no armazenamento local do aparelho</strong> (no site, no armazenamento do navegador) e não são enviadas a nós:</p>
           <ul>
-            <li><strong>Listas que você adicionou</strong>: os links (M3U), os endereços de servidor e, quando a sua lista exige, o usuário e a senha dela. Essas credenciais ficam guardadas localmente e são usadas apenas para falar com o servidor que <em>você</em> indicou;</li>
-            <li>favoritos, histórico recente e o ponto em que você parou de assistir (“continuar assistindo”);</li>
-            <li>preferências (idioma de áudio e legenda, tamanho da legenda, tela inicial, etc.);</li>
-            <li>o código do controle parental, se você o criar;</li>
-            <li>cópias temporárias (cache) de listas, imagens e programação, para abrir mais rápido.</li>
+            <li>as buscas recentes e o histórico de rádios;</li>
+            <li>as listas que você abrir a partir de um arquivo do aparelho;</li>
+            <li>o código do controle parental;</li>
+            <li>cópias temporárias (cache) de capas, catálogos e programação, para abrir mais rápido.</li>
           </ul>
-          <p>Você controla esses dados: eles saem do aparelho quando você remove a lista, limpa os dados do aplicativo ou o desinstala. Veja <Link to="/exclusao-de-dados">Exclusão de dados</Link>.</p>
+          <p>Você pode apagar esses dados no próprio aplicativo, em <strong>Ajustes › Privacidade e dados</strong>, ou limpando os dados do aplicativo ou do site.</p>
         </>
       ),
     },
     {
-      id: 'internet', titulo: 'Como o aplicativo usa a internet (e quem pode ver o seu IP)',
+      id: 'uso', titulo: 'Para que usamos os dados',
       corpo: (
         <>
-          <p>Ao se conectar a qualquer servidor, o seu endereço IP e as informações técnicas normais de uma conexão (como o tipo de aparelho) ficam visíveis para <strong>esse servidor</strong>. O Ovion se conecta a:</p>
           <ul>
-            <li><strong>O servidor da sua lista.</strong> É o provedor que <em>você</em> escolheu. É ele que entrega os canais, filmes e séries. Ele tem a sua própria política de privacidade, sobre a qual não temos controle;</li>
-            <li><strong>The Movie Database (TMDB)</strong>, para obter capas, sinopses, elenco e notas de filmes e séries. Esse serviço é de terceiros e recebe o seu IP quando as imagens são carregadas;</li>
-            <li><strong>Serviços públicos de placar e agenda esportiva</strong>, para a tela de Jogos;</li>
-            <li><strong>GitHub</strong>, para avisar sobre versões novas e baixar a atualização, nos aplicativos instalados fora das lojas;</li>
-            <li><strong>Cloudflare</strong>, que hospeda este site e funções de apoio do site, e cujo serviço de DNS seguro (1.1.1.1) pode ser usado pelo aplicativo Android para resolver nomes de servidores. O DNS vê os nomes de domínio consultados, não o conteúdo;</li>
-            <li><strong>Doação por Pix direto</strong>, se você decidir apoiar o projeto. Não há página de terceiros nem intermediário: o Pix é feito no aplicativo do seu próprio banco, direto para o desenvolvedor. Nenhum dado seu ou de pagamento passa pelo aplicativo do Ovion.</li>
+            <li>manter a sua conta, a sua assinatura e os seus aparelhos conectados;</li>
+            <li>sincronizar perfis, favoritos e progresso entre os aparelhos;</li>
+            <li>aplicar os limites do plano (telas simultâneas e perfis);</li>
+            <li>proteger a conta e o serviço contra fraude, abuso e acessos indevidos;</li>
+            <li>dar suporte quando você pede ajuda. Com o seu pedido, a equipe pode ver a sua conta para resolver o problema, e cada sessão aberta pelo suporte fica registrada.</li>
           </ul>
-          <p>No <strong>site</strong>, alguns pedidos de vídeo ou de lista podem passar por uma função de repasse (proxy) do próprio site, apenas para contornar restrições do navegador. Ela repassa o conteúdo e <strong>não armazena</strong> o que você assiste nem o endereço da sua lista.</p>
+          <p>As bases legais (LGPD) são a execução do contrato (a sua assinatura), o legítimo interesse em manter o serviço seguro e o cumprimento de obrigações legais.</p>
+        </>
+      ),
+    },
+    {
+      id: 'nao-fazemos', titulo: 'O que nós não fazemos',
+      corpo: (
+        <ul>
+          <li>não exibimos anúncios e não usamos identificadores de publicidade;</li>
+          <li>não usamos ferramentas de análise (analytics) nem rastreadores de terceiros;</li>
+          <li>não vendemos, alugamos ou trocamos dados pessoais;</li>
+          <li>não montamos um histórico do que você assiste no servidor: o histórico de “continuar assistindo” é seu e só existe para você retomar de onde parou;</li>
+          <li>não pedimos acesso a localização, contatos, câmera, microfone ou fotos.</li>
+        </ul>
+      ),
+    },
+    {
+      id: 'internet', titulo: 'Serviços que participam do funcionamento',
+      corpo: (
+        <>
+          <p>Ao se conectar a qualquer servidor, o seu endereço IP e as informações técnicas normais de uma conexão ficam visíveis para esse servidor. O Ovion usa:</p>
+          <ul>
+            <li><strong>O nosso servidor</strong>, que guarda a Conta Ovion e repassa (proxy) parte dos vídeos e imagens. O repasse entrega o conteúdo e conta apenas o volume de dados do dia; ele não guarda o que você assistiu;</li>
+            <li><strong>Cloudflare</strong>, que hospeda e protege o site;</li>
+            <li><strong>The Movie Database (TMDB)</strong>, de onde vêm capas, sinopses, elenco e notas. Algumas imagens são carregadas direto de lá, e por isso esse serviço recebe o seu IP;</li>
+            <li><strong>O serviço de e-mail</strong> que entrega os códigos de verificação e os avisos da conta;</li>
+            <li><strong>O servidor da lista ou do addon</strong>, quando você adiciona uma lista ou um addon próprio. Ele é escolhido por você e tem a sua própria política de privacidade;</li>
+            <li><strong>O serviço que hospeda os arquivos de instalação</strong>, para avisar sobre versões novas nos aplicativos instalados fora das lojas.</li>
+          </ul>
+          <p>Alguns desses serviços operam fora do Brasil. Ao usá-los, o seu IP pode ser tratado em outros países, conforme as políticas deles.</p>
         </>
       ),
     },
@@ -128,57 +154,42 @@ export function Privacidade() {
       id: 'connect', titulo: 'Ovion Connect (entre os seus aparelhos)',
       corpo: (
         <>
-          <p>O Ovion Connect liga os seus aparelhos <strong>dentro da mesma rede local (Wi-Fi)</strong>. Com ele, o celular vira controle remoto da TV, digita textos por você e sincroniza favoritos, progresso e listas entre os seus aparelhos.</p>
-          <ul>
-            <li>A comunicação acontece diretamente entre os aparelhos, na sua rede. <strong>Não existe servidor Ovion no meio</strong> e nada é enviado para a internet por causa dele;</li>
-            <li>Por isso o aplicativo pode pedir permissão de “rede local” (iOS e Android) para encontrar os seus outros aparelhos;</li>
-            <li>Use o Ovion Connect apenas em redes em que você confia. Qualquer aparelho com o Ovion na mesma rede pode tentar se conectar, e você aprova o pareamento.</li>
-          </ul>
+          <p>O Ovion Connect liga os seus aparelhos <strong>dentro da mesma rede local (Wi-Fi)</strong>: o celular vira controle remoto da TV e digita por você. A comunicação acontece direto entre os aparelhos, sem passar pela internet.</p>
+          <p>Por isso o aplicativo pode pedir permissão de “rede local” para encontrar os seus outros aparelhos. Use-o apenas em redes em que você confia.</p>
         </>
       ),
     },
     {
-      id: 'telemetria', titulo: 'Diagnósticos, análise e anúncios',
+      id: 'cookies', titulo: 'Armazenamento do site e cookies',
       corpo: (
-        <>
-          <p>O Ovion <strong>não envia dados de uso, de análise nem relatórios de falha</strong>. Também não exibe anúncios nem usa publicidade segmentada.</p>
-          <p>Versões antigas de alguns aplicativos podiam enviar, para uma pequena amostra de aparelhos, dados técnicos anônimos (um identificador aleatório, a versão do aplicativo, o modelo do aparelho e erros). Esse recurso <strong>foi desativado</strong> e não existe nas versões atuais.</p>
-        </>
+        <p>O site usa o armazenamento local do navegador (localStorage, IndexedDB e cache) para manter você conectado, lembrar as suas preferências e abrir mais rápido. <strong>Não usamos cookies de rastreamento nem de publicidade.</strong></p>
       ),
     },
     {
-      id: 'cookies', titulo: 'Armazenamento do site, cookies e cache',
+      id: 'retencao', titulo: 'Por quanto tempo guardamos',
       corpo: (
-        <>
-          <p>O site usa o <strong>armazenamento local do navegador</strong> (localStorage, IndexedDB e cache do navegador) para lembrar as suas preferências, favoritos, progresso e listas, e para abrir mais rápido. <strong>Não usamos cookies de rastreamento nem de publicidade.</strong></p>
-          <p>Você pode limpar tudo a qualquer momento nas configurações do navegador (“limpar dados do site”).</p>
-        </>
-      ),
-    },
-    {
-      id: 'compartilhamento', titulo: 'Compartilhamento e venda de dados',
-      corpo: (
-        <>
-          <p>Como não coletamos dados pessoais, <strong>não temos o que vender, alugar ou compartilhar</strong>, e não o fazemos. Os serviços de terceiros citados na seção 4 recebem apenas o que uma conexão de internet comum já expõe (como o IP) quando você os usa, sob as políticas deles.</p>
-        </>
+        <ul>
+          <li><strong>Conta, assinatura e dados sincronizados</strong>: enquanto a conta existir. Ao apagar a conta, eles são excluídos;</li>
+          <li><strong>Sessões</strong>: até você sair, encerrar a sessão ou ela vencer por falta de uso;</li>
+          <li><strong>O que está tocando agora</strong>: só enquanto a reprodução está ativa;</li>
+          <li><strong>Tentativas de entrada</strong>: pelo tempo necessário à segurança da conta. Depois que a conta é apagada, os registros deixam de ser ligados a ela;</li>
+          <li><strong>Códigos de verificação e de pareamento da TV</strong>: expiram em minutos.</li>
+        </ul>
       ),
     },
     {
       id: 'seguranca', titulo: 'Segurança',
       corpo: (
         <>
-          <p>Mantemos as suas informações no seu aparelho, e isso reduz a superfície de risco. Mesmo assim, recomendamos: manter o aparelho bloqueado com senha ou biometria; não compartilhar o link ou as credenciais da sua lista; usar apenas redes Wi-Fi de confiança com o Ovion Connect; e atualizar o aplicativo.</p>
-          <p>Nenhum sistema é 100% seguro, e o Ovion não se responsabiliza por incidentes nos servidores de listas de terceiros.</p>
+          <p>As conexões usam HTTPS, as senhas são guardadas só como hash e cada aparelho recebe a sua própria sessão. Trocar a senha em <strong>Ajustes › Conta Ovion</strong> tira todos os outros aparelhos da conta.</p>
+          <p>Recomendamos usar uma senha só sua, não compartilhar a conta e sair dela nos aparelhos que você não usa mais. Nenhum sistema é 100% seguro, mas trabalhamos para proteger os seus dados.</p>
         </>
       ),
     },
     {
       id: 'criancas', titulo: 'Crianças e controle parental',
       corpo: (
-        <>
-          <p>O Ovion não é direcionado a crianças menores de 13 anos e não coleta dados de ninguém, inclusive de crianças. O aplicativo oferece um <strong>controle parental local</strong>: seções restritas ficam protegidas por um código que só você define, guardado no aparelho.</p>
-          <p>O conteúdo exibido vem da lista do usuário. Responsáveis devem avaliar o que é adequado às crianças da casa.</p>
-        </>
+        <p>A Conta Ovion deve ser criada por um adulto. Perfis infantis podem ser criados dentro da conta, e o <strong>controle parental</strong> protege seções restritas com um código que só você define, guardado no aparelho.</p>
       ),
     },
     {
@@ -186,39 +197,31 @@ export function Privacidade() {
       corpo: (
         <>
           <p>De acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018), você pode pedir: confirmação do tratamento; acesso; correção; anonimização, bloqueio ou eliminação; portabilidade; informação sobre compartilhamento; e revogação de consentimento.</p>
-          <p>Como os seus dados ficam no seu aparelho, <strong>você já exerce esses direitos diretamente</strong> pelo aplicativo (editando, removendo listas e favoritos) ou limpando os dados. Se tiver qualquer dúvida ou pedido, escreva para <Contato />, e responderemos em prazo razoável.</p>
-          <p>Você também pode registrar reclamações junto à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+          <p>Boa parte disso você faz sozinho no aplicativo: em <strong>Ajustes › Conta Ovion</strong> você vê os dados da conta e troca a senha; em <strong>Ajustes › Privacidade e dados</strong> você apaga o que está no aparelho ou a conta inteira. Para o restante, escreva para <Contato />.</p>
+          <p>Você também pode registrar reclamações na Autoridade Nacional de Proteção de Dados (ANPD).</p>
         </>
       ),
-    },
-    {
-      id: 'internacional', titulo: 'Transferência internacional',
-      corpo: <p>Alguns serviços de terceiros usados pelo aplicativo (como Cloudflare, GitHub e TMDB) operam em outros países. Ao se conectar a eles, o seu IP pode ser tratado fora do Brasil, conforme as políticas desses serviços.</p>,
     },
     {
       id: 'lojas', titulo: 'Resumo para as lojas de aplicativos',
       corpo: (
         <>
-          <p>Para atender às declarações da App Store e do Google Play:</p>
           <table className="legal-tabela">
             <thead><tr><th>Item</th><th>Declaração</th></tr></thead>
             <tbody>
-              <tr><td>Coleta de dados do usuário</td><td>Nenhum dado é coletado pelo desenvolvedor.</td></tr>
-              <tr><td>Rastreamento (tracking)</td><td>Nenhum. Sem publicidade, sem identificadores de anúncio.</td></tr>
-              <tr><td>Dados vinculados à identidade</td><td>Nenhum.</td></tr>
-              <tr><td>Compartilhamento com terceiros</td><td>Nenhum dado pessoal é compartilhado.</td></tr>
-              <tr><td>Conta ou login</td><td>Não existe.</td></tr>
-              <tr><td>Compras no aplicativo</td><td>Nenhuma. O apoio ao projeto é voluntário e acontece fora do aplicativo.</td></tr>
-              <tr><td>Criptografia em trânsito</td><td>HTTPS quando o servidor da lista do usuário oferece. Listas em HTTP simples dependem do provedor.</td></tr>
-              <tr><td>Exclusão de dados</td><td>Pelo próprio aplicativo ou desinstalando. Veja Exclusão de dados.</td></tr>
+              <tr><td>Dados coletados</td><td>E-mail, nome, dados da assinatura, identificadores de sessão (IP e aparelho), e o que é sincronizado: perfis, favoritos, progresso, listas e addons.</td></tr>
+              <tr><td>Finalidade</td><td>Funcionamento do aplicativo, gerenciamento da conta e segurança.</td></tr>
+              <tr><td>Rastreamento (tracking)</td><td>Nenhum. Sem publicidade e sem identificadores de anúncio.</td></tr>
+              <tr><td>Venda ou compartilhamento para publicidade</td><td>Nenhum.</td></tr>
+              <tr><td>Criptografia em trânsito</td><td>Sim, HTTPS.</td></tr>
+              <tr><td>Exclusão de dados</td><td>No aplicativo, em Ajustes › Privacidade e dados › Apagar a conta. Veja Exclusão de dados.</td></tr>
             </tbody>
           </table>
           <h3>Permissões usadas</h3>
           <ul>
-            <li><strong>Internet / estado da rede</strong>: reproduzir vídeo e baixar listas e metadados;</li>
-            <li><strong>Rede local</strong>: Ovion Connect (encontrar os seus aparelhos na mesma rede);</li>
-            <li><strong>Notificações e serviço em primeiro plano</strong> (Android): controles de rádio e vídeo em segundo plano e progresso de downloads para assistir offline;</li>
-            <li><strong>Arquivos e mídia</strong> (Android, Windows, Mac): somente para você escolher um arquivo de lista (.m3u) ou salvar um download. O aplicativo não lê as suas fotos nem arquivos pessoais por conta própria;</li>
+            <li><strong>Internet e estado da rede</strong>: reproduzir vídeo e carregar o catálogo;</li>
+            <li><strong>Rede local</strong>: Ovion Connect;</li>
+            <li><strong>Notificações e serviço em primeiro plano</strong> (Android): controles de rádio e vídeo em segundo plano;</li>
             <li><strong>Impedir que a tela apague</strong>: manter a tela ligada durante a reprodução.</li>
           </ul>
         </>
@@ -228,7 +231,7 @@ export function Privacidade() {
       id: 'mudancas', titulo: 'Mudanças nesta política e contato',
       corpo: (
         <>
-          <p>Podemos atualizar esta política para refletir mudanças no aplicativo ou na lei. A data no topo mostra a última revisão, e mudanças relevantes serão avisadas no aplicativo ou nesta página.</p>
+          <p>Podemos atualizar esta política para refletir mudanças no aplicativo ou na lei. A data no topo mostra a última revisão, e mudanças relevantes serão avisadas no aplicativo.</p>
           <p>Dúvidas ou pedidos: <Contato />.</p>
         </>
       ),
@@ -237,15 +240,15 @@ export function Privacidade() {
   return (
     <PaginaLegal
       titulo="Política de Privacidade"
-      resumo="Em poucas palavras: sem conta, sem anúncios, sem rastreamento. O que você adiciona e assiste fica no seu aparelho."
+      resumo="Guardamos só o que a sua conta precisa para funcionar. Sem anúncios, sem rastreadores e sem venda de dados."
       secoes={secoes}
       destaque={
         <Destaque titulo="Resumo rápido">
           <ul>
-            <li>O Ovion <b>não pede cadastro</b> e <b>não coleta dados pessoais</b>.</li>
-            <li>Favoritos, progresso e listas ficam <b>só no seu aparelho</b>.</li>
-            <li>Sem anúncios, sem rastreadores e sem envio de dados de uso.</li>
-            <li>O app se conecta ao servidor da <b>sua</b> lista. Esse provedor tem a política dele.</li>
+            <li>A <b>Conta Ovion</b> guarda e-mail, nome, assinatura, aparelhos conectados e o que você sincroniza.</li>
+            <li>Buscas recentes, código parental e cache ficam <b>só no seu aparelho</b>.</li>
+            <li><b>Sem anúncios</b>, sem analytics e sem venda de dados.</li>
+            <li>Você apaga tudo, inclusive a conta, em <b>Ajustes › Privacidade e dados</b>.</li>
           </ul>
         </Destaque>
       }
@@ -371,39 +374,51 @@ export function Conteudo() {
 export function Exclusao() {
   const secoes: SecaoDef[] = [
     { id: 'resumo', titulo: 'Onde estão os seus dados',
-      corpo: <p>Todos os dados do Ovion (listas, favoritos, progresso, preferências e código parental) ficam <strong>no seu aparelho</strong>. Nós não mantemos uma conta nem uma cópia no nosso lado. Por isso, <strong>excluir os dados é uma ação sua, no aparelho</strong>, e é definitiva.</p> },
-    { id: 'no-app', titulo: 'Dentro do aplicativo',
+      corpo: <p>Os dados do Ovion ficam em dois lugares: na <strong>Conta Ovion</strong> (cadastro, assinatura, aparelhos conectados e o que é sincronizado) e <strong>no seu aparelho</strong> (buscas recentes, listas abertas de arquivo, código parental e cache). Você pode apagar os dois.</p> },
+    { id: 'conta', titulo: 'Apagar a Conta Ovion',
+      corpo: (
+        <>
+          <p>No aplicativo ou no site, abra <strong>Ajustes › Privacidade e dados › Apagar a conta</strong> (ou o mesmo botão em Ajustes › Conta Ovion) e confirme. Isso apaga, de forma definitiva:</p>
+          <ul>
+            <li>o cadastro (e-mail, nome e senha);</li>
+            <li>a assinatura e o histórico dela;</li>
+            <li>os perfis, favoritos, progresso, listas e addons sincronizados;</li>
+            <li>todas as sessões, e com isso todos os aparelhos saem da conta;</li>
+            <li>o uso diário e a reprodução em andamento.</li>
+          </ul>
+          <p>Os registros de tentativas de entrada deixam de ser ligados à conta. Uma assinatura paga e ainda vigente não é reembolsada pela exclusão; se for o caso, fale com o suporte antes.</p>
+          <p>Se não conseguir entrar na conta, peça a exclusão por <Contato />, usando o e-mail cadastrado.</p>
+        </>
+      ) },
+    { id: 'no-app', titulo: 'Apagar só os dados de um perfil ou do aparelho',
       corpo: (
         <ul>
-          <li><strong>Listas</strong>: Ajustes › Minhas listas › escolha a lista › Remover. Isso apaga o link, as credenciais e os canais dela;</li>
-          <li><strong>Favoritos e progresso</strong>: remova favoritos pela própria tela; o progresso de cada título é apagado ao terminar de assistir ou ao limpar os dados do aplicativo;</li>
-          <li><strong>Endereços do Ovion</strong>: Ajustes › Listas › deixe o campo em branco e salve.</li>
+          <li>Em <strong>Ajustes › Privacidade e dados</strong> você apaga, do perfil em uso, o “Continuar assistindo”, as buscas recentes, as rádios recentes, os favoritos e as cópias temporárias;</li>
+          <li>Sair da conta, em <strong>Ajustes › Conta Ovion</strong>, encerra a sessão daquele aparelho;</li>
+          <li>Trocar a senha tira todos os outros aparelhos da conta.</li>
         </ul>
       ) },
-    { id: 'tudo', titulo: 'Apagar tudo de uma vez',
+    { id: 'tudo', titulo: 'Apagar tudo do aparelho',
       corpo: (
         <table className="legal-tabela">
-          <thead><tr><th>Plataforma</th><th>Como</th></tr></thead>
+          <thead><tr><th>Onde</th><th>Como</th></tr></thead>
           <tbody>
             <tr><td>Android e Android TV</td><td>Configurações › Apps › Ovion › Armazenamento › Limpar dados (ou desinstalar).</td></tr>
-            <tr><td>Samsung e LG</td><td>Remova o aplicativo da TV e instale de novo (isso apaga os dados locais).</td></tr>
-            <tr><td>Roku</td><td>Remova o canal Ovion da TV.</td></tr>
-            <tr><td>Mac</td><td>Arraste o Ovion para o Lixo e apague a pasta <code>~/Library/Application Support/SaimoTV</code>.</td></tr>
-            <tr><td>Windows</td><td>Apague a pasta do aplicativo e a pasta <code>%APPDATA%\SaimoTV</code>.</td></tr>
-            <tr><td>iPhone e iPad (em breve)</td><td>Remova o app (isso apaga os dados locais).</td></tr>
+            <tr><td>Samsung e LG</td><td>Remova o aplicativo da TV.</td></tr>
+            <tr><td>Mac e Windows</td><td>Desinstale o aplicativo.</td></tr>
             <tr><td>Site</td><td>Configurações do navegador › Privacidade › Limpar dados do site.</td></tr>
           </tbody>
         </table>
       ) },
     { id: 'terceiros', titulo: 'Dados em serviços de terceiros',
-      corpo: <p>Se você tem conta no seu provedor de lista, ou se fez uma doação por Pix, esses dados ficam com o provedor e com o seu banco. Para apagá-los, fale diretamente com o provedor ou o banco. Nós não temos acesso a eles.</p> },
-    { id: 'pedido', titulo: 'Pedido de exclusão ou dúvidas',
-      corpo: <p>Se quiser confirmar que não guardamos nada sobre você, ou tiver qualquer pedido relacionado à LGPD, escreva para <Contato />.</p> },
+      corpo: <p>Se você usa uma lista ou um addon próprio, os dados da sua conta nesse provedor ficam com ele. Para apagá-los, fale diretamente com o provedor.</p> },
+    { id: 'pedido', titulo: 'Pedidos e dúvidas',
+      corpo: <p>Para qualquer pedido relacionado à LGPD, escreva para <Contato />.</p> },
   ];
   return (
     <PaginaLegal
       titulo="Exclusão de dados"
-      resumo="Como apagar os dados do Ovion. Eles ficam no seu aparelho, então a exclusão é feita por você, em poucos passos."
+      resumo="Como apagar a sua Conta Ovion e os dados guardados no aparelho."
       secoes={secoes}
     />
   );
@@ -417,7 +432,7 @@ const FAQ_SUPORTE: [string, ReactNode][] = [
   ['Digitar o link na TV é difícil. Tem jeito mais fácil?', <>Tem: o <b>Ovion Connect</b>. Abra o Ovion no celular, na mesma rede Wi-Fi da TV, e use o celular para digitar o link, que aparece na TV.</>],
   ['Um canal não abre ou fica travando.', <>Confira se a sua lista e o seu provedor estão funcionando. O Ovion troca para a fonte reserva do canal sozinho quando a lista traz mais de uma. Se o problema for só num canal, ele provavelmente está fora do ar no provedor.</>],
   ['“Usuário ou senha incorretos”.', <>Confira o servidor, o usuário e a senha exatamente como o provedor enviou (letras maiúsculas e minúsculas importam). Se a conta venceu, o Ovion avisa “Essa conta venceu”.</>],
-  ['Onde ficam as minhas listas?', <>Só no seu aparelho. Veja <Link to="/privacidade">Política de Privacidade</Link>.</>],
+  ['Onde ficam os meus dados?', <>A conta, os favoritos, o progresso, as listas e os addons ficam na sua Conta Ovion; buscas recentes e cache ficam só no aparelho. Veja a <Link to="/privacidade">Política de Privacidade</Link>.</>],
   ['Como atualizo o aplicativo?', <>O Ovion avisa quando há versão nova. Nos aparelhos instalados fora das lojas, o aviso leva ao download; nas lojas, a atualização vem pela própria loja.</>],
   ['O Ovion vende ou dá acesso a canais?', <>Não. O Ovion é só o reprodutor. Veja <Link to="/conteudo">Conteúdo e Direitos Autorais</Link>.</>],
   ['Tem app para iPhone?', <>Está a caminho da App Store. Enquanto isso, abra o site no Safari e toque em Compartilhar › Adicionar à Tela de Início.</>],
