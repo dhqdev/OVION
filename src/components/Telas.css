@@ -368,3 +368,9 @@
 @media (max-width: 360px) {
   .tela-favoritos .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* O "x" de tirar do Continue assistindo fica pequeno no canto também no toque
+   (a regra geral de 44px o deixava enorme no meio da capa); a área de toque
+   continua grande. */
+.cartao-capa-remover { min-width: 0 !important; min-height: 0 !important; width: 28px; height: 28px; }
+.cartao-capa-remover::before { content: ''; position: absolute; inset: -8px; }

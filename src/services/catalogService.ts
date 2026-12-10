@@ -17,6 +17,7 @@ import { categoryOrder } from '../data/categorias';
 import { normalise } from '../utils/nomes';
 import { linkCanais } from './listas';
 import { peneirarCanais } from './fontesDesativadas';
+import { servicoFalhou, servicoVoltou } from '../plataforma/statusServicos';
 
 export { normalise };
 
@@ -331,6 +332,8 @@ export async function fetchChannels(): Promise<Channel[] | null> {
   ]);
   // O endereço mudou enquanto baixava: o que veio é da lista antiga.
   if (linkCanais() !== base) return null;
+  // Os dois arquivos falharam: o servidor dos canais caiu (a tela segue com o que já tinha guardado).
+  if (!catalogo && !canais) servicoFalhou('canais'); else servicoVoltou('canais');
 
   const usarCatalogo = catalogo || cache?.catalogo || '';
   const usarCanais = canais || cache?.canais || '';

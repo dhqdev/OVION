@@ -19,6 +19,7 @@ import { linkFilmes } from './listas';
 import { acervosDasListas, assinaturaVodListas, chaveDoNome } from './minhasListas';
 import { melhorMatch, posterUrl, type TmdbTipo } from './tmdbService';
 import { peneirar as semDesligados } from './fontesDesativadas';
+import { conferirErro, conferirResposta } from '../plataforma/statusServicos';
 
 
 export const LETRAS = [
@@ -132,8 +133,9 @@ function arquivo(nome: string): Promise<string | null> {
 
   const sep = nome.includes('?') ? '&' : '?';
   const promessa = fetch(`${BASE}${nome}${sep}v=${Math.floor(Date.now() / 300_000)}`)
+    .then((r) => conferirResposta('filmes', r))
     .then((r) => (r.ok ? r.text() : null))
-    .catch(() => null)
+    .catch((e) => { try { conferirErro('filmes', e); } catch { /* vira "sem arquivo" */ } return null; })
     .then((texto) => {
       // Um download falho não pode virar "não existe" para sempre: sem
       // esquecê-lo, uma oscilação de rede deixaria a letra vazia até recarregar.

@@ -7,6 +7,7 @@
  */
 import { CONTA_API, estadoConta } from '../conta/conta';
 import { configurarTmdb } from '../utils/addonClient';
+import { conferirErro, conferirResposta } from '../plataforma/statusServicos';
 
 export const TMDB_PROXY = CONTA_API + '/api/tmdb';
 
@@ -20,5 +21,5 @@ export function tmdbFetch(caminho: string, init: RequestInit = {}): Promise<Resp
   return fetch(TMDB_PROXY + '/' + caminho.replace(/^\/+/, ''), {
     ...init,
     headers: { ...headers, ...((init.headers as Record<string, string>) || {}) },
-  });
+  }).then((r) => conferirResposta('informacoes', r), (e) => conferirErro('informacoes', e));
 }

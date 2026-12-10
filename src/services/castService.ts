@@ -100,6 +100,7 @@ interface MediaInfo {
 }
 
 interface LoadRequest {
+  currentTime?: number;
   autoplay: boolean;
 }
 
@@ -131,6 +132,20 @@ interface RemotePlayerController {
 interface CastStateEventData {
   castState: string;
   sessionState?: string;
+}
+
+/** Como mandar para a TV: ao vivo (canal) ou filme, e de onde começar. */
+export interface OpcoesDeTransmissao { aoVivo?: boolean; inicio?: number }
+
+/** O tipo da mídia pelo endereço (o receptor da TV precisa saber). */
+function tipoDaMidia(url: string): string {
+  const u = url.split(/[?#]/)[0].toLowerCase();
+  if (u.endsWith('.m3u8') || u.includes('/hls/') || u.includes('m3u8')) return 'application/x-mpegURL';
+  if (u.endsWith('.mpd')) return 'application/dash+xml';
+  if (u.endsWith('.webm')) return 'video/webm';
+  if (u.endsWith('.mkv')) return 'video/x-matroska';
+  if (u.endsWith('.ts')) return 'video/mp2t';
+  return 'video/mp4';
 }
 
 export type CastMethod = 
@@ -419,7 +434,7 @@ class CastService {
   /**
    * Inicia transmissão via Chromecast
    */
-  async castToChromecast(mediaUrl: string, title: string, imageUrl?: string): Promise<boolean> {
+  async castToChromecast(mediaUrl: string, title: string, imageUrl?: string, opcoes: OpcoesDeTransmissao = {}): Promise<boolean> {
     if (!this.castContext || !window.chrome?.cast) {
       console.warn('Google Cast não disponível');
       return false;
@@ -435,8 +450,11 @@ class CastService {
       }
 
       // Cria informação de mídia
-      const mediaInfo = new window.chrome.cast.media.MediaInfo(mediaUrl, 'application/x-mpegURL');
-      mediaInfo.streamType = window.chrome.cast.media.StreamType.LIVE;
+      // O tipo vem do endereço: antes ia tudo como HLS ao vivo, e filme em MP4
+      // não abria na TV (ou abria sem poder avançar e voltar).
+      const aoVivo = opcoes.aoVivo ?? true;
+      const mediaInfo = new window.chrome.cast.media.MediaInfo(mediaUrl, tipoDaMidia(mediaUrl));
+      mediaInfo.streamType = aoVivo ? window.chrome.cast.media.StreamType.LIVE : window.chrome.cast.media.StreamType.BUFFERED;
       
       // Metadados
       const metadata = new window.chrome.cast.media.GenericMediaMetadata();
@@ -450,6 +468,8 @@ class CastService {
       // Request de carregamento
       const loadRequest = new window.chrome.cast.media.LoadRequest(mediaInfo);
       loadRequest.autoplay = true;
+      // Filme: a TV começa de onde a pessoa estava.
+      if (!aoVivo && opcoes.inicio && opcoes.inicio > 5) loadRequest.currentTime = Math.floor(opcoes.inicio);
 
       await session.loadMedia(loadRequest);
       
@@ -672,7 +692,7 @@ class CastService {
     
     // Remove após 3 segundos
     setTimeout(() => {
-      document.body.removeChild(iframe);
+      iframe.remove();
     }, 3000);
   }
 
@@ -684,7 +704,8 @@ class CastService {
     mediaUrl: string,
     title: string,
     videoElement?: HTMLVideoElement,
-    imageUrl?: string
+    imageUrl?: string,
+    opcoes: OpcoesDeTransmissao = {}
   ): Promise<{ success: boolean; message: string }> {
     // O endereço https nunca sai do site (ver getAvailableMethods).
     if ((method === 'share' || method === 'copyLink' || method === 'openExternal') && !mediaUrl.startsWith('http://')) {
@@ -693,7 +714,9 @@ class CastService {
     try {
       switch (method) {
         case 'chromecast': {
-          const chromecastSuccess = await this.castToChromecast(mediaUrl, title, imageUrl);
+          const chromecastSuccess = await this.castToChromecast(mediaUrl, title, imageUrl, opcoes);
+          // Tocando na TV: o vídeo daqui para, senão o som sai dos dois.
+          if (chromecastSuccess) videoElement?.pause();
           return {
             success: chromecastSuccess,
             message: chromecastSuccess 

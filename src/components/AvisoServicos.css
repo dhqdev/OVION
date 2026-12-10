@@ -1,0 +1,66 @@
+/* Cartão flutuante no topo, abaixo da ilha do iPhone. */
+.aviso-servicos {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  width: min(560px, calc(100vw - 20px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border-radius: 16px;
+  background: rgba(30, 20, 60, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: left;
+  animation: aviso-entra 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.aviso-servicos.offline { border-color: rgba(248, 113, 113, 0.5); }
+.aviso-servicos.ok {
+  align-items: center;
+  width: auto;
+  padding: 10px 16px;
+  border-color: rgba(52, 211, 153, 0.5);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.aviso-ponto {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.2);
+  animation: aviso-pulsa 1.6s ease-in-out infinite;
+}
+.aviso-servicos.offline .aviso-ponto { background: #f87171; box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.2); }
+.aviso-servicos.ok .aviso-ponto { margin-top: 0; background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2); animation: none; }
+.aviso-texto, .aviso-texto strong, .aviso-texto p { text-align: left; }
+.aviso-texto { flex: 1; min-width: 0; margin: 0; }
+.aviso-texto strong { display: block; font-size: 0.86rem; margin-bottom: 1px; }
+.aviso-texto p { margin: 2px 0 0; font-size: 0.78rem; line-height: 1.35; opacity: 0.85; }
+.aviso-botoes { display: flex; align-items: center; gap: 6px; flex: none; }
+.aviso-botoes button {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.1);
+}
+.aviso-botoes .aviso-tentar { background: linear-gradient(135deg, #a78bfa, #7c3aed); }
+@keyframes aviso-entra { from { opacity: 0; transform: translate(-50%, -12px); } }
+@keyframes aviso-pulsa { 50% { box-shadow: 0 0 0 7px rgba(251, 191, 36, 0); } }
+@media (prefers-reduced-motion: reduce) { .aviso-servicos, .aviso-ponto { animation: none; } }

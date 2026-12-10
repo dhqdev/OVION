@@ -975,7 +975,8 @@ export const VideoPlayer = memo(function VideoPlayer({
       channel.url,
       channel.name,
       videoRef.current || undefined,
-      channel.logo
+      channel.logo,
+      { aoVivo: true }
     );
 
     setCastMessage(result.message);

@@ -117,7 +117,7 @@ const TECLAS: Record<string, [string, number]> = {
 };
 
 const TELAS: Record<string, string> = {
-  inicio: '/home', aovivo: '/tv', ondemand: '/movies', eventos: '/eventos',
+  inicio: '/home', aovivo: '/tv', ondemand: '/movies', eventos: '/home',
   radios: '/radios', busca: '/busca', ajustes: '/ajustes', favoritos: '/favoritos',
 };
 

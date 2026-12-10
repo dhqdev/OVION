@@ -18,6 +18,7 @@ import { conferirSenha } from '../perfis/parental';
 import { ehKids } from '../perfis/kids';
 import { trocarTela } from '../plataforma/transicaoTela';
 import { BuscaUniversal } from './BuscaUniversal';
+import { MarcaOvion } from '../ovion/Logo';
 
 interface Aba {
   rota: string;
@@ -218,15 +219,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
         }}
       >
         <button className="barra-logo" onClick={aoClicarLogo} aria-label="Ovion — início">
-          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="barraLogoGrad" x1="5" y1="5" x2="27" y2="24" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#a78bfa" /><stop offset="1" stopColor="#7c3aed" />
-              </linearGradient>
-            </defs>
-            <circle cx="16" cy="16" r="11.5" stroke="url(#barraLogoGrad)" strokeWidth="3.6" />
-            <path d="M13.6 11.6L21 16l-7.4 4.4V11.6Z" fill="url(#barraLogoGrad)" stroke="url(#barraLogoGrad)" strokeWidth="1.2" strokeLinejoin="round" />
-          </svg>
+          <MarcaOvion tamanho={32} />
           <span>Ovion</span>
           {isAdultUnlocked && <em className="adult-badge">+18</em>}
         </button>

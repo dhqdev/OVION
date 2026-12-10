@@ -37,6 +37,7 @@ import { Avatar } from '../perfis/EscolhaPerfil';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { generos as lerGeneros, idDaFicha } from '../services/vodService';
 import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
+import { MarcaOvion } from '../ovion/Logo';
 import './Inicio.css';
 
 /** Os candidatos a destaque: o começo dos Top 10 (com imagem larga). */
@@ -150,15 +151,7 @@ function TopoCelular() {
     <header className="inicio-topo">
       <div className="inicio-topo-linha">
         <div className="inicio-topo-marca">
-          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="inicioLogoGrad" x1="5" y1="5" x2="27" y2="24" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#a78bfa" /><stop offset="1" stopColor="#7c3aed" />
-              </linearGradient>
-            </defs>
-            <circle cx="16" cy="16" r="11.5" stroke="url(#inicioLogoGrad)" strokeWidth="3.6" />
-            <path d="M13.6 11.6L21 16l-7.4 4.4V11.6Z" fill="url(#inicioLogoGrad)" />
-          </svg>
+          <MarcaOvion tamanho={32} />
           <h1>Início</h1>
         </div>
         <div className="inicio-topo-botoes">

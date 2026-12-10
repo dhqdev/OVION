@@ -2287,3 +2287,9 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-catalog { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); }
   .vod-sub-barra { margin-top: 0.4rem; }
 }
+
+/* Cartão com o botão de tirar (Continue assistindo): o botão de dentro ocupa a
+   coluna inteira. Antes ele ficava do tamanho do nome (botão encolhe no texto)
+   e um cartão saía maior que o outro. */
+.vod-fileira-grade .vod-card-poster-wrap > .vod-card-poster { width: 100%; }
+.vod-card-poster-nome { overflow: hidden; }

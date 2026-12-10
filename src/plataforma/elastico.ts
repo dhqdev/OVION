@@ -111,6 +111,90 @@ function borracha(px: number): number {
   return (1 - 1 / ((px * 0.55) / d + 1)) * d
 }
 
+function ehIos(): boolean {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+}
+
+/**
+ * Puxar para atualizar no iPhone sem mexer no gesto: com a mola do sistema,
+ * a página passa do topo e `scrollY` fica negativo. Todos os ouvintes são
+ * passivos (a rolagem nunca espera o JavaScript).
+ */
+function iniciarNoIos(): void {
+  document.documentElement.classList.add('elastico-nativo')
+  const bolinha = document.createElement('div')
+  bolinha.className = 'puxar-recarregar'
+  bolinha.setAttribute('aria-hidden', 'true')
+  bolinha.innerHTML =
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>'
+  let dedo = false
+  let pode = false
+  let puxado = 0
+  let girando = false
+  let quadro = 0
+
+  const desenhar = () => {
+    quadro = 0
+    if (!pode || girando) return
+    if (!bolinha.isConnected) document.body.appendChild(bolinha)
+    bolinha.classList.remove('voltando')
+    bolinha.style.transform = `translate(-50%, ${Math.min(puxado, 110) - 56}px)`
+    bolinha.style.opacity = String(Math.min(1, puxado / 40))
+    const svg = bolinha.firstElementChild as SVGElement | null
+    if (svg) svg.style.transform = `rotate(${(puxado / LIMIAR) * 270}deg)`
+    bolinha.classList.toggle('pronto', puxado >= LIMIAR)
+  }
+  const recolher = () => {
+    bolinha.classList.add('voltando')
+    bolinha.classList.remove('pronto', 'girando')
+    bolinha.style.transform = 'translate(-50%, -56px)'
+    bolinha.style.opacity = '0'
+  }
+  const medir = () => {
+    if (!dedo || !pode) return
+    puxado = Math.max(0, -(window.scrollY || 0))
+    if (!quadro) quadro = requestAnimationFrame(desenhar)
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    dedo = true
+    puxado = 0
+    pode = !girando && e.touches.length === 1 && !semAnimacao() && !rolagemTravada()
+      && acharAlvo(e.target) === document && (window.scrollY || 0) <= 0
+  }, { passive: true })
+  document.addEventListener('touchmove', medir, { passive: true })
+  window.addEventListener('scroll', medir, { passive: true })
+  document.addEventListener('touchend', (e) => {
+    if (e.touches.length) return
+    dedo = false
+    if (!pode) return
+    pode = false
+    if (puxado < LIMIAR) { recolher(); return }
+    girando = true
+    bolinha.classList.remove('pronto')
+    bolinha.classList.add('voltando', 'girando')
+    bolinha.style.transform = `translate(-50%, ${LIMIAR - 56}px)`
+    bolinha.style.opacity = '1'
+    const tarefas: Promise<unknown>[] = []
+    const finais: (() => void)[] = []
+    window.dispatchEvent(new CustomEvent(EVENTO_PUXAR_ATUALIZAR, {
+      detail: { esperar: (p) => { tarefas.push(p) }, depois: (fn) => { finais.push(fn) } } satisfies DetalhePuxarAtualizar,
+    }))
+    if (!tarefas.length) { setTimeout(() => window.location.reload(), 150); return }
+    tarefas.push(conferirAtualizacao().catch(() => {}))
+    const inicio = performance.now()
+    void Promise.race([Promise.allSettled(tarefas), new Promise((r) => setTimeout(r, 8000))]).then(async () => {
+      const falta = 450 - (performance.now() - inicio)
+      if (falta > 0) await new Promise((r) => setTimeout(r, falta))
+      girando = false
+      recolher()
+      for (const fn of finais) { try { fn() } catch (err) { console.error(err) } }
+    })
+  }, { passive: true })
+  document.addEventListener('touchcancel', () => { dedo = false; if (pode) { pode = false; recolher() } }, { passive: true })
+}
+
 export function iniciarElastico(): void {
   if (import.meta.env.VITE_TV || typeof window === 'undefined') return
   if (document.documentElement.classList.contains('modo-tv')) return
@@ -119,6 +203,11 @@ export function iniciarElastico(): void {
   // Mac (trackpad) já tem a mola do sistema; sem toque, só o quique da roda.
   const mac = /Mac/.test(navigator.platform) && !toque
   if (!toque && mac) return
+
+  // iPhone e iPad: a mola é a do próprio sistema (a nossa, desenhada com o
+  // dedo, brigava com a dele no app instalado e a página travava na ponta).
+  // Só o puxar para atualizar é nosso, lido sem segurar o gesto.
+  if (ehIos()) { iniciarNoIos(); return }
 
   if (toque) document.documentElement.classList.add('elastico-ativo')
 

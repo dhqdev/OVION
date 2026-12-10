@@ -39,6 +39,7 @@ import './App.css';
 import { IconeMaterial } from './components/IconeMaterial';
 import { Portao } from './ovion/Portao';
 import { FaixaVendoComo } from './ovion/VendoComo';
+import { AvisoServicos } from './components/AvisoServicos';
 import { Abertura } from './components/Abertura';
 
 /**
@@ -631,6 +632,11 @@ function MoviesPage() {
           style={minimizado ? mini.estilo : undefined}
           {...(minimizado ? mini.eventos : {})}
         >
+          {minimizado && (
+            <span className="mini-alca" {...mini.alca} role="presentation" title="Arraste para aumentar ou diminuir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M4 12V4h8M4 4l7 7" /></svg>
+            </span>
+          )}
           <Suspense fallback={<LoadingFallback />}>
             <div className="movie-player-container">
               <MoviePlayer 
@@ -780,7 +786,7 @@ function AppLayout() {
     {!semMoldura && <TravaDeTela />}
     </>
   );
-  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AberturaAoAbrir caminho={location.pathname} /></>;
+  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><AberturaAoAbrir caminho={location.pathname} /></>;
 }
 
 // Provedor de contexto adulto

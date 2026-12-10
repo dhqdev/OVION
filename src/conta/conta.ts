@@ -13,6 +13,7 @@
  */
 import { marcarOnboarding } from '../onboarding/estado';
 import { MAX_PERFIS, definirLimitePerfis, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
+import { conferirResposta, servicoFalhou } from '../plataforma/statusServicos';
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
 const DO_BUILD = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_CONTA_API;
@@ -100,8 +101,10 @@ async function api(metodo: string, rota: string, corpo?: unknown, token: string 
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
+    servicoFalhou('conta');
     throw new ErroConta('Sem conexão com a conta Ovion agora');
   }
+  conferirResposta('conta', r);
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && token) {
     // Sessão encerrada em outro lugar (sair de todos, conta apagada).

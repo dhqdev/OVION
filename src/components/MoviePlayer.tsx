@@ -88,6 +88,14 @@ function posicionar(video: HTMLVideoElement, segundos: number): void {
   video.currentTime = Math.max(0, segundos);
 }
 
+/** Dá para pôr o vídeo num quadradinho do sistema (fora do app)? */
+function pipDisponivel(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (document.pictureInPictureEnabled) return true;
+  const v = document.createElement('video') as HTMLVideoElement & { webkitSupportsPresentationMode?: (m: string) => boolean };
+  return typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture');
+}
+
 export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -1297,16 +1305,25 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     };
   }, []);
 
-  // Picture-in-Picture toggle
+  // Picture-in-Picture: o filme num quadradinho do sistema, por cima de outros
+  // apps (fora do Ovion). No iPhone/iPad, pelo modo de apresentação do Safari.
   const togglePiP = useCallback(async () => {
-    const video = videoRef.current;
+    const video = videoRef.current as (HTMLVideoElement & {
+      webkitSetPresentationMode?: (modo: string) => void;
+      webkitPresentationMode?: string;
+      webkitSupportsPresentationMode?: (modo: string) => boolean;
+    }) | null;
     if (!video) return;
 
     try {
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
-      } else if (document.pictureInPictureEnabled) {
+      } else if (video.webkitPresentationMode === 'picture-in-picture') {
+        video.webkitSetPresentationMode?.('inline');
+      } else if (document.pictureInPictureEnabled && !video.disablePictureInPicture) {
         await video.requestPictureInPicture();
+      } else if (video.webkitSupportsPresentationMode?.('picture-in-picture')) {
+        video.webkitSetPresentationMode?.('picture-in-picture');
       }
     } catch (err) {
       console.error('PiP error:', err);
@@ -1340,7 +1357,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       urlAtiva,
       movie.name,
       videoRef.current || undefined,
-      undefined // movie image
+      undefined, // movie image
+      { aoVivo: false, inicio: videoRef.current?.currentTime ?? 0 }
     );
 
     setCastMessage(result.message);
@@ -1835,6 +1853,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
+          {pipDisponivel() && (
+            <button className="mini-fora" onClick={(e) => { e.stopPropagation(); void togglePiP(); }}
+              title="Assistir fora do app" aria-label="Assistir fora do app (imagem sobre imagem)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" /><rect x="11.5" y="11" width="8" height="6" rx="1.2" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+          )}
           {duration > 0 && (
             <div className="mini-progresso"><div style={{ width: `${(currentTime / duration) * 100}%` }} /></div>
           )}
@@ -2688,7 +2714,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               <BotaoModoTela />
 
               {/* Picture-in-Picture */}
-              {document.pictureInPictureEnabled && (
+              {pipDisponivel() && (
                 <button 
                   className="control-btn" 
                   onClick={togglePiP} 

@@ -6,9 +6,10 @@
   display: grid;
   place-items: center;
   background:
-    radial-gradient(60% 50% at 18% 30%, rgba(40, 110, 150, 0.35), transparent 70%),
-    radial-gradient(55% 45% at 85% 78%, rgba(120, 50, 150, 0.38), transparent 70%),
-    linear-gradient(160deg, #151a45, #0b0f2a 60%);
+    radial-gradient(55% 45% at 50% 42%, rgba(124, 58, 237, 0.28), transparent 70%),
+    radial-gradient(60% 50% at 12% 88%, rgba(76, 29, 149, 0.35), transparent 70%),
+    radial-gradient(55% 45% at 90% 10%, rgba(167, 139, 250, 0.16), transparent 70%),
+    linear-gradient(165deg, #14103a, #08061c 65%);
   opacity: 1;
   transition: opacity 300ms ease;
   cursor: pointer;
@@ -57,17 +58,23 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #fff;
+  text-shadow: 0 0 28px rgba(167, 139, 250, 0.45);
 }
 
 .abertura-nome span {
   display: inline-block;
   will-change: transform, opacity;
   opacity: 0;
-  transform: translateY(18px);
-  animation: abertura-letra 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: translateY(14px) scale(0.92);
+  filter: blur(8px);
+  animation: abertura-letra 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes abertura-letra { to { opacity: 1; transform: translateY(0); } }
+@keyframes abertura-letra { to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* Na saída a marca cresce um pouco enquanto tudo some: parece que "entra" no app. */
+.abertura-ovion { transition: transform 300ms cubic-bezier(0.4, 0, 1, 1); }
+.abertura.saindo .abertura-ovion { transform: scale(1.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .abertura-nome span {

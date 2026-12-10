@@ -2070,3 +2070,24 @@
   height: 100%;
   background: #8b5cf6;
 }
+
+/* Quadradinho: "assistir fora do app" (imagem sobre imagem do sistema) no canto. */
+.mini-fora {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.mini-fora svg { width: 17px; height: 17px; }
+.mini-fora::before { content: ''; position: absolute; inset: -6px; }
