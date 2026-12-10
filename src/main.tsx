@@ -28,6 +28,7 @@ import { iniciarNovosEpisodios } from './services/novosEpisodios'
 import { aplicarEstiloDeLegenda } from './plataforma/legendaEstilo'
 import { vigiarAtualizacao } from './plataforma/atualizacao'
 import { iniciarElastico } from './plataforma/elastico'
+import { iniciarVibracao } from './plataforma/vibrar'
 import { iniciarTravas } from './plataforma/travas'
 import { iniciarFaixaTopo } from './plataforma/faixaTopo'
 
@@ -54,6 +55,7 @@ try {
   iniciarNovosEpisodios()
   // Mola nas pontas da rolagem; no celular, puxar no topo recarrega.
   try { iniciarElastico() } catch { /* nunca impede o app de abrir */ }
+  try { iniciarVibracao() } catch { /* sem vibração */ }
   try { iniciarFaixaTopo() } catch { /* idem */ }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
