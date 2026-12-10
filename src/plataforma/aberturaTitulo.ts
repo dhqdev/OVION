@@ -63,11 +63,13 @@ export function animarAbertura(janela: HTMLElement | null): boolean {
     janela.style.transformOrigin = 'center center';
     janela.animate(
       [
-        { transform: `translate(${dx}px, ${dy}px) scale(${escala})`, opacity: 0.35, borderRadius: '40px', filter: 'brightness(1.25)' },
-        { opacity: 1, offset: 0.35 },
-        { transform: 'translate(0, 0) scale(1)', opacity: 1, filter: 'brightness(1)' },
+        // Só transform e opacity: rodam no compositor, lisos mesmo com o
+        // catálogo montando por baixo (borda e filtro voltavam para o JS).
+        { transform: `translate(${dx}px, ${dy}px) scale(${escala})`, opacity: 0.35 },
+        { opacity: 1, offset: 0.3 },
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
       ],
-      { duration: 520, easing: curva },
+      { duration: 420, easing: curva },
     );
     if (o.capa) fantasma(o.capa, r, fim, curva);
   } else {
@@ -83,7 +85,7 @@ export function animarAbertura(janela: HTMLElement | null): boolean {
   const fundo = janela.querySelector<HTMLElement>('.vod-ficha-hero-fundo');
   fundo?.animate(
     [{ transform: 'scale(1.12)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }],
-    { duration: 900, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    { duration: 700, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
   );
   // Título, selos e botões sobem em sequência.
   const pecas = janela.querySelectorAll<HTMLElement>('.vod-ficha-hero-detalhes > *');
@@ -91,7 +93,7 @@ export function animarAbertura(janela: HTMLElement | null): boolean {
     if (i > 7) return;
     p.animate(
       [{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 420, delay: 160 + i * 45, easing: curva, fill: 'backwards' },
+      { duration: 360, delay: 120 + i * 35, easing: curva, fill: 'backwards' },
     );
   });
   return true;
@@ -110,7 +112,7 @@ function fantasma(src: string, de: DOMRect, para: DOMRect, curva: string): void 
   Object.assign(img.style, {
     position: 'fixed', left: `${de.left}px`, top: `${de.top}px`, width: `${de.width}px`, height: `${de.height}px`,
     objectFit: 'cover', borderRadius: '12px', transformOrigin: '0 0', zIndex: '1001', pointerEvents: 'none',
-    boxShadow: '0 30px 80px rgba(0,0,0,0.6)',
+    willChange: 'transform, opacity',
   } as CSSStyleDeclaration);
   document.body.appendChild(img);
   const alvoW = Math.min(para.width * 0.42, 320);
@@ -123,7 +125,7 @@ function fantasma(src: string, de: DOMRect, para: DOMRect, curva: string): void 
       { opacity: 1, offset: 0.4 },
       { transform: `translate(${dx}px, ${dy}px) scale(${alvoW / de.width})`, opacity: 0 },
     ],
-    { duration: 480, easing: curva, fill: 'forwards' },
+    { duration: 400, easing: curva, fill: 'forwards' },
   );
   const tirar = () => img.remove();
   a.onfinish = tirar;

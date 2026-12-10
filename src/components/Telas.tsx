@@ -38,6 +38,7 @@ export function Heroi({ item, acoes, logo }: { item: Destaque | null; acoes?: Re
           sizes="100vw"
           alt=""
           decoding="async"
+          fetchPriority="high"
           referrerPolicy="no-referrer"
         />
       ) : capa ? (

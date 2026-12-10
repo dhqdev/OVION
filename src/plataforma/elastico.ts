@@ -291,8 +291,26 @@ export function iniciarElastico(): void {
       x = ponta === 'topo' ? distancia : -distancia
       aplicar(x)
       desenharBolinha()
-      if (e.cancelable) e.preventDefault() // sem o elástico do navegador junto
-    }, { passive: false })
+    }, { passive: true })
+
+    // Segurar o gesto do navegador (o elástico dele junto com o nosso) só é
+    // preciso com a página esticada. Um ouvinte de touchmove que pode cancelar
+    // faz o navegador esperar o JavaScript a cada quadro da rolagem: com o app
+    // ocupado (capas chegando, React desenhando), a rolagem engasgava. Por isso
+    // ele só existe enquanto o dedo começa numa ponta.
+    const segurarNavegador = (e: TouchEvent) => {
+      if (ponta && x !== 0 && e.cancelable) e.preventDefault()
+    }
+    let segurandoNavegador = false
+    const ligarSegurar = (ligar: boolean) => {
+      if (ligar === segurandoNavegador) return
+      segurandoNavegador = ligar
+      if (ligar) document.addEventListener('touchmove', segurarNavegador, { passive: false })
+      else document.removeEventListener('touchmove', segurarNavegador)
+    }
+    document.addEventListener('touchstart', () => {
+      ligarSegurar(estado === 'decidindo' && (noTopo(alvoGesto) || noFim(alvoGesto) || x !== 0))
+    }, { passive: true })
 
     function terminar() {
       if (estado === 'recarregando') return
@@ -318,11 +336,12 @@ export function iniciarElastico(): void {
     }
 
     document.addEventListener('touchend', (e) => {
-      if (e.touches.length === 0) dedoNaTela = false
+      if (e.touches.length === 0) { dedoNaTela = false; ligarSegurar(false) }
       if (estado !== 'parado' || segurando) terminar()
     }, { passive: true })
     document.addEventListener('touchcancel', () => {
       dedoNaTela = false
+      ligarSegurar(false)
       terminar()
     }, { passive: true })
   }

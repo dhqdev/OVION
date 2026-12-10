@@ -37,9 +37,18 @@ function travarZoom(): void {
   document.addEventListener('gesturestart', cancelar, { passive: false })
   document.addEventListener('gesturechange', cancelar, { passive: false })
   // Dois dedos se mexendo = pinça (nenhuma tela usa dois dedos para outra coisa).
-  document.addEventListener('touchmove', (e) => {
-    if (e.touches.length > 1 && e.cancelable) e.preventDefault()
-  }, { passive: false })
+  // O ouvinte que cancela só existe com dois dedos na tela: um touchmove que
+  // pode cancelar, ligado sempre, faz cada quadro da rolagem esperar o JS.
+  const pinca = (e: TouchEvent) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault() }
+  let ligado = false
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1 && !ligado) { ligado = true; document.addEventListener('touchmove', pinca, { passive: false }) }
+  }, { passive: true })
+  const soltar = (e: TouchEvent) => {
+    if (e.touches.length < 2 && ligado) { ligado = false; document.removeEventListener('touchmove', pinca) }
+  }
+  document.addEventListener('touchend', soltar, { passive: true })
+  document.addEventListener('touchcancel', soltar, { passive: true })
   // App instalado no computador: Ctrl + roda / Ctrl + "+" também dariam zoom.
   if (window.matchMedia?.('(display-mode: standalone)').matches) {
     window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault() }, { passive: false })

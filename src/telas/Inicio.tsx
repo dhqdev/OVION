@@ -2,7 +2,7 @@
  * Início: os filmes e as séries mais famosos do momento.
  *
  * No alto, o destaque (no celular, um cartaz grande com os botões embaixo; no
- * computador, a imagem larga com o título sob o ponteiro). Depois: Continue
+ * computador, a imagem larga ocupando a primeira tela inteira). Depois: Continue
  * assistindo, Top 10 do dia, em alta, populares, aclamados, Minha lista e
  * "Porque você curtiu". Canais ao vivo e rádios ficam nas abas deles.
  *
@@ -80,16 +80,24 @@ function TopoCelular() {
   const navigate = useNavigate();
   useSyncExternalStore(assinarPerfis, versaoPerfis);
   const perfil = perfilAtivo();
-  const [rolou, setRolou] = useState(false);
+  // Fundo do topo ao rolar: troca uma classe direto no elemento (sem redesenhar o React a cada quadro).
+  const topo = useRef<HTMLElement>(null);
   useEffect(() => {
-    const medir = () => setRolou(window.scrollY > 24);
+    let atual = false;
+    let pedido = 0;
+    const medir = () => {
+      pedido = 0;
+      const rolou = window.scrollY > 24;
+      if (rolou !== atual) { atual = rolou; topo.current?.classList.toggle('rolou', rolou); }
+    };
+    const aoRolar = () => { if (!pedido) pedido = requestAnimationFrame(medir); };
     medir();
-    window.addEventListener('scroll', medir, { passive: true });
-    return () => window.removeEventListener('scroll', medir);
+    window.addEventListener('scroll', aoRolar, { passive: true });
+    return () => { window.removeEventListener('scroll', aoRolar); cancelAnimationFrame(pedido); };
   }, []);
   const ir = (para: string, state?: unknown) => trocarTela(() => navigate(para, state ? { state } : undefined), 1);
   return (
-    <header className={`inicio-topo${rolou ? ' rolou' : ''}`}>
+    <header className="inicio-topo" ref={topo}>
       <div className="inicio-topo-linha">
         <div className="inicio-topo-marca">
           <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -132,7 +140,6 @@ export function Inicio() {
   const temAddons = useTemAddons();
   const [populares, setPopulares] = useState<FilaPopular[] | null>(null);
   const [filasCatalogo, setFilas] = useState<FilaDestaque[]>([]);
-  const [sob, setSob] = useState<ItemDestaque | null>(null);
   const [vodFav, setVodFav] = useState(vodFavoritos);
   const [andamento, setAndamento] = useState(listaAndamento);
   const [parecidosAchados, setParecidos] = useState<{ de: string; itens: ItemPopular[] } | null>(null);
@@ -158,6 +165,14 @@ export function Inicio() {
     });
     return () => { vivo = false; };
   }, [temVod]);
+
+  // A tela da ficha (catálogo) já vem baixada quando a pessoa tocar numa capa.
+  useEffect(() => {
+    const ocioso = (window as Window & { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback;
+    const pedir = () => { void import('../components/VodCatalog'); };
+    const id = ocioso ? ocioso(pedir) : window.setTimeout(pedir, 1500);
+    return () => { if (!ocioso) window.clearTimeout(id); };
+  }, []);
 
   // Os mais famosos (TMDB casado com o acervo).
   useEffect(() => {
@@ -223,8 +238,9 @@ export function Inicio() {
 
   const escolhido = useMemo(() => (populares ? sortearDestaque(populares) : null)
     ?? filas[0]?.itens[0] ?? null, [populares, filas]);
-  // No computador o destaque acompanha o ponteiro; no celular fica o escolhido.
-  const itemHeroi = (!celular && sob) || escolhido;
+  // O destaque fica parado no escolhido: trocar ao passar o mouse redesenhava
+  // a tela inteira (centenas de capas) a cada capa, e travava a rolagem.
+  const itemHeroi = escolhido;
   const heroiBase = useHeroiVod(itemHeroi);
   const heroi = useMemo(() => {
     if (!heroiBase || !itemHeroi) return heroiBase;
@@ -255,7 +271,7 @@ export function Inicio() {
   const acoesHeroi = itemHeroi && (
     <>
       <button type="button" className="heroi-btn heroi-btn-play" onClick={() => assistir(itemHeroi)}>
-        <IconePlay /> {itemHeroi.tipo === 'f' ? 'Assistir' : 'Assistir à série'}
+        <IconePlay /> {itemHeroi.tipo === 'f' || celular ? 'Assistir' : 'Assistir à série'}
       </button>
       <button type="button" className={`heroi-btn heroi-btn-vidro${favHeroi ? ' ativo' : ''}`} onClick={alternarFavHeroi} aria-pressed={favHeroi}>
         {favHeroi ? <IconeOk /> : <IconeMais />} Minha lista
@@ -285,7 +301,7 @@ export function Inicio() {
         <Fileira key={fila.id} titulo={fila.titulo} className="fileira-ranking">
           {fila.itens.map((i, n) => (
             <CartaoRanking key={`${i.tipo}${i.titulo}`} posicao={n + 1} titulo={i.titulo} capa={i.capa}
-              aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+              aoAbrir={() => abrirVod(i)} />
           ))}
         </Fileira>
       );
@@ -296,7 +312,7 @@ export function Inicio() {
         rotuloVerTodos="Ver mais">
         {fila.itens.map((i) => (
           <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-            rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+            rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
         ))}
       </Fileira>
     );
@@ -328,7 +344,6 @@ export function Inicio() {
               progresso={a.fracao}
               // Toca direto de onde parou (série: o episódio em que parou).
               aoAbrir={() => assistir(a.origem)}
-              aoPassar={() => setSob(a.origem)}
               aoRemover={() => {
                 removerAndamento(a.origem.titulo);
                 setAndamento(listaAndamento());
@@ -371,7 +386,7 @@ export function Inicio() {
         <Fileira titulo="Minha lista" aoVerTodos={() => navigate('/favoritos')}>
           {vodFav.slice(0, 20).map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+              rotulo={ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
           ))}
         </Fileira>
       )}
@@ -382,7 +397,7 @@ export function Inicio() {
         <Fileira titulo={`Porque você curtiu ${parecidos.de}`}>
           {parecidos.itens.map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
           ))}
         </Fileira>
       )}
@@ -393,7 +408,7 @@ export function Inicio() {
         <Fileira key={fila.titulo} titulo={fila.titulo} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
           {fila.itens.map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={() => setSob(i)} />
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
           ))}
         </Fileira>
       ))}

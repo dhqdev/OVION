@@ -2269,3 +2269,13 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-ficha-hero-capa { width: 140px; height: 210px; }
   .vod-ficha-sinopse { -webkit-line-clamp: 3; }
 }
+
+/* Celular e tablet: o fundo da ficha escurece sem desfoque. Desfocar a tela
+   inteira enquanto a ficha cresce pesava justo na hora de abrir. */
+@media (hover: none) and (pointer: coarse) {
+  .vod-modal-backdrop {
+    background: rgba(4, 5, 10, 0.86);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
