@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PAGINAS_LEGAIS, SITE } from './config';
+import { abrirApp, PAGINAS_LEGAIS, SITE } from './config';
 
 /** Marca do Ovion (ícone do app + nome). */
 function Marca() {
@@ -23,10 +23,8 @@ export function Cabecalho({ ancoras = false }: { ancoras?: boolean }) {
     window.addEventListener('scroll', f, { passive: true });
     return () => window.removeEventListener('scroll', f);
   }, []);
-  const abrirWeb = () => {
-    try { localStorage.setItem('saimo-entrou', '1'); } catch { /* sem armazenamento */ }
-    navegar('/home');
-  };
+  const abrirWeb = () => abrirApp(navegar, 'entrar');
+  const cadastrarWeb = () => abrirApp(navegar, 'criar');
   const base = ancoras ? '' : '/sobre';
   const ancora = (id: string) => `${base}#${id}`;
   const fechar = () => setAberto(false);
@@ -37,13 +35,18 @@ export function Cabecalho({ ancoras = false }: { ancoras?: boolean }) {
         <nav className="cab-nav" aria-label="Principal">
           <a href={ancora('recursos')} onClick={fechar}>Recursos</a>
           <a href={ancora('aparelhos')} onClick={fechar}>Aparelhos</a>
+          <a href={ancora('precos')} onClick={fechar}>Preços</a>
           <Link to="/suporte" onClick={fechar}>Suporte</Link>
           <Link to="/app" onClick={fechar}>Baixar</Link>
           {/* No celular o botão "Abrir no navegador" do cabeçalho some: o caminho
               para o app (a tela inicial) fica no menu. */}
-          <a href="/home" className="cab-nav-app" onClick={(e) => { e.preventDefault(); fechar(); abrirWeb(); }}>Entrar</a>
+          <a href="/home" className="cab-nav-app cab-nav-entrar" onClick={(e) => { e.preventDefault(); fechar(); abrirWeb(); }}>Entrar</a>
+          <a href="/home?conta=criar" className="cab-nav-app" onClick={(e) => { e.preventDefault(); fechar(); cadastrarWeb(); }}>Cadastrar</a>
         </nav>
-        <button type="button" className="botao botao-principal cab-cta" onClick={abrirWeb}>Entrar</button>
+        <div className="cab-ctas">
+          <button type="button" className="botao botao-vidro cab-cta" onClick={abrirWeb}>Entrar</button>
+          <button type="button" className="botao botao-principal cab-cta" onClick={cadastrarWeb}>Cadastrar</button>
+        </div>
         <button type="button" className="cab-menu" aria-label="Menu" aria-expanded={aberto} onClick={() => setAberto(!aberto)}><i /><i /><i /></button>
       </div>
     </header>

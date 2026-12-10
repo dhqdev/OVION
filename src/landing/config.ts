@@ -25,3 +25,9 @@ export const PAGINAS_LEGAIS = [
   { rota: '/exclusao-de-dados', rotulo: 'Exclusão de dados' },
   { rota: '/suporte', rotulo: 'Suporte e perguntas frequentes' },
 ] as const;
+
+/** Abre o app no navegador: na tela de entrada (`entrar`) ou já no cadastro (`criar`). */
+export function abrirApp(navegar: (rota: string) => void, modo: 'entrar' | 'criar'): void {
+  try { localStorage.setItem('saimo-entrou', '1'); } catch { /* sem armazenamento */ }
+  navegar(modo === 'criar' ? '/home?conta=criar' : '/home');
+}

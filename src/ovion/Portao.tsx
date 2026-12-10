@@ -126,7 +126,10 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
 type Modo = 'entrar' | 'criar' | 'esqueci' | 'qr';
 
 export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: string }) {
-  const [modo, mudarModo] = useState<Modo>('entrar');
+  // A apresentação manda para /home?conta=criar (botão "Cadastrar").
+  const [modo, mudarModo] = useState<Modo>(() => {
+    try { return new URLSearchParams(window.location.search).get('conta') === 'criar' ? 'criar' : 'entrar'; } catch { return 'entrar'; }
+  });
   const [info, setInfo] = useState({ cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 });
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -135,7 +138,13 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState('');
 
-  useEffect(() => { void infoDoServidor().then(setInfo); }, []);
+  useEffect(() => {
+    void infoDoServidor().then((i) => {
+      setInfo(i);
+      // Cadastro fechado no servidor: o pedido de "criar conta" vira entrada normal.
+      if (!i.cadastroAberto) mudarModo((m) => (m === 'criar' ? 'entrar' : m));
+    });
+  }, []);
   const setModo = (m: Modo) => { setAviso(''); mudarModo(m); };
 
   const enviar = async (e: FormEvent) => {

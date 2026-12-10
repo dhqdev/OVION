@@ -1,0 +1,92 @@
+/* Efeitos da apresentação (Efeitos.tsx). Só CSS, sem bibliotecas. */
+
+/* ── aurora ── */
+.fx-aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.fx-aurora i {
+  position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%;
+  filter: blur(80px); opacity: 0.45; mix-blend-mode: screen;
+  animation: fx-deriva 22s ease-in-out infinite alternate;
+}
+.fx-aurora i:nth-child(1) { background: radial-gradient(closest-side, #7c5cff, transparent 70%); left: -18vmax; top: -24vmax; }
+.fx-aurora i:nth-child(2) { background: radial-gradient(closest-side, #4fe3d0, transparent 70%); right: -22vmax; top: -10vmax; animation-duration: 26s; animation-delay: -6s; opacity: 0.32; }
+.fx-aurora i:nth-child(3) { background: radial-gradient(closest-side, #3d7bff, transparent 70%); left: 20%; top: 18vmax; animation-duration: 30s; animation-delay: -12s; opacity: 0.28; }
+@keyframes fx-deriva {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vmax, 4vmax) scale(1.12); }
+  100% { transform: translate(-4vmax, 7vmax) scale(0.94); }
+}
+.fx-grade {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+
+/* ── texto brilhante ── */
+.fx-brilho {
+  background: linear-gradient(110deg, rgba(232, 237, 246, 0.55) 35%, #fff 50%, rgba(232, 237, 246, 0.55) 65%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: fx-passa 3.6s linear infinite;
+}
+@keyframes fx-passa { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* ── revelar ── */
+.fx-revelar { opacity: 0; transform: translateY(24px); filter: blur(10px); transition: opacity 0.8s cubic-bezier(.2,.7,.2,1), transform 0.8s cubic-bezier(.2,.7,.2,1), filter 0.8s; }
+.fx-revelar.in { opacity: 1; transform: none; filter: none; }
+.fx-palavras span { display: inline-block; opacity: 0; transform: translateY(14px); filter: blur(8px); transition: opacity 0.6s, transform 0.6s cubic-bezier(.2,.7,.2,1), filter 0.6s; }
+.fx-palavras.in span { opacity: 1; transform: none; filter: none; }
+
+/* ── holofote ── */
+.fx-holofote { position: relative; overflow: hidden; isolation: isolate; }
+.fx-holofote::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 0.35s;
+  background: radial-gradient(420px circle at var(--hx, 50%) var(--hy, 0%), var(--hcor), transparent 60%);
+}
+.fx-holofote:hover::before { opacity: 1; }
+
+/* ── contador ── */
+.fx-contador { font-variant-numeric: tabular-nums; }
+
+/* ── esteira ── */
+.fx-esteira {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.fx-esteira-trilho { display: flex; width: max-content; animation: fx-corre 34s linear infinite; }
+.fx-esteira.reverso .fx-esteira-trilho { animation-direction: reverse; }
+.fx-esteira:hover .fx-esteira-trilho { animation-play-state: paused; }
+.fx-esteira ul { display: flex; gap: 12px; padding: 0 6px; margin: 0; list-style: none; }
+@keyframes fx-corre { to { transform: translateX(-50%); } }
+
+/* ── botão estrela ── */
+.fx-estrela {
+  position: relative; display: inline-flex; padding: 1.5px; border-radius: 999px; overflow: hidden;
+  border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit;
+}
+.fx-estrela-a, .fx-estrela-b {
+  position: absolute; width: 300%; height: 50%; border-radius: 50%; opacity: 0.8;
+  background: radial-gradient(circle, #4fe3d0, transparent 12%);
+}
+.fx-estrela-a { bottom: -12px; right: -250%; animation: fx-estrela-baixo 5s linear infinite alternate; }
+.fx-estrela-b { top: -12px; left: -250%; animation: fx-estrela-cima 5s linear infinite alternate; }
+.fx-estrela-miolo {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 50px; padding: 0 28px; border-radius: 999px; font-weight: 650; font-size: 15px;
+  background: linear-gradient(180deg, #0d1330, #070a1a); border: 1px solid rgba(255, 255, 255, 0.12); color: #fff;
+  transition: background 0.25s;
+}
+.fx-estrela:hover .fx-estrela-miolo { background: linear-gradient(180deg, #131b42, #0a0f26); }
+@keyframes fx-estrela-baixo { 0% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(-100%); opacity: 0; } }
+@keyframes fx-estrela-cima { 0% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+
+/* ── inclinar ── */
+.fx-inclinar { perspective: 1200px; }
+.fx-inclinar-miolo { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s ease-out; transform-style: preserve-3d; will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-aurora i, .fx-brilho, .fx-esteira-trilho, .fx-estrela-a, .fx-estrela-b { animation: none !important; }
+  .fx-revelar, .fx-palavras span { opacity: 1 !important; transform: none !important; filter: none !important; }
+}
