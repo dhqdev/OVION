@@ -70,6 +70,8 @@ services:
         # --- Traefik ---
         - "traefik.enable=true"
         - "traefik.docker.network=network_public"
+        # Trocou de domínio? Deixe o antigo junto para não derrubar quem ainda usa o endereço velho
+        # (app instalado, favoritos), ex.: Host(`ovion.tekvosoft.com`) || Host(`filme.tekvosoft.com`)
         - "traefik.http.routers.ovion.rule=Host(`TROQUE_DOMINIO`)"
         - "traefik.http.routers.ovion.entrypoints=websecure"
         - "traefik.http.routers.ovion.service=ovion-service"
