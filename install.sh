@@ -14,6 +14,11 @@
 #  Comandos:  install.sh            instala ou atualiza
 #             install.sh atualizar  baixa a imagem nova e reinicia
 #             install.sh remover    para e apaga o container (os dados ficam no volume)
+#
+#  No fim de instalar/atualizar, com o Ovion já respondendo, limpa o que sobrou no Docker:
+#  containers parados, imagens sem uso, cache de build, redes sem uso e volumes anônimos soltos.
+#  Volumes com nome (ovion-dados, ovion-postgres e os de outros apps) nunca são apagados.
+#  Para não limpar: OVION_LIMPAR_DOCKER=0
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -72,6 +77,34 @@ garantir_docker() {
 
 compose() { (cd "$DIR" && $SUDO docker compose "$@"); }
 
+esperar_saude() {
+  local porta
+  porta="$($SUDO grep -E '^OVION_PORTA=' "$DIR/.env" | cut -d= -f2)"
+  azul "→ Esperando o servidor responder…"
+  for _ in $(seq 1 45); do
+    if curl -fsS "http://127.0.0.1:${porta:-8000}/api/saude" >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+limpar_docker() {
+  # Roda só com o Ovion novo de pé. Nada aqui derruba a instalação se falhar.
+  [ "${OVION_LIMPAR_DOCKER:-1}" = "0" ] && return 0
+  azul "→ Limpando sobras do Docker (containers parados, imagens sem uso, cache)…"
+  $SUDO docker container prune -f >/dev/null 2>&1 || true
+  $SUDO docker image prune -af >/dev/null 2>&1 || true
+  $SUDO docker builder prune -af >/dev/null 2>&1 || true
+  $SUDO docker network prune -f >/dev/null 2>&1 || true
+  # Volumes: só os anônimos (nome de 64 letras hex) que nenhum container usa.
+  # Volumes com nome guardam dados (banco, contas) e ficam sempre.
+  local v
+  for v in $($SUDO docker volume ls -q --filter dangling=true 2>/dev/null); do
+    if printf '%s' "$v" | grep -Eq '^[0-9a-f]{64}$'; then $SUDO docker volume rm "$v" >/dev/null 2>&1 || true; fi
+  done
+  verde "  Limpeza feita."
+}
+
 subir() {
   azul "→ Baixando a imagem do Ovion…"
   if ! compose pull ovion; then
@@ -102,7 +135,12 @@ case "$ACAO" in
     garantir_docker
     baixar "$RAW/docker-compose.yml" "/tmp/ovion-compose.yml" && $SUDO mv /tmp/ovion-compose.yml "$DIR/docker-compose.yml"
     subir
-    verde "✔ Ovion atualizado."
+    if esperar_saude; then
+      limpar_docker
+      verde "✔ Ovion atualizado."
+    else
+      amarelo "O Ovion ainda não respondeu: pulei a limpeza do Docker. Veja: cd $DIR && docker compose logs -f"
+    fi
     exit 0 ;;
   instalar) ;;
   *) erro "comando desconhecido: $ACAO (use: instalar, atualizar, remover)" ;;
@@ -148,11 +186,11 @@ EMAIL_FINAL="$($SUDO grep -E '^OVION_ADMIN_EMAIL=' "$DIR/.env" | cut -d= -f2)"
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 [ -n "$IP" ] || IP="localhost"
 
-azul "→ Esperando o servidor responder…"
-for _ in $(seq 1 30); do
-  if curl -fsS "http://127.0.0.1:${PORTA_FINAL:-8000}/api/saude" >/dev/null 2>&1; then break; fi
-  sleep 2
-done
+if esperar_saude; then
+  limpar_docker
+else
+  amarelo "O Ovion ainda não respondeu: pulei a limpeza do Docker."
+fi
 
 verde "
 ✔ Ovion instalado!

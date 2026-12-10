@@ -57,6 +57,10 @@ curl -fsSL https://raw.githubusercontent.com/dhqdev/OVION/main/install.sh | sudo
 
 Instalar uma versão fixa: `... | sudo OVION_VERSAO=v1.0.0 bash`.
 
+No fim de instalar ou atualizar, com o Ovion já respondendo, o script limpa as sobras do Docker:
+containers parados, imagens sem uso, cache de build, redes sem uso e volumes anônimos soltos. Volumes
+com nome (os dados do Ovion e de outros apps) nunca são apagados. Para pular: `OVION_LIMPAR_DOCKER=0`.
+
 ---
 
 ## Docker na mão
@@ -91,6 +95,9 @@ do Let's Encrypt (`letsencryptresolver`).
 4. Abra `https://SEU_DOMINIO/admin`.
 
 A imagem é multi-arquitetura (amd64 e arm64). Para atualizar: **Update the stack** com **Re-pull image**.
+O serviço `ovion-limpeza` da stack apaga as sobras do Docker (containers parados, imagens sem uso, cache
+de build, redes sem uso e volumes anônimos soltos) quando o app novo fica saudável depois de cada
+atualização, e uma vez por dia. Volumes com nome, como `ovion_dados` e `ovion_postgres`, nunca são apagados.
 A senha do super admin volta para `OVION_ADMIN_SENHA` a cada reinício; troque-a na stack.
 `DATABASE_URL` aceita `postgresql://...` (o driver é escolhido sozinho) e o app espera o banco por até
 `OVION_DB_ESPERA` segundos (padrão 90).
