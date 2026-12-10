@@ -1,0 +1,59 @@
+/* Puxar para recarregar: o gesto nativo (Chrome do Android) e o "elástico" do
+   topo ficam desligados; quem recarrega é a bolinha abaixo. */
+html.puxar-ativo,
+html.puxar-ativo body {
+  overscroll-behavior-y: none;
+}
+
+.puxar-recarregar {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 50%;
+  z-index: 2100;
+  width: 40px;
+  height: 40px;
+  margin-top: 8px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(22, 23, 36, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -56px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.puxar-recarregar.voltando {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.puxar-recarregar svg {
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+.puxar-recarregar.pronto {
+  color: #a78bfa;
+}
+
+.puxar-recarregar.pronto svg {
+  opacity: 1;
+}
+
+.puxar-recarregar.girando {
+  color: #a78bfa;
+}
+
+.puxar-recarregar.girando svg {
+  opacity: 1;
+  animation: puxar-girar 0.7s linear infinite;
+}
+
+@keyframes puxar-girar {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

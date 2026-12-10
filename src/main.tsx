@@ -20,6 +20,7 @@ import { iniciarTema } from './plataforma/tema'
 import { iniciarNovosEpisodios } from './services/novosEpisodios'
 import { aplicarEstiloDeLegenda } from './plataforma/legendaEstilo'
 import { vigiarAtualizacao } from './plataforma/atualizacao'
+import { iniciarPuxarParaRecarregar } from './plataforma/puxarParaRecarregar'
 
 // iPhone/iPad: o Safari dava zoom sozinho ao girar o aparelho (e ao tocar num
 // campo de texto) e a pessoa precisava reajustar com os dedos. maximum-scale
@@ -47,6 +48,8 @@ try {
   // Conta Ovion (opcional): sem login, não faz nada.
   iniciarConta(adaptadorDoSite)
   iniciarNovosEpisodios()
+  // Celular e iPad: puxar a página para baixo no topo recarrega.
+  try { iniciarPuxarParaRecarregar() } catch { /* nunca impede o app de abrir */ }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ProtecaoDeFalha>
