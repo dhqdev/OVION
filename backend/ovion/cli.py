@@ -55,7 +55,7 @@ def main(argv: list[str]) -> int:
             print(f"Senha trocada: {email}")
             return 0
         if cmd == "listar-admins":
-            for u in s.scalars(select(Usuario).where(Usuario.papel.in_(("admin", "superadmin")))):
+            for u in s.scalars(select(Usuario).where(Usuario.papel == "superadmin")):
                 print(f"{u.papel:10} {u.email} {'(bloqueado)' if not u.ativo else ''}")
             return 0
         print(__doc__)

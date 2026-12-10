@@ -120,16 +120,60 @@ def test_limite_de_aparelhos(cliente):
     assert cliente.get("/v1/eu", headers=h(t2)).status_code == 200
 
 
-def test_admin_comum_nao_mexe_em_admin(cliente):
+def test_so_existem_super_admin_e_usuario(cliente):
     sup = entrar(cliente, *ADMIN)
+    # "admin" não existe mais.
     r = cliente.post("/api/admin/usuarios", headers=h(sup),
                      json={"email": "op@exemplo.com", "senha": "senha-boa-4", "papel": "admin"})
-    assert r.status_code == 200
+    assert r.status_code == 400
+    u = cliente.post("/api/admin/usuarios", headers=h(sup),
+                     json={"email": "op@exemplo.com", "senha": "senha-boa-4"}).json()["usuario"]
+    assert u["papel"] == "usuario"
+    assert cliente.patch(f"/api/admin/usuarios/{u['id']}", headers=h(sup), json={"papel": "admin"}).status_code == 400
+    # Usuário não entra no painel.
     op = entrar(cliente, "op@exemplo.com", "senha-boa-4")
     sup_id = cliente.get("/v1/eu", headers=h(sup)).json()["conta"]["id"]
     assert cliente.patch(f"/api/admin/usuarios/{sup_id}", headers=h(op), json={"ativo": False}).status_code == 403
-    assert cliente.post("/api/admin/usuarios", headers=h(op),
-                        json={"email": "x@exemplo.com", "senha": "senha-boa-5", "papel": "admin"}).status_code == 403
+    assert cliente.get("/api/admin/usuarios", headers=h(op)).status_code == 403
+    # Promovido a super admin, entra.
+    assert cliente.patch(f"/api/admin/usuarios/{u['id']}", headers=h(sup), json={"papel": "superadmin"}).status_code == 200
+    assert cliente.get("/api/admin/usuarios", headers=h(op)).status_code == 200
+
+
+def test_admin_antigo_vira_usuario_ao_subir(cliente):
+    from ovion import db
+    from ovion.modelos import Usuario
+    from ovion.servicos import extinguir_papel_admin
+    s = db.sessao()
+    try:
+        s.add(Usuario(email="velho@ex.com", nome="Velho", papel="admin"))
+        s.commit()
+        extinguir_papel_admin(s)
+        from sqlalchemy import select
+        assert s.scalars(select(Usuario).where(Usuario.email == "velho@ex.com")).one().papel == "usuario"
+    finally:
+        s.close()
+
+
+def test_detalhe_mostra_perfis_e_o_que_assistem(cliente):
+    sup = entrar(cliente, *ADMIN)
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "fam@exemplo.com", "senha": "senha-boa-9"}).json()["token"]
+    pacote = {"t": "dados", "perfis": [
+        {"id": "principal", "nome": "Ana", "avatar": "heroi-raio", "em": 1,
+         "progresso": [{"tipo": "s", "titulo": "Série X", "temporada": 2, "episodio": 3, "pos": 600000, "dur": 2400000, "em": 50},
+                       {"tipo": "f", "titulo": "Filme Y", "pos": 10, "dur": 100, "em": 90}]},
+        {"id": "p2", "nome": "Bia", "avatar": "heroina-sol", "em": 2, "kids": True, "idadeMax": 10, "codigo": "a" * 64},
+        {"id": "p3", "nome": "Apagado", "em": 3},
+    ], "perfisRemovidos": [{"id": "p3", "em": 9}]}
+    assert cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote}).status_code == 200
+    uid = cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["id"]
+    d = cliente.get(f"/api/admin/usuarios/{uid}", headers=h(sup)).json()
+    nomes = [p["nome"] for p in d["perfis"]]
+    assert nomes == ["Ana", "Bia"]
+    ana, bia = d["perfis"]
+    assert ana["principal"] and ana["assistindo"][0]["titulo"] == "Filme Y" and ana["totalAssistindo"] == 2
+    assert bia["kids"] and bia["idadeMax"] == 10 and bia["temPin"] and "codigo" not in bia
+    assert d["dadosAtualizadosEm"]
 
 
 def test_sincronizar_dados_junta_aparelhos(cliente):
@@ -215,11 +259,11 @@ def test_entrar_como_cliente(cliente):
     assert cliente.post("/v1/senha/trocar", headers=h(tk), json={"senhaAtual": "SenhaBoa123", "senhaNova": "Outra12345"}).status_code == 403
     sessoes = cliente.get(f"/api/admin/sessoes?usuarioId={uid}", headers=h(t)).json()["sessoes"]
     assert sum(1 for s in sessoes if s["porAdmin"]) == 1
-    # Não entra como outro admin; admin comum não usa.
-    adm = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "adm@ex.com", "senha": "SenhaBoa123", "papel": "admin"}).json()["usuario"]
+    # Não entra como outro super admin; cliente não usa.
+    adm = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "adm@ex.com", "senha": "SenhaBoa123", "papel": "superadmin"}).json()["usuario"]
     assert cliente.post(f"/api/admin/usuarios/{adm['id']}/entrar-como", headers=h(t)).status_code == 403
-    ta = entrar(cliente, "adm@ex.com", "SenhaBoa123")
-    assert cliente.post(f"/api/admin/usuarios/{uid}/entrar-como", headers=h(ta)).status_code == 403
+    tc = entrar(cliente, "cli@ex.com", "SenhaBoa123")
+    assert cliente.post(f"/api/admin/usuarios/{uid}/entrar-como", headers=h(tc)).status_code == 403
 
 
 def test_banco_da_1_0_ganha_colunas_e_precos_novos(tmp_path):

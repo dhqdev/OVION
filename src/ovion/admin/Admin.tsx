@@ -1,27 +1,59 @@
 /**
- * Painel do super admin (/admin): usuários, assinaturas, planos e acessos.
+ * Painel do super admin (/admin): usuários (com assinatura e perfis dentro de cada um), planos e acessos.
  * Conversa com o backend em Python por /api/admin/* usando a sessão da conta.
  */
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { minhaConta, sair, type ContaOvion } from '../../conta/conta';
 import { useConta } from '../../conta/ContaSaimo';
 import { MarcaOvion } from '../Logo';
 import { TelaEntrada } from '../Portao';
 import { entrarComo } from '../entrarComo';
+import { avatarUrl } from '../../perfis/perfis';
 import {
   adminApi, data, dataHora, deInputData, DIA, paraInputData, reais,
-  type Acesso, type Assinatura, type Plano, type Resumo, type Sessao, type Usuario,
+  type Acesso, type Assinatura, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario,
 } from './api';
 import './admin.css';
 
-type Aba = 'painel' | 'usuarios' | 'assinaturas' | 'planos' | 'acessos';
-const ABAS: { id: Aba; nome: string; icone: string }[] = [
-  { id: 'painel', nome: 'Painel', icone: '◧' },
-  { id: 'usuarios', nome: 'Usuários', icone: '◉' },
-  { id: 'assinaturas', nome: 'Assinaturas', icone: '★' },
-  { id: 'planos', nome: 'Planos', icone: '▤' },
-  { id: 'acessos', nome: 'Acessos', icone: '⇄' },
+type Aba = 'painel' | 'usuarios' | 'planos' | 'acessos';
+
+const IC = {
+  width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
+  strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true,
+};
+const Icone = {
+  painel: <svg {...IC}><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg>,
+  usuarios: <svg {...IC}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>,
+  planos: <svg {...IC}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>,
+  acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
+  mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
+  app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
+  sair: <svg {...IC}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
+  voltar: <svg {...IC}><path d="m15 18-6-6 6-6" /></svg>,
+  seta: <svg {...IC}><path d="m9 18 6-6-6-6" /></svg>,
+};
+
+const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: ReactNode }[] = [
+  { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
+  { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
+  { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
+  { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
 ];
+const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
+
+/** Onde o painel está: `#usuarios/12` abre o usuário 12; `#usuarios?f=vencendo` filtra a lista. */
+interface Rota { aba: Aba; usuario: number | null; filtro: string }
+function lerRota(): Rota {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const [caminho, qs = ''] = h.split('?');
+  const [nome, id] = caminho.split('/');
+  // A antiga aba Assinaturas agora vive dentro de cada usuário.
+  const aba = nome === 'assinaturas' ? 'usuarios' : (ABAS.some((a) => a.id === nome) ? nome as Aba : 'painel');
+  return { aba, usuario: id && /^\d+$/.test(id) ? Number(id) : null, filtro: new URLSearchParams(qs).get('f') ?? '' };
+}
+function hashDa(r: Partial<Rota> & { aba: Aba }): string {
+  return `#${r.aba}${r.usuario ? `/${r.usuario}` : ''}${r.filtro ? `?f=${encodeURIComponent(r.filtro)}` : ''}`;
+}
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Não deu certo');
 
@@ -98,8 +130,8 @@ function Selo({ s }: { s: Assinatura | null | undefined }) {
 }
 
 function Papel({ p }: { p: Usuario['papel'] }) {
-  if (p === 'usuario') return null;
-  return <span className={`adm-selo ${p === 'superadmin' ? 'roxo' : 'azul'}`}>{p === 'superadmin' ? 'Super admin' : 'Admin'}</span>;
+  // "admin" não existe mais: quem não é super admin é usuário.
+  return p === 'superadmin' ? <span className="adm-selo roxo">Super admin</span> : null;
 }
 
 function Vencimento({ a }: { a: Assinatura | null | undefined }) {
@@ -125,26 +157,26 @@ function Vazio({ texto }: { texto: string }) {
 
 /* ───────────── painel ───────────── */
 
-function Painel({ irPara }: { irPara: (a: Aba) => void }) {
-  const [r, setR] = useState<Resumo | null>(null);
-  useEffect(() => { void tentar(adminApi.resumo).then((x) => x && setR(x)); }, []);
+type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
+
+function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
   if (!r) return <div className="adm-carregando">Carregando…</div>;
-  const cartoes = [
-    { rotulo: 'Assinaturas ativas', valor: r.assinaturasAtivas, aba: 'assinaturas' as Aba, destaque: true },
-    { rotulo: 'Receita mensal estimada', valor: reais(r.receitaMensalCentavos), aba: 'assinaturas' as Aba },
-    { rotulo: 'Vencem em 7 dias', valor: r.vencendoEm7Dias, aba: 'assinaturas' as Aba, alerta: r.vencendoEm7Dias > 0 },
-    { rotulo: 'Clientes', valor: r.usuarios, aba: 'usuarios' as Aba },
-    { rotulo: 'Sem assinatura', valor: r.semAssinatura, aba: 'usuarios' as Aba },
-    { rotulo: 'Online agora', valor: r.online, aba: 'acessos' as Aba },
-    { rotulo: 'Logins em 24 h', valor: r.logins24h, aba: 'acessos' as Aba },
-    { rotulo: 'Falhas em 24 h', valor: r.falhas24h, aba: 'acessos' as Aba, alerta: r.falhas24h > 10 },
+  const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
+    { rotulo: 'Assinaturas ativas', valor: r.assinaturasAtivas, ir: { aba: 'usuarios', filtro: 'ativos' }, destaque: true, dica: `de ${r.usuarios} clientes` },
+    { rotulo: 'Receita mensal estimada', valor: reais(r.receitaMensalCentavos), ir: { aba: 'planos' }, dica: 'pelas assinaturas vigentes' },
+    { rotulo: 'Vencem em 7 dias', valor: r.vencendoEm7Dias, ir: { aba: 'usuarios', filtro: 'vencendo' }, alerta: r.vencendoEm7Dias > 0 },
+    { rotulo: 'Clientes', valor: r.usuarios, ir: { aba: 'usuarios' }, dica: r.novos30Dias ? `+${r.novos30Dias} em 30 dias` : undefined },
+    { rotulo: 'Sem assinatura', valor: r.semAssinatura, ir: { aba: 'usuarios', filtro: 'sem-assinatura' } },
+    { rotulo: 'Online agora', valor: r.online, ir: { aba: 'acessos', filtro: 'sessoes' } },
+    { rotulo: 'Logins em 24 h', valor: r.logins24h, ir: { aba: 'acessos' } },
+    { rotulo: 'Falhas em 24 h', valor: r.falhas24h, ir: { aba: 'acessos', filtro: 'falhas' }, alerta: r.falhas24h > 10 },
   ];
   return (
     <>
       <div className="adm-cartoes">
         {cartoes.map((c) => (
-          <button key={c.rotulo} className={`adm-cartao ${c.destaque ? 'destaque' : ''} ${c.alerta ? 'alerta' : ''}`} onClick={() => irPara(c.aba)}>
-            <span>{c.rotulo}</span><strong>{c.valor}</strong>
+          <button key={c.rotulo} className={`adm-cartao ${c.destaque ? 'destaque' : ''} ${c.alerta ? 'alerta' : ''}`} onClick={() => irPara(c.ir)}>
+            <span>{c.rotulo}</span><strong>{c.valor}</strong>{c.dica && <small>{c.dica}</small>}
           </button>
         ))}
       </div>
@@ -152,17 +184,30 @@ function Painel({ irPara }: { irPara: (a: Aba) => void }) {
         <section className="adm-bloco">
           <h3>Vencendo nos próximos 7 dias</h3>
           {r.vencendo.length === 0 ? <Vazio texto="Nenhuma assinatura vencendo." /> : (
-            <table className="adm-tabela"><tbody>
+            <ul className="adm-lista">
               {r.vencendo.map((a) => (
-                <tr key={a.id}><td>{a.nome || a.email}<small className="adm-fraco"> {a.nome ? a.email : ''}</small></td>
-                  <td data-rotulo="Plano">{a.plano?.nome ?? '—'}</td><td data-rotulo="Vence"><Vencimento a={a} /></td></tr>
+                <li key={a.id}><button onClick={() => irPara({ aba: 'usuarios', usuario: a.usuarioId })}>
+                  <span className="adm-avatar">{(a.nome || a.email || '?').charAt(0).toUpperCase()}</span>
+                  <span className="adm-lista-texto"><strong>{a.nome || a.email}</strong><small>{a.plano?.nome ?? 'Personalizada'}</small></span>
+                  <span className="adm-lista-fim"><Vencimento a={a} /></span>
+                </button></li>
               ))}
-            </tbody></table>
+            </ul>
           )}
         </section>
         <section className="adm-bloco">
           <h3>Últimos acessos</h3>
-          {r.ultimosAcessos.length === 0 ? <Vazio texto="Ninguém entrou ainda." /> : <TabelaAcessos lista={r.ultimosAcessos} compacta />}
+          {r.ultimosAcessos.length === 0 ? <Vazio texto="Ninguém entrou ainda." /> : (
+            <ul className="adm-lista">
+              {r.ultimosAcessos.map((a) => (
+                <li key={a.id}><button disabled={!a.usuarioId} onClick={() => a.usuarioId && irPara({ aba: 'usuarios', usuario: a.usuarioId })}>
+                  <span className={`adm-ponto ${a.sucesso ? 'ok' : 'erro'}`} aria-hidden="true" />
+                  <span className="adm-lista-texto"><strong>{a.email || '—'}</strong><small>{dataHora(a.em)} · {aparelhoCurto(a.agente, a.aparelho)}</small></span>
+                  <span className="adm-lista-fim">{a.sucesso ? <span className="adm-selo verde">Entrou</span> : <span className="adm-selo vermelho">{MOTIVOS[a.motivo] ?? 'Recusado'}</span>}</span>
+                </button></li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </>
@@ -171,17 +216,20 @@ function Painel({ irPara }: { irPara: (a: Aba) => void }) {
 
 /* ───────────── usuários ───────────── */
 
-function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) {
+const FILTROS: [string, string][] = [
+  ['', 'Todos'], ['ativos', 'Com assinatura'], ['vencendo', 'Vencendo'], ['sem-assinatura', 'Sem assinatura'],
+  ['bloqueados', 'Bloqueados'], ['superadmin', 'Super admin'],
+];
+
+function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtro: string; aoFiltrar: (f: string) => void; abrir: (id: number) => void }) {
   const eu = useConta();
   const [lista, setLista] = useState<Usuario[] | null>(null);
   const [busca, setBusca] = useState('');
-  const [situacao, setSituacao] = useState('');
   const [novo, setNovo] = useState(false);
-  const [aberto, setAberto] = useState<number | null>(null);
 
   const carregar = useCallback(() => {
-    void tentar(() => adminApi.usuarios(busca, situacao)).then((r) => r && setLista(r.usuarios));
-  }, [busca, situacao]);
+    void tentar(() => adminApi.usuarios(busca, filtro)).then((r) => r && setLista(r.usuarios));
+  }, [busca, filtro]);
   useEffect(() => { const t = setTimeout(carregar, 250); return () => clearTimeout(t); }, [carregar]);
 
   return (
@@ -189,8 +237,8 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
       <div className="adm-barra">
         <input className="adm-busca" placeholder="Buscar por nome, e-mail ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <div className="adm-filtros">
-          {[['', 'Todos'], ['ativos', 'Liberados'], ['sem-assinatura', 'Sem assinatura'], ['bloqueados', 'Bloqueados'], ['admins', 'Admins']].map(([v, n]) => (
-            <button key={v} className={situacao === v ? 'ativo' : ''} onClick={() => setSituacao(v)}>{n}</button>
+          {FILTROS.map(([v, n]) => (
+            <button key={v} className={filtro === v ? 'ativo' : ''} onClick={() => aoFiltrar(v)}>{n}</button>
           ))}
         </div>
         <button className="adm-primario" onClick={() => setNovo(true)}>+ Novo usuário</button>
@@ -198,10 +246,10 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
       {!lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
         <div className="adm-rolagem">
           <table className="adm-tabela clicavel">
-            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th>{souSuper && <th />}</tr></thead>
+            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th><th /></tr></thead>
             <tbody>
               {lista.map((u) => (
-                <tr key={u.id} onClick={() => setAberto(u.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setAberto(u.id)}>
+                <tr key={u.id} onClick={() => abrir(u.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && abrir(u.id)}>
                   <td>
                     <div className="adm-pessoa">
                       <span className="adm-avatar">{(u.nome || u.email).charAt(0).toUpperCase()}</span>
@@ -215,39 +263,38 @@ function Usuarios({ planos, souSuper }: { planos: Plano[]; souSuper: boolean }) 
                   <td data-rotulo="Vence"><Vencimento a={u.assinatura} /></td>
                   <td data-rotulo="Último acesso">{dataHora(u.ultimoAcessoEm)}</td>
                   <td data-rotulo="Conectados">{u.sessoes}</td>
-                  {souSuper && (
-                    <td className="adm-acoes-celula"><div className="adm-botoes">
-                      {u.papel === 'usuario' && (
-                        <button className="adm-entrar" title="Abrir o app logado como este cliente"
-                          onClick={(e) => { e.stopPropagation(); void entrarNoCliente(u, eu.email ?? ''); }}>Entrar como</button>
-                      )}
-                    </div></td>
-                  )}
+                  <td className="adm-acoes-celula"><div className="adm-botoes">
+                    {u.papel === 'usuario' && (
+                      <button className="adm-entrar" title="Abrir o app logado como este cliente"
+                        onClick={(e) => { e.stopPropagation(); void entrarNoCliente(u, eu.email ?? ''); }}>Entrar como</button>
+                    )}
+                    <span className="adm-seta" aria-hidden="true">{Icone.seta}</span>
+                  </div></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {novo && <NovoUsuario planos={planos} souSuper={souSuper} aoFechar={() => setNovo(false)} aoCriar={() => { setNovo(false); carregar(); }} />}
-      {aberto !== null && <DetalheUsuario id={aberto} planos={planos} souSuper={souSuper} aoFechar={() => { setAberto(null); carregar(); }} />}
+      {novo && <NovoUsuario planos={planos} aoFechar={() => setNovo(false)} aoCriar={(id) => { setNovo(false); abrir(id); }} />}
     </>
   );
 }
 
-function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[]; souSuper: boolean; aoFechar: () => void; aoCriar: () => void }) {
+function NovoUsuario({ planos, aoFechar, aoCriar }: { planos: Plano[]; aoFechar: () => void; aoCriar: (id: number) => void }) {
   const [f, setF] = useState({ nome: '', email: '', senha: '', telefone: '', papel: 'usuario', planoId: '', dias: '', extras: '0' });
   const [ocupado, setOcupado] = useState(false);
   const plano = planos.find((p) => String(p.id) === f.planoId);
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
+    if (f.papel === 'superadmin' && !confirm(`${f.email} vai ter acesso total ao painel, igual a você. Continuar?`)) return;
     setOcupado(true);
     const r = await tentar(() => adminApi.criarUsuario({
       nome: f.nome, email: f.email, senha: f.senha, telefone: f.telefone, papel: f.papel,
       planoId: f.planoId ? Number(f.planoId) : null, dias: f.dias ? Number(f.dias) : null, telasExtras: Number(f.extras) || 0,
     }), 'Usuário criado');
     setOcupado(false);
-    if (r) aoCriar();
+    if (r) aoCriar(r.usuario.id);
   };
   const gerar = () => setF({ ...f, senha: Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('') });
   return (
@@ -260,13 +307,7 @@ function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[];
             <button type="button" className="adm-secundario" onClick={gerar}>Gerar</button></div>
         </Campo>
         <Campo rotulo="Telefone / WhatsApp"><input value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} /></Campo>
-        {souSuper && (
-          <Campo rotulo="Papel">
-            <select value={f.papel} onChange={(e) => setF({ ...f, papel: e.target.value })}>
-              <option value="usuario">Usuário (assinante)</option><option value="admin">Admin</option><option value="superadmin">Super admin</option>
-            </select>
-          </Campo>
-        )}
+        <EscolhaPapel valor={f.papel} aoMudar={(papel) => setF({ ...f, papel })} />
         {f.papel === 'usuario' && (
           <div className="adm-linha">
             <Campo rotulo="Já com assinatura">
@@ -288,90 +329,256 @@ function NovoUsuario({ planos, souSuper, aoFechar, aoCriar }: { planos: Plano[];
   );
 }
 
-function DetalheUsuario({ id, planos, souSuper, aoFechar }: { id: number; planos: Plano[]; souSuper: boolean; aoFechar: () => void }) {
+/** Só dois papéis: usuário (cliente) ou super admin. */
+function EscolhaPapel({ valor, aoMudar, travado }: { valor: string; aoMudar: (v: string) => void; travado?: boolean }) {
+  const opcoes: [string, string, string][] = [
+    ['usuario', 'Usuário', 'Cliente: assiste conforme a assinatura'],
+    ['superadmin', 'Super admin', 'Acesso total a este painel'],
+  ];
+  return (
+    <div className="adm-campo" role="radiogroup" aria-label="Papel">
+      <span>Papel</span>
+      <div className="adm-papeis">
+        {opcoes.map(([v, n, d]) => (
+          <button key={v} type="button" role="radio" aria-checked={valor === v} disabled={travado}
+            className={valor === v ? 'ativo' : ''} onClick={() => aoMudar(v)}>
+            <strong>{n}</strong><small>{d}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── um usuário, por inteiro ───────────── */
+
+type AbaUsuario = 'resumo' | 'assinatura' | 'perfis' | 'aparelhos' | 'acessos' | 'dados';
+type DetalheApi = Awaited<ReturnType<typeof adminApi.usuario>>;
+
+function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[]; aoVoltar: () => void }) {
   const eu = useConta();
-  const [d, setD] = useState<Awaited<ReturnType<typeof adminApi.usuario>> | null>(null);
-  const [f, setF] = useState({ nome: '', email: '', telefone: '', observacao: '', papel: 'usuario', senha: '' });
-  const [aba, setAba] = useState<'assinaturas' | 'aparelhos' | 'acessos'>('assinaturas');
+  const [d, setD] = useState<DetalheApi | null>(null);
+  const [erro, setErro] = useState(false);
+  const [aba, setAba] = useState<AbaUsuario>('resumo');
   const [novaAss, setNovaAss] = useState(false);
 
   const carregar = useCallback(() => {
-    void tentar(() => adminApi.usuario(id)).then((r) => {
-      if (!r) return;
-      setD(r);
-      setF({ nome: r.usuario.nome, email: r.usuario.email, telefone: r.usuario.telefone, observacao: r.usuario.observacao, papel: r.usuario.papel, senha: '' });
-    });
+    void tentar(() => adminApi.usuario(id)).then((r) => { if (r) setD(r); else setErro(true); });
   }, [id]);
   useEffect(carregar, [carregar]);
 
-  if (!d) return <Modal titulo="Usuário" aoFechar={aoFechar} largo><div className="adm-carregando">Carregando…</div></Modal>;
+  const voltar = <button className="adm-voltar" onClick={aoVoltar}>{Icone.voltar}<span>Usuários</span></button>;
+  if (!d) return <>{voltar}{erro ? <Vazio texto="Não consegui abrir este usuário." /> : <div className="adm-carregando">Carregando…</div>}</>;
+
   const u = d.usuario;
+  const cliente = u.papel === 'usuario';
+  const a = u.assinatura;
+  const criados = d.perfis.filter((p) => !p.principal).length;
+  const abas: [AbaUsuario, string][] = [
+    ['resumo', 'Resumo'],
+    ...(cliente ? [['assinatura', `Assinatura${d.assinaturas.length ? ` (${d.assinaturas.length})` : ''}`] as [AbaUsuario, string]] : []),
+    ['perfis', `Perfis (${d.perfis.length})`],
+    ['aparelhos', `Aparelhos (${d.sessoes.length})`],
+    ['acessos', 'Acessos'],
+    ['dados', 'Dados da conta'],
+  ];
+
+  return (
+    <div className="adm-usuario">
+      {voltar}
+      <header className="adm-heroi">
+        <span className="adm-avatar grande">{(u.nome || u.email).charAt(0).toUpperCase()}</span>
+        <div className="adm-heroi-texto">
+          <h2>{u.nome || u.email.split('@')[0]}</h2>
+          <p>{u.email}{u.telefone ? ` · ${u.telefone}` : ''}</p>
+          <div className="adm-heroi-selos">
+            {cliente ? <Selo s={a} /> : <Papel p={u.papel} />}
+            {!u.ativo && <span className="adm-selo vermelho">Bloqueado</span>}
+            {u.liberado && cliente && <span className="adm-selo azul">Pode assistir</span>}
+            <span className="adm-fraco">Cliente desde {data(u.criadoEm)}</span>
+          </div>
+        </div>
+        {cliente && (
+          <button className="adm-entrar" onClick={() => void entrarNoCliente(u, eu.email ?? '')} title="Abre o app na conta dele; seus dados daqui voltam quando você sair">
+            Entrar como {u.nome?.split(' ')[0] || 'cliente'}
+          </button>
+        )}
+      </header>
+
+      <div className="adm-kpis">
+        {cliente && <div className="adm-kpi"><span>Plano</span><strong>{a?.plano?.nome ?? (a ? 'Personalizada' : '—')}</strong><small>{a ? reais(a.valorCentavos) : 'Sem assinatura'}</small></div>}
+        {cliente && <div className="adm-kpi"><span>Vence</span><strong><Vencimento a={a} /></strong><small>{a ? `desde ${data(a.inicioEm)}` : '—'}</small></div>}
+        {cliente && <div className="adm-kpi"><span>Telas ao mesmo tempo</span><strong>{textoTelas(a)}</strong><small>{u.sessoes} conectada{u.sessoes === 1 ? '' : 's'} agora</small></div>}
+        <div className="adm-kpi"><span>Perfis</span><strong>{d.perfis.length || 1}</strong><small>{criados ? `principal + ${criados} criado${criados > 1 ? 's' : ''}` : 'só o principal'}</small></div>
+        <div className="adm-kpi"><span>Último acesso</span><strong>{dataHora(u.ultimoAcessoEm)}</strong><small>{d.acessos.length} acesso{d.acessos.length === 1 ? '' : 's'} registrado{d.acessos.length === 1 ? '' : 's'}</small></div>
+      </div>
+
+      <div className="adm-subabas" role="tablist">
+        {abas.map(([v, n]) => (
+          <button key={v} role="tab" aria-selected={aba === v} className={aba === v ? 'ativo' : ''} onClick={() => setAba(v)}>{n}</button>
+        ))}
+      </div>
+
+      {aba === 'resumo' && (
+        <div className="adm-duas">
+          {cliente && (
+            <section className="adm-bloco">
+              <h3>Assinatura atual</h3>
+              {a ? <CartaoAssinaturaAdm a={a} aoMudar={carregar} /> : <Vazio texto="Sem assinatura." />}
+              <button className="adm-primario pequeno topo" onClick={() => setNovaAss(true)}>+ Nova assinatura</button>
+            </section>
+          )}
+          <section className="adm-bloco">
+            <h3>Perfis criados</h3>
+            <ListaPerfis perfis={d.perfis} compacta />
+            {d.perfis.length > 0 && <button className="adm-link" onClick={() => setAba('perfis')}>Ver o que cada um assiste</button>}
+          </section>
+          <section className="adm-bloco">
+            <h3>Aparelhos conectados</h3>
+            <TabelaSessoes lista={d.sessoes.slice(0, 4)} aoMudar={carregar} />
+          </section>
+          <section className="adm-bloco">
+            <h3>Últimos acessos</h3>
+            {d.acessos.length === 0 ? <Vazio texto="Sem acessos." /> : <TabelaAcessos lista={d.acessos.slice(0, 5)} compacta />}
+          </section>
+        </div>
+      )}
+      {aba === 'assinatura' && (
+        <>
+          <button className="adm-primario pequeno" onClick={() => setNovaAss(true)}>+ Nova assinatura</button>
+          {d.assinaturas.length === 0 ? <Vazio texto="Sem assinaturas." /> : <TabelaAssinaturas lista={d.assinaturas} aoMudar={carregar} semUsuario />}
+        </>
+      )}
+      {aba === 'perfis' && (
+        <>
+          <p className="adm-fraco adm-nota">Os perfis que {u.nome?.split(' ')[0] || 'o cliente'} criou no app, com o que cada um está assistindo.
+            {d.dadosAtualizadosEm ? ` Sincronizado em ${dataHora(d.dadosAtualizadosEm)}.` : ''}</p>
+          <ListaPerfis perfis={d.perfis} />
+        </>
+      )}
+      {aba === 'aparelhos' && (
+        <>
+          {d.sessoes.length > 0 && <button className="adm-secundario pequeno" onClick={async () => { if (await tentar(() => adminApi.encerrarSessoes(u.id), 'Aparelhos desconectados')) carregar(); }}>Desconectar todos</button>}
+          <TabelaSessoes lista={d.sessoes} aoMudar={carregar} />
+        </>
+      )}
+      {aba === 'acessos' && (d.acessos.length === 0 ? <Vazio texto="Sem acessos." /> : <TabelaAcessos lista={d.acessos} />)}
+      {aba === 'dados' && <DadosDaConta d={d} souEu={u.email === eu.email} aoMudar={carregar} aoApagar={aoVoltar} />}
+      {novaAss && <NovaAssinatura planos={planos} usuario={u} aoFechar={() => setNovaAss(false)} aoCriar={() => { setNovaAss(false); carregar(); }} />}
+    </div>
+  );
+}
+
+function CartaoAssinaturaAdm({ a, aoMudar }: { a: Assinatura; aoMudar: () => void }) {
+  const [editando, setEditando] = useState(false);
+  const total = a.expiraEm ? a.expiraEm - a.inicioEm : 0;
+  const [agora] = useState(() => Date.now());
+  const feito = total > 0 ? Math.min(1, Math.max(0, (agora - a.inicioEm) / total)) : 1;
+  return (
+    <div className="adm-ass">
+      <div className="adm-ass-topo">
+        <div><strong>{a.plano?.nome ?? 'Personalizada'}</strong><small className="adm-fraco">{reais(a.valorCentavos)} · {textoTelas(a)} tela{a.telas === 1 ? '' : 's'}</small></div>
+        <Selo s={a} />
+      </div>
+      {a.expiraEm !== null && <div className="adm-barra-tempo" aria-hidden="true"><i style={{ width: `${feito * 100}%` }} /></div>}
+      <p className="adm-fraco">{data(a.inicioEm)} → {a.expiraEm ? data(a.expiraEm) : 'sem vencimento'}{a.observacao ? ` · ${a.observacao}` : ''}</p>
+      <AcoesAssinatura a={a} aoMudar={aoMudar} aoEditar={() => setEditando(true)} />
+      {editando && <EditarAssinatura a={a} aoFechar={() => setEditando(false)} aoSalvar={() => { setEditando(false); aoMudar(); }} />}
+    </div>
+  );
+}
+
+function ListaPerfis({ perfis, compacta }: { perfis: PerfilCliente[]; compacta?: boolean }) {
+  if (perfis.length === 0) return <Vazio texto="Ainda não sincronizou perfis (só o principal)." />;
+  return (
+    <div className={`adm-perfis ${compacta ? 'compacta' : ''}`}>
+      {perfis.map((p) => {
+        const img = avatarUrl(p.avatar);
+        return (
+          <div key={p.id} className="adm-perfil">
+            <div className="adm-perfil-topo">
+              {img ? <img src={img} alt="" className="adm-perfil-avatar" /> : <span className="adm-avatar">{(p.nome || '?').charAt(0).toUpperCase()}</span>}
+              <div>
+                <strong>{p.nome || 'Sem nome'}</strong>
+                <div className="adm-heroi-selos">
+                  {p.principal ? <span className="adm-selo roxo">Principal</span> : <span className="adm-selo cinza">Criado</span>}
+                  {p.kids && <span className="adm-selo amarelo">Kids {p.idadeMax ? `${p.idadeMax}+` : 'Livre'}</span>}
+                  {p.temPin && <span className="adm-selo azul">PIN</span>}
+                </div>
+              </div>
+            </div>
+            {!compacta && (
+              <>
+                <small className="adm-fraco">{p.totalAssistindo} em andamento · {p.favoritos} favorito{p.favoritos === 1 ? '' : 's'} · {p.canaisFavoritos} cana{p.canaisFavoritos === 1 ? 'l' : 'is'}</small>
+                {p.assistindo.length === 0 ? <small className="adm-fraco">Nada em andamento.</small> : (
+                  <ul className="adm-assistindo">
+                    {p.assistindo.map((x) => (
+                      <li key={`${x.titulo}-${x.temporada}-${x.episodio}`}>
+                        <div><strong>{x.titulo}</strong>{x.tipo === 's' && <small> T{x.temporada}:E{x.episodio}</small>}<small className="adm-fraco"> · {dataHora(x.em)}</small></div>
+                        <div className="adm-barra-tempo" aria-label={`${Math.round((x.pos / (x.dur || 1)) * 100)}% assistido`}><i style={{ width: `${Math.min(100, (x.pos / (x.dur || 1)) * 100)}%` }} /></div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+            {compacta && p.assistindo[0] && <small className="adm-fraco">Vendo {p.assistindo[0].titulo}{p.assistindo[0].tipo === 's' ? ` T${p.assistindo[0].temporada}:E${p.assistindo[0].episodio}` : ''}</small>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function DadosDaConta({ d, souEu, aoMudar, aoApagar }: { d: DetalheApi; souEu: boolean; aoMudar: () => void; aoApagar: () => void }) {
+  const u = d.usuario;
+  const [f, setF] = useState({ nome: u.nome, email: u.email, telefone: u.telefone, observacao: u.observacao, papel: u.papel === 'superadmin' ? 'superadmin' : 'usuario', senha: '' });
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     const corpo: Record<string, unknown> = { nome: f.nome, email: f.email, telefone: f.telefone, observacao: f.observacao };
-    if (f.papel !== u.papel) corpo.papel = f.papel;
+    if (f.papel !== u.papel) {
+      if (f.papel === 'superadmin' && !confirm(`${u.email} vai ter acesso total ao painel, igual a você. Continuar?`)) return;
+      corpo.papel = f.papel;
+    }
     if (f.senha) corpo.senha = f.senha;
-    if (await tentar(() => adminApi.editarUsuario(u.id, corpo), 'Dados salvos')) carregar();
+    if (await tentar(() => adminApi.editarUsuario(u.id, corpo), 'Dados salvos')) aoMudar();
   };
   const alternarBloqueio = async () => {
     if (u.ativo && !confirm(`Bloquear ${u.email}? Os aparelhos dele saem na hora.`)) return;
-    if (await tentar(() => adminApi.editarUsuario(u.id, { ativo: !u.ativo }), u.ativo ? 'Usuário bloqueado' : 'Usuário desbloqueado')) carregar();
+    if (await tentar(() => adminApi.editarUsuario(u.id, { ativo: !u.ativo }), u.ativo ? 'Usuário bloqueado' : 'Usuário desbloqueado')) aoMudar();
   };
   const apagar = async () => {
     if (!confirm(`Apagar ${u.email} e todo o histórico dele? Isso não tem volta.`)) return;
-    if (await tentar(() => adminApi.apagarUsuario(u.id), 'Usuário apagado')) aoFechar();
+    if (await tentar(() => adminApi.apagarUsuario(u.id), 'Usuário apagado')) aoApagar();
   };
   return (
-    <Modal titulo={u.nome || u.email} aoFechar={aoFechar} largo>
-      <div className="adm-detalhe">
-        <form className="adm-form" onSubmit={salvar}>
-          <div className="adm-linha">
-            <Campo rotulo="Nome"><input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
-            <Campo rotulo="E-mail"><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Campo>
-          </div>
-          <div className="adm-linha">
-            <Campo rotulo="Telefone"><input value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} /></Campo>
-            <Campo rotulo="Nova senha (deixe vazio)"><input minLength={8} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} /></Campo>
-          </div>
-          {souSuper && u.papel !== 'superadmin' && (
-            <Campo rotulo="Papel">
-              <select value={f.papel} onChange={(e) => setF({ ...f, papel: e.target.value })}>
-                <option value="usuario">Usuário</option><option value="admin">Admin</option><option value="superadmin">Super admin</option>
-              </select>
-            </Campo>
-          )}
-          <Campo rotulo="Observações"><textarea rows={2} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} /></Campo>
-          {souSuper && u.papel === 'usuario' && (
-            <button type="button" className="adm-entrar grande" onClick={() => void entrarNoCliente(u, eu.email ?? '')}>
-              Entrar como {u.nome || u.email.split('@')[0]}
-              <small>Abre o app na conta dele; seus dados daqui voltam quando você sair.</small>
-            </button>
-          )}
-          <div className="adm-acoes esquerda">
-            <button className="adm-primario">Salvar</button>
-            <button type="button" className="adm-secundario" onClick={alternarBloqueio}>{u.ativo ? 'Bloquear' : 'Desbloquear'}</button>
-            <button type="button" className="adm-secundario" onClick={async () => { if (await tentar(() => adminApi.encerrarSessoes(u.id), 'Aparelhos desconectados')) carregar(); }}>Desconectar aparelhos</button>
-            {u.papel !== 'superadmin' && <button type="button" className="adm-perigo" onClick={apagar}>Apagar</button>}
-          </div>
-          <p className="adm-fraco">Criado em {dataHora(u.criadoEm)} · último acesso {dataHora(u.ultimoAcessoEm)}</p>
-        </form>
-
-        <div className="adm-subabas">
-          {([['assinaturas', `Assinaturas (${d.assinaturas.length})`], ['aparelhos', `Aparelhos (${d.sessoes.length})`], ['acessos', 'Acessos']] as const).map(([v, n]) => (
-            <button key={v} className={aba === v ? 'ativo' : ''} onClick={() => setAba(v)}>{n}</button>
-          ))}
+    <div className="adm-duas">
+      <form className="adm-form adm-bloco" onSubmit={salvar}>
+        <h3>Dados</h3>
+        <div className="adm-linha">
+          <Campo rotulo="Nome"><input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
+          <Campo rotulo="E-mail"><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Campo>
         </div>
-        {aba === 'assinaturas' && (
-          <>
-            <button className="adm-primario pequeno" onClick={() => setNovaAss(true)}>+ Nova assinatura</button>
-            {d.assinaturas.length === 0 ? <Vazio texto="Sem assinaturas." /> : <TabelaAssinaturas lista={d.assinaturas} aoMudar={carregar} semUsuario />}
-          </>
-        )}
-        {aba === 'aparelhos' && <TabelaSessoes lista={d.sessoes} aoMudar={carregar} />}
-        {aba === 'acessos' && (d.acessos.length === 0 ? <Vazio texto="Sem acessos." /> : <TabelaAcessos lista={d.acessos} />)}
-      </div>
-      {novaAss && <NovaAssinatura planos={planos} usuario={u} aoFechar={() => setNovaAss(false)} aoCriar={() => { setNovaAss(false); carregar(); }} />}
-    </Modal>
+        <div className="adm-linha">
+          <Campo rotulo="Telefone"><input value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} /></Campo>
+          <Campo rotulo="Nova senha (deixe vazio)"><input minLength={8} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} /></Campo>
+        </div>
+        <EscolhaPapel valor={f.papel} travado={souEu} aoMudar={(papel) => setF({ ...f, papel })} />
+        <Campo rotulo="Observações"><textarea rows={3} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} /></Campo>
+        <div className="adm-acoes esquerda"><button className="adm-primario">Salvar</button></div>
+      </form>
+      {!souEu && (
+        <section className="adm-bloco adm-perigosa">
+          <h3>Ações da conta</h3>
+          <p className="adm-fraco">Criado em {dataHora(u.criadoEm)} · último acesso {dataHora(u.ultimoAcessoEm)}</p>
+          <div className="adm-acoes esquerda">
+            <button type="button" className="adm-secundario" onClick={alternarBloqueio}>{u.ativo ? 'Bloquear' : 'Desbloquear'}</button>
+            <button type="button" className="adm-secundario" onClick={async () => { if (await tentar(() => adminApi.encerrarSessoes(u.id), 'Aparelhos desconectados')) aoMudar(); }}>Desconectar aparelhos</button>
+            {u.papel !== 'superadmin' && <button type="button" className="adm-perigo" onClick={apagar}>Apagar conta</button>}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -399,13 +606,13 @@ function TelasExtras({ plano, valor, aoMudar }: { plano: Pick<Plano, 'maxAparelh
 
 /* ───────────── assinaturas ───────────── */
 
-function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]; aoMudar: () => void; semUsuario?: boolean }) {
-  const [editando, setEditando] = useState<Assinatura | null>(null);
-  const status = async (a: Assinatura, s: Assinatura['status'], ok: string) => {
+/** Renovar, suspender/reativar, editar e cancelar uma assinatura. */
+function AcoesAssinatura({ a, aoMudar, aoEditar }: { a: Assinatura; aoMudar: () => void; aoEditar: () => void }) {
+  const status = async (s: Assinatura['status'], ok: string) => {
     if (s === 'cancelada' && !confirm('Cancelar esta assinatura? O acesso é cortado na hora.')) return;
     if (await tentar(() => adminApi.editarAssinatura(a.id, { status: s }), ok)) aoMudar();
   };
-  const renovar = async (a: Assinatura) => {
+  const renovar = async () => {
     const padrao = a.plano?.duracaoDias || 30;
     const r = prompt('Renovar por quantos dias?', String(padrao));
     if (!r) return;
@@ -413,6 +620,20 @@ function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]
     if (!Number.isFinite(dias) || dias <= 0) { avisar('Número de dias inválido', true); return; }
     if (await tentar(() => adminApi.renovar(a.id, dias), `Renovada por ${dias} dias`)) aoMudar();
   };
+  return (
+    <div className="adm-botoes">
+      <button onClick={renovar}>Renovar</button>
+      {a.status === 'ativa'
+        ? <button onClick={() => status('suspensa', 'Assinatura suspensa')}>Suspender</button>
+        : <button onClick={() => status('ativa', 'Assinatura reativada')}>Reativar</button>}
+      <button onClick={aoEditar}>Editar</button>
+      {a.status !== 'cancelada' && <button className="perigo" onClick={() => status('cancelada', 'Assinatura cancelada')}>Cancelar</button>}
+    </div>
+  );
+}
+
+function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]; aoMudar: () => void; semUsuario?: boolean }) {
+  const [editando, setEditando] = useState<Assinatura | null>(null);
   return (
     <div className="adm-rolagem">
       <table className="adm-tabela">
@@ -427,14 +648,7 @@ function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]
               <td data-rotulo="Início">{data(a.inicioEm)}</td>
               <td data-rotulo="Vence"><Vencimento a={a} /></td>
               <td data-rotulo="Valor">{reais(a.valorCentavos)}</td>
-              <td className="adm-acoes-celula"><div className="adm-botoes">
-                <button onClick={() => renovar(a)}>Renovar</button>
-                {a.status === 'ativa'
-                  ? <button onClick={() => status(a, 'suspensa', 'Assinatura suspensa')}>Suspender</button>
-                  : <button onClick={() => status(a, 'ativa', 'Assinatura reativada')}>Reativar</button>}
-                <button onClick={() => setEditando(a)}>Editar</button>
-                {a.status !== 'cancelada' && <button className="perigo" onClick={() => status(a, 'cancelada', 'Assinatura cancelada')}>Cancelar</button>}
-              </div></td>
+              <td className="adm-acoes-celula"><AcoesAssinatura a={a} aoMudar={aoMudar} aoEditar={() => setEditando(a)} /></td>
             </tr>
           ))}
         </tbody>
@@ -531,28 +745,6 @@ function NovaAssinatura({ planos, usuario, aoFechar, aoCriar }: { planos: Plano[
         <div className="adm-acoes"><button type="button" className="adm-secundario" onClick={aoFechar}>Cancelar</button><button className="adm-primario">Criar assinatura</button></div>
       </form>
     </Modal>
-  );
-}
-
-function Assinaturas({ planos }: { planos: Plano[] }) {
-  const [lista, setLista] = useState<Assinatura[] | null>(null);
-  const [situacao, setSituacao] = useState('');
-  const [nova, setNova] = useState(false);
-  const carregar = useCallback(() => { void tentar(() => adminApi.assinaturas(situacao)).then((r) => r && setLista(r.assinaturas)); }, [situacao]);
-  useEffect(carregar, [carregar]);
-  return (
-    <>
-      <div className="adm-barra">
-        <div className="adm-filtros">
-          {[['', 'Todas'], ['ativa', 'Ativas'], ['vencendo', 'Vencendo'], ['vencida', 'Vencidas'], ['suspensa', 'Suspensas'], ['cancelada', 'Canceladas']].map(([v, n]) => (
-            <button key={v} className={situacao === v ? 'ativo' : ''} onClick={() => setSituacao(v)}>{n}</button>
-          ))}
-        </div>
-        <button className="adm-primario" onClick={() => setNova(true)}>+ Nova assinatura</button>
-      </div>
-      {!lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? <Vazio texto="Nenhuma assinatura aqui." /> : <TabelaAssinaturas lista={lista} aoMudar={carregar} />}
-      {nova && <NovaAssinatura planos={planos} aoFechar={() => setNova(false)} aoCriar={() => { setNova(false); carregar(); }} />}
-    </>
   );
 }
 
@@ -688,8 +880,8 @@ function TabelaSessoes({ lista, aoMudar, comEmail }: { lista: Sessao[]; aoMudar:
   );
 }
 
-function Acessos() {
-  const [aba, setAba] = useState<'acessos' | 'falhas' | 'sessoes'>('acessos');
+function Acessos({ inicial }: { inicial: string }) {
+  const [aba, setAba] = useState<'acessos' | 'falhas' | 'sessoes'>(inicial === 'falhas' || inicial === 'sessoes' ? inicial : 'acessos');
   const [acessos, setAcessos] = useState<Acesso[] | null>(null);
   const [sessoes, setSessoes] = useState<Sessao[] | null>(null);
   const carregar = useCallback(() => {
@@ -717,11 +909,18 @@ export default function Admin() {
   const sessao = useConta();
   // A conta conferida e para qual token: token diferente do atual = ainda carregando.
   const [conferida, setConferida] = useState<{ token: string; conta: ContaOvion | null } | null>(null);
-  const [aba, setAba] = useState<Aba>(() => (location.hash.slice(1) as Aba) || 'painel');
+  const [rota, setRota] = useState<Rota>(lerRota);
   const [planos, setPlanos] = useState<Plano[]>([]);
-  const [menu, setMenu] = useState(false);
+  const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [mais, setMais] = useState(false);
+  const abriuAqui = useRef(false);
 
   useEffect(() => { document.title = 'Painel · Ovion'; }, []);
+  useEffect(() => {
+    const mudou = () => setRota(lerRota());
+    window.addEventListener('hashchange', mudou);
+    return () => window.removeEventListener('hashchange', mudou);
+  }, []);
   useEffect(() => {
     const token = sessao.token;
     if (!token) return;
@@ -729,55 +928,132 @@ export default function Admin() {
   }, [sessao.token]);
   const eu = !sessao.token ? null : conferida?.token === sessao.token ? conferida.conta : undefined;
   const carregarPlanos = useCallback(() => { void tentar(adminApi.planos).then((r) => r && setPlanos(r.planos)); }, []);
-  const ehAdmin = !!eu && (eu.papel === 'admin' || eu.papel === 'superadmin');
+  const ehAdmin = !!eu && eu.papel === 'superadmin';
   useEffect(() => { if (ehAdmin) carregarPlanos(); }, [ehAdmin, carregarPlanos]);
-  const irPara = useCallback((a: Aba) => { setAba(a); setMenu(false); history.replaceState(null, '', `#${a}`); }, []);
-  const tituloAba = useMemo(() => ABAS.find((a) => a.id === aba)?.nome ?? '', [aba]);
+  // O resumo alimenta o Painel e os números do menu e do Mais; renova a cada troca de aba.
+  useEffect(() => { if (ehAdmin) void tentar(adminApi.resumo).then((x) => x && setResumo(x)); }, [ehAdmin, rota.aba]);
 
-  if (!sessao.token) return <TelaEntrada titulo="Painel do administrador" />;
+  /** Troca de tela: abrir um usuário entra no histórico (o voltar do celular fecha); o resto só substitui. */
+  const irPara = useCallback<IrPara>((r) => {
+    const destino = hashDa(r);
+    setMais(false);
+    if (destino === location.hash) return;
+    if (r.usuario) { abriuAqui.current = true; location.hash = destino; }
+    else { history.replaceState(null, '', destino); setRota(lerRota()); }
+    window.scrollTo({ top: 0 });
+  }, []);
+  const voltarDoUsuario = useCallback(() => {
+    // Aberto daqui: o voltar do navegador desfaz. Aberto por link direto: volta para a lista.
+    if (abriuAqui.current) { abriuAqui.current = false; history.back(); } else irPara({ aba: 'usuarios' });
+  }, [irPara]);
+
+  const titulo = useMemo(() => rota.usuario ? 'Usuário' : ABAS.find((a) => a.id === rota.aba)?.nome ?? '', [rota]);
+
+  if (!sessao.token) return <TelaEntrada titulo="Painel do super admin" />;
   if (eu === undefined) return <div className="ovion-tela"><MarcaOvion tamanho={72} className="ovion-pulsa" /></div>;
   if (!ehAdmin) {
     return (
       <div className="ovion-tela"><div className="ovion-cartao">
         <MarcaOvion tamanho={56} /><h1>Sem permissão</h1>
-        <p className="ovion-sub">{eu ? `${eu.email} não é administrador.` : 'Não consegui conferir a sua conta.'}</p>
+        <p className="ovion-sub">{eu ? `${eu.email} não é o super admin.` : 'Não consegui conferir a sua conta.'}</p>
         <a className="ovion-botao adm-link-botao" href="/home">Ir para o app</a>
         <button className="ovion-link" onClick={() => void sair()}>Entrar com outra conta</button>
       </div></div>
     );
   }
 
+  const contador: Partial<Record<Aba, ReactNode>> = resumo ? {
+    usuarios: resumo.usuarios,
+    planos: resumo.assinaturasAtivas ? `${resumo.assinaturasAtivas} ativas` : undefined,
+    acessos: resumo.online ? <><i className="adm-online" /> {resumo.online}</> : undefined,
+  } : {};
+  const nomeEu = eu.nome || eu.email.split('@')[0];
+
   return (
     <div className="adm">
       <Avisos />
-      <aside className={`adm-lateral ${menu ? 'aberto' : ''}`}>
-        <div className="adm-marca"><MarcaOvion tamanho={34} /><div><strong>OVION</strong><small>Painel</small></div></div>
-        <nav>
-          {ABAS.map((a) => (
-            <button key={a.id} className={aba === a.id ? 'ativo' : ''} onClick={() => irPara(a.id)}><span aria-hidden="true">{a.icone}</span>{a.nome}</button>
+      <aside className="adm-lateral">
+        <div className="adm-marca"><MarcaOvion tamanho={38} /><div><strong>OVION</strong><small>Super admin</small></div></div>
+        <nav aria-label="Seções do painel">
+          {GRUPOS.map((g) => (
+            <div key={g} className="adm-grupo">
+              <span className="adm-grupo-nome">{g}</span>
+              {ABAS.filter((a) => a.grupo === g).map((a) => (
+                <button key={a.id} className={rota.aba === a.id ? 'ativo' : ''} aria-current={rota.aba === a.id ? 'page' : undefined} onClick={() => irPara({ aba: a.id })}>
+                  <span className="adm-nav-icone">{a.icone}</span>
+                  <span className="adm-nav-texto"><strong>{a.nome}</strong><small>{a.descricao}</small></span>
+                  {contador[a.id] !== undefined && <span className="adm-nav-conta">{contador[a.id]}</span>}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
+        {resumo && (
+          <div className="adm-lateral-receita">
+            <span>Receita mensal</span>
+            <strong>{reais(resumo.receitaMensalCentavos)}</strong>
+            <small>{resumo.assinaturasAtivas} assinatura{resumo.assinaturasAtivas === 1 ? '' : 's'} ativa{resumo.assinaturasAtivas === 1 ? '' : 's'}{resumo.vencendoEm7Dias ? ` · ${resumo.vencendoEm7Dias} vencendo` : ''}</small>
+          </div>
+        )}
         <div className="adm-eu">
-          <span className="adm-avatar">{(eu.nome || eu.email).charAt(0).toUpperCase()}</span>
-          <div><strong>{eu.nome || eu.email.split('@')[0]}</strong><small>{eu.papel === 'superadmin' ? 'Super admin' : 'Admin'}</small></div>
+          <span className="adm-avatar">{nomeEu.charAt(0).toUpperCase()}</span>
+          <div><strong>{nomeEu}</strong><small>{eu.email}</small></div>
         </div>
-        <a className="adm-sair" href="/home">Abrir o app</a>
-        <button className="adm-sair" onClick={() => void sair()}>Sair</button>
+        <div className="adm-lateral-acoes">
+          <a className="adm-sair" href="/home">{Icone.app}Abrir o app</a>
+          <button className="adm-sair" onClick={() => void sair()}>{Icone.sair}Sair</button>
+        </div>
       </aside>
-      {menu && <div className="adm-veu" onClick={() => setMenu(false)} />}
       <main className="adm-principal">
         <header className="adm-topo">
-          <button className="adm-hamburguer" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
-          <h1>{tituloAba}</h1>
+          <MarcaOvion tamanho={28} className="adm-topo-marca" />
+          <h1>{titulo}</h1>
+          <button className="adm-topo-eu" onClick={() => setMais(true)} aria-label="Minha conta">{nomeEu.charAt(0).toUpperCase()}</button>
         </header>
         <div className="adm-conteudo">
-          {aba === 'painel' && <Painel irPara={irPara} />}
-          {aba === 'usuarios' && <Usuarios planos={planos} souSuper={eu.papel === 'superadmin'} />}
-          {aba === 'assinaturas' && <Assinaturas planos={planos} />}
-          {aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
-          {aba === 'acessos' && <Acessos />}
+          {rota.aba === 'painel' && <Painel r={resumo} irPara={irPara} />}
+          {rota.aba === 'usuarios' && (rota.usuario
+            ? <DetalheUsuario key={rota.usuario} id={rota.usuario} planos={planos} aoVoltar={voltarDoUsuario} />
+            : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
+          {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
+          {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
         </div>
       </main>
+
+      {/* Celular: barra de baixo suspensa, como a do app. */}
+      <nav className="adm-nav-baixo" aria-label="Seções do painel"
+        style={{ '--itens': ABAS.length + 1, '--ativo': mais ? ABAS.length : Math.max(0, ABAS.findIndex((a) => a.id === rota.aba)) } as CSSProperties}>
+        <span className="adm-nav-baixo-pilula" aria-hidden="true" />
+        {ABAS.map((a) => {
+          const ativa = !mais && rota.aba === a.id;
+          return (
+            <button key={a.id} className={ativa ? 'ativa' : ''} aria-current={ativa ? 'page' : undefined}
+              onClick={() => (ativa && !rota.usuario ? window.scrollTo({ top: 0, behavior: 'smooth' }) : irPara({ aba: a.id }))}>
+              {a.icone}<span>{a.nome}</span>
+            </button>
+          );
+        })}
+        <button className={mais ? 'ativa' : ''} onClick={() => setMais((m) => !m)} aria-expanded={mais}>{Icone.mais}<span>Mais</span></button>
+      </nav>
+      {mais && (
+        <div className="adm-folha-fundo" onClick={() => setMais(false)}>
+          <div className="adm-folha" role="dialog" aria-label="Mais" onClick={(e) => e.stopPropagation()}>
+            <span className="adm-folha-alca" aria-hidden="true" />
+            <div className="adm-eu"><span className="adm-avatar">{nomeEu.charAt(0).toUpperCase()}</span><div><strong>{nomeEu}</strong><small>{eu.email} · Super admin</small></div></div>
+            {resumo && (
+              <div className="adm-folha-numeros">
+                <div><strong>{reais(resumo.receitaMensalCentavos)}</strong><small>receita/mês</small></div>
+                <div><strong>{resumo.assinaturasAtivas}</strong><small>ativas</small></div>
+                <div><strong>{resumo.online}</strong><small>online</small></div>
+              </div>
+            )}
+            <button className="adm-folha-item" onClick={() => irPara({ aba: 'usuarios', filtro: 'vencendo' })}>{Icone.usuarios}Vencendo em 7 dias{resumo?.vencendoEm7Dias ? <b>{resumo.vencendoEm7Dias}</b> : null}</button>
+            <button className="adm-folha-item" onClick={() => irPara({ aba: 'acessos', filtro: 'falhas' })}>{Icone.acessos}Tentativas recusadas{resumo?.falhas24h ? <b>{resumo.falhas24h}</b> : null}</button>
+            <a className="adm-folha-item" href="/home">{Icone.app}Abrir o app</a>
+            <button className="adm-folha-item perigo" onClick={() => void sair()}>{Icone.sair}Sair</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

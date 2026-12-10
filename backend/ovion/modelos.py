@@ -6,7 +6,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, agora_ms
 
-PAPEIS = ("usuario", "admin", "superadmin")
+# Só dois papéis: o super admin (dono do Ovion) e o usuário (cliente). O antigo "admin"
+# virou "usuario" ao subir (servicos.extinguir_papel_admin).
+PAPEIS = ("usuario", "superadmin")
 STATUS_ASSINATURA = ("ativa", "suspensa", "cancelada")
 
 
@@ -29,7 +31,7 @@ class Usuario(Base):
 
     @property
     def eh_admin(self) -> bool:
-        return self.papel in ("admin", "superadmin")
+        return self.papel == "superadmin"
 
 
 class Plano(Base):

@@ -172,6 +172,17 @@ def registrar_acesso(db: Session, *, email: str, usuario: Usuario | None, sucess
     db.commit()
 
 
+def extinguir_papel_admin(db: Session) -> None:
+    """Não existe mais "admin": só o super admin e o usuário. Quem era admin vira usuário
+    (sem poder no painel; o super admin pode promover de novo se quiser)."""
+    antigos = list(db.scalars(select(Usuario).where(Usuario.papel == "admin")))
+    for u in antigos:
+        u.papel = "usuario"
+        log.warning("Papel admin extinto: %s agora é usuário", u.email)
+    if antigos:
+        db.commit()
+
+
 def garantir_super_admin(db: Session) -> None:
     """Cria o super admin do .env (ou sobe o papel e troca a senha se ele já existir)."""
     c = cfg.config

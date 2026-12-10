@@ -15,9 +15,16 @@ export interface Assinatura {
 }
 
 export interface Usuario {
-  id: number; email: string; nome: string; papel: 'usuario' | 'admin' | 'superadmin'; ativo: boolean;
+  id: number; email: string; nome: string; papel: 'usuario' | 'superadmin'; ativo: boolean;
   telefone: string; observacao: string; criadoEm: number; ultimoAcessoEm: number | null; liberado: boolean;
   sessoes: number; assinatura: Assinatura | null;
+}
+
+/** Um perfil (sub-usuário) que o cliente criou no app, com o que está assistindo. */
+export interface PerfilCliente {
+  id: string; nome: string; avatar: string; principal: boolean; kids: boolean; idadeMax: number | null; temPin: boolean; em: number;
+  assistindo: { tipo: 'f' | 's'; titulo: string; ano: string; temporada: number; episodio: number; pos: number; dur: number; em: number }[];
+  totalAssistindo: number; favoritos: number; canaisFavoritos: number;
 }
 
 export interface Sessao {
@@ -45,7 +52,9 @@ const q = (p: Record<string, string | number | boolean | undefined | null>) => {
 export const adminApi = {
   resumo: () => chamarConta<Resumo>('GET', '/api/admin/resumo'),
   usuarios: (busca = '', situacao = '') => chamarConta<{ usuarios: Usuario[] }>('GET', `/api/admin/usuarios${q({ q: busca, situacao })}`),
-  usuario: (id: number) => chamarConta<{ usuario: Usuario; assinaturas: Assinatura[]; sessoes: Sessao[]; acessos: Acesso[] }>('GET', `/api/admin/usuarios/${id}`),
+  usuario: (id: number) => chamarConta<{
+    usuario: Usuario; assinaturas: Assinatura[]; sessoes: Sessao[]; acessos: Acesso[]; perfis: PerfilCliente[]; dadosAtualizadosEm: number | null;
+  }>('GET', `/api/admin/usuarios/${id}`),
   criarUsuario: (d: Record<string, unknown>) => chamarConta<{ usuario: Usuario }>('POST', '/api/admin/usuarios', d),
   editarUsuario: (id: number, d: Record<string, unknown>) => chamarConta<{ usuario: Usuario }>('PATCH', `/api/admin/usuarios/${id}`, d),
   apagarUsuario: (id: number) => chamarConta('DELETE', `/api/admin/usuarios/${id}`),

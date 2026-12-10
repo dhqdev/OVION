@@ -1,6 +1,7 @@
 """/api/admin/*: painel do super admin (usuários, planos, assinaturas, acessos)."""
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
-from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, Plano, Sessao, Usuario
+from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Plano, Sessao, Usuario
 from ..seguranca import hash_senha, senha_fraca
 from ..servicos import (DIA_MS, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
@@ -103,16 +104,69 @@ def _usuario_json(db: Session, u: Usuario, agora: int) -> dict[str, Any]:
 
 
 def _pode_mexer(quem: Usuario, alvo: Usuario) -> None:
-    """Admin comum não mexe em admins nem no super admin."""
+    """Só o super admin chega aqui; a guarda fica caso outro papel apareça um dia."""
     if quem.papel != "superadmin" and alvo.eh_admin and alvo.id != quem.id:
-        raise Erro(403, "Só o super admin altera administradores", "permissao")
+        raise Erro(403, "Só o super admin altera o super admin", "permissao")
 
 
 def _papel_valido(quem: Usuario, papel: str) -> None:
+    """Só existem dois papéis: usuário (cliente) e super admin."""
     if papel not in PAPEIS:
-        raise Erro(400, "Papel inválido", "papel")
+        raise Erro(400, "Papel inválido: escolha usuário ou super admin", "papel")
     if papel != "usuario" and quem.papel != "superadmin":
-        raise Erro(403, "Só o super admin cria administradores", "permissao")
+        raise Erro(403, "Só o super admin promove alguém", "permissao")
+
+
+def _lista(v: Any) -> list[dict]:
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def _perfis_da_conta(db: Session, uid: int) -> tuple[list[dict], int | None]:
+    """Os perfis (sub-usuários) que o cliente criou no app, com o que cada um está assistindo.
+
+    Saem do pacote sincronizado (DadosDaConta); perfis apagados viajam em perfisRemovidos."""
+    d = db.get(DadosDaConta, uid)
+    if d is None:
+        return [], None
+    try:
+        dados = json.loads(d.dados)
+    except ValueError:
+        return [], d.atualizado_em
+    if not isinstance(dados, dict):
+        return [], d.atualizado_em
+    removidos: dict[str, float] = {}
+    for r in _lista(dados.get("perfisRemovidos")):
+        if isinstance(r.get("id"), str):
+            removidos[r["id"]] = max(removidos.get(r["id"], 0), float(r.get("em") or 0))
+    crus = _lista(dados.get("perfis")) or [{"id": "principal", "nome": "", **dados}]
+    saida: list[dict] = []
+    vistos: set[str] = set()
+    for p in crus:
+        pid = p.get("id")
+        if not isinstance(pid, str) or not pid or pid in vistos:
+            continue
+        em = float(p.get("em") or 0)
+        if pid != "principal" and pid in removidos and removidos[pid] >= em:
+            continue
+        vistos.add(pid)
+        progresso = sorted(_lista(p.get("progresso")), key=lambda x: float(x.get("em") or 0), reverse=True)
+        assistindo = [{
+            "tipo": "s" if x.get("tipo") == "s" else "f", "titulo": str(x.get("titulo") or ""), "ano": str(x.get("ano") or ""),
+            "temporada": int(x.get("temporada") or 0), "episodio": int(x.get("episodio") or 0),
+            "pos": int(x.get("pos") or 0), "dur": int(x.get("dur") or 0), "em": int(x.get("em") or 0),
+        } for x in progresso if x.get("titulo")]
+        saida.append({
+            "id": pid, "nome": str(p.get("nome") or ""), "avatar": str(p.get("avatar") or ""),
+            "principal": pid == "principal", "kids": bool(p.get("kids")),
+            "idadeMax": p.get("idadeMax") if isinstance(p.get("idadeMax"), int) else None,
+            "temPin": bool(p.get("codigo")), "em": int(em),
+            "assistindo": assistindo[:8], "totalAssistindo": len(assistindo),
+            "favoritos": len(_lista(p.get("favTitulos"))),
+            "canaisFavoritos": len(p.get("favCanais") or []) if isinstance(p.get("favCanais"), list) else 0,
+        })
+    # O principal sempre primeiro, como no app.
+    saida.sort(key=lambda x: (not x["principal"],))
+    return saida, d.atualizado_em
 
 
 def _plano(db: Session, plano_id: int | None) -> Plano | None:
@@ -141,9 +195,9 @@ def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -
     logins_24h = db.scalar(select(func.count()).select_from(Acesso).where(Acesso.em > agora - DIA_MS, Acesso.sucesso.is_(True))) or 0
     falhas_24h = db.scalar(select(func.count()).select_from(Acesso).where(Acesso.em > agora - DIA_MS, Acesso.sucesso.is_(False))) or 0
     online = db.scalar(select(func.count(func.distinct(Sessao.usuario_id))).where(Sessao.vista_em > agora - 15 * 60_000)) or 0
-    novos_30d = sum(1 for u in usuarios if u.criado_em > agora - 30 * DIA_MS)
     com_assinatura = {a.usuario_id for a in ativas}
     clientes = [u for u in usuarios if not u.eh_admin]
+    novos_30d = sum(1 for u in clientes if u.criado_em > agora - 30 * DIA_MS)
     ultimos = db.scalars(select(Acesso).order_by(Acesso.em.desc()).limit(8)).all()
     return {
         "usuarios": len(clientes), "admins": len(usuarios) - len(clientes),
@@ -175,8 +229,11 @@ def listar_usuarios(q: str = "", situacao: str = "", _: Usuario = Depends(admin_
         lista = [x for x in lista if not x["liberado"] and x["papel"] == "usuario"]
     elif situacao == "bloqueados":
         lista = [x for x in lista if not x["ativo"]]
-    elif situacao == "admins":
-        lista = [x for x in lista if x["papel"] != "usuario"]
+    elif situacao == "vencendo":
+        lista = [x for x in lista if x["papel"] == "usuario" and x["assinatura"] and x["assinatura"]["vigente"]
+                 and x["assinatura"]["diasRestantes"] is not None and x["assinatura"]["diasRestantes"] <= 7]
+    elif situacao in ("superadmin", "admins"):
+        lista = [x for x in lista if x["papel"] == "superadmin"]
     return {"usuarios": lista}
 
 
@@ -214,8 +271,11 @@ def ver_usuario(uid: int, _: Usuario = Depends(admin_atual), db: Session = Depen
     assinaturas = db.scalars(select(Assinatura).where(Assinatura.usuario_id == uid).order_by(Assinatura.criado_em.desc()))
     sessoes = db.scalars(select(Sessao).where(Sessao.usuario_id == uid).order_by(Sessao.vista_em.desc()))
     acessos = db.scalars(select(Acesso).where(Acesso.usuario_id == uid).order_by(Acesso.em.desc()).limit(50))
+    perfis, dados_em = _perfis_da_conta(db, uid)
     return {
         "usuario": _usuario_json(db, u, agora),
+        "perfis": perfis,
+        "dadosAtualizadosEm": dados_em,
         "assinaturas": [assinatura_json(a, agora) for a in assinaturas],
         "sessoes": [_sessao_json(s) for s in sessoes],
         "acessos": [_acesso_json(a) for a in acessos],

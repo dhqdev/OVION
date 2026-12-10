@@ -17,7 +17,7 @@ from . import __version__, db
 from . import config as cfg
 from .protecao import Protecao
 from .rotas import admin, conta, proxy
-from .servicos import garantir_planos_iniciais, atualizar_planos_da_1_0, garantir_super_admin
+from .servicos import atualizar_planos_da_1_0, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ovion")
@@ -27,6 +27,7 @@ def preparar_banco() -> None:
     db.iniciar()
     s = db.sessao()
     try:
+        extinguir_papel_admin(s)
         garantir_super_admin(s)
         garantir_planos_iniciais(s)
         if "planos.valor_tela_extra_centavos" in db.colunas_novas:
