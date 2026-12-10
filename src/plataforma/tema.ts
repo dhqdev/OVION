@@ -115,7 +115,7 @@ export function aplicarTema(): void {
   raiz.dataset.animacoes = t.animacoes;
   marcarAcessibilidade(raiz, t);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t.fundo === 'escuro' ? '#0a0a0a' : FUNDOS.find((f) => f.id === t.fundo)!.cor);
+  if (meta) meta.setAttribute('content', t.fundo === 'escuro' ? '#0a0b14' : FUNDOS.find((f) => f.id === t.fundo)!.cor);
 }
 
 export function definirTema(parcial: Partial<Tema>): void {

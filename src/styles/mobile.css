@@ -1,0 +1,243 @@
+/*
+ * Celular: margens seguras (Dynamic Island, barra de gestos), setas das
+ * fileiras, topo das sub-abas e o player deitado.
+ *
+ * O index.html usa viewport-fit=cover: a página desenha até a borda da tela,
+ * por trás da ilha e da barra de gestos, com as cores do app. Cada tela recua
+ * o próprio conteúdo com env(safe-area-inset-*).
+ */
+
+html {
+  /* O iPhone aumentava o texto sozinho ao deitar o celular. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* O que aparece atrás da ilha e no "puxão" além do fim da página. */
+  background: #0a0b14;
+}
+
+/* ═════════ Faixa da Dynamic Island / barra de status ═════════
+   Um vidro na cor do app atrás da ilha: o conteúdo que rola por baixo não
+   aparece embaralhado com o relógio e a bateria. Altura zero fora do iPhone
+   (e com o celular deitado, quando a margem de cima é zero). */
+@media (max-width: 768px) {
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top);
+    z-index: 2000;
+    pointer-events: none;
+    background: rgba(10, 11, 20, 0.86);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+  }
+
+  /* Vídeo na tela inteira: preto até a borda, sem faixa. */
+  body:has(.movie-player-overlay)::before,
+  body:has(.tv-page.theater-mode)::before,
+  body:has(.tv-page.deitado.tocando)::before,
+  body:has(:fullscreen)::before {
+    display: none;
+  }
+}
+
+/* ═════════ Setas das fileiras: só com mouse ═════════
+   No toque a fileira já corre com o dedo, e as setas (que acendiam com o
+   :hover "grudado" do primeiro toque) cobriam os cartões das pontas. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .fileira-seta,
+  .vod-fileira-seta {
+    display: none !important;
+  }
+}
+
+/* ═════════ Topo das sub-abas (Ajustes > Reprodução etc.) ═════════
+   Voltar e título compactos, na mesma linha e no mesmo recuo do resto da
+   tela, presos no alto ao rolar. */
+@media (max-width: 768px) {
+  .tela-miolo.ajustes > .ajustes-grupo-topo {
+    position: sticky;
+    top: env(safe-area-inset-top);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 calc(-1 * clamp(1rem, 3vw, 3rem)) 14px;
+    padding: 10px clamp(1rem, 3vw, 3rem);
+    min-height: 56px;
+    background: rgba(10, 11, 20, 0.86);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .tela-miolo.ajustes > .ajustes-grupo-topo .ajustes-voltar {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    margin-left: -4px;
+    padding: 0;
+    font-size: 20px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .tela-miolo.ajustes > .ajustes-grupo-topo .tela-titulo {
+    margin: 0;
+    min-width: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Lista de grupos: título da tela no mesmo recuo, sem empurrar a página. */
+  .tela-miolo.ajustes > .tela-titulo {
+    font-size: 1.6rem;
+    margin: 0.9rem 0 0.8rem;
+  }
+}
+
+/* ═════════ Player de filmes e séries ═════════ */
+
+/* Com o player aberto a página de trás não rola: ao girar o celular o iPhone
+   rolava o catálogo por trás e deslocava o vídeo. */
+html:has(.movie-player-overlay),
+body:has(.movie-player-overlay) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.movie-player-overlay {
+  /* Altura da tela visível de verdade, também logo depois de girar. */
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  touch-action: manipulation;
+}
+
+/* Em pé: controles longe da ilha e da barra de gestos. */
+@media (max-width: 768px) {
+  .movie-player .controls-top {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+
+  .movie-player .controls-bottom {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* Volume é o botão do aparelho; a barra só espremia os botões. */
+  .movie-player .volume-slider {
+    display: none;
+  }
+
+  .movie-player .controls-row {
+    gap: 6px;
+  }
+
+  .movie-player .controls-left,
+  .movie-player .controls-right {
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .movie-player .control-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .movie-player .time-display {
+    white-space: nowrap;
+  }
+
+  .movie-player .video-resolution {
+    display: none;
+  }
+
+  /* Em pé falta largura: sai o modo de tela (ajustar/zoom), que só faz
+     sentido deitado, e os botões ficam um pouco menores. */
+  .movie-player .controls-right .control-btn[title^="Tela:"],
+  .movie-player .speed-indicator {
+    display: none;
+  }
+
+  .movie-player .controls-row .control-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
+/* Celular deitado: o vídeo ocupa a tela inteira e os controles ficam
+   compactos, fora do recorte da câmera e da barra de gestos. Vale para
+   telas baixas de toque (deitado o celular passa dos 768 px de largura). */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .movie-player-overlay,
+  .movie-player-overlay .movie-player-container,
+  .movie-player-overlay .movie-player {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+  }
+
+  .movie-player .video-container,
+  .movie-player .movie-video {
+    max-width: none;
+    max-height: none;
+    width: 100%;
+    height: 100%;
+  }
+
+  .movie-player .controls-top {
+    gap: 10px;
+    padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  }
+
+  .movie-player .controls-bottom {
+    padding: 0 max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .movie-player .movie-title-bar h2 {
+    font-size: 0.95rem;
+  }
+
+  .movie-player .movie-category {
+    font-size: 0.72rem;
+  }
+
+  .movie-player .back-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .movie-player .control-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .movie-player .control-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .movie-player .volume-slider {
+    display: none;
+  }
+
+  .movie-player .time-display {
+    white-space: nowrap;
+    font-size: 0.78rem;
+  }
+}

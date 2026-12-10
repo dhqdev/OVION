@@ -112,7 +112,12 @@
     <link rel="icon" type="image/png" href="%BASE_URL%favicon.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: o app desenha até a borda (atrás da Dynamic Island e da barra de gestos);
+         as margens seguras ficam por conta do CSS (env(safe-area-inset-*)). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="description" content="Ovion: player leve e gratuito para assistir TV ao vivo, filmes, séries, animes, doramas e rádios com as suas listas M3U e addons — direto no navegador, Android TV, TV Box, Celular, Windows, Mac, Linux e Roku." />
     <meta name="keywords" content="Ovion, saimo-tv, player M3U, player IPTV, TV ao vivo no navegador, aplicativo Ovion, Android TV, TV Box, Roku, Smart TV Samsung LG, player de listas" />
@@ -136,7 +141,7 @@
     <meta name="twitter:image" content="https://saimo-tv.com.br/icons/icon-512.png" />
     <link rel="canonical" href="https://saimo-tv.com.br/" />
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="theme-color" content="#0a0b14" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",

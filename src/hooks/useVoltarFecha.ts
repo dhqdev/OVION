@@ -55,7 +55,13 @@ export function useVoltarFecha(aberta: boolean, fechar: () => void): void {
 
     return () => {
       window.removeEventListener('popstate', aoVoltar);
-      if (!fechouPeloVoltar) recuarDepois();
+      if (fechouPeloVoltar) return;
+      // Só recua se a entrada desta camada ainda estiver no topo. Se a pessoa
+      // trocou de tela (a barra de baixo, por exemplo) com a camada aberta, o
+      // topo já é a tela nova: recuar a desfaria e a levaria de volta, e a
+      // barra parecia travada.
+      const topo = window.history.state as { saimoCamada?: number } | null;
+      if (topo?.saimoCamada !== undefined && topo.saimoCamada >= marca) recuarDepois();
     };
   }, [aberta]);
 }

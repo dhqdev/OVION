@@ -46,7 +46,7 @@ const ITENS: Item[] = [
 
 export function NavegacaoMobile() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
   const ehAtiva = (caminho: string) =>
     caminho === '/home' ? (pathname === '/home' || pathname === '/') : pathname.startsWith(caminho);
@@ -66,8 +66,12 @@ export function NavegacaoMobile() {
             className={`navegacao-mobile-item${ativa ? ' ativa' : ''}`}
             aria-current={ativa ? 'page' : undefined}
             onClick={() => {
-              if (ativa) {
-                // Tocar na seção em que já se está volta ao topo dela.
+              // Um campo de texto em foco (o teclado aberto no iPhone) engolia o
+              // primeiro toque na barra: solta o foco antes de trocar de tela.
+              (document.activeElement as HTMLElement | null)?.blur?.();
+              // Já na seção e no topo dela (sem sub-aba, como Ajustes > Reprodução):
+              // o toque só sobe a página. Dentro de uma sub-aba, volta à raiz da seção.
+              if (ativa && pathname === item.caminho && !hash) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;
               }

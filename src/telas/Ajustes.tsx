@@ -207,6 +207,10 @@ function AjustesConteudo() {
 
   // Ao entrar num grupo, o foco vai ao primeiro ajuste dele; ao sair, volta ao grupo na lista.
   useEffect(() => {
+    // O foco automático é para o controle remoto (TV Box) e o teclado. No celular
+    // ele abria o teclado no 1º campo do grupo e o toque seguinte na barra de
+    // baixo só fechava o teclado: parecia travado.
+    if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) return;
     const t = window.setTimeout(() => {
       if (grupoAberto) {
         ultimoGrupo = grupoAberto;

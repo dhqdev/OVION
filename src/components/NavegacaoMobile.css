@@ -74,43 +74,72 @@
   }
 }
 
-/* ═════════ Barra suspensa, com pílula que desliza entre os botões ═════════ */
+/* ═════════ Barra suspensa, com pílula que desliza entre os botões ═════════
+   Solta da borda: sobe acima da barra de gestos do iPhone/Android (a margem
+   segura) com folga, centralizada e com largura máxima, como as barras
+   flutuantes dos apps nativos. */
 @media (max-width: 768px) {
+  :root {
+    /* Altura da barra + o vão até a borda: as telas usam para não ficar nada por baixo. */
+    --nav-mobile-folga: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+    --nav-mobile-altura: 62px;
+    --nav-mobile-espaco: calc(var(--nav-mobile-altura) + var(--nav-mobile-folga) + 14px);
+  }
+
   .navegacao-mobile {
-    left: 12px;
-    right: 12px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
-    padding: 6px;
-    border-radius: 24px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(16, 17, 26, 0.93);
-    backdrop-filter: blur(22px) saturate(170%);
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: var(--nav-mobile-folga);
+    width: auto;
+    max-width: 480px;
+    margin: 0 auto;
+    height: var(--nav-mobile-altura);
+    padding: 5px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(18, 19, 30, 0.82);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      0 18px 40px rgba(0, 0, 0, 0.55),
+      0 2px 8px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
     isolation: isolate;
   }
 
   .navegacao-mobile-indicador {
     position: absolute;
     z-index: -1;
-    top: 6px;
-    bottom: 6px;
-    left: 6px;
-    width: calc((100% - 12px) / var(--itens));
-    border-radius: 18px;
-    background: linear-gradient(135deg, rgba(167, 139, 250, 0.28), rgba(79, 227, 208, 0.18));
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: calc((100% - 10px) / var(--itens));
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.3), rgba(79, 227, 208, 0.2));
+    border: 1px solid rgba(255, 255, 255, 0.12);
     transform: translateX(calc(100% * var(--ativo)));
     transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.2s ease;
   }
   .navegacao-mobile-indicador.some { opacity: 0; }
 
-  .navegacao-mobile-item { min-height: 54px; border-radius: 18px; transition: color 0.25s ease, transform 0.2s ease; }
+  .navegacao-mobile-item {
+    min-height: 0;
+    min-width: 0;
+    height: 100%;
+    gap: 2px;
+    padding: 0 2px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    letter-spacing: 0.01em;
+    transition: color 0.25s ease, transform 0.2s ease;
+  }
+  .navegacao-mobile-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .navegacao-mobile-item svg { width: 21px; height: 21px; }
   .navegacao-mobile-item:active { background: transparent; transform: scale(0.94); }
   .navegacao-mobile-item svg { transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.5, 1), color 0.25s ease; }
-  .navegacao-mobile-item.ativa svg { transform: translateY(-1px) scale(1.08); color: #c4b5fd; }
+  .navegacao-mobile-item.ativa svg { transform: translateY(-1px) scale(1.06); color: #c4b5fd; }
 
-  body { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: var(--nav-mobile-espaco); }
 
   @media (prefers-reduced-motion: reduce) {
     .navegacao-mobile-indicador, .navegacao-mobile-item svg { transition: none; }

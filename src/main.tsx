@@ -6,6 +6,8 @@ import './index.css'
 import './styles/dpad-navigation.css'
 import './styles/tv-4k.css'
 import App from './App.tsx'
+// Por último: ajustes do celular (margens seguras, player deitado) por cima dos estilos das telas.
+import './styles/mobile.css'
 import { iniciar as iniciarTelemetria } from './services/telemetria'
 import { migrarUmaVez } from './services/listas'
 import { iniciarTv } from './plataforma/tv'
@@ -17,6 +19,16 @@ import { mostrarFalha, ProtecaoDeFalha } from './plataforma/falha'
 import { iniciarTema } from './plataforma/tema'
 import { iniciarNovosEpisodios } from './services/novosEpisodios'
 import { aplicarEstiloDeLegenda } from './plataforma/legendaEstilo'
+
+// iPhone/iPad: o Safari dava zoom sozinho ao girar o aparelho (e ao tocar num
+// campo de texto) e a pessoa precisava reajustar com os dedos. maximum-scale
+// trava só esse zoom automático; o gesto de pinça continua valendo no iOS.
+if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  const vp = document.querySelector('meta[name="viewport"]')
+  if (vp && !/maximum-scale/.test(vp.getAttribute('content') ?? '')) {
+    vp.setAttribute('content', `${vp.getAttribute('content')}, maximum-scale=1`)
+  }
+}
 
 try {
   // Antes de qualquer tela: esquece o que as versões anteriores guardaram de listas.
