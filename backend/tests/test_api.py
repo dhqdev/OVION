@@ -664,3 +664,14 @@ def test_pix_comprovante_aprovar_e_recusar(cliente):
     meus = cliente.get("/v1/pagamentos", headers=h(tk)).json()["pagamentos"]
     assert [m["status"] for m in meus] == ["recusado", "aprovado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
     assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 60
+
+
+def test_apagar_super_admin_criado(cliente):
+    t = entrar(cliente, *ADMIN)
+    eu = cliente.get("/v1/eu", headers=h(t)).json()["conta"]["id"]
+    novo = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "sa2@ex.com", "senha": "SenhaBoa123", "papel": "superadmin"}).json()["usuario"]["id"]
+    assert cliente.delete(f"/api/admin/usuarios/{eu}", headers=h(t)).status_code == 400
+    t2 = entrar(cliente, "sa2@ex.com", "SenhaBoa123")
+    # O super admin do .env não sai (voltaria ao reiniciar).
+    assert cliente.delete(f"/api/admin/usuarios/{eu}", headers=h(t2)).status_code == 400
+    assert cliente.delete(f"/api/admin/usuarios/{novo}", headers=h(t)).status_code == 200

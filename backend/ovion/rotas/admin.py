@@ -427,7 +427,13 @@ def apagar_usuario(uid: int, quem: Usuario = Depends(admin_atual), db: Session =
         raise Erro(400, "Você não pode apagar a si mesmo", "usuario")
     _pode_mexer(quem, u)
     if u.papel == "superadmin":
-        raise Erro(400, "O super admin não pode ser apagado", "superadmin")
+        if u.email == cfg.config.admin_email:
+            raise Erro(400, "Este é o super admin principal (do .env): ele volta sozinho ao reiniciar. "
+                            "Troque o OVION_ADMIN_EMAIL para apagar.", "superadmin")
+        outros = db.scalar(select(func.count()).select_from(Usuario).where(
+            Usuario.papel == "superadmin", Usuario.ativo.is_(True), Usuario.id != u.id)) or 0
+        if outros == 0:
+            raise Erro(400, "É o último super admin: crie outro antes de apagar este", "superadmin")
     db.delete(u)
     db.commit()
     return {"ok": True}

@@ -119,7 +119,7 @@ async function alternarSuspensao(u: Usuario): Promise<boolean> {
 
 /** Apagar o cliente e todo o histórico dele (pede confirmação). */
 async function apagarCliente(u: Usuario): Promise<boolean> {
-  if (!confirm(`Apagar ${u.nome || u.email} (${u.email})?\n\nA conta, as assinaturas, os perfis e o histórico somem. Isso não tem volta.`)) return false;
+  if (!confirm(`Apagar ${u.papel === 'superadmin' ? 'o super admin ' : ''}${u.nome || u.email} (${u.email})?\n\nA conta, as assinaturas, os perfis e o histórico somem. Isso não tem volta.`)) return false;
   return !!(await tentar(() => adminApi.apagarUsuario(u.id), 'Cliente apagado'));
 }
 
@@ -300,8 +300,8 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
                         onClick={(e) => { e.stopPropagation(); void alternarSuspensao(u).then((ok) => ok && carregar()); }}>
                         {u.ativo ? 'Suspender' : 'Reativar'}</button>
                     )}
-                    {u.papel === 'usuario' && (
-                      <button className="perigo" title="Apagar este cliente"
+                    {u.email !== eu.email && (
+                      <button className="perigo" title={u.papel === 'superadmin' ? 'Apagar este super admin' : 'Apagar este cliente'}
                         onClick={(e) => { e.stopPropagation(); void apagarCliente(u).then((ok) => ok && carregar()); }}>Apagar</button>
                     )}
                     <span className="adm-seta" aria-hidden="true">{Icone.seta}</span>
@@ -445,6 +445,11 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
               {u.ativo ? 'Suspender' : 'Reativar'}
             </button>
             <button className="adm-perigo" onClick={() => void apagarCliente(u).then((ok) => ok && aoVoltar())}>Apagar cliente</button>
+          </div>
+        )}
+        {!cliente && u.email !== eu.email && (
+          <div className="adm-heroi-acoes">
+            <button className="adm-perigo" onClick={() => void apagarCliente(u).then((ok) => ok && aoVoltar())}>Apagar super admin</button>
           </div>
         )}
       </header>
@@ -626,7 +631,7 @@ function DadosDaConta({ d, souEu, aoMudar, aoApagar }: { d: DetalheApi; souEu: b
           <div className="adm-acoes esquerda">
             <button type="button" className="adm-secundario" onClick={alternarBloqueio}>{u.ativo ? 'Suspender' : 'Reativar'}</button>
             <button type="button" className="adm-secundario" onClick={async () => { if (await tentar(() => adminApi.encerrarSessoes(u.id), 'Aparelhos desconectados')) aoMudar(); }}>Desconectar aparelhos</button>
-            {u.papel !== 'superadmin' && <button type="button" className="adm-perigo" onClick={apagar}>Apagar conta</button>}
+            <button type="button" className="adm-perigo" onClick={apagar}>Apagar conta</button>
           </div>
         </section>
       )}
