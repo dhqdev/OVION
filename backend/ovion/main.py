@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, db
 from . import config as cfg
+from .protecao import Protecao
 from .rotas import admin, conta, proxy
 from .servicos import garantir_planos_iniciais, atualizar_planos_da_1_0, garantir_super_admin
 
@@ -44,7 +45,9 @@ async def ciclo(_: FastAPI):
 
 def criar_app() -> FastAPI:
     c = cfg.config
-    app = FastAPI(title="Ovion API", version=__version__, lifespan=ciclo, docs_url="/docs", redoc_url=None)
+    # A documentação da API (/docs) só aparece no modo de desenvolvimento.
+    app = FastAPI(title="Ovion API", version=__version__, lifespan=ciclo, redoc_url=None,
+                  docs_url="/docs" if c.dev else None, openapi_url="/openapi.json" if c.dev else None)
 
     app.add_middleware(
         CORSMiddleware,
@@ -53,6 +56,9 @@ def criar_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "Range"],
         allow_credentials="*" not in c.cors,
     )
+
+    # Por fora de tudo: cabeçalhos de segurança em toda resposta e limite de tamanho.
+    app.add_middleware(Protecao)
 
     @app.exception_handler(StarletteHTTPException)
     async def _erro_http(_: Request, e: StarletteHTTPException) -> JSONResponse:

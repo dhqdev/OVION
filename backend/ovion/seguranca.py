@@ -92,3 +92,4 @@ class Limitador:
 
 
 limite_login = Limitador(maximo=8, janela_s=15 * 60)
+limite_por_email = Limitador(maximo=25, janela_s=30 * 60)

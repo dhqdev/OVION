@@ -48,10 +48,17 @@ export function NavegacaoMobile() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
+  const ehAtiva = (caminho: string) =>
+    caminho === '/home' ? (pathname === '/home' || pathname === '/') : pathname.startsWith(caminho);
+  const indice = ITENS.findIndex((i) => ehAtiva(i.caminho));
+
   return (
-    <nav className="navegacao-mobile" aria-label="Seções">
+    <nav className="navegacao-mobile" aria-label="Seções"
+      style={{ '--itens': ITENS.length, '--ativo': Math.max(0, indice) } as React.CSSProperties}>
+      {/* A pílula desliza até o botão tocado. */}
+      <span className={`navegacao-mobile-indicador${indice < 0 ? ' some' : ''}`} aria-hidden="true" />
       {ITENS.map((item) => {
-        const ativa = item.caminho === '/home' ? (pathname === '/home' || pathname === '/') : pathname.startsWith(item.caminho);
+        const ativa = ehAtiva(item.caminho);
         return (
           <button
             key={item.caminho}

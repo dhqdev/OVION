@@ -73,3 +73,46 @@
     padding-bottom: 0;
   }
 }
+
+/* ═════════ Barra suspensa, com pílula que desliza entre os botões ═════════ */
+@media (max-width: 768px) {
+  .navegacao-mobile {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 6px;
+    border-radius: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(16, 17, 26, 0.93);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    isolation: isolate;
+  }
+
+  .navegacao-mobile-indicador {
+    position: absolute;
+    z-index: -1;
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc((100% - 12px) / var(--itens));
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.28), rgba(79, 227, 208, 0.18));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transform: translateX(calc(100% * var(--ativo)));
+    transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.5, 1), opacity 0.2s ease;
+  }
+  .navegacao-mobile-indicador.some { opacity: 0; }
+
+  .navegacao-mobile-item { min-height: 54px; border-radius: 18px; transition: color 0.25s ease, transform 0.2s ease; }
+  .navegacao-mobile-item:active { background: transparent; transform: scale(0.94); }
+  .navegacao-mobile-item svg { transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.5, 1), color 0.25s ease; }
+  .navegacao-mobile-item.ativa svg { transform: translateY(-1px) scale(1.08); color: #c4b5fd; }
+
+  body { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .navegacao-mobile-indicador, .navegacao-mobile-item svg { transition: none; }
+  }
+}

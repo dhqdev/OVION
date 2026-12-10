@@ -52,7 +52,7 @@ export function EntrarComEmail({ texto }: { texto?: string }) {
 
   return (
     <div className="conta-caixa" data-testid="conta-sem-login">
-      <p>{texto ?? 'Opcional: entre para guardar perfis, onde parou, favoritos, listas e addons na sua conta e ter tudo em qualquer aparelho. Sem conta, tudo continua só neste navegador.'}</p>
+      <p>{texto ?? 'Guarde tudo na sua conta.'}</p>
       <form className="conta-linha" onSubmit={(e) => { e.preventDefault(); if (pronto && !ocupado) void enviar(); }}>
         <input className="conta-campo" type="email" autoComplete="email" placeholder="Seu e-mail" value={email}
           onChange={(e) => setEmail(e.target.value)} data-testid="conta-email" />
@@ -152,7 +152,6 @@ export function TrocarSenha({ aoTerminar }: { aoTerminar: () => void }) {
         </button>
         <button type="button" className="ajustes-botao" onClick={aoTerminar}>Fechar</button>
       </form>
-      <p className="conta-dica">Se a conta ainda não tem senha, deixe a atual em branco.</p>
       {aviso && <p className={aviso.startsWith('Pronto') ? 'conta-ok' : 'conta-erro'}>{aviso}</p>}
     </div>
   );
@@ -215,7 +214,7 @@ export function ContaSaimo() {
       )}
 
       <h3>Entrar numa TV</h3>
-      <p>Na TV, abra Ajustes &gt; Conta Ovion e digite aqui o código que aparece nela (ou leia o QR com o celular).</p>
+      <p>Digite o código que aparece na TV.</p>
       <AprovarTv />
 
       <div className="ajustes-botoes conta-fim">

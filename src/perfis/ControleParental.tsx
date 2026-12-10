@@ -34,7 +34,7 @@ export function ControleParental() {
       <h2>Controle parental</h2>
       <p>
         Conteúdo adulto: <strong>{isAdultUnlocked ? 'liberado' : 'bloqueado'}</strong>.
-        {senhaEhPadrao() ? ' Ainda com a senha de fábrica: troque-a aqui.' : ''}
+        {senhaEhPadrao() ? ' Troque a senha padrão.' : ''}
       </p>
       {aberto === null ? (
         <div className="ajustes-botoes">

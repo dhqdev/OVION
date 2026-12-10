@@ -21,7 +21,7 @@ from ..db import agora_ms, obter_db
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
 from ..modelos import Assinatura, CodigoEmail, DadosDaConta, Plano, PedidoTv, Sessao, Usuario
-from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_login,
+from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_login, limite_por_email,
                          novo_token, senha_fraca)
 from ..servicos import (DIA_MS, conta_json, criar_sessao, email_valido, normalizar_email, registrar_acesso,
                         sessao_do_token)
@@ -81,12 +81,14 @@ async def entrar_com_senha(req: Request, db: Session = Depends(obter_db)) -> JSO
     j = await corpo(req)
     email, senha, aparelho = normalizar_email(j.get("email", "")), str(j.get("senha", "")), str(j.get("aparelho", ""))
     chave = f"{ip_do_pedido(req)}|{email}"
-    if limite_login.bloqueado(chave):
+    # Além do limite por IP, um limite só pelo e-mail: trocar de IP não libera mais tentativas.
+    if limite_login.bloqueado(chave) or limite_por_email.bloqueado(email):
         raise _recusar(req, db, email, None, "senha", "bloqueado", aparelho,
                        "Muitas tentativas. Espere alguns minutos e tente de novo.", 429)
     u = db.scalars(select(Usuario).where(Usuario.email == email)).first()
     if u is None or not u.senha_hash or not conferir_senha(senha, u.senha_hash):
         limite_login.errou(chave)
+        limite_por_email.errou(email)
         raise _recusar(req, db, email, u, "senha", "senha", aparelho, "E-mail ou senha incorretos")
     if not u.ativo:
         raise _recusar(req, db, email, u, "senha", "bloqueada", aparelho, "Esta conta está bloqueada. Fale com o suporte.", 403)

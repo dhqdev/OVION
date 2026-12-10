@@ -69,6 +69,11 @@ async def _conferir_destino(url: str) -> None:
         raise Erro(403, "Endereço da rede interna não é permitido", "rede-interna")
 
 
+def _tipo_perigoso(tipo: str) -> bool:
+    t = tipo.split(";")[0].strip().lower()
+    return "html" in t or "svg" in t or "javascript" in t or "ecmascript" in t
+
+
 def _eh_playlist(url: str, tipo: str) -> bool:
     tipo = tipo.lower()
     return "mpegurl" in tipo or urlsplit(url).path.lower().endswith(".m3u8")
@@ -173,9 +178,16 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
             texto = reescrever_playlist(texto, atual, referer, ua)
         r = Response(texto, status_code=resp.status_code, media_type="application/vnd.apple.mpegurl")
         r.headers["cache-control"] = "no-cache"
+        r.headers["content-security-policy"] = "default-src 'none'; sandbox"
         return _cors(r)
 
     cabecalhos = {k: v for k, v in resp.headers.items() if k.lower() in REPASSA}
+    # O proxy responde no endereço do site: uma página HTML/SVG de fora rodaria
+    # aqui como se fosse do Ovion (XSS). Só passa como dado, nunca como página.
+    if _tipo_perigoso(tipo):
+        cabecalhos["content-type"] = "application/octet-stream"
+    cabecalhos["content-security-policy"] = "default-src 'none'; sandbox"
+    cabecalhos["x-content-type-options"] = "nosniff"
     if urlsplit(atual).path.lower().endswith(".ts") and "video" not in tipo:
         cabecalhos["content-type"] = "video/mp2t"
     r = StreamingResponse(resp.aiter_raw(), status_code=resp.status_code, headers=cabecalhos,

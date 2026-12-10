@@ -35,24 +35,9 @@ export function Cabecalho({ ancoras = false }: { ancoras?: boolean }) {
       <div className="cab-miolo">
         <Marca />
         <nav className="cab-nav" aria-label="Principal">
-          {ancoras ? (
-            <>
-              <a href="#sobre" onClick={fechar}>Sobre</a>
-              <a href="#perfis" onClick={fechar}>Perfis</a>
-              <a href="#multitela" onClick={fechar}>Multi tela</a>
-              <a href="#tudo" onClick={fechar}>Recursos</a>
-              <a href="#cada-app" onClick={fechar}>Cada app</a>
-              <a href="#connect" onClick={fechar}>Ovion Connect</a>
-              <a href="#aparelhos" onClick={fechar}>Aparelhos</a>
-              <a href="#comunidade" onClick={fechar}>Comunidade</a>
-            </>
-          ) : (
-            <>
-              <a href={ancora('sobre')}>Sobre</a>
-              <a href={ancora('connect')}>Ovion Connect</a>
-              <Link to="/suporte">Suporte</Link>
-            </>
-          )}
+          <a href={ancora('recursos')} onClick={fechar}>Recursos</a>
+          <a href={ancora('aparelhos')} onClick={fechar}>Aparelhos</a>
+          <Link to="/suporte" onClick={fechar}>Suporte</Link>
           <Link to="/app" onClick={fechar}>Baixar</Link>
           {/* No celular o botão "Abrir no navegador" do cabeçalho some: o caminho
               para o app (a tela inicial) fica no menu. */}
@@ -71,18 +56,13 @@ export function Rodape() {
       <div className="miolo rodape-grade">
         <div>
           <Marca />
-          <p className="rodape-texto">
-            Player para as listas e os links que você adiciona. O Ovion é só o reprodutor:
-            não fornece, não hospeda e não distribui canais, filmes ou séries.
-          </p>
-          <p className="rodape-selo">Feito no Brasil · v{SITE.versaoDoTexto} dos textos legais</p>
+          <p className="rodape-selo">Feito no Brasil</p>
         </div>
         <div>
           <h4>Produto</h4>
           <Link to="/sobre">Sobre</Link>
           <Link to="/app">Baixar</Link>
           <Link to="/suporte">Suporte</Link>
-          <Link to="/formato">Formato de lista</Link>
         </div>
         <div>
           <h4>Legal</h4>

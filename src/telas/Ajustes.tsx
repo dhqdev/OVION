@@ -318,26 +318,23 @@ function AjustesConteudo() {
           {g.id === 'reproducao' && (<>
                 <section className="ajustes-bloco">
                   <h2>Ao iniciar</h2>
-                  <p>O que o site abre quando você entra.</p>
                   <div className="pilulas">
                     <button className={aoIniciar === 'inicio' ? 'on' : ''} onClick={() => setAoIniciar('inicio')}>Início</button>
-                    <button className={aoIniciar === 'ultimo' ? 'on' : ''} onClick={() => setAoIniciar('ultimo')}>Último canal assistido</button>
+                    <button className={aoIniciar === 'ultimo' ? 'on' : ''} onClick={() => setAoIniciar('ultimo')}>Último canal</button>
                   </div>
                 </section>
 
                 <section className="ajustes-bloco">
-                  <h2>Super Resolução (Upscaling)</h2>
-                  <p>Reconstrói bordas e realça a nitidez do vídeo em tempo real (HD → Full HD e Full HD → 4K).</p>
+                  <h2>Nitidez</h2>
                   <div className="pilulas">
                     <button className={upscaling === 'off' ? 'on' : ''} onClick={() => alterarUpscaling('off')}>Desligado</button>
-                    <button className={upscaling === 'hd' ? 'on' : ''} onClick={() => alterarUpscaling('hd')}>Nitidez HD (720p → Full HD)</button>
-                    <button className={upscaling === '4k' ? 'on' : ''} onClick={() => alterarUpscaling('4k')}>Super Resolução Ultra (Full HD → 4K)</button>
+                    <button className={upscaling === 'hd' ? 'on' : ''} onClick={() => alterarUpscaling('hd')}>HD</button>
+                    <button className={upscaling === '4k' ? 'on' : ''} onClick={() => alterarUpscaling('4k')}>4K</button>
                   </div>
                 </section>
 
                 <section className="ajustes-bloco">
-                  <h2>Áudio Inteligente (Nivelar Volume)</h2>
-                  <p>Nivela dinamicamente o volume entre diferentes canais e fontes, eliminando discrepâncias sonoras.</p>
+                  <h2>Nivelar volume</h2>
                   <div className="pilulas">
                     <button className={audioInteligente ? 'on' : ''} onClick={() => alterarAudioInteligente(true)}>Ligado</button>
                     <button className={!audioInteligente ? 'on' : ''} onClick={() => alterarAudioInteligente(false)}>Desligado</button>
@@ -345,8 +342,7 @@ function AjustesConteudo() {
                 </section>
 
                 <section className="ajustes-bloco">
-                  <h2>Zero Delay (Menor Atraso ao Vivo)</h2>
-                  <p>Reduz o atraso da transmissão para acompanhar eventos esportivos e notícias no tempo real mais próximo do estádio/emissora.</p>
+                  <h2>Menor atraso ao vivo</h2>
                   <div className="pilulas">
                     <button className={zeroDelay === 'off' ? 'on' : ''} onClick={() => alterarZeroDelay('off')}>
                       Desligado
@@ -355,19 +351,9 @@ function AjustesConteudo() {
                       Equilibrado
                     </button>
                     <button className={zeroDelay === 'agressivo' ? 'on' : ''} onClick={() => alterarZeroDelay('agressivo')}>
-                      Agressivo (Ultra)
+                      Máximo
                     </button>
                   </div>
-                  {zeroDelay === 'agressivo' && (
-                    <p className="ajustes-dica" style={{ fontSize: '0.85rem', color: '#ffaa00', marginTop: '8px' }}>
-                      <IconeMaterial nome="raio" /> <strong>Modo Agressivo:</strong> Cola na ponta máxima da transmissão ignorando margens de segurança. Busca estar o mais ao vivo possível sem recuo automático.
-                    </p>
-                  )}
-                  {zeroDelay === 'equilibrado' && (
-                    <p className="ajustes-dica" style={{ fontSize: '0.85rem', color: '#4ade80', marginTop: '8px' }}>
-                      ✓ <strong>Modo Equilibrado:</strong> Reduz o atraso consideravelmente com perseguição suave e proteção inteligente contra travamentos.
-                    </p>
-                  )}
                 </section>
           </>)}
           {g.id === 'legendas' && <LegendasAjustes />}
@@ -377,21 +363,16 @@ function AjustesConteudo() {
                 <section className="ajustes-bloco">
                   <h2>Tela</h2>
                   <label className="ajustes-brilho">
-                    <span>Brilho do app: <strong>{brilhoApp}%</strong></span>
+                    <span>Brilho: <strong>{brilhoApp}%</strong></span>
                     <input type="range" min={0} max={100} step={5} value={brilhoApp}
                       onChange={(e) => setBrilhoApp(Number(e.target.value))}
                       onPointerUp={() => definirBrilho(brilhoApp)} onKeyUp={() => definirBrilho(brilhoApp)} />
                   </label>
-                  <p className="ajustes-dica">Em 0% a tela fica preta: qualquer tecla ou clique volta ao normal.</p>
                 </section>
           </>)}
           {g.id === 'perfis' && (<>
                 <section className="ajustes-bloco" id="perfis">
                   <h2>Perfis</h2>
-                  <p>
-                    Cada perfil tem os seus favoritos, o que está assistindo e os recentes. As listas, as fontes e estes
-                    ajustes valem para todos. Até 10 perfis.
-                  </p>
                   <div className="ajustes-perfis-grade">
                     {listaPerfis().map((x) => (
                       <button key={x.id} type="button" className={`ajustes-perfil-cartao${x.id === perfil.id ? ' atual' : ''}`}
@@ -413,9 +394,9 @@ function AjustesConteudo() {
                     <button className="ajustes-botao" onClick={() => abrirEscolha()}>Trocar de perfil</button>
                     <button className="ajustes-botao" onClick={() => abrirEscolha('gerenciar')}>Gerenciar perfis</button>
                   </div>
-                  <p>Ao abrir, com mais de um perfil:</p>
+                  <h3 className="ajustes-rotulo">Ao abrir</h3>
                   <div className="pilulas">
-                    <button className={perguntarAoAbrir() ? 'on' : ''} onClick={() => definirPerguntar(true)}>Perguntar quem está assistindo</button>
+                    <button className={perguntarAoAbrir() ? 'on' : ''} onClick={() => definirPerguntar(true)}>Perguntar o perfil</button>
                     <button className={!perguntarAoAbrir() ? 'on' : ''} onClick={() => definirPerguntar(false)}>Entrar no último perfil</button>
                   </div>
                 </section>

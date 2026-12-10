@@ -167,3 +167,58 @@
 @media (max-width: 720px) { .ajustes-mais { grid-template-columns: 1fr; } }
 .ajustes-mais .ajustes-grupo-botao { text-decoration: none; min-height: 72px; }
 .ajustes-mais .ajustes-grupo-botao:active { transform: scale(0.98); }
+
+/* ═════════ Grupos e Mais em quadrados, dois por linha ═════════ */
+.ajustes-grupos,
+.ajustes-mais {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .ajustes-grupos,
+  .ajustes-mais { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (min-width: 900px) {
+  .ajustes-grupos,
+  .ajustes-mais { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.ajustes-grupos .ajustes-grupo-botao,
+.ajustes-mais .ajustes-grupo-botao {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 118px;
+  padding: 16px;
+  border-radius: 20px;
+  position: relative;
+}
+.ajustes-grupos .ajustes-grupo-quadro,
+.ajustes-mais .ajustes-grupo-quadro { width: 44px; height: 44px; border-radius: 13px; }
+.ajustes-grupos .ajustes-grupo-texto,
+.ajustes-mais .ajustes-grupo-texto { flex: none; width: 100%; }
+.ajustes-grupos .ajustes-grupo-texto strong,
+.ajustes-mais .ajustes-grupo-texto strong { font-size: 0.98rem; line-height: 1.25; }
+.ajustes-grupos .ajustes-grupo-texto span,
+.ajustes-mais .ajustes-grupo-texto span { display: none; }
+.ajustes-grupos .ajustes-grupo-seta,
+.ajustes-mais .ajustes-grupo-seta { position: absolute; top: 16px; right: 14px; font-size: 20px; opacity: 0.35; }
+.ajustes-grupo-botao:active { transform: scale(0.97); }
+
+/* ═════════ Dentro de cada grupo: textos alinhados e respiro ═════════ */
+.ajustes-grupo-topo { margin-bottom: 1rem; }
+.ajustes-bloco { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.ajustes-bloco > * { margin: 0; }
+.ajustes-bloco h2 { font-size: 1rem; font-weight: 700; line-height: 1.3; margin: 0; }
+.ajustes-bloco p { margin: 0; line-height: 1.45; }
+.ajustes-rotulo {
+  margin: 4px 0 -4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+.ajustes-bloco .ajustes-botoes,
+.ajustes-bloco .pilulas { margin: 0; }
+.ajustes-bloco .ajustes-brilho { margin: 0; }

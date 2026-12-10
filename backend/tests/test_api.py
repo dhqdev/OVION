@@ -23,8 +23,9 @@ def cliente(tmp_path):
     })
     from ovion import config
     config.recarregar()
-    from ovion.seguranca import limite_login
+    from ovion.seguranca import limite_login, limite_por_email
     limite_login.zerar()
+    limite_por_email.zerar()
     import ovion.main
     importlib.reload(ovion.main)
     with TestClient(ovion.main.app) as c:
@@ -246,3 +247,34 @@ def test_banco_da_1_0_ganha_colunas_e_precos_novos(tmp_path):
         planos = {p["nome"]: p for p in c.get("/api/admin/planos", headers=h(t)).json()["planos"]}
     assert planos["Mensal"]["precoCentavos"] == 499 and planos["Mensal"]["maxAparelhos"] == 3
     assert planos["Meu plano"]["precoCentavos"] == 1500 and planos["Meu plano"]["valorTelaExtraCentavos"] == 0
+
+
+def test_cabecalhos_de_seguranca(cliente):
+    r = cliente.get("/api/saude")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "frame-ancestors 'self'" in r.headers["content-security-policy"]
+    assert "server" not in {k.lower() for k in r.headers}
+    assert "strict-transport-security" not in r.headers
+    r = cliente.get("/api/saude", headers={"x-forwarded-proto": "https"})
+    assert "max-age=" in r.headers["strict-transport-security"]
+
+
+def test_docs_fechadas_fora_do_dev(cliente):
+    from ovion import config
+    from ovion.main import criar_app
+    os.environ["OVION_DEV"] = "0"
+    try:
+        config.recarregar()
+        c = TestClient(criar_app())
+        assert c.get("/openapi.json").status_code == 404
+        assert c.get("/docs").status_code == 404
+    finally:
+        os.environ["OVION_DEV"] = "1"
+        config.recarregar()
+
+
+def test_pedido_grande_demais(cliente):
+    r = cliente.post("/v1/senha/entrar", content=b"x" * (7 * 1024 * 1024),
+                     headers={"content-type": "application/json"})
+    assert r.status_code == 413

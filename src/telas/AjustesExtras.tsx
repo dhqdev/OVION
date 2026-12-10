@@ -16,9 +16,8 @@ export function EstatisticasPessoais() {
   return (
     <section className="ajustes-bloco" id="estatisticas">
       <h2>Suas estatísticas</h2>
-      <p>Do perfil em uso: o que você já assistiu aqui. Um título conta como concluído ao passar de 90%; episódios também podem ser marcados à mão na lista de episódios.</p>
       {vazio ? (
-        <p className="ajustes-dica">Ainda não há nada por aqui. Assista a um filme ou episódio até o fim e ele aparece.</p>
+        <p className="ajustes-dica">Nada assistido ainda.</p>
       ) : (
         <div className="estat-grade">
           <div className="estat-cartao"><strong>{duracaoLegivel(e.tempoTotal)}</strong><span>Tempo assistido</span></div>
@@ -71,8 +70,7 @@ export function AcessibilidadeAjustes() {
   return (
     <section className="ajustes-bloco" id="acessibilidade">
       <h2>Acessibilidade</h2>
-      <p>Escolha e veja no exemplo abaixo como fica. Nada muda no app até você tocar em Aplicar.</p>
-      <p>Tamanho do texto e das telas</p>
+      <h3 className="ajustes-rotulo">Tamanho</h3>
       <div className="pilulas" role="radiogroup" aria-label="Tamanho do texto">
         {TAMANHOS.map((x) => (
           <button key={x.id} role="radio" aria-checked={rascunho.tamanho === x.id} className={rascunho.tamanho === x.id ? 'on' : ''}
@@ -89,7 +87,7 @@ export function AcessibilidadeAjustes() {
           </button>
         ))}
       </div>
-      <p>Prévia</p>
+      <h3 className="ajustes-rotulo">Prévia</h3>
       <div className="previa-acess" ref={previa} aria-label="Prévia de como o app vai ficar">
         <div className="previa-miolo">
           <h3>Filmes em alta</h3>
@@ -105,7 +103,6 @@ export function AcessibilidadeAjustes() {
         <button type="button" className="ajustes-botao" disabled={!mudou} onClick={() => setRascunho(aplicado)}>Desfazer</button>
         <button type="button" className="ajustes-botao" disabled={padrao} onClick={() => setRascunho(ACESS_PADRAO)}>Voltar ao padrão</button>
       </div>
-      <p className="ajustes-dica">Animações: em Aparência, “Reduzidas” tira o movimento das telas. Legendas: no grupo Legendas.</p>
     </section>
   );
 }
@@ -116,8 +113,7 @@ export function AparenciaAjustes() {
   return (
     <section className="ajustes-bloco" id="aparencia">
       <h2>Aparência</h2>
-      <p>Cor de destaque, fundo e animações. Vale neste aparelho, para todos os perfis.</p>
-      <p>Cor de destaque</p>
+      <h3 className="ajustes-rotulo">Cor de destaque</h3>
       <div className="tema-amostras" role="radiogroup" aria-label="Cor de destaque">
         {DESTAQUES.map((d) => (
           <button key={d.id} type="button" role="radio" aria-checked={t.destaque === d.id}
@@ -127,13 +123,13 @@ export function AparenciaAjustes() {
           </button>
         ))}
       </div>
-      <p>Fundo</p>
+      <h3 className="ajustes-rotulo">Fundo</h3>
       <div className="pilulas">
         {FUNDOS.map((f) => (
           <button key={f.id} className={t.fundo === f.id ? 'on' : ''} onClick={() => definirTema({ fundo: f.id as Fundo })}>{f.nome}</button>
         ))}
       </div>
-      <p>Animações e transições entre telas</p>
+      <h3 className="ajustes-rotulo">Animações</h3>
       <div className="pilulas">
         {([['suaves', 'Suaves'], ['reduzidas', 'Reduzidas']] as [Animacoes, string][]).map(([id, nome]) => (
           <button key={id} className={t.animacoes === id ? 'on' : ''} onClick={() => definirTema({ animacoes: id })}>{nome}</button>
@@ -153,10 +149,9 @@ export function LegendasAjustes() {
   return (
     <section className="ajustes-bloco" id="legendas">
       <h2>Legendas</h2>
-      <p>Como a legenda aparece no player. Vale para as legendas do vídeo e para as baixadas.</p>
       {(Object.keys(OPCOES) as (keyof EstiloDeLegenda)[]).map((campo) => (
         <div key={campo}>
-          <p>{ROTULOS[campo]}</p>
+          <h3 className="ajustes-rotulo">{ROTULOS[campo]}</h3>
           <div className="pilulas">
             {OPCOES[campo].map(([valor, nome]) => (
               <button key={valor} className={e[campo] === valor ? 'on' : ''}
@@ -187,14 +182,13 @@ export function NotificacoesAjustes() {
   return (
     <section className="ajustes-bloco" id="notificacoes">
       <h2>Episódios novos</h2>
-      <p>Quando uma série favorita ganha episódios, aparece um aviso nos Favoritos. Se quiser, o navegador também avisa fora do site (com ele aberto em alguma aba).</p>
       {suportado ? (
         <div className="pilulas">
           <button className={ligado ? 'on' : ''} onClick={() => void alternar(true)}>Avisar também pelo navegador</button>
           <button className={!ligado ? 'on' : ''} onClick={() => void alternar(false)}>Só nos Favoritos</button>
         </div>
       ) : (
-        <p className="ajustes-dica">Este navegador não tem notificações do sistema: os avisos ficam nos Favoritos.</p>
+        <p className="ajustes-dica">Avisos ficam nos Favoritos.</p>
       )}
       {aviso && <p className="ajustes-dica">{aviso}</p>}
     </section>

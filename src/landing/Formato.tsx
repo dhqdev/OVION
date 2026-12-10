@@ -153,7 +153,7 @@ export default function Formato() {
         <header className="legal-topo">
           <span className="eyebrow"><i /> {SITE.nomeCompleto}</span>
           <h1>Formato de lista do Ovion</h1>
-          <p className="legal-resumo">Como montar a sua própria lista de canais e de filmes e séries para o Ovion reconhecer, com exemplos prontos e um validador.</p>
+          <p className="legal-resumo">Como montar a sua própria lista de canais e de filmes e séries para o Ovion reconhecer.</p>
         </header>
         <div className="legal-corpo">
           <nav className="legal-indice" aria-label="Neste documento">
@@ -161,8 +161,6 @@ export default function Formato() {
             {secoes.map((s, i) => <a key={s.id} href={`#${s.id}`}>{i + 1}. {s.titulo}</a>)}
             <div className="legal-outros">
               <strong>Outras páginas</strong>
-              <a href={`${REPO}tree/main/docs/exemplos`} target="_blank" rel="noreferrer">Exemplos prontos</a>
-              <a href={`${REPO}blob/main/scripts/validar_formato_saimo.py`} target="_blank" rel="noreferrer">Validador</a>
               {PAGINAS_LEGAIS.map((p) => <Link key={p.rota} to={p.rota}>{p.rotulo}</Link>)}
             </div>
           </nav>
