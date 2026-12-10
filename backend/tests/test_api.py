@@ -166,3 +166,11 @@ def test_reescrever_playlist():
     assert "/api/proxy?url=https%3A%2F%2Forigem.tv%2Flive%2Fchave.key&referer=" in saida
     assert "/api/proxy?url=https%3A%2F%2Forigem.tv%2Flive%2Fseg1.ts" in saida
     assert "/api/proxy?url=https%3A%2F%2Fcdn.x%2Fseg2.ts" in saida
+
+
+def test_normaliza_url_do_postgres():
+    from ovion.db import normalizar_url
+    assert normalizar_url("postgres://a:b@h:5432/d") == "postgresql+psycopg://a:b@h:5432/d"
+    assert normalizar_url("postgresql://a:b@h/d") == "postgresql+psycopg://a:b@h/d"
+    assert normalizar_url("postgresql+psycopg://a@h/d") == "postgresql+psycopg://a@h/d"
+    assert normalizar_url("sqlite:////data/ovion.db") == "sqlite:////data/ovion.db"

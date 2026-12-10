@@ -79,6 +79,22 @@ Para Postgres, veja os comentários no [`docker-compose.yml`](docker-compose.yml
 
 ---
 
+## Portainer (Docker Swarm + Traefik)
+
+A stack pronta está em [`deploy/portainer-stack.yml`](deploy/portainer-stack.yml): app + Postgres próprio
+(só na rede interna da stack), publicada pelo Traefik na rede externa `network_public` com certificado
+do Let's Encrypt (`letsencryptresolver`).
+
+1. Portainer > **Stacks** > **Add stack** > **Web editor** e cole o arquivo.
+2. Troque os `TROQUE_*` (domínio, senha do banco, e-mail e senha do super admin).
+3. **Deploy the stack**. O app espera o Postgres, cria as tabelas, o super admin e os planos.
+4. Abra `https://SEU_DOMINIO/admin`.
+
+A imagem é multi-arquitetura (amd64 e arm64). Para atualizar: **Update the stack** com **Re-pull image**.
+A senha do super admin volta para `OVION_ADMIN_SENHA` a cada reinício; troque-a na stack.
+`DATABASE_URL` aceita `postgresql://...` (o driver é escolhido sozinho) e o app espera o banco por até
+`OVION_DB_ESPERA` segundos (padrão 90).
+
 ## Super admin, usuários e assinaturas
 
 - O **super admin** é criado na primeira subida a partir de `OVION_ADMIN_EMAIL` e `OVION_ADMIN_SENHA`.

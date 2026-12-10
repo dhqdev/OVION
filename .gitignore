@@ -49,3 +49,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.db
+
+# Stacks preenchidas (têm senhas)
+deploy/*.local.yml

@@ -1,15 +1,20 @@
 """Conexão com o banco (SQLite por padrão, Postgres opcional)."""
 from __future__ import annotations
 
+import logging
+import os
 import time
 from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from . import config as cfg
+
+log = logging.getLogger("ovion.db")
 
 
 class Base(DeclarativeBase):
@@ -24,10 +29,18 @@ def agora_ms() -> int:
     return int(time.time() * 1000)
 
 
+def normalizar_url(url: str) -> str:
+    """Aceita postgres:// e postgresql:// (sem driver) e usa o psycopg 3."""
+    for prefixo in ("postgres://", "postgresql://"):
+        if url.startswith(prefixo):
+            return "postgresql+psycopg://" + url[len(prefixo):]
+    return url
+
+
 def iniciar(url: str | None = None) -> Engine:
     """Cria o engine e as tabelas. Pode ser chamado de novo (testes)."""
     global _engine, _fabrica
-    url = url or cfg.config.database_url
+    url = normalizar_url(url or cfg.config.database_url)
     args: dict = {}
     if url.startswith("sqlite"):
         caminho = url.split("///", 1)[-1]
@@ -44,8 +57,26 @@ def iniciar(url: str | None = None) -> Engine:
             cur.close()
     _fabrica = sessionmaker(bind=_engine, expire_on_commit=False, future=True)
     from . import modelos  # noqa: F401  (registra as tabelas)
+    _esperar_banco(_engine)
     Base.metadata.create_all(_engine)
     return _engine
+
+
+def _esperar_banco(engine: Engine) -> None:
+    """No Docker o banco pode subir depois do app: tenta por até OVION_DB_ESPERA segundos (padrão 90)."""
+    if engine.url.get_backend_name() == "sqlite":
+        return
+    limite = time.monotonic() + max(0, int(os.getenv("OVION_DB_ESPERA", "90") or 0))
+    while True:
+        try:
+            with engine.connect() as con:
+                con.execute(text("SELECT 1"))
+            return
+        except OperationalError as e:
+            if time.monotonic() >= limite:
+                raise
+            log.info("Banco ainda não respondeu (%s); tentando de novo em 2 s", str(e).splitlines()[0][:120])
+            time.sleep(2)
 
 
 def sessao() -> Session:

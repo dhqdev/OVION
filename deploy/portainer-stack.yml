@@ -1,0 +1,102 @@
+# Stack do Ovion para Portainer (Docker Swarm + Traefik), com Postgres próprio.
+# Portainer > Stacks > Add stack > Web editor: cole este arquivo, troque os TROQUE_* e clique em Deploy.
+#
+# - Sobe sozinho: o app espera o Postgres ficar pronto (até 90 s) e cria as tabelas, o super admin
+#   e os planos iniciais na primeira subida.
+# - Postgres só na rede interna da stack (não aparece na network_public nem na internet).
+# - Imagem multi-arquitetura: o Swarm baixa a amd64 ou a arm64 conforme o servidor.
+# - Atualizar: Portainer > Stacks > ovion > Update the stack com "Re-pull image" ligado.
+# - A senha do super admin volta para OVION_ADMIN_SENHA a cada reinício; troque-a aqui, não no painel.
+version: "3.7"
+
+services:
+  ovion-app:
+    image: ghcr.io/dhqdev/ovion:latest
+    environment:
+      # --- Banco (o Postgres desta stack) ---
+      - DATABASE_URL=postgresql://ovion:TROQUE_SENHA_DO_BANCO@ovion-db:5432/ovion
+      # --- Endereço público ---
+      - OVION_URL_PUBLICA=https://TROQUE_DOMINIO
+      # --- Super admin (criado na primeira subida) ---
+      - OVION_ADMIN_EMAIL=TROQUE_EMAIL_DO_ADMIN
+      - OVION_ADMIN_SENHA=TROQUE_SENHA_DO_ADMIN
+      - OVION_ADMIN_NOME=Super Admin
+      # --- Contas ---
+      # 1 = qualquer um cria conta na tela de entrada (entra sem assinatura até o admin liberar)
+      - OVION_CADASTRO_ABERTO=0
+      # dias grátis para quem cria conta sozinho (0 = nenhum)
+      - OVION_DIAS_DE_TESTE=0
+      - OVION_SESSAO_DIAS=30
+      # --- Fuso ---
+      - TZ=America/Sao_Paulo
+      # --- E-mail (opcional: código de acesso por e-mail) ---
+      - SMTP_HOST=
+      - SMTP_PORTA=587
+      - SMTP_USUARIO=
+      - SMTP_SENHA=
+      - SMTP_REMETENTE=
+    volumes:
+      - ovion_dados:/data
+    networks:
+      - network_public
+      - ovion_interna
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        order: start-first
+        failure_action: rollback
+      labels:
+        # --- Traefik ---
+        - "traefik.enable=true"
+        - "traefik.docker.network=network_public"
+        - "traefik.http.routers.ovion.rule=Host(`TROQUE_DOMINIO`)"
+        - "traefik.http.routers.ovion.entrypoints=websecure"
+        - "traefik.http.routers.ovion.service=ovion-service"
+        - "traefik.http.routers.ovion.tls.certresolver=letsencryptresolver"
+        - "traefik.http.services.ovion-service.loadbalancer.server.port=8000"
+
+  ovion-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=ovion
+      - POSTGRES_PASSWORD=TROQUE_SENHA_DO_BANCO
+      - POSTGRES_DB=ovion
+      - TZ=America/Sao_Paulo
+    volumes:
+      - ovion_postgres:/var/lib/postgresql/data
+    networks:
+      - ovion_interna
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ovion -d ovion"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: any
+        delay: 5s
+
+volumes:
+  ovion_dados:
+    name: ovion_dados
+  ovion_postgres:
+    name: ovion_postgres
+
+networks:
+  network_public:
+    external: true
+    name: network_public
+  ovion_interna:
+    driver: overlay
