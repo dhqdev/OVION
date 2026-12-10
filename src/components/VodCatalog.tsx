@@ -94,7 +94,10 @@ import {
 import { useVoltarFecha } from '../hooks/useVoltarFecha';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { httpsFirst } from '../utils/sourceOrder';
-import { lista as listaAndamento, remover as removerAndamento } from '../services/continuar';
+import {
+  andamentoDe, aoMudarAndamento, lista as listaAndamento, remover as removerAndamento,
+  rotuloDoAndamento, tipoDoAndamento, TIPOS_ANDAMENTO,
+} from '../services/continuar';
 import {
   alternar as alternarFavorito,
   aoMudar as aoMudarFavoritos,
@@ -399,6 +402,13 @@ export function VodCatalog({
   const [detalhesTemporada, setDetalhesTemporada] = useState<Record<number, EpisodioTmdb>>({});
   const [versaoFiltro, setVersaoFiltro] = useState<string>('todas');
   const [versaoAndamento, setVersaoAndamento] = useState(0);
+  // O player guarda o ponto enquanto toca (com o catálogo montado por baixo):
+  // a fileira e o botão "Continuar" da ficha se atualizam sozinhos.
+  useEffect(() => aoMudarAndamento(() => setVersaoAndamento((v) => v + 1)), []);
+  /** Cartão do "Continue assistindo" tocado: abre a ficha e já toca de onde parou. */
+  const pedidoTocarRef = useRef<{ titulo: string; ate: number } | null>(null);
+  /** Novelinha pedida pelo "Continue assistindo" do Início: abre já no player. */
+  const [novelinhaPedida, setNovelinhaPedida] = useState<string | undefined>();
   const trilhaEpisodiosRef = useRef<HTMLDivElement | null>(null);
   const janelaRef = useRef<HTMLElement | null>(null);
   const subBarraPillsRef = useRef<HTMLDivElement | null>(null);
@@ -1077,9 +1087,23 @@ export function VodCatalog({
         ...a.origem,
         capa: a.origem.capa || (generos ? capaDaFicha(generos, a.origem.titulo, a.origem.tipo !== 'f') ?? '' : ''),
         progresso: a.fracao,
-        subtitulo: a.rotulo,
+        subtitulo: rotuloDoAndamento(a),
+        secaoAndamento: tipoDoAndamento(a),
       }));
   }, [secao, generos, versaoAndamento, categoriasMapa]);
+
+  /** Uma fileira por tipo (Filmes, Séries, Animes, Doramas); dentro de uma seção, uma só. */
+  const fileirasAndamento = useMemo(() => {
+    if (secao) return itensAndamento.length ? [{ chave: 'tudo', titulo: 'Continue assistindo', itens: itensAndamento }] : [];
+    return TIPOS_ANDAMENTO
+      .map((t) => ({ chave: t.tipo, titulo: `Continue assistindo · ${t.titulo}`, itens: itensAndamento.filter((i) => i.secaoAndamento === t.tipo) }))
+      .filter((f) => f.itens.length > 0);
+  }, [itensAndamento, secao]);
+
+  const continuarItem = useCallback((item: ItemDestaque) => {
+    pedidoTocarRef.current = { titulo: item.titulo, ate: Date.now() + 25000 };
+    void abrirItemDestaque(item);
+  }, [abrirItemDestaque]);
 
 
   // Fundo de cinema dinâmico: nunca usa capa vertical de poster como fundo!
@@ -1111,16 +1135,18 @@ export function VodCatalog({
 
   // Abertura de títulos vindos do histórico de navegação
   useEffect(() => {
-    const st = local.state as { abrir?: ItemDestaque; aba?: Secao; secao?: Secao } | null;
+    const st = local.state as { abrir?: ItemDestaque; tocar?: boolean; aba?: Secao; secao?: Secao; novelinha?: string } | null;
     if (!st || (!st.abrir && !st.aba && !st.secao)) return;
     const id = window.setTimeout(() => {
       if (st.secao) setSecao(st.secao);
       else if (st.aba) setSecao(st.aba);
-      if (st.abrir) void abrirItemDestaque(st.abrir);
+      if (st.novelinha) setNovelinhaPedida(st.novelinha);
+      if (st.abrir && st.tocar) continuarItem(st.abrir);
+      else if (st.abrir) void abrirItemDestaque(st.abrir);
       navegar(local.pathname, { replace: true, state: null });
     }, 0);
     return () => window.clearTimeout(id);
-  }, [local.state, local.pathname, navegar, abrirItemDestaque]);
+  }, [local.state, local.pathname, navegar, abrirItemDestaque, continuarItem]);
 
   // Observer do sentinela da grade
   useEffect(() => {
@@ -1248,12 +1274,12 @@ export function VodCatalog({
   useVoltarFecha(!!aberto, fecharModal);
   useVoltarFecha(!!ator, fecharAtor);
 
-  // Celular: a ficha sobe de baixo como uma folha; arrastar para baixo (com ela
+  // Celular e tablet: a ficha sobe de baixo como uma folha; arrastar para baixo (com ela
   // no topo) fecha, como nos apps do iPhone.
   const arrasto = useRef<{ y: number; x: number; dy: number; ativo: boolean } | null>(null);
   const aoTocarFicha = useCallback((e: React.TouchEvent) => {
     const el = janelaRef.current;
-    if (!el || el.scrollTop > 2 || window.innerWidth > 768) { arrasto.current = null; return; }
+    if (!el || el.scrollTop > 2 || (window.innerWidth > 768 && !ehTabletDeToque())) { arrasto.current = null; return; }
     const t = e.touches[0];
     arrasto.current = { y: t.clientY, x: t.clientX, dy: 0, ativo: false };
   }, []);
@@ -1397,21 +1423,58 @@ export function VodCatalog({
 
   // Onde continuar na série
   const partidaSerie = useMemo(() => {
+    void versaoAndamento;
     if (!aberto?.serie || !episodiosAgrupados.length) return null;
-    const andamento = listaAndamento();
-    const itemAndamento = andamento.find((a) => a.origem.titulo === aberto.titulo);
+    const itemAndamento = andamentoDe(aberto.titulo);
     if (itemAndamento) {
+      // Os números guardados pelo player; o rótulo antigo ("Nome · T1:E2") como reserva.
       const match = /T(\d+)[:\s]E(\d+)/i.exec(itemAndamento.rotulo);
-      if (match) {
-        const t = Number(match[1]);
-        const n = Number(match[2]);
-        const achou = episodiosAgrupados.find((e) => e.temporada === t && e.numero === n);
-        if (achou) return { temporada: t, numero: n, comecado: true };
+      const t = itemAndamento.temporada ?? (match ? Number(match[1]) : 0);
+      const n = itemAndamento.episodio ?? (match ? Number(match[2]) : 0);
+      const i = episodiosAgrupados.findIndex((e) => e.temporada === t && e.numero === n);
+      if (i >= 0) {
+        // Episódio visto até o fim: o "Continuar" já aponta o seguinte.
+        const visto = itemAndamento.fracao >= 0.9 && i + 1 < episodiosAgrupados.length;
+        const ep = visto ? episodiosAgrupados[i + 1] : episodiosAgrupados[i];
+        const faltam = !visto && itemAndamento.dur && itemAndamento.pos != null
+          ? Math.max(1, Math.round((itemAndamento.dur - itemAndamento.pos) / 60000)) : 0;
+        return { temporada: ep.temporada, numero: ep.numero, comecado: true, fracao: visto ? 0 : itemAndamento.fracao, faltam };
       }
     }
     const primeiro = episodiosAgrupados[0];
-    return primeiro ? { temporada: primeiro.temporada, numero: primeiro.numero, comecado: false } : null;
-  }, [aberto, episodiosAgrupados]);
+    return primeiro ? { temporada: primeiro.temporada, numero: primeiro.numero, comecado: false, fracao: 0, faltam: 0 } : null;
+  }, [aberto, episodiosAgrupados, versaoAndamento]);
+
+  /** Filme começado: quanto falta, para o botão "Continuar". */
+  const andamentoFilme = useMemo(() => {
+    void versaoAndamento;
+    if (!aberto || aberto.serie) return null;
+    const a = andamentoDe(aberto.titulo, aberto.ano);
+    if (!a || a.fracao >= 0.95) return null;
+    const faltam = a.dur && a.pos != null ? Math.max(1, Math.round((a.dur - a.pos) / 60000)) : 0;
+    return { fracao: a.fracao, faltam };
+  }, [aberto, versaoAndamento]);
+
+  // Veio de um cartão do "Continue assistindo": assim que a ficha tem as fontes,
+  // toca direto do ponto guardado (filme) ou do episódio em que parou (série).
+  useEffect(() => {
+    const pedido = pedidoTocarRef.current;
+    if (!pedido || !aberto || playerOpen) return;
+    if (Date.now() > pedido.ate || aberto.titulo !== pedido.titulo) {
+      if (Date.now() > pedido.ate) pedidoTocarRef.current = null;
+      return;
+    }
+    if (aberto.serie) {
+      if (!partidaSerie || !filmesDaSerie.length) return;
+      const ep = episodiosAgrupados.find((e) => e.temporada === partidaSerie.temporada && e.numero === partidaSerie.numero);
+      if (!ep) return;
+      pedidoTocarRef.current = null;
+      tocarEpisodio(ep);
+    } else if (fontesAbertas?.length) {
+      pedidoTocarRef.current = null;
+      tocarFilme(aberto.titulo, fontesAbertas);
+    }
+  }, [aberto, playerOpen, partidaSerie, filmesDaSerie, episodiosAgrupados, fontesAbertas, tocarEpisodio, tocarFilme]);
 
   const temporadaAtiva = temporada > 0 && temporadas.includes(temporada)
     ? temporada
@@ -1727,7 +1790,7 @@ export function VodCatalog({
       </nav>
 
       {/* ── Novelinhas: grade em pé e player vertical próprios ── */}
-      {secao === 'novelinhas' && <NovelinhasTela />}
+      {secao === 'novelinhas' && <NovelinhasTela abrirId={novelinhaPedida} />}
 
       {/* ── Exibição: FILEIRAS (Modo Principal) ── */}
       {modo === 'fileiras' && secao !== 'novelinhas' && (
@@ -1933,19 +1996,20 @@ export function VodCatalog({
             </section>
           )}
 
-          {/* Continue assistindo */}
-          {itensAndamento.length > 0 && (
+          {/* Continue assistindo: uma fileira por tipo; o toque já toca de onde parou */}
+          {fileirasAndamento.map((f) => (
             <CarrosselFileira
-              titulo="Continue assistindo"
-              itens={itensAndamento}
-              aoAbrir={abrirItemDestaque}
+              key={`continuar-${f.chave}`}
+              titulo={f.titulo}
+              itens={f.itens}
+              aoAbrir={continuarItem}
               aoPassar={passarItem}
               aoRemover={(item) => {
                 removerAndamento(item.titulo);
                 setVersaoAndamento((v) => v + 1);
               }}
             />
-          )}
+          ))}
 
           {/* Destaques do catálogo (Filtrados por seção ou todos) */}
           {filasDestaque.map((fila, idx) => {
@@ -2273,7 +2337,7 @@ export function VodCatalog({
                       className="vod-ficha-hero-fundo"
                       src={ficha.fundo}
                       srcSet={srcsetFundo(ficha.fundo)}
-                      sizes="(max-width: 768px) 100vw, min(1240px, 96vw)"
+                      sizes="(max-width: 1100px) 100vw, min(1240px, 96vw)"
                       alt=""
                       decoding="async"
                       referrerPolicy="no-referrer"
@@ -2350,6 +2414,12 @@ export function VodCatalog({
                             }}
                           >
                             ▶ {partidaSerie ? (partidaSerie.comecado ? `Continuar T${partidaSerie.temporada} E${partidaSerie.numero}` : `Assistir T${partidaSerie.temporada} E${partidaSerie.numero}`) : 'Assistir'}
+                            {partidaSerie?.comecado && partidaSerie.faltam > 0 && (
+                              <small className="vod-btn-assistir-resto">· faltam {partidaSerie.faltam} min</small>
+                            )}
+                            {partidaSerie?.comecado && partidaSerie.fracao > 0 && (
+                              <span className="vod-btn-assistir-barra" aria-hidden="true"><i style={{ width: `${Math.round(partidaSerie.fracao * 100)}%` }} /></span>
+                            )}
                           </button>
                         ) : (
                           <button
@@ -2359,7 +2429,13 @@ export function VodCatalog({
                               if (fontesAbertas?.length) tocarFilme(aberto.titulo, fontesAbertas);
                             }}
                           >
-                            ▶ Assistir
+                            ▶ {andamentoFilme ? 'Continuar' : 'Assistir'}
+                            {andamentoFilme && andamentoFilme.faltam > 0 && (
+                              <small className="vod-btn-assistir-resto">· faltam {andamentoFilme.faltam} min</small>
+                            )}
+                            {andamentoFilme && (
+                              <span className="vod-btn-assistir-barra" aria-hidden="true"><i style={{ width: `${Math.round(andamentoFilme.fracao * 100)}%` }} /></span>
+                            )}
                           </button>
                         )}
 
@@ -2514,15 +2590,13 @@ export function VodCatalog({
 
                           let progressoFracao = 0;
                           try {
-                            const salvo = localStorage.getItem(`movie-progress-${id}`);
-                            if (salvo) {
-                              const parsed = JSON.parse(salvo);
-                              if (parsed.duration > 0 && parsed.currentTime > 0) {
-                                progressoFracao = Math.min(1, parsed.currentTime / parsed.duration);
-                              }
-                            }
+                            // "segundos|duração" (o formato antigo guardava só os segundos).
+                            const [seg, dur] = (localStorage.getItem(`movie-progress-${id}`) || '').split('|').map(Number);
+                            const total = dur > 0 ? dur : (infoEp?.duracao ? infoEp.duracao * 60 : 0);
+                            if (seg > 0 && total > 0) progressoFracao = Math.min(1, seg / total);
                           } catch { /* ignorar */ }
                           void versaoAssistidos;
+                          void versaoAndamento;
                           const assistido = ehAssistido(aberto.titulo, e.temporada, e.numero);
 
                           return (
@@ -2708,6 +2782,12 @@ interface CarrosselFileiraProps {
   aoRemover?: (item: ItemDestaque) => void;
   verTodos?: () => void;
   rotuloVerTodos?: string;
+}
+
+/** iPad e tablets: toque e tela de 600px ou mais nos dois lados (a mesma regra do VodCatalog.css). */
+function ehTabletDeToque(): boolean {
+  return typeof window.matchMedia === 'function'
+    && window.matchMedia('(hover: none) and (pointer: coarse) and (min-width: 600px) and (min-height: 600px)').matches;
 }
 
 function CarrosselFileira({

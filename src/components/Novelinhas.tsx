@@ -22,7 +22,11 @@ import './Novelinhas.css';
 
 type Audio = 'todas' | 'dub' | 'leg';
 
-export function NovelinhasTela({ aoContar }: { aoContar?: (total: number) => void }) {
+export function NovelinhasTela({ aoContar, abrirId }: {
+  aoContar?: (total: number) => void;
+  /** Abre esta novelinha no player assim que a lista chegar (veio do "Continue assistindo"). */
+  abrirId?: string;
+}) {
   const [base, setBase] = useState('');
   const [lista, setLista] = useState<Novelinha[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -43,6 +47,14 @@ export function NovelinhasTela({ aoContar }: { aoContar?: (total: number) => voi
     });
     return () => { vivo = false; };
   }, [aoContar]);
+
+  // Pedido do "Continue assistindo" do Início: abre uma vez, quando a lista chegar.
+  const [pedidaFeita, setPedidaFeita] = useState<string | undefined>();
+  if (abrirId && abrirId !== pedidaFeita && lista.length) {
+    setPedidaFeita(abrirId);
+    const n = lista.find((x) => x.id === abrirId);
+    if (n) setAberta(n);
+  }
 
   const generos = useMemo(() => {
     const conta = new Map<string, number>();

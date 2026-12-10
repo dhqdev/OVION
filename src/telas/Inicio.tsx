@@ -19,7 +19,11 @@ import {
   useAddons,
   useTemAddons,
 } from '../services/addons';
-import { lista as listaAndamento, remover as removerAndamento } from '../services/continuar';
+import {
+  aoMudarAndamento, lista as listaAndamento, remover as removerAndamento,
+  rotuloDoAndamento, tipoDoAndamento, TIPOS_ANDAMENTO,
+} from '../services/continuar';
+import { carregarNovelinhas, emAndamento as novelinhasEmAndamento, type Novelinha } from '../services/novelinhas';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
 import { destaques, type FilaDestaque, type ItemDestaque } from '../services/vodService';
 import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
@@ -47,6 +51,25 @@ export function Inicio() {
   const [sob, setSob] = useState<ItemDestaque | null>(null);
   const [vodFav, setVodFav] = useState(vodFavoritos);
   const [andamento, setAndamento] = useState(listaAndamento);
+  useEffect(() => aoMudarAndamento(() => setAndamento(listaAndamento())), []);
+  /** Uma fileira por tipo: Filmes, Séries, Animes, Doramas. */
+  const fileirasAndamento = useMemo(() => TIPOS_ANDAMENTO
+    .map((t) => ({ ...t, itens: andamento.filter((a) => tipoDoAndamento(a) === t.tipo) }))
+    .filter((f) => f.itens.length > 0), [andamento]);
+  // Novelinhas guardam o próprio ponto (episódio e segundo).
+  const [novelinhas, setNovelinhas] = useState<{ n: Novelinha; ep: number }[]>([]);
+  useEffect(() => {
+    const paradas = novelinhasEmAndamento();
+    if (!paradas.length || !temVod) return;
+    let vivo = true;
+    void carregarNovelinhas().then(({ lista }) => {
+      if (!vivo) return;
+      const porId = new Map(lista.map((n) => [n.id, n]));
+      setNovelinhas(paradas.map((p) => ({ n: porId.get(p.id), ep: p.parada.ep }))
+        .filter((x): x is { n: Novelinha; ep: number } => !!x.n).slice(0, 20));
+    });
+    return () => { vivo = false; };
+  }, [temVod]);
 
   useEffect(() => {
     let vivo = true;
@@ -119,21 +142,37 @@ export function Inicio() {
       {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
       {!temVod && !temAddons && <SemLista tipo="filmes" />}
 
-      {andamento.length > 0 && (
-        <Fileira titulo="Continue assistindo">
-          {andamento.map((a) => (
+      {fileirasAndamento.map((f) => (
+        <Fileira key={f.tipo} titulo={`Continue assistindo · ${f.titulo}`}>
+          {f.itens.map((a) => (
             <CartaoCapa
               key={a.origem.titulo}
               titulo={a.origem.titulo}
               capa={a.origem.capa}
-              rotulo={a.rotulo}
+              rotulo={rotuloDoAndamento(a)}
               progresso={a.fracao}
-              aoAbrir={() => abrirVod(a.origem)}
+              // Toca direto de onde parou (série: o episódio em que parou).
+              aoAbrir={() => navigate('/movies', { state: { abrir: a.origem, tocar: true } })}
               aoPassar={() => setSob(a.origem)}
               aoRemover={() => {
                 removerAndamento(a.origem.titulo);
                 setAndamento(listaAndamento());
               }}
+            />
+          ))}
+        </Fileira>
+      ))}
+
+      {novelinhas.length > 0 && (
+        <Fileira titulo="Continue assistindo · Novelinhas">
+          {novelinhas.map(({ n, ep }) => (
+            <CartaoCapa
+              key={n.id}
+              titulo={n.titulo}
+              capa={n.capa}
+              rotulo={`Ep. ${ep} de ${n.episodios}`}
+              progresso={Math.min(1, ep / n.episodios)}
+              aoAbrir={() => navigate('/movies', { state: { secao: 'novelinhas', novelinha: n.id } })}
             />
           ))}
         </Fileira>

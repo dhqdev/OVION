@@ -8,6 +8,54 @@
 import type { ItemDestaque } from './vodService';
 
 const CHAVE = 'saimo-continuar';
+const EVENTO = 'saimo-continuar-mudou';
+
+function avisar(): void {
+  window.dispatchEvent(new CustomEvent(EVENTO));
+}
+
+/** Chama `fn` quando a fileira muda (o player guardou um ponto, a pessoa tirou um título…). */
+export function aoMudarAndamento(fn: () => void): () => void {
+  window.addEventListener(EVENTO, fn);
+  // Outra aba do mesmo site também conta.
+  const deOutraAba = (e: StorageEvent) => { if (e.key === CHAVE) fn(); };
+  window.addEventListener('storage', deOutraAba);
+  return () => {
+    window.removeEventListener(EVENTO, fn);
+    window.removeEventListener('storage', deOutraAba);
+  };
+}
+
+function gravar(lista: Andamento[]): void {
+  try { localStorage.setItem(CHAVE, JSON.stringify(lista)); } catch { /* disco cheio: segue sem guardar */ }
+  avisar();
+}
+
+/** Seções da fileira, na ordem em que aparecem. */
+export const TIPOS_ANDAMENTO = [
+  { tipo: 'f', titulo: 'Filmes' },
+  { tipo: 's', titulo: 'Séries' },
+  { tipo: 'a', titulo: 'Animes' },
+  { tipo: 'd', titulo: 'Doramas' },
+] as const;
+
+/** A seção de um título em andamento ('f', 's', 'a' ou 'd'; tipo desconhecido vira série). */
+export function tipoDoAndamento(a: Andamento): 'f' | 's' | 'a' | 'd' {
+  const t = a.origem.tipo;
+  return t === 'f' || t === 'a' || t === 'd' ? t : 's';
+}
+
+/** "Faltam 42 min", "T2 · E5 · faltam 12 min"… */
+export function rotuloDoAndamento(a: Andamento): string {
+  const partes: string[] = [];
+  if (a.temporada && a.episodio) partes.push(`T${a.temporada} · E${a.episodio}`);
+  if (a.dur && a.pos != null) {
+    const resto = Math.max(0, Math.round((a.dur - a.pos) / 60000));
+    if (a.fracao >= 0.95) partes.push('episódio visto');
+    else partes.push(resto >= 1 ? `faltam ${resto} min` : 'quase no fim');
+  }
+  return partes.join(' · ') || a.rotulo;
+}
 
 export interface Andamento {
   origem: ItemDestaque;
@@ -36,7 +84,7 @@ export function registrar(origem: ItemDestaque, rotulo: string, tempo: number, d
   const resto = ler().filter((a) => a.origem.titulo !== origem.titulo);
   // Acabou (ou quase): sai da fileira — série fica, no próximo episódio.
   if (fracao >= 0.95 && origem.tipo === 'f') {
-    localStorage.setItem(CHAVE, JSON.stringify(resto));
+    gravar(resto);
     return;
   }
   const novo: Andamento = {
@@ -44,7 +92,7 @@ export function registrar(origem: ItemDestaque, rotulo: string, tempo: number, d
     pos: Math.round(tempo * 1000), dur: Math.round(duracao * 1000),
     ...(temporada && episodio ? { temporada, episodio } : {}),
   };
-  localStorage.setItem(CHAVE, JSON.stringify([novo, ...resto].slice(0, 20)));
+  gravar([novo, ...resto].slice(0, 40));
 }
 
 /**
@@ -62,14 +110,15 @@ export function posicao(origem: ItemDestaque | undefined, temporada?: number, ep
 }
 
 export function lista(): Andamento[] {
-  return ler().sort((a, b) => b.quando - a.quando);
+  return ler().filter((a) => a?.origem?.titulo).sort((a, b) => b.quando - a.quando);
+}
+
+/** O andamento de um título (o mesmo nome; com ano, o mesmo ano). */
+export function andamentoDe(titulo: string, ano?: string): Andamento | undefined {
+  return ler().find((a) => a.origem?.titulo === titulo && (!ano || !a.origem.ano || a.origem.ano === ano));
 }
 
 export function remover(titulo: string) {
   const alvo = titulo.trim().toLowerCase();
-  localStorage.setItem(
-    CHAVE,
-    JSON.stringify(ler().filter((a) => a.origem.titulo.trim().toLowerCase() !== alvo && a.origem.titulo !== titulo))
-  );
-  window.dispatchEvent(new CustomEvent('saimo-continuar-mudou'));
+  gravar(ler().filter((a) => a.origem.titulo.trim().toLowerCase() !== alvo && a.origem.titulo !== titulo));
 }

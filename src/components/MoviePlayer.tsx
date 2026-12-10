@@ -52,9 +52,10 @@ const fonteInicial = (lista: readonly { url: string; versao?: string }[], filme?
 function guardarPonto(video: HTMLVideoElement, movie: Movie): void {
   const tempo = video.currentTime;
   const duracao = video.duration;
-  if (!Number.isFinite(tempo) || !Number.isFinite(duracao) || tempo <= 30 || duracao <= 0) return;
+  if (!Number.isFinite(tempo) || !Number.isFinite(duracao) || tempo <= 15 || duracao <= 0) return;
   const progresso = (tempo / duracao) * 100;
-  if (progresso < 95) localStorage.setItem(`movie-progress-${movie.id}`, String(tempo));
+  // "segundos|duração": a ficha da série desenha a barra de cada episódio com isso.
+  if (progresso < 95) localStorage.setItem(`movie-progress-${movie.id}`, `${tempo}|${duracao}`);
   else localStorage.removeItem(`movie-progress-${movie.id}`);
   if (movie.origem) registrarAndamento(movie.origem, movie.name, tempo, duracao, movie.seasonNumber, movie.episodeNumber);
   if (progresso >= 90) {
@@ -363,7 +364,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const carregarProgresso = () => {
       if (!atual()) return;
       // Sem o ponto deste vídeo: o que veio de outro aparelho (Conta Ovion), pelo título.
-      const salvo = Number(localStorage.getItem(`movie-progress-${movie.id}`))
+      const salvo = parseFloat(localStorage.getItem(`movie-progress-${movie.id}`) || '')
         || posicaoDoAndamento(movie.origem, movie.seasonNumber, movie.episodeNumber);
       if (Number.isFinite(salvo) && salvo > 0 && Number.isFinite(video.duration) && salvo < video.duration - 5) {
         posicionar(video, salvo);
@@ -785,7 +786,21 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       ciclos += 1;
       if (ciclos % 4 === 0) guardarPonto(video, movie);
     }, 5000);
-    return () => window.clearInterval(id);
+    // No celular e no tablet o app vai para o fundo (ou é fechado da lista de
+    // apps) sem "beforeunload": guarda ao pausar, ao sair da frente e ao fechar.
+    const guardar = () => guardarPonto(video, movie);
+    const aoEsconder = () => { if (document.visibilityState === 'hidden') guardar(); };
+    video.addEventListener('pause', guardar);
+    video.addEventListener('seeked', guardar);
+    document.addEventListener('visibilitychange', aoEsconder);
+    window.addEventListener('pagehide', guardar);
+    return () => {
+      window.clearInterval(id);
+      video.removeEventListener('pause', guardar);
+      video.removeEventListener('seeked', guardar);
+      document.removeEventListener('visibilitychange', aoEsconder);
+      window.removeEventListener('pagehide', guardar);
+    };
   }, [movie]);
 
   // Função para abrir em nova aba

@@ -2037,3 +2037,181 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-ficha-elenco img,
   .vod-ficha-sem-foto { width: 100px; height: 128px; }
 }
+
+/* ═════════ Ficha no iPad e no tablet ═════════
+   Toque, tela de 600px ou mais nos dois lados (celular deitado fica de fora).
+   A ficha sobe de baixo como folha, larga até 1100px: o fundo largo em cima,
+   inteiro e nítido; a capa em pé sobe por cima dele, com o título ao lado;
+   botões grandes lado a lado e os episódios em grade (2 a 3 por linha), sem
+   precisar correr a lista de lado. */
+@media (hover: none) and (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  .vod-modal-backdrop {
+    --ficha-largura: min(100vw, 1100px);
+    --ficha-fundo-alt: min(calc(var(--ficha-largura) * 9 / 16), 52vh);
+    padding: 0;
+    align-items: end;
+    justify-items: center;
+    background: rgba(4, 5, 10, 0.62);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .vod-modal-janela {
+    width: var(--ficha-largura);
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - 22px);
+    max-height: none;
+    border-radius: 28px 28px 0 0;
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.55);
+    animation: vod-folha-sobe 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-overflow-scrolling: touch;
+  }
+  .vod-modal-alca {
+    display: flex;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    height: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .vod-modal-alca i {
+    display: block;
+    width: 48px;
+    height: 5px;
+    margin-top: 9px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.6);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  }
+  .vod-btn-fechar {
+    top: 18px;
+    right: 18px;
+    width: 42px;
+    height: 42px;
+    font-size: 1.45rem;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* Topo: fundo largo inteiro e, por cima da borda de baixo, capa + título. */
+  .vod-ficha-hero,
+  .vod-ficha-hero.com-fundo {
+    display: block;
+    min-height: 0;
+    padding: 0 clamp(1.5rem, 3.4vw, 2.6rem) 1.2rem;
+    border-radius: 28px 28px 0 0;
+  }
+  .vod-ficha-hero:not(.com-fundo) { padding-top: 4rem; }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-fundo {
+    position: relative;
+    inset: auto;
+    display: block;
+    width: calc(100% + 2 * clamp(1.5rem, 3.4vw, 2.6rem));
+    max-width: none;
+    height: var(--ficha-fundo-alt);
+    aspect-ratio: auto;
+    margin: 0 calc(-1 * clamp(1.5rem, 3.4vw, 2.6rem));
+    object-fit: cover;
+    object-position: center 28%;
+  }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-veu {
+    bottom: auto;
+    height: calc(var(--ficha-fundo-alt) + 2px);
+    background:
+      linear-gradient(180deg, rgba(13, 16, 26, 0.5) 0%, transparent 26%),
+      linear-gradient(90deg, rgba(13, 16, 26, 0.55) 0%, transparent 45%),
+      linear-gradient(0deg, #0d101a 0%, rgba(13, 16, 26, 0.7) 18%, transparent 52%);
+  }
+  .vod-ficha-hero:not(.com-fundo) .vod-ficha-hero-veu {
+    background: linear-gradient(0deg, #0d101a 0%, rgba(13, 16, 26, 0.55) 50%, rgba(13, 16, 26, 0.3) 100%);
+  }
+
+  .vod-ficha-hero-corpo,
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-corpo {
+    flex-direction: row;
+    align-items: flex-end;
+    text-align: left;
+    gap: clamp(18px, 2.6vw, 30px);
+  }
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-corpo { margin-top: calc(-1 * min(150px, var(--ficha-fundo-alt) * 0.42)); }
+  .vod-ficha-hero-capa,
+  .vod-ficha-hero.com-fundo .vod-ficha-hero-capa {
+    display: grid;
+    align-self: flex-end;
+    width: clamp(150px, 19vw, 210px);
+    height: auto;
+    aspect-ratio: 2 / 3;
+    border-radius: 16px;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+  .vod-ficha-hero-detalhes { padding-bottom: 4px; }
+  .vod-ficha-tag-tipo { font-size: 0.74rem; letter-spacing: 1.8px; }
+  .vod-ficha-titulo { font-size: clamp(1.9rem, 4.4vw, 2.9rem); margin-bottom: 6px; }
+  .vod-ficha-selos { justify-content: flex-start; gap: 7px; }
+  .vod-ficha-generos-linha { margin-bottom: 14px; }
+
+  /* Botões grandes, lado a lado (o dedo acerta sem mirar). */
+  .vod-ficha-botoes {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 12px;
+    margin-bottom: 0;
+  }
+  .vod-btn-assistir,
+  .vod-btn-fav {
+    width: auto;
+    min-height: 54px;
+    justify-content: center;
+    padding: 0 26px;
+    border-radius: 14px;
+    font-size: 1.02rem;
+  }
+  .vod-btn-assistir { flex: 1 1 260px; max-width: 420px; }
+  .vod-btn-assistir:hover:not(:disabled) { transform: none; }
+  .vod-btn-assistir:active:not(:disabled), .vod-btn-fav:active { transform: scale(0.97); }
+
+  /* Sinopse e créditos abaixo do topo, na largura toda. */
+  .vod-ficha-sinopse { font-size: 1.02rem; line-height: 1.65; max-width: none; }
+  .vod-ficha-creditos { font-size: 0.88rem; }
+  .vod-ficha-corpo { padding: 0.6rem clamp(1.5rem, 3.4vw, 2.6rem) calc(2.4rem + env(safe-area-inset-bottom, 0px)); }
+
+  /* Episódios em grade: 2 por linha em pé, 3 deitado. */
+  .vod-episodios-trilha {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+    overflow: visible;
+    padding: 6px 0 8px;
+  }
+  .vod-ep-card { width: auto; flex: none; min-width: 0; }
+  .vod-ep-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .vod-ep-card:hover .vod-ep-thumb { border-color: transparent; }
+  .vod-ep-card.destaque .vod-ep-thumb { border-color: #4fe3d0; }
+
+  .vod-ficha-elenco li button { width: 116px; }
+  .vod-ficha-elenco img,
+  .vod-ficha-sem-foto { width: 116px; height: 148px; }
+}
+
+/* Tablet deitado: mais espaço, três episódios por linha e capa maior. */
+@media (hover: none) and (pointer: coarse) and (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
+  .vod-episodios-trilha { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vod-modal-backdrop { --ficha-fundo-alt: min(calc(var(--ficha-largura) * 9 / 16), 48vh); }
+}
+
+/* Botão "Continuar": quanto falta e a barrinha do ponto em que parou. */
+.vod-btn-assistir { position: relative; overflow: hidden; }
+.vod-btn-assistir-resto { font-size: 0.82em; font-weight: 600; opacity: 0.65; }
+.vod-btn-assistir-barra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(11, 15, 25, 0.15);
+}
+.vod-btn-assistir-barra i { display: block; height: 100%; background: #e50914; border-radius: 0 2px 2px 0; }
