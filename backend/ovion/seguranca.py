@@ -93,3 +93,7 @@ class Limitador:
 
 limite_login = Limitador(maximo=8, janela_s=15 * 60)
 limite_por_email = Limitador(maximo=25, janela_s=30 * 60)
+# TV pedindo QR (sem login): segura quem tenta encher o banco de pedidos.
+limite_tv = Limitador(maximo=30, janela_s=10 * 60)
+# Códigos de TV errados por conta: impede adivinhar o código de outra pessoa.
+limite_aprovar_tv = Limitador(maximo=15, janela_s=10 * 60)

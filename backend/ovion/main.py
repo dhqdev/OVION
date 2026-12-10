@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__, db
 from . import config as cfg
 from .protecao import Protecao
-from .rotas import admin, conta, proxy
+from .rotas import admin, conta, proxy, tmdb
 from .servicos import atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -41,6 +41,7 @@ async def ciclo(_: FastAPI):
     log.info("Ovion %s no ar", __version__)
     yield
     await proxy.fechar_cliente()
+    await tmdb.fechar_cliente()
 
 
 def criar_app() -> FastAPI:
@@ -54,6 +55,7 @@ def criar_app() -> FastAPI:
         allow_origins=c.cors or ["*"],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Range"],
+        max_age=600,
         allow_credentials="*" not in c.cors,
     )
 
@@ -69,8 +71,16 @@ def criar_app() -> FastAPI:
     async def _erro_validacao(_: Request, e: RequestValidationError) -> JSONResponse:
         primeiro = e.errors()[0] if e.errors() else {}
         campo = ".".join(str(x) for x in primeiro.get("loc", [])[1:])
-        return JSONResponse({"erro": "validacao", "mensagem": f"Campo inválido: {campo or 'pedido'}",
-                             "detalhes": e.errors()}, status_code=422)
+        corpo: dict = {"erro": "validacao", "mensagem": f"Campo inválido: {campo or 'pedido'}"}
+        if c.dev:  # fora do modo dev não devolve o que o pedido mandou nem a estrutura interna
+            corpo["detalhes"] = e.errors()
+        return JSONResponse(corpo, status_code=422)
+
+    @app.exception_handler(Exception)
+    async def _erro_interno(req: Request, e: Exception) -> JSONResponse:
+        # Nunca devolve traceback, nome de arquivo ou mensagem interna ao cliente: só no log.
+        log.exception("Erro em %s %s", req.method, req.url.path)
+        return JSONResponse({"erro": "interno", "mensagem": "Algo deu errado. Tente de novo."}, status_code=500)
 
     @app.get("/api/saude", tags=["sistema"])
     def saude() -> dict:
@@ -83,6 +93,7 @@ def criar_app() -> FastAPI:
     app.include_router(conta.rotas)
     app.include_router(admin.rotas)
     app.include_router(proxy.rotas)
+    app.include_router(tmdb.rotas)
 
     from pathlib import Path
     if c.static_dir and Path(c.static_dir).exists():

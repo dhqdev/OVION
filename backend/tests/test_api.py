@@ -26,6 +26,8 @@ def cliente(tmp_path):
     from ovion.seguranca import limite_login, limite_por_email
     limite_login.zerar()
     limite_por_email.zerar()
+    from ovion.protecao import taxa
+    taxa.zerar()
     import ovion.main
     importlib.reload(ovion.main)
     with TestClient(ovion.main.app) as c:
@@ -424,3 +426,60 @@ def test_teste_gratis_de_1_dia_e_bloqueio(cliente):
     finally:
         os.environ["OVION_DIAS_DE_TESTE"] = "0"
         config.recarregar()
+
+
+# ───────────── segurança ─────────────
+
+def test_tmdb_exige_login_e_so_caminhos_do_app(cliente):
+    assert cliente.get("/api/tmdb/movie/550").status_code == 401
+    t = entrar(cliente, *ADMIN)
+    assert cliente.get("/api/tmdb/account/123/favorite", headers=h(t)).status_code == 404
+    assert cliente.get("/api/tmdb/../../etc/passwd", headers=h(t)).status_code == 404
+
+
+def test_token_pela_url_nao_vale(cliente):
+    t = entrar(cliente, *ADMIN)
+    cliente.cookies.clear()
+    assert cliente.get(f"/v1/eu?t={t}").status_code == 401
+
+
+def test_validacao_sem_detalhes_fora_do_dev(cliente, monkeypatch):
+    from ovion import config
+    monkeypatch.setattr(config.config, "dev", False)
+    t = entrar(cliente, *ADMIN)
+    r = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": 123})
+    assert r.status_code == 422 and "detalhes" not in r.json()
+
+
+def test_limite_de_pedidos_por_ip(cliente):
+    from ovion.protecao import taxa
+    taxa.zerar()
+    codigos = [cliente.get("/v1/info").status_code for _ in range(605)]
+    assert codigos[0] == 200 and codigos[-1] == 429
+    assert cliente.get("/api/saude").status_code == 200  # saúde fica de fora
+    taxa.zerar()
+
+
+def test_front_sem_arquivos_escondidos_e_com_csp(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html><head><script>var a=1</script></head>"
+                                     "<body><button onclick=\"go()\">x</button></body></html>")
+    (dist / ".env").write_text("SEGREDO=1")
+    (dist / "assets" / "app.js.map").write_text("{}")
+    (dist / "assets" / "app.js").write_text("console.log(1)")
+    monkeypatch.setenv("OVION_STATIC_DIR", str(dist))
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
+    from ovion import config
+    config.recarregar()
+    import ovion.main
+    importlib.reload(ovion.main)
+    with TestClient(ovion.main.app) as c:
+        assert c.get("/.env").status_code == 404
+        assert c.get("/assets/app.js.map").status_code == 404
+        assert c.get("/.git/config").status_code == 404
+        assert c.get("/assets/app.js").status_code == 200
+        r = c.get("/")
+        csp = r.headers["content-security-policy"]
+        assert "script-src 'self' 'sha256-" in csp and "'unsafe-hashes'" in csp
+        assert "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0]

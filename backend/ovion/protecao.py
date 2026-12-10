@@ -5,6 +5,8 @@ do proxy em pedaços nem segura a resposta na memória.
 """
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any, Awaitable, Callable
 
 Scope = dict[str, Any]
@@ -41,6 +43,43 @@ def _https(scope: Scope) -> bool:
     return False
 
 
+# Limite de pedidos por IP na API (fora o vídeo do /api/proxy, que pede muitos
+# pedaços por minuto). Folga para várias telas na mesma casa ou atrás de CGNAT.
+LIMITE_POR_MINUTO = 600
+_PREFIXOS_LIMITADOS = ("/v1/", "/api/")
+_SEM_LIMITE = ("/api/proxy", "/api/saude")
+
+
+class Taxa:
+    """Janela fixa de 60 s por IP, em memória (um processo)."""
+
+    def __init__(self, maximo: int) -> None:
+        self.maximo = maximo
+        self._contas: dict[str, tuple[int, int]] = {}
+        self._trava = threading.Lock()
+        self._limpo_em = 0
+
+    def passou(self, ip: str) -> bool:
+        minuto = int(time.time() // 60)
+        with self._trava:
+            if minuto != self._limpo_em:
+                self._contas = {k: v for k, v in self._contas.items() if v[0] == minuto}
+                self._limpo_em = minuto
+            janela, n = self._contas.get(ip, (minuto, 0))
+            if janela != minuto:
+                n = 0
+            n += 1
+            self._contas[ip] = (minuto, n)
+            return n > self.maximo
+
+    def zerar(self) -> None:
+        with self._trava:
+            self._contas.clear()
+
+
+taxa = Taxa(LIMITE_POR_MINUTO)
+
+
 class Protecao:
     def __init__(self, app: App) -> None:
         self.app = app
@@ -63,6 +102,16 @@ class Protecao:
                     await send({"type": "http.response.body",
                                 "body": b'{"erro":"tamanho","mensagem":"Pedido grande demais"}'})
                     return
+
+        caminho = scope.get("path", "")
+        if caminho.startswith(_PREFIXOS_LIMITADOS) and not caminho.startswith(_SEM_LIMITE):
+            cliente = scope.get("client")
+            if taxa.passou(cliente[0] if cliente else ""):
+                await send({"type": "http.response.start", "status": 429,
+                            "headers": [(b"content-type", b"application/json"), (b"retry-after", b"60")] + CABECALHOS})
+                await send({"type": "http.response.body",
+                            "body": b'{"erro":"limite","mensagem":"Muitos pedidos. Espere um minuto."}'})
+                return
 
         https = _https(scope)
 

@@ -1,8 +1,11 @@
 """Serve o front compilado (dist) com fallback de SPA."""
 from __future__ import annotations
 
+import base64
 import gzip
+import hashlib
 import json
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -15,9 +18,50 @@ from . import config as cfg
 def _injetar() -> str:
     c = cfg.config
     # Listas que já vêm preenchidas em Ajustes > Listas (OVION_LISTA_CANAIS / OVION_LISTA_FILMES).
-    listas = json.dumps({"canais": c.lista_canais, "filmes": c.lista_filmes}).replace("</", "<\/")
+    listas = json.dumps({"canais": c.lista_canais, "filmes": c.lista_filmes}).replace("</", "<\\/")
     return ("<script>window.__SAIMO_PROXY__=location.origin;window.__OVION_SERVIDOR__=true;"
             f"window.__OVION_LISTAS__={listas};</script>")
+
+
+_SCRIPT_INLINE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S | re.I)
+_EVENTO_INLINE = re.compile(r"""\son[a-z]+=(?:"([^"]*)"|'([^']*)')""", re.I)
+
+
+def _sha(texto: str) -> str:
+    return "'sha256-" + base64.b64encode(hashlib.sha256(texto.encode("utf-8")).digest()).decode() + "'"
+
+
+def csp_da_pagina(html: str) -> str:
+    """CSP da página do app: só roda script do próprio site e os blocos inline que
+    vieram no build (pelo hash). Um script injetado por XSS não tem hash e não roda.
+    Imagens, vídeo e listas continuam de qualquer endereço (as fontes do cliente)."""
+    scripts = sorted({_sha(m) for m in _SCRIPT_INLINE.findall(html)})
+    eventos = sorted({_sha(a or b) for a, b in _EVENTO_INLINE.findall(html)})
+    script_src = ["'self'", *scripts, "https://www.gstatic.com", "'wasm-unsafe-eval'"]
+    if eventos:
+        script_src += ["'unsafe-hashes'", *eventos]
+    return "; ".join([
+        "default-src 'self'",
+        "script-src " + " ".join(script_src),
+        "worker-src 'self' blob: data:",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src * data: blob:",
+        "media-src * data: blob:",
+        "connect-src * data: blob:",
+        "frame-src 'self' https:",
+        "manifest-src 'self'",
+        "frame-ancestors 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "form-action 'self'",
+    ])
+
+
+# Nunca serve arquivo escondido (.env, .git...) nem mapa de código (.map).
+def _proibido(caminho: str) -> bool:
+    partes = caminho.split("/")
+    return any(p.startswith(".") for p in partes if p) or caminho.lower().endswith(".map")
 
 
 def _aceita_gzip(req: Request) -> bool:
@@ -37,13 +81,15 @@ def montar(app: FastAPI, pasta: str) -> None:
             texto = indice.read_text(encoding="utf-8")
             html = texto.replace("<head>", "<head>" + _injetar(), 1)
             cache["html"] = html
+            cache["csp"] = csp_da_pagina(html)
             cache["gz"] = gzip.compress(html.encode("utf-8"), compresslevel=6)
             cache["mtime"] = mtime
         return str(cache["html"])
 
     def pagina(req: Request) -> Response:
         html = html_do_indice()
-        cabecalhos = {"cache-control": "no-cache", "vary": "Accept-Encoding"}
+        cabecalhos = {"cache-control": "no-cache", "vary": "Accept-Encoding",
+                      "content-security-policy": str(cache["csp"])}
         if _aceita_gzip(req):
             return Response(cache["gz"], media_type="text/html; charset=utf-8",  # type: ignore[arg-type]
                             headers=cabecalhos | {"content-encoding": "gzip"})
@@ -55,6 +101,8 @@ def montar(app: FastAPI, pasta: str) -> None:
             return JSONResponse({"erro": "rota", "mensagem": "Rota não encontrada"}, status_code=404)
         if not indice.exists():
             return JSONResponse({"nome": "Ovion", "mensagem": "API no ar. Front não compilado (rode npm run build)."})
+        if caminho and _proibido(caminho):
+            return Response(status_code=404)
         if caminho:
             arquivo = (raiz / caminho).resolve()
             if arquivo.is_file() and raiz in arquivo.parents:

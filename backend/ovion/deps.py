@@ -22,14 +22,15 @@ def token_do_pedido(req: Request) -> str | None:
     auth = req.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
         return auth[7:].strip() or None
-    return req.cookies.get(COOKIE) or req.query_params.get("t") or None
+    # Token nunca pela URL (?t=): ficaria em logs, histórico e no Referer.
+    return req.cookies.get(COOKIE) or None
 
 
 def ip_do_pedido(req: Request) -> str:
-    xff = req.headers.get("x-forwarded-for", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    return req.headers.get("x-real-ip") or (req.client.host if req.client else "")
+    # Não lê X-Forwarded-For aqui: qualquer um escreve esse cabeçalho e fugiria do
+    # limite de tentativas. O uvicorn já troca o client pelo IP real, mas só quando o
+    # pedido vem de um proxy confiável (FORWARDED_ALLOW_IPS, ver Dockerfile).
+    return req.client.host if req.client else ""
 
 
 def agente_do_pedido(req: Request) -> str:

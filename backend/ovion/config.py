@@ -61,6 +61,9 @@ class Config:
     # Listas que já vêm preenchidas para todo mundo (Ajustes > Listas). Vazio = sem padrão.
     lista_canais: str = field(default_factory=lambda: os.getenv("OVION_LISTA_CANAIS", "https://canais-saimo.pages.dev/").strip())
     lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "https://filmes-saimo.pages.dev/").strip())
+    # Chave do TMDB (capas, sinopses, elenco). Fica só no servidor: o app pede por /api/tmdb.
+    # A antiga já esteve no código do navegador: gere outra em themoviedb.org e ponha aqui.
+    tmdb_chave: str = field(default_factory=lambda: (os.getenv("OVION_TMDB_CHAVE") or "15d2ea6d0dc1d476efbca3eba2b9bbfb").strip())
     cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
     # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
     dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))

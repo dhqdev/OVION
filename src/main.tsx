@@ -14,6 +14,8 @@ import { iniciarTv } from './plataforma/tv'
 import { vigiarExtensoes } from './plataforma/bloqueioExtensoes'
 import { iniciarBrilho } from './plataforma/brilho'
 import { iniciarConta } from './conta/conta'
+// TMDB pelo servidor (a chave fica lá): configura antes de qualquer busca.
+import './services/tmdbApi'
 import { adaptadorDoSite } from './conta/site'
 import { mostrarFalha, ProtecaoDeFalha } from './plataforma/falha'
 import { iniciarTema } from './plataforma/tema'

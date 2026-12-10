@@ -83,6 +83,7 @@ const configTv = defineConfig({
     target: 'chrome68',
     cssTarget: 'chrome61',
     minify: 'oxc',
+    sourcemap: false,
     lib: { entry: 'src/entrada-tv.ts', name: 'SaimoTV', formats: ['iife'], fileName: () => 'saimo.js', cssFileName: 'saimo' },
     chunkSizeWarningLimit: 4000,
     copyPublicDir: false,
@@ -97,6 +98,9 @@ export default defineConfig(({ mode }) => mode === 'tv' ? configTv : {
   build: {
     target: 'chrome68',
     cssTarget: 'chrome61',
+    // Nunca publicar mapas de código (.map): eles devolvem o código-fonte original.
+    sourcemap: false,
+    minify: true,
     rollupOptions: {
       output: {
         manualChunks(id) {

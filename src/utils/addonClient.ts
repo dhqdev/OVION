@@ -26,8 +26,22 @@ import {
   type StremioSubtitle,
 } from './addonProtocol';
 
-export const TMDB_CLIENT_KEY = '15d2ea6d0dc1d476efbca3eba2b9bbfb';
-export const TMDB_CLIENT_BASE = 'https://api.themoviedb.org/3';
+/**
+ * Acesso ao TMDB. A chave não fica neste arquivo: o site passa pelo servidor do
+ * Ovion (/api/tmdb, com a sessão; ver services/tmdbApi.ts) e cada app diz como
+ * chegar ao TMDB com `configurarTmdb`. Sem configuração, as buscas no TMDB só falham.
+ */
+const tmdbAcesso: { base: string; chave: string; token: () => string | null } = {
+  base: '',
+  chave: '',
+  token: () => null,
+};
+
+export function configurarTmdb(o: { base: string; chave?: string; token?: () => string | null }): void {
+  tmdbAcesso.base = (o.base || '').replace(/\/+$/, '');
+  tmdbAcesso.chave = o.chave || '';
+  tmdbAcesso.token = o.token || (() => null);
+}
 const TMDB_IMG_W500 = 'https://image.tmdb.org/t/p/w500';
 const TMDB_IMG_ORIGINAL = 'https://image.tmdb.org/t/p/original';
 
@@ -190,12 +204,20 @@ export function saveDebridToStorage(accounts: DebridAccountConfig[]): void {
 }
 
 async function fetchJsonWithTimeout(url: string, timeoutMs = 10000): Promise<{ ok: boolean; status: number; data: unknown; corsOrNetError?: boolean }> {
+  let token: string | null = null;
+  if (tmdbAcesso.base && url.indexOf(tmdbAcesso.base + '/') === 0) {
+    if (tmdbAcesso.chave) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'api_key=' + encodeURIComponent(tmdbAcesso.chave);
+    token = tmdbAcesso.token();
+  } else if (!tmdbAcesso.base && url.indexOf('/') === 0) {
+    return { ok: false, status: 0, data: null, corsOrNetError: true }; // TMDB sem configuração
+  }
   const hasAbort = typeof AbortController === 'function';
   const ctrl = hasAbort ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
     const init: RequestInit = { cache: 'no-store' };
     if (ctrl) init.signal = ctrl.signal;
+    if (token) init.headers = { Authorization: 'Bearer ' + token };
     const resp = await fetch(url, init);
     let data: unknown = null;
     try {
@@ -372,14 +394,12 @@ export async function resolveTmdbToImdb(tmdbId: number, isSeries: boolean): Prom
 
   const media = isSeries ? 'tv' : 'movie';
   const url =
-    TMDB_CLIENT_BASE +
+    tmdbAcesso.base +
     '/' +
     media +
     '/' +
     tmdbId +
-    '?api_key=' +
-    TMDB_CLIENT_KEY +
-    '&append_to_response=external_ids';
+    '?append_to_response=external_ids';
   const res = await fetchJsonWithTimeout(url, 8000);
   if (!res.ok || !res.data || typeof res.data !== 'object') return null;
 
@@ -413,12 +433,10 @@ export async function resolveImdbToTmdb(
   if (cache.imdbToTmdb[clean]) return cache.imdbToTmdb[clean];
 
   const url =
-    TMDB_CLIENT_BASE +
+    tmdbAcesso.base +
     '/find/' +
     encodeURIComponent(clean) +
-    '?api_key=' +
-    TMDB_CLIENT_KEY +
-    '&external_source=imdb_id&language=pt-BR';
+    '?external_source=imdb_id&language=pt-BR';
   const res = await fetchJsonWithTimeout(url, 8000);
   if (!res.ok || !res.data || typeof res.data !== 'object') return null;
 
@@ -498,7 +516,7 @@ export function discoverTmdbPopular(): Promise<TmdbDiscoveryRail[]> {
   discoveryTimestamp = Date.now();
   discoveryPromise = Promise.all(
     endpoints.map(async (ep) => {
-      const url = TMDB_CLIENT_BASE + ep.path + '?api_key=' + TMDB_CLIENT_KEY + '&language=pt-BR&page=1';
+      const url = tmdbAcesso.base + ep.path + '?language=pt-BR&page=1';
       const res = await fetchJsonWithTimeout(url, 8000);
       const rawResults =
         res.ok && res.data && typeof res.data === 'object' && Array.isArray((res.data as Record<string, unknown>).results)
@@ -530,10 +548,8 @@ export async function searchTmdbMulti(query: string): Promise<TmdbDiscoveryItem[
   const q = (query || '').trim();
   if (q.length < 2) return [];
   const url =
-    TMDB_CLIENT_BASE +
-    '/search/multi?api_key=' +
-    TMDB_CLIENT_KEY +
-    '&language=pt-BR&include_adult=false&query=' +
+    tmdbAcesso.base +
+    '/search/multi?language=pt-BR&include_adult=false&query=' +
     encodeURIComponent(q);
   const res = await fetchJsonWithTimeout(url, 8000);
   if (!res.ok || !res.data || typeof res.data !== 'object') return [];
@@ -554,14 +570,12 @@ export async function fetchTmdbSeasonEpisodes(
 ): Promise<Array<{ episodeNumber: number; name: string; overview: string; still: string; seasonNumber: number }>> {
   if (!tmdbId || seasonNumber <= 0) return [];
   const url =
-    TMDB_CLIENT_BASE +
+    tmdbAcesso.base +
     '/tv/' +
     tmdbId +
     '/season/' +
     seasonNumber +
-    '?api_key=' +
-    TMDB_CLIENT_KEY +
-    '&language=pt-BR';
+    '?language=pt-BR';
   const res = await fetchJsonWithTimeout(url, 8000);
   if (!res.ok || !res.data || typeof res.data !== 'object') return [];
   const eps = Array.isArray((res.data as Record<string, unknown>).episodes)
@@ -580,7 +594,7 @@ export async function fetchTmdbSeasonEpisodes(
 
 export async function fetchTmdbSeriesSeasonsCount(tmdbId: number): Promise<number[]> {
   if (!tmdbId) return [1];
-  const url = TMDB_CLIENT_BASE + '/tv/' + tmdbId + '?api_key=' + TMDB_CLIENT_KEY + '&language=pt-BR';
+  const url = tmdbAcesso.base + '/tv/' + tmdbId + '?language=pt-BR';
   const res = await fetchJsonWithTimeout(url, 8000);
   if (!res.ok || !res.data || typeof res.data !== 'object') return [1];
   const seasons = Array.isArray((res.data as Record<string, unknown>).seasons)

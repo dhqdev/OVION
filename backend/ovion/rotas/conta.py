@@ -21,7 +21,8 @@ from ..db import agora_ms, obter_db
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
 from ..modelos import CodigoEmail, DadosDaConta, Plano, PedidoTv, Sessao, Usuario
-from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_login, limite_por_email,
+from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
+                         limite_por_email, limite_tv,
                          novo_token, senha_fraca)
 from ..servicos import (TelaRecusada, conta_json, criar_sessao, dar_teste_gratis, email_valido, max_perfis,
                         normalizar_email, registrar_acesso, reservar_tela, sessao_do_token, soltar_tela)
@@ -125,7 +126,11 @@ async def trocar_senha(req: Request, s: Sessao = Depends(sessao_atual), db: Sess
         raise Erro(403, "Entrando como o cliente, a senha dele não pode ser trocada", "admin")
     u = db.get(Usuario, s.usuario_id)
     assert u is not None
+    chave = f"trocar|{u.id}"
+    if limite_login.bloqueado(chave):
+        raise Erro(429, "Muitas tentativas. Espere alguns minutos.", "bloqueado")
     if not conferir_senha(str(j.get("senhaAtual", "")), u.senha_hash):
+        limite_login.errou(chave)
         raise Erro(400, "A senha atual não confere", "senha")
     nova = str(j.get("senhaNova", ""))
     if (fraca := senha_fraca(nova)):
@@ -254,13 +259,17 @@ async def mandar_dados(req: Request, u: Usuario = Depends(usuario_atual), db: Se
 def _url_base(req: Request) -> str:
     if cfg.config.url_publica:
         return cfg.config.url_publica
-    proto = req.headers.get("x-forwarded-proto") or req.url.scheme
-    host = req.headers.get("x-forwarded-host") or req.headers.get("host") or req.url.netloc
-    return f"{proto}://{host}"
+    # O uvicorn já ajusta o esquema quando o proxy é confiável; X-Forwarded-Host não
+    # é lido (qualquer um o forja). Para fixar o endereço use OVION_URL_PUBLICA.
+    return f"{req.url.scheme}://{req.url.netloc}"
 
 
 @rotas.post("/tv/pedir")
 async def tv_pedir(req: Request, db: Session = Depends(obter_db)) -> dict:
+    chave = f"tv|{ip_do_pedido(req)}"
+    if limite_tv.bloqueado(chave):
+        raise Erro(429, "Muitos pedidos. Espere alguns minutos.", "bloqueado")
+    limite_tv.errou(chave)  # conta cada pedido
     j = await corpo(req)
     agora = agora_ms()
     db.execute(delete(PedidoTv).where(PedidoTv.expira_em < agora - 3_600_000))
@@ -290,10 +299,14 @@ async def tv_estado(req: Request, db: Session = Depends(obter_db)) -> dict:
 
 @rotas.post("/tv/aprovar")
 async def tv_aprovar(req: Request, u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+    chave = f"aprovar|{u.id}"
+    if limite_aprovar_tv.bloqueado(chave):
+        raise Erro(429, "Muitas tentativas. Espere alguns minutos.", "bloqueado")
     j = await corpo(req)
     codigo = "".join(ch for ch in str(j.get("codigo", "")).upper() if ch.isalnum())
     p = db.scalars(select(PedidoTv).where(PedidoTv.codigo == codigo, PedidoTv.estado == "pendente")).first()
     if p is None or p.expira_em < agora_ms():
+        limite_aprovar_tv.errou(chave)
         raise Erro(404, "Código não encontrado ou vencido. Gere outro na TV.", "codigo")
     p.token = criar_sessao(db, u, p.aparelho, ip_do_pedido(req), "TV pelo QR")
     p.estado, p.usuario_id = "aprovado", u.id

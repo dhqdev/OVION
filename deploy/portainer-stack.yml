@@ -32,6 +32,8 @@ services:
       - OVION_LISTA_FILMES=https://filmes-saimo.pages.dev/
       # --- Contato para assinar/renovar (WhatsApp só com números, link ou e-mail) ---
       - OVION_CONTATO=
+      # --- Chave do TMDB (só no servidor; gere a sua em themoviedb.org/settings/api) ---
+      - OVION_TMDB_CHAVE=
       # --- Fuso ---
       - TZ=America/Sao_Paulo
       # --- E-mail (opcional: código de acesso por e-mail) ---

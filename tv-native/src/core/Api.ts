@@ -10,7 +10,7 @@ import { MinhasListas } from './MinhasListas';
 import { ListaVod } from './ListaVod';
 import { LOJA } from '../loja';
 import { Addons, TvAddonStreamOption } from './Addons';
-import { resolveImdbToTmdb } from '../../../src/utils/addonClient';
+import { configurarTmdb, resolveImdbToTmdb } from '../../../src/utils/addonClient';
 import { normalise } from '../../../src/utils/nomes';
 
 export interface ChannelVariant {
@@ -1343,3 +1343,6 @@ export class Api {
     }
   }
 }
+
+// A ponte TMDB <-> IMDb dos addons (src/utils/addonClient) usa a chave deste app.
+configurarTmdb({ base: 'https://api.themoviedb.org/3', chave: (Api as unknown as { TMDB_KEY: string }).TMDB_KEY });

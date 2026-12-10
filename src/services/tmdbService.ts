@@ -10,8 +10,9 @@
  * para valer a pena costuma vencer.
  */
 
-const TMDB_API_KEY = '15d2ea6d0dc1d476efbca3eba2b9bbfb';
-const TMDB_BASE = 'https://api.themoviedb.org/3';
+import { tmdbFetch } from './tmdbApi';
+
+// Pelo servidor (/api/tmdb): a chave do TMDB não fica no código do navegador.
 const TMDB_MIN_SCORE = 10;
 
 export type TmdbTipo = 'movie' | 'tv';
@@ -137,11 +138,11 @@ function pontuar(
 
 async function buscarUmaVez(query: string, tipo: TmdbTipo, lang: string): Promise<TmdbResultado[]> {
   const endpoint = tipo === 'tv' ? 'search/tv' : 'search/movie';
-  const url = `${TMDB_BASE}/${endpoint}?query=${encodeURIComponent(query)}&api_key=${TMDB_API_KEY}&language=${lang}`;
+  const url = `${endpoint}?query=${encodeURIComponent(query)}&language=${lang}`;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    const r = await fetch(url, { signal: controller.signal });
+    const r = await tmdbFetch(url, { signal: controller.signal });
     clearTimeout(timer);
     if (!r.ok) return [];
     const json = await r.json();
@@ -338,8 +339,8 @@ export function ficha(id: number, serie: boolean): Promise<Ficha | null> {
     const tipo = serie ? 'tv' : 'movie';
     const extras = serie ? 'credits,content_ratings' : 'credits,release_dates';
     try {
-      const resposta = await fetch(
-        `${TMDB_BASE}/${tipo}/${id}?api_key=${TMDB_API_KEY}&language=pt-BR` +
+      const resposta = await tmdbFetch(
+        `${tipo}/${id}?language=pt-BR` +
         `&append_to_response=${extras}`,
       );
       if (!resposta.ok) return null;
@@ -407,8 +408,8 @@ export interface Credito {
  */
 export async function creditosDe(ator: number): Promise<Credito[]> {
   try {
-    const resposta = await fetch(
-      `${TMDB_BASE}/person/${ator}/combined_credits?api_key=${TMDB_API_KEY}&language=pt-BR`,
+    const resposta = await tmdbFetch(
+      `person/${ator}/combined_credits?language=pt-BR`,
     );
     if (!resposta.ok) return [];
     const json = await resposta.json();
@@ -454,7 +455,7 @@ const AREAS: Record<string, string> = {
 /** Procura atores, diretores e outros nomes do cinema, do mais popular para o menos. */
 export async function buscarPessoas(termo: string): Promise<PessoaAchada[]> {
   try {
-    const r = await fetch(`${TMDB_BASE}/search/person?query=${encodeURIComponent(termo)}&api_key=${TMDB_API_KEY}&language=pt-BR&include_adult=false`);
+    const r = await tmdbFetch(`search/person?query=${encodeURIComponent(termo)}&language=pt-BR&include_adult=false`);
     if (!r.ok) return [];
     const j = await r.json();
     const lista: Record<string, unknown>[] = Array.isArray(j?.results) ? j.results : [];
@@ -492,7 +493,7 @@ export function perfil(id: number): Promise<Perfil | null> {
   const promessa = (async (): Promise<Perfil | null> => {
     try {
       const pedir = async (idioma: string) => {
-        const r = await fetch(`${TMDB_BASE}/person/${id}?api_key=${TMDB_API_KEY}&language=${idioma}`);
+        const r = await tmdbFetch(`person/${id}?language=${idioma}`);
         return r.ok ? r.json() : null;
       };
       const json = await pedir('pt-BR');
@@ -544,7 +545,7 @@ export function episodiosDaTemporada(tmdbId: number, temporada: number): Promise
 
   const promessa = (async (): Promise<EpisodioTmdb[]> => {
     try {
-      const r = await fetch(`${TMDB_BASE}/tv/${tmdbId}/season/${temporada}?api_key=${TMDB_API_KEY}&language=pt-BR`);
+      const r = await tmdbFetch(`tv/${tmdbId}/season/${temporada}?language=pt-BR`);
       if (!r.ok) return [];
       const json = await r.json();
       const episodes = json.episodes as Array<{
