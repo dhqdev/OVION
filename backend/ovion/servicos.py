@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import config as cfg
 from .db import agora_ms
-from .modelos import Acesso, Assinatura, Plano, Sessao, Usuario
+from .modelos import Acesso, Assinatura, Plano, Reproducao, Sessao, Usuario
 from .seguranca import hash_senha, hash_token, novo_token
 
 log = logging.getLogger("ovion")
@@ -54,7 +54,8 @@ def plano_json(p: Plano | None) -> dict | None:
     return {
         "id": p.id, "nome": p.nome, "descricao": p.descricao, "precoCentavos": p.preco_centavos,
         "duracaoDias": p.duracao_dias, "maxAparelhos": p.max_aparelhos,
-        "valorTelaExtraCentavos": p.valor_tela_extra_centavos, "ativo": p.ativo, "criadoEm": p.criado_em,
+        "valorTelaExtraCentavos": p.valor_tela_extra_centavos, "maxPerfis": p.max_perfis,
+        "valorPerfilExtraCentavos": p.valor_perfil_extra_centavos, "ativo": p.ativo, "criadoEm": p.criado_em,
     }
 
 
@@ -67,10 +68,20 @@ def telas_da_assinatura(a: Assinatura) -> int | None:
     return a.plano.max_aparelhos + (a.telas_extras or 0)
 
 
-def valor_da_assinatura(p: Plano | None, telas_extras: int) -> int:
+def perfis_da_assinatura(a: Assinatura) -> int | None:
+    """Perfis que a conta pode ter: os do plano + os extras. None = sem limite."""
+    if a.plano is None:
+        return (PERFIS_INCLUSOS + a.perfis_extras) if a.perfis_extras else None
+    if a.plano.max_perfis <= 0:
+        return None
+    return a.plano.max_perfis + (a.perfis_extras or 0)
+
+
+def valor_da_assinatura(p: Plano | None, telas_extras: int, perfis_extras: int = 0) -> int:
     if p is None:
         return 0
-    return p.preco_centavos + max(0, telas_extras) * (p.valor_tela_extra_centavos or 0)
+    return (p.preco_centavos + max(0, telas_extras) * (p.valor_tela_extra_centavos or 0)
+            + max(0, perfis_extras) * (p.valor_perfil_extra_centavos or 0))
 
 
 def assinatura_json(a: Assinatura | None, agora: int | None = None) -> dict | None:
@@ -93,6 +104,7 @@ def assinatura_json(a: Assinatura | None, agora: int | None = None) -> dict | No
         "id": a.id, "usuarioId": a.usuario_id, "plano": plano_json(a.plano), "status": a.status, "situacao": situacao,
         "vigente": vigente, "inicioEm": a.inicio_em, "expiraEm": a.expira_em, "diasRestantes": dias,
         "valorCentavos": a.valor_centavos, "telasExtras": a.telas_extras or 0, "telas": telas_da_assinatura(a),
+        "perfisExtras": a.perfis_extras or 0, "perfis": perfis_da_assinatura(a), "teste": bool(a.teste),
         "observacao": a.observacao, "criadoEm": a.criado_em,
         "atualizadoEm": a.atualizado_em,
     }
@@ -111,6 +123,8 @@ def conta_json(db: Session, u: Usuario) -> dict:
         "id": u.id, "email": u.email, "nome": u.nome, "papel": u.papel, "ativo": u.ativo,
         "liberado": liberado(db, u),
         "assinatura": assinatura_json(vig or ultima_assinatura(db, u)),
+        # Quantos perfis o app deixa criar (None = sem limite).
+        "maxPerfis": max_perfis(db, u),
     }
 
 
@@ -119,6 +133,88 @@ def max_aparelhos(db: Session, u: Usuario) -> int | None:
         return None
     vig = assinatura_vigente(db, u)
     return telas_da_assinatura(vig) if vig else None
+
+
+PERFIS_INCLUSOS = 3
+
+
+def max_perfis(db: Session, u: Usuario) -> int | None:
+    if u.eh_admin:
+        return None
+    vig = assinatura_vigente(db, u)
+    return perfis_da_assinatura(vig) if vig else PERFIS_INCLUSOS
+
+
+def dar_teste_gratis(db: Session, u: Usuario) -> Assinatura | None:
+    """Primeiro acesso de um cliente que nunca teve assinatura: N dias grátis (OVION_DIAS_DE_TESTE, padrão 1).
+    Um teste por conta: depois dele, só com assinatura paga."""
+    dias = cfg.config.dias_de_teste
+    if dias <= 0 or u.eh_admin:
+        return None
+    if db.scalar(select(func.count()).select_from(Assinatura).where(Assinatura.usuario_id == u.id)):
+        return None
+    # O teste segue o plano mais barato (telas e perfis dele), sem cobrar.
+    plano = db.scalars(select(Plano).where(Plano.ativo.is_(True), Plano.preco_centavos > 0)
+                       .order_by(Plano.preco_centavos)).first()
+    agora = agora_ms()
+    a = Assinatura(usuario_id=u.id, plano_id=plano.id if plano else None, status="ativa", inicio_em=agora,
+                   expira_em=agora + dias * DIA_MS, valor_centavos=0, teste=True,
+                   observacao=f"Teste grátis de {dias} dia{'s' if dias > 1 else ''}")
+    db.add(a)
+    db.commit()
+    log.info("Teste grátis liberado: %s", u.email)
+    return a
+
+
+# ───────────── trava de telas ─────────────
+
+# O app renova a cada 30 s enquanto toca; sem renovar por 75 s, a tela fica livre.
+REPRODUCAO_VALE_MS = 75_000
+
+
+class TelaRecusada(Exception):
+    def __init__(self, codigo: str, mensagem: str) -> None:
+        super().__init__(mensagem)
+        self.codigo, self.mensagem = codigo, mensagem
+
+
+def reservar_tela(db: Session, s: Sessao, perfil: str, perfil_nome: str, titulo: str) -> None:
+    """Este aparelho quer tocar um vídeo. Recusa (TelaRecusada) se a assinatura acabou, se todas as telas
+    da conta já estão tocando em outros aparelhos ou se o mesmo perfil já assiste em outro aparelho."""
+    u = s.usuario
+    if not liberado(db, u):
+        raise TelaRecusada("assinatura", "Seu acesso terminou. Renove a assinatura para continuar assistindo.")
+    agora = agora_ms()
+    db.execute(delete(Reproducao).where(Reproducao.usuario_id == u.id, Reproducao.vista_em <= agora - REPRODUCAO_VALE_MS))
+    minha = db.scalars(select(Reproducao).where(Reproducao.sessao_id == s.id)).first()
+    # O super admin "entrando como" o cliente não ocupa nem é barrado.
+    if s.por_admin_id is None and not u.eh_admin:
+        outras = [r for r in db.scalars(select(Reproducao).where(Reproducao.usuario_id == u.id, Reproducao.sessao_id != s.id))
+                  if r.sessao is not None and r.sessao.por_admin_id is None]
+        perfil = perfil or "principal"
+        mesmo = next((r for r in outras if r.perfil == perfil), None)
+        if mesmo is not None:
+            db.commit()
+            raise TelaRecusada("perfil-em-uso", f"O perfil {perfil_nome or mesmo.perfil_nome or 'principal'} já está assistindo "
+                                                f"em {mesmo.sessao.aparelho or 'outro aparelho'}. Cada perfil assiste em uma tela por vez.")
+        limite = max_aparelhos(db, u)
+        if limite is not None and len(outras) >= limite:
+            onde = ", ".join(sorted({r.sessao.aparelho or "outro aparelho" for r in outras}))
+            db.commit()
+            raise TelaRecusada("telas", f"Suas {limite} tela{'s' if limite > 1 else ''} já estão em uso ({onde}). "
+                                        "Pare em um deles ou peça uma tela extra.")
+    if minha is None:
+        minha = Reproducao(sessao_id=s.id, usuario_id=u.id, iniciada_em=agora)
+        db.add(minha)
+    elif minha.perfil != (perfil or "principal") or minha.titulo != titulo[:200]:
+        minha.iniciada_em = agora
+    minha.perfil, minha.perfil_nome, minha.titulo, minha.vista_em = (perfil or "principal")[:64], perfil_nome[:40], titulo[:200], agora
+    db.commit()
+
+
+def soltar_tela(db: Session, s: Sessao) -> None:
+    db.execute(delete(Reproducao).where(Reproducao.sessao_id == s.id))
+    db.commit()
 
 
 def criar_sessao(db: Session, u: Usuario, aparelho: str, ip: str, agente: str, por_admin: Usuario | None = None) -> str:
@@ -219,33 +315,39 @@ def _mesma_senha(senha: str, guardado: str) -> bool:
     return bool(guardado) and conferir_senha(senha, guardado)
 
 
-# Preço padrão: R$ 4,99 por mês com 3 telas; cada tela a mais, R$ 10 por mês.
+# Preço padrão: R$ 9,90 por mês com 3 telas e 3 perfis; cada tela ou perfil a mais, R$ 10 por mês.
 PLANOS_PADRAO = (
-    ("Mensal", "3 telas ao mesmo tempo por 30 dias · R$ 10 por tela extra", 499, 30, 3, 1000),
-    ("Trimestral", "3 telas ao mesmo tempo por 90 dias · R$ 30 por tela extra", 1497, 90, 3, 3000),
-    ("Anual", "3 telas ao mesmo tempo por 365 dias · R$ 120 por tela extra", 5988, 365, 3, 12000),
+    ("Mensal", "3 telas e 3 perfis por 30 dias · R$ 10 por tela ou perfil extra", 990, 30, 3, 1000, 3, 1000),
+    ("Trimestral", "3 telas e 3 perfis por 90 dias · R$ 30 por tela ou perfil extra", 2970, 90, 3, 3000, 3, 3000),
+    ("Anual", "3 telas e 3 perfis por 365 dias · R$ 120 por tela ou perfil extra", 11880, 365, 3, 12000, 3, 12000),
 )
-# Os planos que a versão 1.0.0 criava sozinha (nome, preço): trocados pelos novos ao atualizar.
-_PLANOS_DA_1_0 = {("Mensal", 2990): 0, ("Trimestral", 7990): 1, ("Anual", 29990): 2}
+# Planos padrão de versões anteriores (nome, preço): passam aos preços de hoje ao subir.
+# Um plano editado à mão (outro preço) fica como está.
+_PLANOS_ANTIGOS = {
+    ("Mensal", 2990): 0, ("Trimestral", 7990): 1, ("Anual", 29990): 2,  # 1.0
+    ("Mensal", 499): 0, ("Trimestral", 1497): 1, ("Anual", 5988): 2,    # R$ 4,99 com 3 telas
+}
 
 
 def garantir_planos_iniciais(db: Session) -> None:
     if db.scalar(select(func.count()).select_from(Plano)):
         return
     db.add_all([Plano(nome=n, descricao=d, preco_centavos=p, duracao_dias=dias, max_aparelhos=t,
-                      valor_tela_extra_centavos=extra) for n, d, p, dias, t, extra in PLANOS_PADRAO])
+                      valor_tela_extra_centavos=extra, max_perfis=perfis, valor_perfil_extra_centavos=extra_perfil)
+                for n, d, p, dias, t, extra, perfis, extra_perfil in PLANOS_PADRAO])
     db.commit()
 
 
-def atualizar_planos_da_1_0(db: Session) -> None:
-    """Banco que veio da 1.0.0: os planos padrão antigos passam aos preços novos (os editados ficam)."""
+def atualizar_planos_padrao(db: Session) -> None:
+    """Os planos padrão de versões anteriores passam aos preços de hoje (os editados à mão ficam)."""
     mudou = False
     for p in db.scalars(select(Plano)):
-        i = _PLANOS_DA_1_0.get((p.nome, p.preco_centavos))
+        i = _PLANOS_ANTIGOS.get((p.nome, p.preco_centavos))
         if i is None:
             continue
-        _, d, preco, dias, telas, extra = PLANOS_PADRAO[i]
-        p.descricao, p.preco_centavos, p.duracao_dias, p.max_aparelhos, p.valor_tela_extra_centavos = d, preco, dias, telas, extra
+        _, d, preco, dias, telas, extra, perfis, extra_perfil = PLANOS_PADRAO[i]
+        p.descricao, p.preco_centavos, p.duracao_dias, p.max_aparelhos = d, preco, dias, telas
+        p.valor_tela_extra_centavos, p.max_perfis, p.valor_perfil_extra_centavos = extra, perfis, extra_perfil
         mudou = True
     if mudou:
         db.commit()

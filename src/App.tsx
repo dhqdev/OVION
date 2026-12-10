@@ -11,6 +11,7 @@ import { parar as pararRadio } from './services/radioPlayer';
 import { Ajustes } from './telas/Ajustes';
 import { Toast } from './components/Toast';
 import { NavegacaoMobile } from './components/NavegacaoMobile';
+import { TravaDeTela } from './ovion/TravaDeTela';
 import { useVoltarFecha } from './hooks/useVoltarFecha';
 import { useCanais } from './hooks/useCanais';
 import { useListas } from './services/listas';
@@ -745,6 +746,7 @@ function AppLayout() {
     {ehTelaDoApp(location.pathname) && <BoasVindas />}
     {/* A página /apoie é só o conteúdo: sem a barra do celular e sem o botão flutuante. */}
     {!semMoldura && <NavegacaoMobile />}
+    {!semMoldura && <TravaDeTela />}
     </>
   );
   return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AberturaAoAbrir caminho={location.pathname} /></>;

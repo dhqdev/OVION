@@ -36,8 +36,9 @@ class Config:
 
     # Qualquer pessoa pode criar conta pela tela de entrada?
     cadastro_aberto: bool = field(default_factory=lambda: _bool("OVION_CADASTRO_ABERTO", False))
-    # Dias de teste para quem se cadastra sozinho (0 = sem teste; precisa de assinatura do admin).
-    dias_de_teste: int = field(default_factory=lambda: _int("OVION_DIAS_DE_TESTE", 0))
+    # Dias de teste grátis no primeiro acesso de cada cliente (0 = sem teste; precisa de assinatura do admin).
+    # Acabou o teste sem pagamento, o acesso fecha (app, proxy e trava de telas).
+    dias_de_teste: int = field(default_factory=lambda: _int("OVION_DIAS_DE_TESTE", 1))
     # Quanto tempo uma sessão vale sem uso (dias).
     sessao_dias: int = field(default_factory=lambda: _int("OVION_SESSAO_DIAS", 30))
 

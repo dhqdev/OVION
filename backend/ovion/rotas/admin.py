@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
-from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Plano, Sessao, Usuario
+from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Plano, Reproducao, Sessao, Usuario
 from ..seguranca import hash_senha, senha_fraca
-from ..servicos import (DIA_MS, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
+from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
 
 rotas = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -31,6 +31,7 @@ class NovoUsuario(BaseModel):
     planoId: int | None = None
     dias: int | None = None
     telasExtras: int = Field(ge=0, le=50, default=0)
+    perfisExtras: int = Field(ge=0, le=20, default=0)
 
 
 class EditarUsuario(BaseModel):
@@ -50,6 +51,8 @@ class DadosPlano(BaseModel):
     duracaoDias: int = Field(ge=0, default=30)
     maxAparelhos: int = Field(ge=0, default=3)
     valorTelaExtraCentavos: int = Field(ge=0, default=0)
+    maxPerfis: int = Field(ge=0, le=20, default=3)
+    valorPerfilExtraCentavos: int = Field(ge=0, default=1000)
     ativo: bool = True
 
 
@@ -60,6 +63,8 @@ class EditarPlano(BaseModel):
     duracaoDias: int | None = Field(default=None, ge=0)
     maxAparelhos: int | None = Field(default=None, ge=0)
     valorTelaExtraCentavos: int | None = Field(default=None, ge=0)
+    maxPerfis: int | None = Field(default=None, ge=0, le=20)
+    valorPerfilExtraCentavos: int | None = Field(default=None, ge=0)
     ativo: bool | None = None
 
 
@@ -72,6 +77,7 @@ class NovaAssinatura(BaseModel):
     vitalicia: bool = False
     valorCentavos: int | None = None
     telasExtras: int = Field(ge=0, le=50, default=0)
+    perfisExtras: int = Field(ge=0, le=20, default=0)
     observacao: str = ""
 
 
@@ -83,6 +89,7 @@ class EditarAssinatura(BaseModel):
     vitalicia: bool | None = None
     valorCentavos: int | None = None
     telasExtras: int | None = Field(default=None, ge=0, le=50)
+    perfisExtras: int | None = Field(default=None, ge=0, le=20)
     observacao: str | None = None
 
 
@@ -188,6 +195,8 @@ def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -
     vencendo = [a for a in ativas if a.expira_em is not None and a.expira_em - agora <= 7 * DIA_MS]
     receita_mensal = 0.0
     for a in ativas:
+        if a.teste:
+            continue
         dias = a.plano.duracao_dias if a.plano and a.plano.duracao_dias else 0
         valor = a.valor_centavos or (a.plano.preco_centavos if a.plano else 0)
         if dias:
@@ -232,6 +241,8 @@ def listar_usuarios(q: str = "", situacao: str = "", _: Usuario = Depends(admin_
     elif situacao == "vencendo":
         lista = [x for x in lista if x["papel"] == "usuario" and x["assinatura"] and x["assinatura"]["vigente"]
                  and x["assinatura"]["diasRestantes"] is not None and x["assinatura"]["diasRestantes"] <= 7]
+    elif situacao == "teste":
+        lista = [x for x in lista if x["assinatura"] and x["assinatura"]["teste"]]
     elif situacao in ("superadmin", "admins"):
         lista = [x for x in lista if x["papel"] == "superadmin"]
     return {"usuarios": lista}
@@ -257,7 +268,8 @@ def criar_usuario(d: NovoUsuario, quem: Usuario = Depends(admin_atual), db: Sess
         dias = d.dias if d.dias is not None else (p.duracao_dias if p else 30)
         db.add(Assinatura(usuario_id=u.id, plano_id=p.id if p else None, inicio_em=agora,
                           expira_em=agora + dias * DIA_MS if dias else None, telas_extras=d.telasExtras,
-                          valor_centavos=valor_da_assinatura(p, d.telasExtras)))
+                          perfis_extras=d.perfisExtras,
+                          valor_centavos=valor_da_assinatura(p, d.telasExtras, d.perfisExtras)))
     db.commit()
     return {"usuario": _usuario_json(db, u, agora_ms())}
 
@@ -277,7 +289,7 @@ def ver_usuario(uid: int, _: Usuario = Depends(admin_atual), db: Session = Depen
         "perfis": perfis,
         "dadosAtualizadosEm": dados_em,
         "assinaturas": [assinatura_json(a, agora) for a in assinaturas],
-        "sessoes": [_sessao_json(s) for s in sessoes],
+        "sessoes": [_sessao_json(s, _assistindo_agora(db, uid)) for s in sessoes],
         "acessos": [_acesso_json(a) for a in acessos],
     }
 
@@ -380,7 +392,8 @@ def listar_planos(_: Usuario = Depends(admin_atual), db: Session = Depends(obter
 @rotas.post("/planos")
 def criar_plano(d: DadosPlano, _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
     p = Plano(nome=d.nome, descricao=d.descricao, preco_centavos=d.precoCentavos, duracao_dias=d.duracaoDias,
-              max_aparelhos=d.maxAparelhos, valor_tela_extra_centavos=d.valorTelaExtraCentavos, ativo=d.ativo)
+              max_aparelhos=d.maxAparelhos, valor_tela_extra_centavos=d.valorTelaExtraCentavos,
+              max_perfis=d.maxPerfis, valor_perfil_extra_centavos=d.valorPerfilExtraCentavos, ativo=d.ativo)
     db.add(p)
     db.commit()
     return {"plano": plano_json(p)}
@@ -392,7 +405,8 @@ def editar_plano(pid: int, d: EditarPlano, _: Usuario = Depends(admin_atual), db
     assert p is not None
     for campo, attr in (("nome", "nome"), ("descricao", "descricao"), ("precoCentavos", "preco_centavos"),
                         ("duracaoDias", "duracao_dias"), ("maxAparelhos", "max_aparelhos"),
-                        ("valorTelaExtraCentavos", "valor_tela_extra_centavos"), ("ativo", "ativo")):
+                        ("valorTelaExtraCentavos", "valor_tela_extra_centavos"), ("maxPerfis", "max_perfis"),
+                        ("valorPerfilExtraCentavos", "valor_perfil_extra_centavos"), ("ativo", "ativo")):
         v = getattr(d, campo)
         if v is not None:
             setattr(p, attr, v)
@@ -450,9 +464,9 @@ def criar_assinatura(d: NovaAssinatura, _: Usuario = Depends(admin_atual), db: S
         expira = inicio + dias * DIA_MS if dias else None
     if expira is not None and expira <= inicio:
         raise Erro(400, "O vencimento precisa ser depois do início", "datas")
-    valor = d.valorCentavos if d.valorCentavos is not None else valor_da_assinatura(p, d.telasExtras)
+    valor = d.valorCentavos if d.valorCentavos is not None else valor_da_assinatura(p, d.telasExtras, d.perfisExtras)
     a = Assinatura(usuario_id=u.id, plano_id=p.id if p else None, inicio_em=inicio, expira_em=expira,
-                   valor_centavos=valor, telas_extras=d.telasExtras, observacao=d.observacao)
+                   valor_centavos=valor, telas_extras=d.telasExtras, perfis_extras=d.perfisExtras, observacao=d.observacao)
     db.add(a)
     db.commit()
     return {"assinatura": assinatura_json(a)}
@@ -477,10 +491,14 @@ def editar_assinatura(aid: int, d: EditarAssinatura, _: Usuario = Depends(admin_
         a.expira_em = None
     elif d.expiraEm is not None:
         a.expira_em = d.expiraEm
-    if d.telasExtras is not None:
-        a.telas_extras = d.telasExtras
+    if d.telasExtras is not None or d.perfisExtras is not None:
+        if d.telasExtras is not None:
+            a.telas_extras = d.telasExtras
+        if d.perfisExtras is not None:
+            a.perfis_extras = d.perfisExtras
         if d.valorCentavos is None:
-            a.valor_centavos = valor_da_assinatura(db.get(Plano, a.plano_id) if a.plano_id else None, d.telasExtras)
+            a.valor_centavos = valor_da_assinatura(db.get(Plano, a.plano_id) if a.plano_id else None,
+                                                   a.telas_extras or 0, a.perfis_extras or 0)
     if d.valorCentavos is not None:
         a.valor_centavos = d.valorCentavos
     if d.observacao is not None:
@@ -521,9 +539,18 @@ def apagar_assinatura(aid: int, _: Usuario = Depends(admin_atual), db: Session =
 
 # ───────────── sessões e acessos ─────────────
 
-def _sessao_json(s: Sessao) -> dict:
+def _sessao_json(s: Sessao, assistindo: dict[int, Reproducao] | None = None) -> dict:
+    r = (assistindo or {}).get(s.id)
     return {"id": s.id, "usuarioId": s.usuario_id, "email": s.usuario.email, "aparelho": s.aparelho, "ip": s.ip,
-            "agente": s.agente, "criadaEm": s.criada_em, "vistaEm": s.vista_em, "porAdmin": s.por_admin_id is not None}
+            "agente": s.agente, "criadaEm": s.criada_em, "vistaEm": s.vista_em, "porAdmin": s.por_admin_id is not None,
+            "assistindo": {"titulo": r.titulo, "perfil": r.perfil_nome, "desde": r.iniciada_em} if r else None}
+
+
+def _assistindo_agora(db: Session, usuario_id: int | None = None) -> dict[int, Reproducao]:
+    consulta = select(Reproducao).where(Reproducao.vista_em > agora_ms() - REPRODUCAO_VALE_MS)
+    if usuario_id is not None:
+        consulta = consulta.where(Reproducao.usuario_id == usuario_id)
+    return {r.sessao_id: r for r in db.scalars(consulta)}
 
 
 def _acesso_json(a: Acesso) -> dict:
@@ -537,7 +564,8 @@ def listar_sessoes(usuarioId: int | None = None, _: Usuario = Depends(admin_atua
     consulta = select(Sessao).order_by(Sessao.vista_em.desc()).limit(500)
     if usuarioId is not None:
         consulta = consulta.where(Sessao.usuario_id == usuarioId)
-    return {"sessoes": [_sessao_json(s) for s in db.scalars(consulta)]}
+    agora_vendo = _assistindo_agora(db, usuarioId)
+    return {"sessoes": [_sessao_json(s, agora_vendo) for s in db.scalars(consulta)]}
 
 
 @rotas.delete("/sessoes/{sid}")

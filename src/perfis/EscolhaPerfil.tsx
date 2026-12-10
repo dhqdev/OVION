@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  AVATARES, MAX_NOME, MAX_PERFIS, PRINCIPAL, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar,
+  AVATARES, MAX_NOME, PRINCIPAL, limitePerfis, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar,
   entrar, idAtivo, marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
 } from './perfis';
 import { PedirCodigo } from './PedirCodigo';
@@ -162,7 +162,7 @@ export function EscolhaPerfil() {
                 </button>
               </li>
             ))}
-            {lista.length < MAX_PERFIS && (modo === 'gerenciar' || !perfilAtual.kids) && (
+            {lista.length < limitePerfis() && (modo === 'gerenciar' || !perfilAtual.kids) && (
               <li>
                 <button type="button" className="perfis-item perfis-novo" data-focusable="true"
                   onClick={() => (modo === 'gerenciar' ? irEditar(null) : comCodigo(perfilAtual, 'Para criar um perfil, digite o código deste perfil Kids.', () => setModo({ editar: null }), 'escolher'))}>
@@ -176,6 +176,9 @@ export function EscolhaPerfil() {
               </li>
             )}
           </ul>
+          {modo === 'gerenciar' && lista.length >= limitePerfis() && limitePerfis() < 10 && (
+            <p className="perfis-limite">Seu plano tem {limitePerfis()} perfis. Cada perfil a mais custa R$ 10: fale com o administrador.</p>
+          )}
           <div className="perfis-acoes">
             {modo === 'gerenciar' ? (
               <button type="button" className="perfis-botao principal" data-focusable="true" onClick={() => setModo('escolher')}>Pronto</button>

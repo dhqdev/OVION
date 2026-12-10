@@ -45,6 +45,9 @@ class Plano(Base):
     max_aparelhos: Mapped[int] = mapped_column(Integer, default=2)
     # Quanto custa cada tela além das do plano (por período do plano).
     valor_tela_extra_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    # Perfis (sub-usuários) inclusos e quanto custa cada perfil a mais (por período do plano).
+    max_perfis: Mapped[int] = mapped_column(Integer, default=3)
+    valor_perfil_extra_centavos: Mapped[int] = mapped_column(Integer, default=1000)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
 
@@ -62,6 +65,10 @@ class Assinatura(Base):
     valor_centavos: Mapped[int] = mapped_column(Integer, default=0)
     # Telas compradas além das do plano.
     telas_extras: Mapped[int] = mapped_column(Integer, default=0)
+    # Perfis comprados além dos do plano.
+    perfis_extras: Mapped[int] = mapped_column(Integer, default=0)
+    # Teste grátis (1 por conta): não entra na receita.
+    teste: Mapped[bool] = mapped_column(Boolean, default=False)
     observacao: Mapped[str] = mapped_column(Text, default="")
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
     atualizado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, onupdate=agora_ms)
@@ -88,6 +95,22 @@ class Sessao(Base):
     por_admin_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     usuario: Mapped[Usuario] = relationship(back_populates="sessoes")
+
+
+class Reproducao(Base):
+    """Um aparelho assistindo agora (a trava de telas). O app renova a cada 30 s; parada há 75 s, solta a tela."""
+    __tablename__ = "reproducoes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sessao_id: Mapped[int] = mapped_column(ForeignKey("sessoes.id", ondelete="CASCADE"), unique=True, index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    perfil: Mapped[str] = mapped_column(String(64), default="")
+    perfil_nome: Mapped[str] = mapped_column(String(40), default="")
+    titulo: Mapped[str] = mapped_column(String(200), default="")
+    iniciada_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    vista_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+
+    sessao: Mapped["Sessao"] = relationship()
 
 
 class Acesso(Base):

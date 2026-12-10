@@ -621,3 +621,7 @@
   .adm-perfis { grid-template-columns: 1fr; }
   .adm-papeis { grid-template-columns: 1fr; }
 }
+
+.adm-total { color: var(--adm-texto); }
+.adm-assistindo-agora { display: block; margin-top: 2px; color: var(--adm-acento); font-size: 12px; }
+.adm-telas .adm-linha > * { flex: 1 1 180px; }

@@ -24,8 +24,8 @@ services:
       # --- Contas ---
       # 1 = qualquer um cria conta na tela de entrada (entra sem assinatura até o admin liberar)
       - OVION_CADASTRO_ABERTO=0
-      # dias grátis para quem cria conta sozinho (0 = nenhum)
-      - OVION_DIAS_DE_TESTE=0
+      # dias grátis no primeiro acesso de cada cliente; acabou sem pagar, o acesso fecha (0 = nenhum)
+      - OVION_DIAS_DE_TESTE=1
       - OVION_SESSAO_DIAS=30
       # --- Listas que já vêm preenchidas para todos (Ajustes > Listas) ---
       - OVION_LISTA_CANAIS=https://canais-saimo.pages.dev/

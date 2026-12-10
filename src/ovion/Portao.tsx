@@ -105,6 +105,7 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   let titulo = 'Você ainda não tem uma assinatura';
   let texto = 'Fale com o administrador para liberar o seu acesso.';
   if (!conta.ativo) { titulo = 'Conta bloqueada'; texto = 'Esta conta foi bloqueada. Fale com o suporte.'; }
+  else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu teste grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. Assine para continuar assistindo: R$ 9,90 por mês com 3 telas e 3 perfis.`; }
   else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. Renove para continuar assistindo.`; }
   else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o administrador para reativar.'; }
   else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = 'Fale com o administrador para assinar de novo.'; }

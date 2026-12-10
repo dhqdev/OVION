@@ -1,7 +1,7 @@
 /**
  * Seção de preços da apresentação. Os planos vêm do servidor (/v1/planos, os
  * mesmos que o super admin cadastra); sem servidor, mostra o plano padrão
- * (R$ 4,99 por 30 dias com 3 telas e R$ 10 por tela extra).
+ * (R$ 9,90 por 30 dias com 3 telas e 3 perfis; R$ 10 por tela ou perfil extra).
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,10 +13,12 @@ import './precos.css';
 interface PlanoPublico {
   id: number; nome: string; descricao: string; precoCentavos: number;
   duracaoDias: number; maxAparelhos: number; valorTelaExtraCentavos: number;
+  /** Perfis inclusos e o preço de cada perfil a mais (servidores antigos não mandam: 3 e R$ 10). */
+  maxPerfis?: number; valorPerfilExtraCentavos?: number;
 }
 
 const PADRAO: PlanoPublico[] = [
-  { id: 0, nome: 'Mensal', descricao: '', precoCentavos: 499, duracaoDias: 30, maxAparelhos: 3, valorTelaExtraCentavos: 1000 },
+  { id: 0, nome: 'Mensal', descricao: '', precoCentavos: 990, duracaoDias: 30, maxAparelhos: 3, valorTelaExtraCentavos: 1000, maxPerfis: 3, valorPerfilExtraCentavos: 1000 },
 ];
 
 const INCLUI = [
@@ -30,7 +32,8 @@ const INCLUI = [
 
 const PERGUNTAS = [
   { p: 'O que conta como uma tela?', r: 'Cada aparelho assistindo ao mesmo tempo. Com 3 telas, três pessoas podem assistir juntas, cada uma no seu perfil.' },
-  { p: 'Posso aumentar as telas depois?', r: 'Pode. Cada tela a mais entra no valor da assinatura, e você pode mudar quando quiser.' },
+  { p: 'Posso aumentar as telas ou os perfis depois?', r: 'Pode. O plano já vem com 3 telas e 3 perfis; cada tela ou perfil a mais custa R$ 10 e entra no valor da assinatura.' },
+  { p: 'Dá para usar o mesmo perfil em duas TVs?', r: 'Não. Cada perfil assiste em uma tela por vez, e a conta assiste em no máximo tantas telas quanto o plano tiver.' },
   { p: 'Tem fidelidade ou multa?', r: 'Não. A assinatura vale pelo período pago e você renova só se quiser.' },
   { p: 'Em quais aparelhos funciona?', r: 'TV Box, Smart TVs Samsung e LG, Roku, Android, iPhone pelo navegador, Windows, Mac e Linux.' },
 ];
@@ -62,9 +65,13 @@ function CartaoPlano({ plano, destaque, diasDeTeste, assinar }: {
   const extraPorTela = plano.valorTelaExtraCentavos || 0;
   const [telas, setTelas] = useState(plano.maxAparelhos);
   const extras = Math.max(0, telas - plano.maxAparelhos);
-  const total = plano.precoCentavos + extras * extraPorTela;
-  const v = reais(total);
   const max = plano.maxAparelhos + 5;
+  const perfisBase = plano.maxPerfis ?? 3;
+  const extraPorPerfil = plano.valorPerfilExtraCentavos ?? 1000;
+  const [perfis, setPerfis] = useState(perfisBase);
+  const perfisExtras = Math.max(0, perfis - perfisBase);
+  const total = plano.precoCentavos + extras * extraPorTela + perfisExtras * extraPorPerfil;
+  const v = reais(total);
   return (
     <div className={`pr-plano ${destaque ? 'destaque' : ''}`}>
       {destaque && <span className="pr-borda" aria-hidden="true" />}
@@ -80,7 +87,7 @@ function CartaoPlano({ plano, destaque, diasDeTeste, assinar }: {
           <span className="pr-cent">,{v.centavos}</span>
           <span className="pr-per">/{periodo(plano.duracaoDias)}</span>
         </div>
-        {diasDeTeste > 0 && <p className="pr-teste">{diasDeTeste} dias grátis para testar</p>}
+        {diasDeTeste > 0 && <p className="pr-teste">{diasDeTeste === 1 ? '1 dia grátis' : `${diasDeTeste} dias grátis`} para testar</p>}
 
         <div className="pr-telas">
           <div className="pr-telas-rotulo">
@@ -101,6 +108,22 @@ function CartaoPlano({ plano, destaque, diasDeTeste, assinar }: {
               ? `${plano.maxAparelhos} telas inclusas + ${extras} extra${extras > 1 ? 's' : ''} de R$ ${reais(extraPorTela).inteiro},${reais(extraPorTela).centavos}`
               : `Precisa de mais? Cada tela extra sai por R$ ${reais(extraPorTela).inteiro},${reais(extraPorTela).centavos}/${periodo(plano.duracaoDias)}.`}
           </p>
+        )}
+
+        {perfisBase > 0 && (
+          <div className="pr-telas">
+            <div className="pr-telas-rotulo">
+              <b>{perfis} {perfis === 1 ? 'perfil' : 'perfis'}</b>
+              <small>{perfisExtras > 0 ? `${perfisBase} inclusos + ${perfisExtras} de R$ ${reais(extraPorPerfil).inteiro},${reais(extraPorPerfil).centavos}` : 'um para cada pessoa'}</small>
+            </div>
+            {extraPorPerfil > 0 && (
+              <div className="pr-passo" role="group" aria-label="Quantidade de perfis">
+                <button type="button" aria-label="Menos um perfil" disabled={perfis <= perfisBase} onClick={() => setPerfis((n) => n - 1)}>−</button>
+                <output>{perfis}</output>
+                <button type="button" aria-label="Mais um perfil" disabled={perfis >= perfisBase + 5} onClick={() => setPerfis((n) => n + 1)}>+</button>
+              </div>
+            )}
+          </div>
         )}
 
         <ul className="pr-inclui">
@@ -155,7 +178,7 @@ export function Precos() {
           <Revelar atraso={160} className="pr-lado">
             <div className="pr-garantias">
               <div><b>{planos[0].maxAparelhos} telas inclusas</b><span>A casa toda assistindo junto.</span></div>
-              <div><b>Perfis e Kids</b><span>Um perfil para cada pessoa.</span></div>
+              <div><b>{planos[0].maxPerfis ?? 3} perfis inclusos</b><span>Um para cada pessoa, com área Kids.</span></div>
               <div><b>Todos os aparelhos</b><span>TV, celular, tablet e PC.</span></div>
               <div><b>Sem fidelidade</b><span>Renova só se quiser.</span></div>
             </div>

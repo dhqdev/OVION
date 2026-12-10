@@ -3,14 +3,14 @@ import { chamarConta } from '../../conta/conta';
 
 export interface Plano {
   id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number;
-  maxAparelhos: number; valorTelaExtraCentavos: number; ativo: boolean; criadoEm: number; assinantes?: number;
+  maxAparelhos: number; valorTelaExtraCentavos: number; maxPerfis: number; valorPerfilExtraCentavos: number; ativo: boolean; criadoEm: number; assinantes?: number;
 }
 
 export interface Assinatura {
   id: number; usuarioId: number; plano: Plano | null; status: 'ativa' | 'suspensa' | 'cancelada';
   situacao: 'ativa' | 'vencida' | 'suspensa' | 'cancelada' | 'agendada'; vigente: boolean;
   inicioEm: number; expiraEm: number | null; diasRestantes: number | null; valorCentavos: number;
-  telasExtras: number; telas: number | null;
+  telasExtras: number; telas: number | null; perfisExtras: number; perfis: number | null; teste: boolean;
   observacao: string; criadoEm: number; atualizadoEm: number; email?: string; nome?: string;
 }
 
@@ -30,6 +30,8 @@ export interface PerfilCliente {
 export interface Sessao {
   id: number; usuarioId: number; email: string; aparelho: string; ip: string; agente: string; criadaEm: number; vistaEm: number;
   porAdmin?: boolean;
+  /** O que este aparelho está tocando agora (trava de telas). */
+  assistindo?: { titulo: string; perfil: string; desde: number } | null;
 }
 
 export interface Acesso {

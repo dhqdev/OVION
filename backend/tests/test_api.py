@@ -225,18 +225,18 @@ def test_precos_novos_e_telas_extras(cliente):
     t = entrar(cliente, *ADMIN)
     planos = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}
     mensal = planos["Mensal"]
-    assert mensal["precoCentavos"] == 499 and mensal["maxAparelhos"] == 3 and mensal["valorTelaExtraCentavos"] == 1000
+    assert mensal["precoCentavos"] == 990 and mensal["maxAparelhos"] == 3 and mensal["valorTelaExtraCentavos"] == 1000
     r = cliente.post("/api/admin/usuarios", headers=h(t), json={
         "email": "telas@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"], "telasExtras": 2})
     a = r.json()["usuario"]["assinatura"]
-    assert a["telas"] == 5 and a["telasExtras"] == 2 and a["valorCentavos"] == 499 + 2 * 1000
+    assert a["telas"] == 5 and a["telasExtras"] == 2 and a["valorCentavos"] == 990 + 2 * 1000
     # Com 5 telas, a 6ª entrada derruba só a mais antiga.
     tokens = [entrar(cliente, "telas@ex.com", "SenhaBoa123") for _ in range(6)]
     assert cliente.get("/v1/eu", headers=h(tokens[0])).status_code == 401
     assert all(cliente.get("/v1/eu", headers=h(x)).status_code == 200 for x in tokens[1:])
     # Editar as extras recalcula o valor.
     r = cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"telasExtras": 0})
-    assert r.json()["assinatura"]["valorCentavos"] == 499 and r.json()["assinatura"]["telas"] == 3
+    assert r.json()["assinatura"]["valorCentavos"] == 990 and r.json()["assinatura"]["telas"] == 3
 
 
 def test_entrar_como_cliente(cliente):
@@ -289,7 +289,7 @@ def test_banco_da_1_0_ganha_colunas_e_precos_novos(tmp_path):
     with TestClient(ovion.main.app) as c:
         t = entrar(c, *ADMIN)
         planos = {p["nome"]: p for p in c.get("/api/admin/planos", headers=h(t)).json()["planos"]}
-    assert planos["Mensal"]["precoCentavos"] == 499 and planos["Mensal"]["maxAparelhos"] == 3
+    assert planos["Mensal"]["precoCentavos"] == 990 and planos["Mensal"]["maxAparelhos"] == 3 and planos["Mensal"]["maxPerfis"] == 3
     assert planos["Meu plano"]["precoCentavos"] == 1500 and planos["Meu plano"]["valorTelaExtraCentavos"] == 0
 
 
@@ -322,3 +322,90 @@ def test_pedido_grande_demais(cliente):
     r = cliente.post("/v1/senha/entrar", content=b"x" * (7 * 1024 * 1024),
                      headers={"content-type": "application/json"})
     assert r.status_code == 413
+
+
+def test_perfil_extra_custa_10_e_limite_de_perfis(cliente):
+    t = entrar(cliente, *ADMIN)
+    mensal = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}["Mensal"]
+    assert mensal["maxPerfis"] == 3 and mensal["valorPerfilExtraCentavos"] == 1000
+    a = cliente.post("/api/admin/usuarios", headers=h(t), json={
+        "email": "fam@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"], "telasExtras": 1, "perfisExtras": 1}).json()["usuario"]["assinatura"]
+    assert a["perfis"] == 4 and a["telas"] == 4 and a["valorCentavos"] == 990 + 1000 + 1000
+    tk = entrar(cliente, "fam@ex.com", "SenhaBoa123")
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["maxPerfis"] == 4
+    perfis = [{"id": "principal", "nome": "A", "em": 1}] + [{"id": f"p{i}", "nome": f"P{i}", "em": 1} for i in range(3)]
+    assert cliente.put("/v1/dados", headers=h(tk), json={"dados": {"t": "dados", "perfis": perfis}}).status_code == 200
+    # O quinto perfil passa do plano.
+    r = cliente.put("/v1/dados", headers=h(tk), json={"dados": {"t": "dados", "perfis": perfis + [{"id": "p9", "nome": "X", "em": 2}]}})
+    assert r.status_code == 403 and r.json()["erro"] == "limite-perfis"
+    # Apagar um libera a vaga.
+    r = cliente.put("/v1/dados", headers=h(tk), json={"dados": {"t": "dados", "perfis": perfis + [{"id": "p9", "nome": "X", "em": 2}],
+                                                                  "perfisRemovidos": [{"id": "p0", "em": 5}]}})
+    assert r.status_code == 200
+
+
+def test_trava_de_telas_e_de_perfil(cliente):
+    t = entrar(cliente, *ADMIN)
+    mensal = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}["Mensal"]
+    uid = cliente.post("/api/admin/usuarios", headers=h(t), json={
+        "email": "tv@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"]}).json()["usuario"]["id"]
+    a, b, c, d = (entrar(cliente, "tv@ex.com", "SenhaBoa123") for _ in range(4))  # 3 telas: a 1ª sai
+    assert cliente.post("/v1/assistindo", headers=h(b), json={"perfil": "principal", "titulo": "Filme"}).status_code == 200
+    # O mesmo perfil não assiste em dois aparelhos.
+    r = cliente.post("/v1/assistindo", headers=h(c), json={"perfil": "principal", "titulo": "Outro"})
+    assert r.status_code == 409 and r.json()["erro"] == "perfil-em-uso"
+    assert cliente.post("/v1/assistindo", headers=h(c), json={"perfil": "p2", "titulo": "Outro"}).status_code == 200
+    assert cliente.post("/v1/assistindo", headers=h(d), json={"perfil": "p3", "titulo": "Mais um"}).status_code == 200
+    # Renovar a própria tela segue valendo.
+    assert cliente.post("/v1/assistindo", headers=h(b), json={"perfil": "principal", "titulo": "Filme"}).status_code == 200
+    # O painel vê o que cada aparelho assiste.
+    sess = cliente.get(f"/api/admin/usuarios/{uid}", headers=h(t)).json()["sessoes"]
+    assert sorted(s["assistindo"]["titulo"] for s in sess if s["assistindo"]) == ["Filme", "Mais um", "Outro"]
+    # Parou num aparelho: a vaga do perfil abre.
+    assert cliente.delete("/v1/assistindo", headers=h(b)).status_code == 200
+    assert cliente.post("/v1/assistindo", headers=h(c), json={"perfil": "principal", "titulo": "Outro"}).status_code == 200
+
+
+def test_trava_de_telas_conta_telas_simultaneas(cliente):
+    """Mesmo com mais aparelhos logados do que telas (ex.: telas tiradas depois), só N tocam juntos."""
+    t = entrar(cliente, *ADMIN)
+    mensal = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}["Mensal"]
+    a = cliente.post("/api/admin/usuarios", headers=h(t), json={
+        "email": "n@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"], "telasExtras": 1}).json()["usuario"]["assinatura"]
+    toks = [entrar(cliente, "n@ex.com", "SenhaBoa123") for _ in range(4)]
+    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"telasExtras": 0})
+    oks = [cliente.post("/v1/assistindo", headers=h(x), json={"perfil": f"p{i}", "titulo": "T"}).status_code for i, x in enumerate(toks)]
+    assert oks == [200, 200, 200, 409]
+
+
+def test_teste_gratis_de_1_dia_e_bloqueio(cliente):
+    from ovion import config, db
+    from ovion.modelos import Assinatura
+    from sqlalchemy import select
+    os.environ["OVION_DIAS_DE_TESTE"] = "1"
+    config.recarregar()
+    try:
+        t = entrar(cliente, *ADMIN)
+        uid = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "novo@ex.com", "senha": "SenhaBoa123"}).json()["usuario"]["id"]
+        tk = entrar(cliente, "novo@ex.com", "SenhaBoa123")
+        conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
+        assert conta["liberado"] and conta["assinatura"]["teste"] and conta["assinatura"]["diasRestantes"] == 1
+        assert conta["assinatura"]["valorCentavos"] == 0 and conta["assinatura"]["telas"] == 3
+        assert cliente.post("/v1/assistindo", headers=h(tk), json={"titulo": "T"}).status_code == 200
+        # O teste não conta na receita.
+        assert cliente.get("/api/admin/resumo", headers=h(t)).json()["receitaMensalCentavos"] == 0
+        # Acabou o teste: bloqueado (app, vídeo e proxy) e não ganha outro ao entrar de novo.
+        s = db.sessao()
+        a = s.scalars(select(Assinatura).where(Assinatura.usuario_id == uid)).one()
+        a.inicio_em, a.expira_em = a.inicio_em - 2 * 86_400_000, a.inicio_em - 86_400_000
+        s.commit()
+        s.close()
+        tk = entrar(cliente, "novo@ex.com", "SenhaBoa123")
+        assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["liberado"] is False
+        r = cliente.post("/v1/assistindo", headers=h(tk), json={"titulo": "T"})
+        assert r.status_code == 402 and r.json()["erro"] == "assinatura"
+        assert cliente.get("/api/proxy?url=https://example.com/a.m3u8", headers=h(tk)).status_code == 402
+        assert len(cliente.get(f"/api/admin/usuarios/{uid}", headers=h(t)).json()["assinaturas"]) == 1
+    finally:
+        os.environ["OVION_DIAS_DE_TESTE"] = "0"
+        config.recarregar()

@@ -11,7 +11,7 @@
  * Site: entra com o e-mail (código de 6 números) e aprova TVs pelo código do QR.
  * TV: mostra o QR (pedirCodigoDaTv) e espera o celular aprovar (conferirAprovacao).
  */
-import { MAX_PERFIS, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
+import { MAX_PERFIS, definirLimitePerfis, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
 const DO_BUILD = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_CONTA_API;
@@ -82,7 +82,12 @@ function mudar(parcial: Partial<EstadoConta>): void {
   ouvintes.forEach((f) => { try { f(estado); } catch { /* ouvinte não derruba */ } });
 }
 
-export class ErroConta extends Error {}
+export class ErroConta extends Error {
+  /** Código do servidor (`telas`, `perfil-em-uso`, `assinatura`...) e o status HTTP (0 = sem conexão). */
+  readonly codigo: string;
+  readonly status: number;
+  constructor(mensagem: string, codigo = '', status = 0) { super(mensagem); this.codigo = codigo; this.status = status; }
+}
 
 async function api(metodo: string, rota: string, corpo?: unknown, token: string | null = estado.token): Promise<any> {
   let r: Response;
@@ -102,7 +107,7 @@ async function api(metodo: string, rota: string, corpo?: unknown, token: string 
     mudar({ token: null, email: null, sincronizadaEm: 0 });
     gravarSessao();
   }
-  if (!r.ok) throw new ErroConta(j?.mensagem || 'Não deu certo: tente de novo');
+  if (!r.ok) throw new ErroConta(j?.mensagem || 'Não deu certo: tente de novo', String(j?.erro || ''), r.status);
   return j;
 }
 
@@ -361,6 +366,10 @@ export interface AssinaturaOvion {
   id: number; status: string; situacao: string; vigente: boolean;
   inicioEm: number; expiraEm: number | null; diasRestantes: number | null;
   valorCentavos: number; telasExtras: number; telas: number | null;
+  /** Perfis permitidos (plano + extras; null = sem limite) e os extras comprados. */
+  perfis?: number | null; perfisExtras?: number;
+  /** Teste grátis do primeiro acesso. */
+  teste?: boolean;
   plano: {
     id: number; nome: string; maxAparelhos: number; duracaoDias: number; precoCentavos: number; valorTelaExtraCentavos?: number;
   } | null;
@@ -368,6 +377,8 @@ export interface AssinaturaOvion {
 export interface ContaOvion {
   id: number; email: string; nome: string; papel: 'usuario' | 'admin' | 'superadmin'; ativo: boolean;
   liberado: boolean; assinatura: AssinaturaOvion | null;
+  /** Quantos perfis a conta pode ter (null = sem limite). */
+  maxPerfis?: number | null;
   /** Sessão aberta pelo super admin ("entrar como"). */
   peloAdmin?: boolean;
 }
@@ -377,7 +388,9 @@ export interface InfoDoServidor { cadastroAberto: boolean; codigoPorEmail: boole
 export async function minhaConta(): Promise<ContaOvion | null> {
   if (!estado.token) return null;
   const j = await api('GET', '/v1/eu');
-  return (j?.conta ?? null) as ContaOvion | null;
+  const c = (j?.conta ?? null) as ContaOvion | null;
+  if (c) definirLimitePerfis(c.maxPerfis);
+  return c;
 }
 
 /** O que o servidor oferece na entrada (cadastro aberto, código por e-mail). */

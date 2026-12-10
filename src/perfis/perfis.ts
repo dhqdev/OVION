@@ -43,6 +43,23 @@ export interface Remocao { id: string; em: number }
 
 export const PRINCIPAL = 'principal';
 export const MAX_PERFIS = 10;
+const CHAVE_LIMITE = 'ovion-limite-perfis';
+
+/**
+ * Quantos perfis a conta pode ter agora: os do plano (3) + os extras comprados,
+ * vindos da conta Ovion (`maxPerfis`). O servidor também confere ao sincronizar.
+ */
+export function limitePerfis(): number {
+  const n = Number(cru.get(CHAVE_LIMITE));
+  return Number.isFinite(n) && n > 0 ? Math.min(MAX_PERFIS, n) : MAX_PERFIS;
+}
+
+/** Guarda o limite da conta (null = sem limite, como o super admin). */
+export function definirLimitePerfis(n: number | null | undefined): void {
+  if (typeof n === 'number' && n > 0) cru.set(CHAVE_LIMITE, String(n));
+  else cru.del(CHAVE_LIMITE);
+  avisar();
+}
 export const MAX_NOME = 20;
 
 
@@ -198,7 +215,7 @@ function novoId(): string {
 export function criar(nome: string, avatar: string, opcoes: OpcoesPerfil = {}): Perfil | null {
   const lista = perfis();
   const limpo = limparNome(nome);
-  if (!limpo || lista.length >= MAX_PERFIS) return null;
+  if (!limpo || lista.length >= limitePerfis()) return null;
   const p = aplicarOpcoes({ id: novoId(), nome: limpo, avatar, em: Date.now() }, opcoes);
   if (opcoes.kids && !p.kids) return null; // Kids sem código não existe
   gravar([...lista, p]);

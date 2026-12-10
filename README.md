@@ -136,7 +136,7 @@ docker compose exec ovion python -m ovion.cli listar-admins
 | `OVION_PORTA` | `8000` | porta no servidor |
 | `OVION_ADMIN_EMAIL` / `OVION_ADMIN_SENHA` | — | super admin |
 | `OVION_CADASTRO_ABERTO` | `0` | `1` deixa qualquer pessoa criar conta na tela de entrada |
-| `OVION_DIAS_DE_TESTE` | `0` | dias grátis para quem se cadastra sozinho |
+| `OVION_DIAS_DE_TESTE` | `1` | dias grátis no primeiro acesso de cada cliente; depois disso, só com assinatura |
 | `OVION_SESSAO_DIAS` | `30` | quanto tempo uma sessão dura sem uso |
 | `OVION_PROXY_ABERTO` | `0` | `0`: o proxy de vídeo só atende assinantes logados |
 | `OVION_PROXY_REDE_INTERNA` | `0` | `1` deixa o proxy acessar IPs da rede local |

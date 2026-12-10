@@ -20,11 +20,11 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from ..modelos import Assinatura, CodigoEmail, DadosDaConta, Plano, PedidoTv, Sessao, Usuario
+from ..modelos import CodigoEmail, DadosDaConta, Plano, PedidoTv, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_login, limite_por_email,
                          novo_token, senha_fraca)
-from ..servicos import (DIA_MS, conta_json, criar_sessao, email_valido, normalizar_email, registrar_acesso,
-                        sessao_do_token)
+from ..servicos import (TelaRecusada, conta_json, criar_sessao, dar_teste_gratis, email_valido, max_perfis,
+                        normalizar_email, registrar_acesso, reservar_tela, sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
 rotas = APIRouter(prefix="/v1", tags=["conta"])
@@ -56,6 +56,8 @@ def _resposta_login(req: Request, db: Session, u: Usuario, token: str) -> JSONRe
 
 def _entrar(req: Request, db: Session, u: Usuario, metodo: str, aparelho: str) -> JSONResponse:
     ip, agente = ip_do_pedido(req), agente_do_pedido(req)
+    # Primeiro acesso de um cliente: começa o teste grátis (um por conta).
+    dar_teste_gratis(db, u)
     token = criar_sessao(db, u, aparelho, ip, agente)
     registrar_acesso(db, email=u.email, usuario=u, sucesso=True, metodo=metodo, aparelho=aparelho, ip=ip, agente=agente)
     return _resposta_login(req, db, u, token)
@@ -111,12 +113,8 @@ async def cadastrar(req: Request, db: Session = Depends(obter_db)) -> JSONRespon
         raise Erro(409, "Já existe uma conta com este e-mail. Use Entrar.", "existe")
     u = Usuario(email=email, nome=str(j.get("nome", ""))[:120], senha_hash=hash_senha(senha))
     db.add(u)
-    db.flush()
-    if c.dias_de_teste > 0:
-        agora = agora_ms()
-        db.add(Assinatura(usuario_id=u.id, status="ativa", inicio_em=agora, expira_em=agora + c.dias_de_teste * DIA_MS,
-                          observacao="Teste grátis"))
     db.commit()
+    # O teste grátis começa no _entrar (o mesmo de quem o admin cadastrou e entra pela primeira vez).
     return _entrar(req, db, u, "cadastro", aparelho)
 
 
@@ -160,7 +158,8 @@ def planos_publicos(db: Session = Depends(obter_db)) -> dict:
     lista = db.scalars(select(Plano).where(Plano.ativo.is_(True)).order_by(Plano.preco_centavos)).all()
     return {"planos": [{"id": p.id, "nome": p.nome, "descricao": p.descricao, "precoCentavos": p.preco_centavos,
                         "duracaoDias": p.duracao_dias, "maxAparelhos": p.max_aparelhos,
-                        "valorTelaExtraCentavos": p.valor_tela_extra_centavos} for p in lista]}
+                        "valorTelaExtraCentavos": p.valor_tela_extra_centavos, "maxPerfis": p.max_perfis,
+                        "valorPerfilExtraCentavos": p.valor_perfil_extra_centavos} for p in lista]}
 
 
 @rotas.delete("/conta")
@@ -179,6 +178,44 @@ def apagar_conta(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_
 
 # ───────────── dados sincronizados ─────────────
 
+def _perfis_ativos(dados: Any) -> int:
+    """Perfis que existem no pacote (o principal conta; os apagados, não)."""
+    if not isinstance(dados, dict) or not isinstance(dados.get("perfis"), list):
+        return 1
+    removidos: dict[str, float] = {}
+    for r in dados.get("perfisRemovidos") or []:
+        if isinstance(r, dict) and isinstance(r.get("id"), str):
+            removidos[r["id"]] = max(removidos.get(r["id"], 0.0), float(r.get("em") or 0))
+    ids = set()
+    for p in dados["perfis"]:
+        if not isinstance(p, dict) or not isinstance(p.get("id"), str) or not p["id"]:
+            continue
+        if p["id"] != "principal" and removidos.get(p["id"], -1) >= float(p.get("em") or 0):
+            continue
+        ids.add(p["id"])
+    ids.add("principal")
+    return len(ids)
+
+
+# ───────────── trava de telas ─────────────
+
+@rotas.post("/assistindo")
+async def assistindo(req: Request, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    """O app chama ao começar a tocar e a cada 30 s. Recusado = o app para o vídeo."""
+    j = await corpo(req)
+    try:
+        reservar_tela(db, s, str(j.get("perfil") or ""), str(j.get("perfilNome") or ""), str(j.get("titulo") or ""))
+    except TelaRecusada as e:
+        raise Erro(402 if e.codigo == "assinatura" else 409, e.mensagem, e.codigo) from None
+    return {"ok": True, "intervalo": 30}
+
+
+@rotas.delete("/assistindo")
+def parou(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    soltar_tela(db, s)
+    return {"ok": True}
+
+
 @rotas.get("/dados")
 def baixar_dados(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
     d = db.get(DadosDaConta, u.id)
@@ -192,7 +229,15 @@ async def mandar_dados(req: Request, u: Usuario = Depends(usuario_atual), db: Se
     if not isinstance(novo, dict):
         raise Erro(400, "Pacote inválido", "dados")
     d = db.get(DadosDaConta, u.id)
-    junto = juntar(json.loads(d.dados), novo) if d else novo
+    antes = json.loads(d.dados) if d else {}
+    junto = juntar(antes, novo) if d else novo
+    # Trava de perfis: a conta não passa dos perfis do plano. Quem já tinha mais (de antes da trava)
+    # continua sincronizando, mas não cria outro.
+    limite = max_perfis(db, u)
+    if limite is not None:
+        agora_n, antes_n = _perfis_ativos(junto), _perfis_ativos(antes)
+        if agora_n > limite and agora_n > antes_n:
+            raise Erro(403, f"Seu plano tem {limite} perfis. Para criar outro, peça um perfil extra (R$ 10).", "limite-perfis")
     texto = json.dumps(junto, ensure_ascii=False, separators=(",", ":"))
     if len(texto) > MAX_DADOS:
         raise Erro(413, "A conta passou do limite de dados", "tamanho")
