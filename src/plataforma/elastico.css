@@ -1,7 +1,7 @@
-/* Puxar para recarregar: o gesto nativo (Chrome do Android) e o "elástico" do
-   topo ficam desligados; quem recarrega é a bolinha abaixo. */
-html.puxar-ativo,
-html.puxar-ativo body {
+/* Mola nas pontas (plataforma/elastico.ts): o elástico do navegador e o puxar
+   para recarregar do Chrome ficam desligados; quem estica e recarrega é o app. */
+html.elastico-ativo,
+html.elastico-ativo body {
   overscroll-behavior-y: none;
 }
 

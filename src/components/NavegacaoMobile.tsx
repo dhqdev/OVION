@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import './NavegacaoMobile.css';
+import { trocarTela } from '../plataforma/transicaoTela';
 
 /*
  * A barra de baixo do celular, a mesma em todas as telas — como nos apps.
@@ -85,7 +86,8 @@ export function NavegacaoMobile() {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 return;
               }
-              navigate(item.caminho);
+              const para = ITENS.indexOf(item);
+              trocarTela(() => navigate(item.caminho), indice < 0 || indice === para ? 0 : para > indice ? 1 : -1);
             }}
           >
             {item.icone}

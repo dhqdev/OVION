@@ -2,6 +2,12 @@
 import './perfis/instalar'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Estilos do catálogo e dos players vêm logo de início (como antes): outras
+// telas e o mini-player usam classes deles. O código dessas telas segue lazy.
+import './components/VodCatalog.css'
+import './components/VideoPlayer.css'
+import './components/MoviePlayer.css'
+import './components/AvisoApp.css'
 import './index.css'
 import './styles/dpad-navigation.css'
 import './styles/tv-4k.css'
@@ -22,17 +28,12 @@ import { iniciarTema } from './plataforma/tema'
 import { iniciarNovosEpisodios } from './services/novosEpisodios'
 import { aplicarEstiloDeLegenda } from './plataforma/legendaEstilo'
 import { vigiarAtualizacao } from './plataforma/atualizacao'
-import { iniciarPuxarParaRecarregar } from './plataforma/puxarParaRecarregar'
+import { iniciarElastico } from './plataforma/elastico'
+import { iniciarTravas } from './plataforma/travas'
 
-// iPhone/iPad: o Safari dava zoom sozinho ao girar o aparelho (e ao tocar num
-// campo de texto) e a pessoa precisava reajustar com os dedos. maximum-scale
-// trava só esse zoom automático; o gesto de pinça continua valendo no iOS.
-if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-  const vp = document.querySelector('meta[name="viewport"]')
-  if (vp && !/maximum-scale/.test(vp.getAttribute('content') ?? '')) {
-    vp.setAttribute('content', `${vp.getAttribute('content')}, maximum-scale=1`)
-  }
-}
+// Sem zoom de pinça, sem seleção de texto e atalhos do DevTools bloqueados.
+// (Também trava o zoom automático do iPhone ao girar e ao tocar num campo.)
+try { iniciarTravas() } catch { /* nunca impede o app de abrir */ }
 
 // Versão nova publicada: limpa o cache dos arquivos do site e recarrega (dados do usuário ficam).
 try { vigiarAtualizacao() } catch { /* nunca impede o app de abrir */ }
@@ -50,8 +51,8 @@ try {
   // Conta Ovion (opcional): sem login, não faz nada.
   iniciarConta(adaptadorDoSite)
   iniciarNovosEpisodios()
-  // Celular e iPad: puxar a página para baixo no topo recarrega.
-  try { iniciarPuxarParaRecarregar() } catch { /* nunca impede o app de abrir */ }
+  // Mola nas pontas da rolagem; no celular, puxar no topo recarrega.
+  try { iniciarElastico() } catch { /* nunca impede o app de abrir */ }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ProtecaoDeFalha>

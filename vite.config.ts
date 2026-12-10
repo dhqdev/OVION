@@ -103,36 +103,14 @@ export default defineConfig(({ mode }) => mode === 'tv' ? configTv : {
     minify: true,
     rollupOptions: {
       output: {
+        // Só o React fica num pedaço fixo (muda pouco, fica em cache). O resto
+        // segue o lazy() das telas: antes os players e o catálogo eram presos em
+        // pedaços manuais, que puxavam junto o código comum ao resto do app, e o
+        // primeiro acesso baixava o player inteiro (hls.js, mpegts.js) sem
+        // ninguém ter dado play.
         manualChunks(id) {
-          // Vendor chunks - bibliotecas externas
-          if (id.includes('node_modules')) {
-            if (id.includes('react-dom') || id.includes('react-router')) {
-              return 'vendor-react';
-            }
-            if (id.includes('hls.js')) {
-              return 'vendor-hls';
-            }
-            // Shaka só desce para quem abre um canal DASH; junto do resto do
-            // vendor ele viraria 700 KB no primeiro acesso de todo mundo.
-            if (id.includes('shaka-player')) {
-              return 'vendor-shaka';
-            }
-            // Outras bibliotecas em um chunk separado
-            return 'vendor';
-          }
-          // Players em chunk separado
-          if (id.includes('/components/VideoPlayer') || id.includes('/components/MoviePlayer')) {
-            return 'player';
-          }
-          // Catálogo em chunk separado
-          if (id.includes('/components/MovieCatalog') || id.includes('/components/VodCatalog') ||
-            id.includes('/components/MovieCard')) {
-            return 'catalog';
-          }
-          // TV em chunk separado
-          if (id.includes('/components/Sidebar') || id.includes('/components/ChannelCard') ||
-            id.includes('/components/ProgramGuide') || id.includes('/components/ProgramInfo')) {
-            return 'tv';
+          if (id.includes('node_modules') && (id.includes('/react-dom/') || id.includes('/react-router') || id.includes('/react/') || id.includes('/scheduler/'))) {
+            return 'vendor-react';
           }
         },
       },

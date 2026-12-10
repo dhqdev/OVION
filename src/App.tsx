@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
 import { ConnectTv } from './connect/ConnectTv';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
@@ -11,6 +11,7 @@ import { parar as pararRadio } from './services/radioPlayer';
 import { Ajustes } from './telas/Ajustes';
 import { Toast } from './components/Toast';
 import { NavegacaoMobile } from './components/NavegacaoMobile';
+import { telaTrocou } from './plataforma/transicaoTela';
 import { TravaDeTela } from './ovion/TravaDeTela';
 import { useVoltarFecha } from './hooks/useVoltarFecha';
 import { useArrastavel } from './hooks/useArrastavel';
@@ -696,9 +697,12 @@ const TITULOS_POR_ROTA: Record<string, string> = {
 function AppLayout() {
   const location = useLocation();
   
-  // Reset scroll e atualiza título + canonical de SEO em cada rota
+  // Tela nova desenhada: a animação de troca de aba pode seguir.
+  // A rolagem volta ao topo antes, para a foto da tela nova já sair no topo.
+  useLayoutEffect(() => { window.scrollTo(0, 0); telaTrocou(); }, [location.pathname]);
+
+  // Atualiza título + canonical de SEO em cada rota
   useEffect(() => {
-    window.scrollTo(0, 0);
     const p = location.pathname;
     const titulo = TITULOS_POR_ROTA[p] || (p.startsWith('/tv/') ? 'TV ao Vivo · Ovion' : 'Ovion');
     document.title = titulo;

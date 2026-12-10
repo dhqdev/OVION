@@ -3,7 +3,7 @@
  * tela e a barra do topo mostra o que está tocando. Abrir o Ao vivo para a
  * rádio (e o ao vivo volta), como no app do Mac.
  */
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
 import { configQualidade } from '../utils/qualidadeHls';
 import { needsProxy, proxyDeVideoLiberado, proxyUrl } from '../utils/streamUrl';
 import { ouviu, type Radio } from './radios';
@@ -18,6 +18,7 @@ export interface SituacaoRadio {
 
 let audio: HTMLAudioElement | null = null;
 let hls: Hls | null = null;
+let pedidoAtual = 0;
 let situacao: SituacaoRadio = { radio: null, estado: 'parado' };
 const ouvintes = new Set<() => void>();
 
@@ -44,6 +45,7 @@ export function assinar(fn: () => void): () => void {
 }
 
 export function parar(): void {
+  pedidoAtual++;
   hls?.destroy();
   hls = null;
   if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
@@ -58,16 +60,26 @@ export function tocar(radio: Radio): void {
   if (extensaoBloqueada()) return;
   mudar({ radio, estado: 'carregando' });
   const url = needsProxy({ url: radio.url }) && proxyDeVideoLiberado() ? proxyUrl({ url: radio.url }) : radio.url;
-  if (/\.m3u8(\?|$)/i.test(radio.url) && !a.canPlayType('application/vnd.apple.mpegurl') && Hls.isSupported()) {
-    const h = new Hls(configQualidade('radio'));
-    hls = h;
-    h.loadSource(url);
-    h.attachMedia(a);
-    h.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) mudar({ radio, estado: 'erro' }); });
-  } else {
-    a.src = url;
+  const tocarJa = () => { a.play().then(() => ouviu(radio.nome)).catch(() => mudar({ radio, estado: 'erro' })); };
+  if (/\.m3u8(\?|$)/i.test(radio.url) && !a.canPlayType('application/vnd.apple.mpegurl')) {
+    // hls.js só desce quando alguém dá play numa rádio HLS: ficava no pacote
+    // inicial do site todo (a barra do topo importa este arquivo).
+    const pedido = ++pedidoAtual;
+    import('hls.js').then(({ default: HlsJs }) => {
+      if (pedido !== pedidoAtual) return; // trocou de rádio ou parou enquanto baixava
+      if (!HlsJs.isSupported()) { a.src = url; tocarJa(); return; }
+      const h = new HlsJs(configQualidade('radio'));
+      hls = h;
+      h.loadSource(url);
+      h.attachMedia(a);
+      h.on(HlsJs.Events.ERROR, (_e, d) => { if (d.fatal) mudar({ radio, estado: 'erro' }); });
+      tocarJa();
+    }).catch(() => { if (pedido === pedidoAtual) mudar({ radio, estado: 'erro' }); });
+    return;
   }
-  a.play().then(() => ouviu(radio.nome)).catch(() => mudar({ radio, estado: 'erro' }));
+  ++pedidoAtual;
+  a.src = url;
+  tocarJa();
 }
 
 // Extensão de captura detectada: a rádio para na hora.

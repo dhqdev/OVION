@@ -16,6 +16,7 @@ import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtu
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { conferirSenha } from '../perfis/parental';
 import { ehKids } from '../perfis/kids';
+import { trocarTela } from '../plataforma/transicaoTela';
 
 interface Aba {
   rota: string;
@@ -236,8 +237,10 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
               className={`${ativa(a, pathname) ? 'on' : ''} ${a.destacada ? 'destacada' : ''}`}
               data-ativa={ativa(a, pathname) ? '1' : '0'}
               onClick={(e) => {
-                navigate(a.rota);
                 (e.currentTarget as HTMLElement)?.blur();
+                const de = ABAS.findIndex((x) => ativa(x, pathname));
+                const para = ABAS.indexOf(a);
+                trocarTela(() => navigate(a.rota), de < 0 || de === para ? 0 : para > de ? 1 : -1);
               }}
               title={a.rotulo}
             >

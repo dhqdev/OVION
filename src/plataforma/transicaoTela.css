@@ -1,0 +1,25 @@
+/* Troca de aba (plataforma/transicaoTela.ts). As barras fixas ficam paradas;
+   só o conteúdo desliza para o lado da aba escolhida. */
+.navegacao-mobile { view-transition-name: navegacao-mobile; }
+.barra-topo { view-transition-name: barra-topo; }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.26s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-direcao-tela='frente']::view-transition-old(root) { animation-name: tela-sai-esquerda; }
+html[data-direcao-tela='frente']::view-transition-new(root) { animation-name: tela-entra-direita; }
+html[data-direcao-tela='tras']::view-transition-old(root) { animation-name: tela-sai-direita; }
+html[data-direcao-tela='tras']::view-transition-new(root) { animation-name: tela-entra-esquerda; }
+
+/* A barra de baixo não muda entre as telas: sem esmaecer à toa. */
+::view-transition-group(navegacao-mobile) { animation-duration: 0s; }
+::view-transition-old(navegacao-mobile) { display: none; }
+::view-transition-new(navegacao-mobile) { animation: none; }
+
+@keyframes tela-sai-esquerda { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes tela-sai-direita { to { opacity: 0; transform: translateX(28px); } }
+@keyframes tela-entra-direita { from { opacity: 0; transform: translateX(40px); } }
+@keyframes tela-entra-esquerda { from { opacity: 0; transform: translateX(-40px); } }

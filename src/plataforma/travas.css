@@ -1,0 +1,25 @@
+/* plataforma/travas.ts: sem seleção de texto, sem menu de segurar o dedo
+   (iPhone) e sem zoom de toque duplo. Campos de digitar seguem normais. */
+html.travado {
+  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+}
+
+html.travado body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.travado img {
+  -webkit-user-drag: none;
+}
+
+html.travado input,
+html.travado textarea,
+html.travado select,
+html.travado [contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
