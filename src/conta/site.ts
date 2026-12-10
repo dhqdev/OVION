@@ -45,6 +45,20 @@ const tipoDoPacote = (t: string) => (t === 'f' ? 'f' : 's');
 const txt = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
 
+/**
+ * A capa e o tipo fino (anime, dorama) também viajam: sem eles o outro aparelho
+ * montava o cartão com outra imagem (a do TMDB) e punha anime em "Séries", e o
+ * Continuar assistindo não ficava igual no celular, no tablet e no computador.
+ * Campos a mais são ignorados pelos apps que não os conhecem.
+ */
+const capaQueViaja = (c: unknown) => (typeof c === 'string' && /^https?:\/\//.test(c) && c.length <= 400 ? c : '');
+const tipoFino = (t: unknown) => (t === 'a' || t === 'd' ? t : '');
+function extrasDoTitulo(o: { capa?: string; tipo?: string } | undefined): Obj {
+  const capa = capaQueViaja(o?.capa);
+  const cat = tipoFino(o?.tipo);
+  return { ...(capa ? { capa } : {}), ...(cat ? { cat } : {}) };
+}
+
 function episodioDoRotulo(rotulo: string): [number, number] {
   const m = /T(\d+)\s*:\s*E(\d+)/i.exec(rotulo || '');
   return m ? [Number(m[1]), Number(m[2])] : [0, 0];
@@ -60,6 +74,7 @@ export function dadosDoPerfil(id: string): DadosDoPerfil {
         tipo: serie ? 's' : 'f', titulo: a.origem.titulo, ano: a.origem.ano || '', letra: a.origem.letra || '',
         temporada: serie ? t : 0, episodio: serie ? e : 0,
         pos: Math.round(num(a.pos)), dur: Math.round(num(a.dur)), em: num(a.quando),
+        ...extrasDoTitulo(a.origem),
       };
     })
     .filter((p) => p.tipo === 'f' || (p.temporada > 0 && p.episodio > 0));
@@ -69,7 +84,7 @@ export function dadosDoPerfil(id: string): DadosDoPerfil {
     .map((f) => {
       const x = { tipo: tipoDoPacote(f.tipo), titulo: f.titulo, ano: f.ano || '', letra: f.letra || '' };
       const em = reg.favEm[chaveTitulo(x)];
-      return em ? { ...x, em } : x;
+      return { ...x, ...(em ? { em } : {}), ...extrasDoTitulo(f) };
     });
   const favCanais = lerLista<string>(C_FAV_CANAIS, id)
     .map((c) => nomeDoCanal(c))
@@ -116,8 +131,15 @@ export function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj)
       // Sem ano de um lado (TVs Samsung/LG): é o mesmo título, não um segundo cartão.
       const i = atuais.findIndex((a) => a.origem?.titulo === titulo && (!ano || !a.origem.ano || a.origem.ano === ano));
       const local = i >= 0 ? atuais[i] : undefined;
+      // Cartão daqui sem capa (veio de outro aparelho antes): a capa que chegou entra nele.
+      if (local?.origem && !local.origem.capa && capaQueViaja(p.capa)) {
+        atuais[i] = { ...local, origem: { ...local.origem, capa: capaQueViaja(p.capa) } };
+        mudou = true;
+      }
       if (local && num(local.quando) >= em) continue;
-      const origem: ItemDestaque = local?.origem ?? { tipo: serie ? 's' : 'f', titulo, letra: txt(p.letra), ano, capa: '' };
+      const capa = capaQueViaja(p.capa);
+      const origem: ItemDestaque = (i >= 0 ? atuais[i].origem : undefined)
+        ?? { tipo: serie ? (tipoFino(p.cat) || 's') : 'f', titulo, letra: txt(p.letra), ano, capa };
       const novo: Andamento = {
         origem,
         rotulo: serie ? `${titulo} · T${p.temporada}:E${p.episodio}` : titulo,
@@ -144,7 +166,7 @@ export function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj)
       if (!titulo) continue;
       const tipo = tipoDoPacote(txt(f.tipo)), ano = txt(f.ano);
       if (tem(titulo, tipo, ano) || tituloRemovido(reg.fav, { tipo, titulo, ano }, num(f.em))) continue;
-      atuais.push({ tipo, titulo, letra: txt(f.letra), ano, capa: '' });
+      atuais.push({ tipo: tipo === 's' ? (tipoFino(f.cat) || 's') : 'f', titulo, letra: txt(f.letra), ano, capa: capaQueViaja(f.capa) });
       mudou = true;
     }
     if (mudou) gravarNoPerfil(C_FAV_TITULOS, id, JSON.stringify(atuais));
