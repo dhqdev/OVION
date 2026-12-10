@@ -2279,3 +2279,10 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
     -webkit-backdrop-filter: none;
   }
 }
+
+/* Celular: a barra do topo não existe, então a busca de Filmes sobe para
+   logo abaixo da área do relógio (antes ficava 60px mais para baixo). */
+@media (max-width: 768px) {
+  .vod-catalog { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); }
+  .vod-sub-barra { margin-top: 0.4rem; }
+}

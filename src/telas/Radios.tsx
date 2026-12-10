@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { BarraTopo } from '../components/BarraTopo';
+import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CampoBusca, Fileira, SemLista } from '../components/Telas';
 import { useListas } from '../services/listas';
 import { baixar, chave, locais, nomeDoPais, recentes, type Radio } from '../services/radios';
@@ -130,6 +131,7 @@ export function Radios() {
     <div className="tela tela-com-barra tela-radios">
       <BarraTopo />
       <div className="tela-miolo">
+        <BuscaUniversal />
         <section className={`radio-palco ${atual ? 'com-radio' : ''}`}>
           {atual?.logo && <img className="radio-palco-fundo" src={atual.logo} alt="" referrerPolicy="no-referrer" />}
           <div className="radio-agora">

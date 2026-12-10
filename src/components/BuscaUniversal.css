@@ -1,0 +1,87 @@
+/* Barra de busca universal: um botão com cara de campo que cresce ao tocar. */
+.busca-universal-lugar { position: relative; }
+.busca-universal {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  font: inherit; text-align: left; cursor: text;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition:
+    width 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15),
+    transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15),
+    background 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease, color 0.2s ease;
+}
+.busca-universal svg { flex: none; width: 18px; height: 18px; transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15), color 0.2s; }
+.busca-universal-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.busca-universal:hover {
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.busca-universal:focus-visible { outline: none; border-color: var(--saimo-acento, #4fe3d0); }
+
+/* Expandindo: cresce, acende a borda e a lupa dá um pulo; depois vira a Busca. */
+.busca-universal.expandindo {
+  color: #fff;
+  border-color: var(--saimo-acento, #4fe3d0);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 4px rgba(79, 227, 208, 0.16), 0 12px 34px rgba(0, 0, 0, 0.45);
+  view-transition-name: busca-universal;
+}
+.busca-universal.expandindo svg { color: var(--saimo-acento, #4fe3d0); transform: scale(1.18) rotate(-8deg); }
+
+/* No topo (notebook e tablet): compacta, no lugar da lupa; cresce para a esquerda por cima das abas. */
+.busca-universal-lugar.bu-topo { width: 210px; height: 36px; }
+.busca-universal.bu-topo {
+  position: absolute; top: 0; right: 0; z-index: 2;
+  height: 36px; padding: 0 8px 0 12px; border-radius: 18px;
+  font-size: 0.84rem;
+}
+.busca-universal.bu-topo kbd {
+  flex: none; display: grid; place-items: center;
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px;
+  font: inherit; font-size: 0.72rem; font-weight: 700;
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.busca-universal.bu-topo.expandindo { width: min(460px, 46vw); background: rgba(24, 26, 44, 0.98); }
+@media (max-width: 1060px) {
+  .busca-universal-lugar.bu-topo { width: 150px; }
+  .busca-universal.bu-topo kbd { display: none; }
+}
+
+/* Nas abas do celular: larga, como a de Filmes. */
+.busca-universal-lugar.bu-tela { margin: 0.4rem 0 1rem; }
+.busca-universal.bu-tela {
+  height: 48px; padding: 0 16px; border-radius: 14px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.busca-universal.bu-tela.expandindo { transform: scale(1.025); }
+.busca-universal.bu-tela:active { transform: scale(0.985); }
+
+/* A barra larga é só do celular: no notebook a busca fica no topo. */
+@media (min-width: 769px) { .busca-universal-lugar.bu-tela { display: none; } }
+
+/* O campo da tela de Busca: chega expandido (com View Transitions, a barra
+   tocada se transforma nele; sem elas, ele abre crescendo). */
+.busca-campo-universal { view-transition-name: busca-universal; animation: busca-expandir 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.1) both; transform-origin: center top; }
+@keyframes busca-expandir {
+  from { opacity: 0.4; transform: scaleX(0.86) translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+::view-transition-group(busca-universal) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.05); }
+::view-transition-old(busca-universal),
+::view-transition-new(busca-universal) { height: 100%; }
+html[data-animacoes='reduzidas'] .busca-campo-universal { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .busca-campo-universal { animation: none; }
+  .busca-universal, .busca-universal svg { transition: none; }
+}
+
+/* Tela de Busca no celular: título compacto e o campo logo no alto. */
+@media (max-width: 768px) {
+  .busca-campo-universal { margin-top: 0.2rem; }
+  .tela-miolo:has(> .busca-campo-universal) > .tela-titulo { margin: 0.6rem 0 0.6rem; font-size: 1.5rem; }
+}

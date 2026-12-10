@@ -115,3 +115,10 @@
 @media (min-width: 769px) and (prefers-reduced-motion: reduce) {
   .tela-inicio .heroi-fundo { animation: none; }
 }
+
+/* Busca universal no topo do Início (celular), no lugar da lupa. */
+@media (max-width: 768px) {
+  .tela-inicio { padding-top: calc(env(safe-area-inset-top, 0px) + 166px); }
+  .inicio-topo .busca-universal-lugar.bu-tela { margin: 10px 0 0; }
+  .inicio-topo .busca-universal.bu-tela { height: 44px; background: rgba(255, 255, 255, 0.09); }
+}

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
+import { BuscaUniversal } from '../components/BuscaUniversal';
 import { FormListas } from '../components/FormListas';
 import { AddonsModal } from '../components/AddonsModal';
 import { useAddons } from '../services/addons';
@@ -229,6 +230,7 @@ function AjustesConteudo() {
       <div className="tela-miolo ajustes">
         {aviso && <div className="ajustes-aviso">{aviso}</div>}
         {!g && (<>
+          <BuscaUniversal />
           <h1 className="tela-titulo">Ajustes</h1>
             {!perfil.kids && conta.token && <CartaoPerfil />}
             <nav className="ajustes-grupos" aria-label="Grupos de ajustes">

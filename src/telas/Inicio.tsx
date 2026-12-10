@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
+import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
 import { useEhCelular } from '../hooks/useEhCelular';
 import { useListas } from '../services/listas';
@@ -71,9 +72,6 @@ const IconeOk = () => (
 const IconeInfo = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M12 11v6M12 7.5v.01" /></svg>
 );
-const IconeBusca = () => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-);
 
 /** O topo do Início no celular: marca, título, busca e perfil; os atalhos em pílulas embaixo. */
 function TopoCelular() {
@@ -112,12 +110,12 @@ function TopoCelular() {
           <h1>Início</h1>
         </div>
         <div className="inicio-topo-botoes">
-          <button type="button" onClick={() => navigate('/busca')} aria-label="Buscar"><IconeBusca /></button>
           <button type="button" className="inicio-topo-perfil" onClick={() => abrirEscolha()} aria-label={`Perfil ${perfil.nome}. Trocar`}>
             <Avatar perfil={perfil} tamanho={30} />
           </button>
         </div>
       </div>
+      <BuscaUniversal />
       <nav className="inicio-pilulas" aria-label="Atalhos">
         <button type="button" onClick={() => ir('/movies', { secao: 'series' })}>Séries</button>
         <button type="button" onClick={() => ir('/movies', { secao: 'filmes' })}>Filmes</button>

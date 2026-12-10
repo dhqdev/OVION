@@ -1,7 +1,7 @@
 /**
  * A barra do topo, a mesma do app do Mac e da TV Box: o ícone, as abas
  * (as mesmas da barra de baixo do celular: Início, Ao vivo, Filmes, Favoritos, Rádios
- * e Ajustes), a lupa da busca e o relógio. A aba aberta é uma cápsula que
+ * e Ajustes), a barra de busca universal e o relógio. A aba aberta é uma cápsula que
  * desliza até a escolhida.
  *
  * Vinte cliques no ícone abrem o PIN do modo adulto, como no site de sempre.
@@ -17,6 +17,7 @@ import { Avatar } from '../perfis/EscolhaPerfil';
 import { conferirSenha } from '../perfis/parental';
 import { ehKids } from '../perfis/kids';
 import { trocarTela } from '../plataforma/transicaoTela';
+import { BuscaUniversal } from './BuscaUniversal';
 
 interface Aba {
   rota: string;
@@ -31,7 +32,7 @@ const tr = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap
 
 // As mesmas abas da barra de baixo do celular (NavegacaoMobile), na mesma ordem:
 // quem troca do celular para o notebook acha tudo no mesmo lugar. Buscar fica
-// como lupa à direita; Baixar o app, em Ajustes > Mais.
+// como barra à direita (BuscaUniversal); Baixar o app, em Ajustes > Mais.
 const ENGRENAGEM = (
   <svg viewBox="0 0 24 24" {...tr}>
     <circle cx="12" cy="12" r="3" />
@@ -268,6 +269,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
               <button className="barra-radio-parar" onClick={pararRadio} aria-label="Parar a rádio">■</button>
             </div>
           )}
+          {pathname !== '/busca' && !pathname.startsWith('/movies') && <BuscaUniversal variante="topo" />}
           <button
             className="barra-perfil"
             onClick={(e) => {
@@ -278,17 +280,6 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
             aria-label={`Perfil ${perfil.nome}. Trocar de perfil`}
           >
             <Avatar perfil={perfil} tamanho={34} />
-          </button>
-          <button
-            className={`barra-engrenagem ${pathname === '/busca' ? 'on' : ''}`}
-            onClick={(e) => {
-              (e.currentTarget as HTMLElement)?.blur();
-              navigate('/busca');
-            }}
-            title="Buscar"
-            aria-label="Buscar"
-          >
-            <svg viewBox="0 0 24 24" {...tr}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           </button>
           <time className="barra-relogio">{hora}</time>
         </div>

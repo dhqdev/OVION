@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
+import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CartaoCapa, CartaoLargo, Heroi } from '../components/Telas';
 import { useCanais } from '../hooks/useCanais';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -58,6 +59,7 @@ export function Favoritos() {
   return (
     <div className="tela tela-com-barra">
       <BarraTopo />
+      <div className="tela-miolo"><BuscaUniversal /></div>
       {vod.length > 0 && <Heroi item={heroi} />}
       <div className="tela-miolo">
         <h1 className="tela-titulo">Favoritos</h1>

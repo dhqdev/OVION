@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
+import '../components/BuscaUniversal.css';
 import { CampoBusca, CartaoCapa, CartaoLargo, Fileira, SemLista } from '../components/Telas';
 import { useCanais } from '../hooks/useCanais';
 import { useTemMinhasListas } from '../hooks/useTemMinhasListas';
@@ -200,7 +201,7 @@ export function Busca() {
       <BarraTopo />
       <div className="tela-miolo" style={{ maxWidth: 760, margin: '0 auto' }}>
         <h1 className="tela-titulo">Buscar</h1>
-        <CampoBusca valor={termo} aoMudar={setTermo} placeholder="Filmes, séries, animes, doramas e canais" autoFocus />
+        <div className="busca-campo-universal"><CampoBusca valor={termo} aoMudar={setTermo} placeholder="Filmes, séries, animes, doramas e canais" autoFocus /></div>
         {!t && recentes.length > 0 && (
           <>
             <h2 className="grade-titulo">Buscas recentes</h2>
