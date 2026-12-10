@@ -222,3 +222,134 @@
 .ajustes-bloco .ajustes-botoes,
 .ajustes-bloco .pilulas { margin: 0; }
 .ajustes-bloco .ajustes-brilho { margin: 0; }
+
+/* ═════════ Legendas: cada opção com rótulo claro, valor atual e prévia ═════════ */
+.legendas-layout { display: flex; flex-direction: column; gap: 14px; margin: 1rem 0; }
+.legendas-layout > .ajustes-bloco { margin: 0; }
+.legendas-opcoes { gap: 0; }
+.legendas-opcoes > h2 { margin-bottom: 4px; }
+.legendas-opcoes > p { margin-bottom: 6px; }
+.legenda-campo {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.legenda-campo:first-of-type { border-top: 0; padding-top: 12px; }
+.legenda-campo-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.legenda-campo .ajustes-rotulo {
+  margin: 0;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+.legenda-campo .ajustes-rotulo::before {
+  content: '';
+  width: 4px; height: 14px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--saimo-acento, #4fe3d0), var(--saimo-roxo, #a35cf0));
+}
+.legenda-campo-valor {
+  font-size: 0.8rem; font-weight: 600;
+  color: var(--saimo-acento, #4fe3d0);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.legenda-campo .pilulas { gap: 8px 10px; }
+.legendas-opcoes > .ajustes-botoes { padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+
+.legendas-lado { gap: 10px; }
+.legendas-lado .ajustes-dica { margin: 0; text-align: center; }
+.legenda-previa {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  aspect-ratio: 16 / 9;
+  margin: 0; padding: 7% 16px;
+  border-radius: 14px; overflow: hidden; text-align: center;
+  font-size: 15px;
+  background:
+    radial-gradient(60% 70% at 25% 30%, rgba(255, 196, 120, 0.28), transparent 70%),
+    radial-gradient(50% 60% at 80% 70%, rgba(79, 160, 227, 0.22), transparent 70%),
+    linear-gradient(160deg, #3a4a5a, #1c232b);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.legenda-previa.pos-alto { padding-bottom: 20%; }
+.legenda-previa.pos-topo { justify-content: flex-start; }
+
+/* Celular: a prévia fica presa logo abaixo do título, para ver cada toque. */
+@media (max-width: 899px) {
+  .legendas-lado {
+    order: -1;
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + 56px);
+    z-index: 20;
+    padding: 10px;
+    background: #0c0e1a;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .legendas-lado > .ajustes-rotulo,
+  .legendas-lado > .ajustes-dica { display: none; }
+  .legenda-previa { aspect-ratio: auto; height: 118px; padding: 14px 12px; font-size: 13px; }
+  .legenda-previa.pos-alto { padding-bottom: 34px; }
+}
+@media (max-width: 768px) {
+  .legendas-opcoes { padding: 16px; }
+}
+
+/* ═════════ Notebook e tablet: usar a largura ═════════ */
+@media (min-width: 720px) {
+  /* Os quadrados dos grupos mostram também o que há dentro. */
+  .ajustes-grupos .ajustes-grupo-texto span,
+  .ajustes-mais .ajustes-grupo-texto span {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    white-space: normal; line-height: 1.4; font-size: 0.82rem;
+  }
+  .ajustes-grupos .ajustes-grupo-botao,
+  .ajustes-mais .ajustes-grupo-botao { min-height: 148px; padding: 18px; }
+}
+
+@media (min-width: 900px) {
+  .ajustes { max-width: 1240px; }
+  .ajustes-grupos { gap: 14px; }
+
+  /* Dentro dos grupos: blocos lado a lado. */
+  .ajustes-grupo-corpo[data-grupo='reproducao'],
+  .ajustes-grupo-corpo[data-grupo='perfis'],
+  .ajustes-grupo-corpo[data-grupo='aparencia'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    gap: 16px;
+    align-items: start;
+    margin: 1rem 0 2rem;
+  }
+  .ajustes-grupo-corpo[data-grupo='reproducao'] > .ajustes-bloco,
+  .ajustes-grupo-corpo[data-grupo='perfis'] > .ajustes-bloco,
+  .ajustes-grupo-corpo[data-grupo='aparencia'] > .ajustes-bloco { margin: 0; height: 100%; }
+  .ajustes-grupo-corpo[data-grupo='perfis'] > #perfis,
+  .ajustes-grupo-corpo[data-grupo='perfis'] > #estatisticas,
+  .ajustes-grupo-corpo[data-grupo='aparencia'] > #acessibilidade { grid-column: 1 / -1; }
+
+  /* Páginas de leitura (conta, assinatura, listas, parental): coluna confortável. */
+  .ajustes-grupo-corpo:is([data-grupo='conta'], [data-grupo='assinatura'], [data-grupo='listas'], [data-grupo='parental']) {
+    max-width: 960px;
+  }
+
+  /* Legendas: opções à esquerda, prévia ao lado e presa ao rolar. */
+  .legendas-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .legendas-lado { position: sticky; top: 96px; }
+  .legenda-campo { flex-direction: row; align-items: flex-start; gap: 18px; }
+  .legenda-campo-topo { flex: 0 0 132px; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 6px; }
+  .legenda-campo .pilulas { flex: 1; }
+  .legenda-previa { font-size: 17px; }
+}
+
+@media (min-width: 1180px) {
+  .ajustes-grupos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ajustes-mais { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ajustes-grupo-corpo[data-grupo='reproducao'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

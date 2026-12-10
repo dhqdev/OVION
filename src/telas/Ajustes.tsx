@@ -251,6 +251,7 @@ function AjustesConteudo() {
             </button>
             <h1 className="tela-titulo">{g.nome}</h1>
           </div>
+          <div className="ajustes-grupo-corpo" data-grupo={g.id}>
           {g.id === 'assinatura' && <PainelAssinatura />}
           {g.id === 'conta' && (
             <section className="ajustes-bloco" id="conta">
@@ -440,6 +441,7 @@ function AjustesConteudo() {
             </nav>
           )}
           {g.id === 'parental' && <ControleParental />}
+          </div>
         </>)}
       </div>
     </div>
