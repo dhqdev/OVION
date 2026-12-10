@@ -133,6 +133,7 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
   });
   const [info, setInfo] = useState({ cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 });
   const [email, setEmail] = useState('');
+  const [nome, setNome] = useState('');
   const [senha, setSenha] = useState('');
   const [codigo, setCodigo] = useState('');
   const [codigoEnviado, setCodigoEnviado] = useState(false);
@@ -154,7 +155,7 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
     setAviso('');
     try {
       if (modo === 'entrar') await entrarComSenha(email, senha);
-      else if (modo === 'criar') await cadastrar(email, senha);
+      else if (modo === 'criar') await cadastrar(email, senha, nome);
       else if (modo === 'esqueci') {
         if (!codigoEnviado) {
           const r = await pedirCodigo(email);
@@ -184,10 +185,19 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
             {modo === 'criar' && info.diasDeTeste > 0 && (
               <p className="ovion-sub">Ganhe {info.diasDeTeste} dias grátis para testar.</p>
             )}
+            {modo === 'criar' && (
+              <label className="ovion-rotulo">Seu nome
+                <input className="ovion-campo" autoComplete="given-name" required maxLength={60} value={nome}
+                  onChange={(e) => setNome(e.target.value)} />
+              </label>
+            )}
             <label className="ovion-rotulo">E-mail
               <input className="ovion-campo" type="email" autoComplete="email" required value={email}
                 onChange={(e) => setEmail(e.target.value)} disabled={modo === 'esqueci' && codigoEnviado} />
             </label>
+            {modo === 'criar' && (
+              <p className="ovion-dica ovion-dica-email">Este e-mail é o dono da conta: todos os perfis que você criar (família, Kids) ficam ligados a ele.</p>
+            )}
             {modo === 'esqueci' && codigoEnviado && (
               <label className="ovion-rotulo">Código recebido
                 <input className="ovion-campo" inputMode="numeric" maxLength={6} required value={codigo}

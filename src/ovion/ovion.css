@@ -129,3 +129,4 @@
 @media (max-width: 768px) {
   .ovion-vendo-como { bottom: calc(82px + env(safe-area-inset-bottom)); font-size: 13px; }
 }
+.ovion-dica-email { text-align: left; line-height: 1.4; margin: -2px 0 4px; }

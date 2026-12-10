@@ -272,9 +272,12 @@ export function definirPerguntar(sim: boolean): void {
   avisar();
 }
 
-/** Abre a escolha ao entrar? Só com 2 ou mais perfis, e uma vez por aba. */
-export function deveEscolherAoAbrir(): boolean {
-  if (perfis().length < 2 || !perguntarAoAbrir()) return false;
+/**
+ * Abre a escolha ao entrar? Uma vez por aba. Sem conta, só com 2 ou mais
+ * perfis; logado na conta (`logado`), sempre, como nos apps de streaming.
+ */
+export function deveEscolherAoAbrir(logado = false): boolean {
+  if ((!logado && perfis().length < 2) || !perguntarAoAbrir()) return false;
   try { return sessionStorage.getItem(CHAVE_ESCOLHIDO) !== '1'; } catch { return true; }
 }
 
