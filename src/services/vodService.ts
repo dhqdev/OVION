@@ -399,59 +399,105 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-function palavrasPerto(a: string, b: string): boolean {
-  if (a === b || a.includes(b)) return true;
-  if (b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
-  let diffs = 0, i = 0, j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { i++; j++; continue; }
-    if (++diffs > 1) return false;
-    if (a.length > b.length) i++;
-    else if (b.length > a.length) j++;
-    else { i++; j++; }
+/** Palavras que não ajudam a achar o título ("o", "de", "the"…). */
+const PALAVRAS_VAZIAS = new Set(['o', 'a', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'um', 'uma', 'the', 'of', 'and']);
+
+/** Distância de edição (Levenshtein) com teto: para cedo quando passa de `max`. */
+function distancia(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let anterior = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const atual = [i];
+    let menor = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(anterior[j] + 1, atual[j - 1] + 1, anterior[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      atual.push(v);
+      if (v < menor) menor = v;
+    }
+    if (menor > max) return max + 1;
+    anterior = atual;
   }
-  return diffs + (a.length - i) + (b.length - j) <= 1;
+  return anterior[b.length];
 }
 
-function casarComTolerancia(tituloNorm: string, queryNorm: string): boolean {
-  if (!queryNorm) return false;
-  if (tituloNorm.includes(queryNorm)) return true;
-  const qWords = queryNorm.split(' ').filter(Boolean);
-  if (qWords.length === 0) return false;
-  const tWords = tituloNorm.split(' ').filter(Boolean);
-  return qWords.every((qw) => tWords.some((tw) => palavrasPerto(tw, qw)));
+/** Erros de digitação aceitos numa palavra: nenhum nas curtas, 1 nas médias, 2 nas longas. */
+function tolerancia(palavra: string): number {
+  return palavra.length < 4 ? 0 : palavra.length < 7 ? 1 : 2;
+}
+
+/** A palavra digitada bate com a do título: igual, começo dela, ou com poucos erros. */
+function palavraCasa(titulo: string, digitada: string): 'exata' | 'comeco' | 'perto' | null {
+  if (titulo === digitada) return 'exata';
+  if (titulo.startsWith(digitada)) return 'comeco';
+  const max = tolerancia(digitada);
+  if (!max) return null;
+  if (distancia(titulo, digitada, max) <= max) return 'perto';
+  // Palavra ainda pela metade e com erro ("vingadr" → "vingadores").
+  if (titulo.length > digitada.length && distancia(titulo.slice(0, digitada.length), digitada, max) <= max) return 'perto';
+  return null;
 }
 
 /**
- * Procura em todo o acervo (com tolerância a acentos e 1 letra de erro por palavra).
+ * Nota de quanto o título combina com a busca (0 = não combina). Ignora acento,
+ * maiúscula e pontuação; aceita palavras em qualquer ordem, pela metade, juntas
+ * ("spiderman" acha "Spider-Man") e com erro de digitação.
+ */
+function notaDaBusca(tituloNorm: string, alvo: string, palavras: string[]): number {
+  if (!alvo) return 0;
+  if (tituloNorm === alvo) return 100;
+  if (tituloNorm.startsWith(alvo)) return 90;
+  if (` ${tituloNorm}`.includes(` ${alvo}`)) return 75;
+  if (tituloNorm.includes(alvo)) return 60;
+  const compacto = alvo.replace(/ /g, '');
+  if (compacto.length >= 4 && tituloNorm.replace(/ /g, '').includes(compacto)) return 55;
+  if (!palavras.length) return 0;
+  const doTitulo = tituloNorm.split(' ').filter(Boolean);
+  let perto = 0;
+  for (const p of palavras) {
+    let melhor: 'exata' | 'comeco' | 'perto' | null = null;
+    for (const t of doTitulo) {
+      const c = palavraCasa(t, p);
+      if (c === 'exata' || c === 'comeco') { melhor = c; break; }
+      if (c) melhor = c;
+    }
+    if (!melhor) return 0;
+    if (melhor === 'perto') perto++;
+  }
+  return perto ? 30 - Math.min(10, perto * 3) : 45;
+}
+
+/**
+ * Procura em todo o acervo: sem diferença de acento e maiúscula, por parte do
+ * nome, com palavras fora de ordem e com erro de digitação. Os mais parecidos
+ * com o que foi digitado vêm primeiro.
  */
 async function buscarBruto(termo: string): Promise<Achado[]> {
   const alvo = normalizar(termo);
   if (alvo.length < 2) return [];
+  const todasPalavras = alvo.split(' ').filter(Boolean);
+  const uteis = todasPalavras.filter((p) => !PALAVRAS_VAZIAS.has(p));
+  const palavras = uteis.length ? uteis : todasPalavras;
   sincronizar();
   const texto = indiceBusca ?? (await arquivo('busca.txt'));
   if (texto) indiceBusca = texto;
 
-  const out: Achado[] = [];
-  const aproximados: Achado[] = [];
+  const achados: { item: Achado; nota: number; tamanho: number }[] = [];
   const vistos = new Set<string>();
 
   const testarItem = (item: Achado) => {
     const k = `${item.serie ? 's' : 'f'}|${chaveDoNome(item.titulo)}|${item.ano}`;
     if (vistos.has(k)) return;
-    const normLinha = normalizar(`${item.titulo} ${item.ano}`);
-    if (normLinha.includes(alvo)) {
-      vistos.add(k);
-      out.push(item);
-    } else if (aproximados.length < 50 && casarComTolerancia(normLinha, alvo)) {
-      vistos.add(k);
-      aproximados.push(item);
-    }
+    const nome = normalizar(item.titulo.replace(/\s*\(\d{4}\)\s*$/, ''));
+    let nota = notaDaBusca(nome, alvo, palavras);
+    // "batman 2022": o ano também vale na busca.
+    if (!nota && item.ano) nota = Math.max(0, notaDaBusca(`${nome} ${normalizar(item.ano)}`, alvo, palavras) - 5);
+    if (!nota) return;
+    vistos.add(k);
+    achados.push({ item, nota, tamanho: nome.length });
   };
 
   if (texto) {
     for (const linha of texto.split('\n')) {
-      if (out.length >= 200) break;
       const campos = linha.split('\t');
       if (campos.length < 3) continue;
       const ano = campos[3] ?? '';
@@ -467,11 +513,9 @@ async function buscarBruto(termo: string): Promise<Achado[]> {
 
   for (const { acervo } of await acervosDasListas()) {
     for (const f of acervo.filmes) {
-      if (out.length >= 200) break;
       testarItem({ titulo: f.titulo, serie: false, letra: f.letra, ano: f.ano, nomeCompleto: f.titulo });
     }
     for (const s of acervo.series) {
-      if (out.length >= 200) break;
       testarItem({
         titulo: s.titulo,
         serie: true,
@@ -482,11 +526,8 @@ async function buscarBruto(termo: string): Promise<Achado[]> {
     }
   }
 
-  for (const item of aproximados) {
-    if (out.length >= 200) break;
-    out.push(item);
-  }
-  return out;
+  achados.sort((x, y) => y.nota - x.nota || x.tamanho - y.tamanho || (Number(y.item.ano) || 0) - (Number(x.item.ano) || 0));
+  return achados.slice(0, 200).map((a) => a.item);
 }
 
 /**

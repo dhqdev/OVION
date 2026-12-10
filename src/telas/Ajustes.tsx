@@ -68,15 +68,16 @@ const LIMPAR: { rotulo: string; chaves: string[]; aviso: string }[] = [
 type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'reproducao' | 'legendas' | 'aparencia' | 'perfis' | 'mais' | 'parental';
 
 /** Os grupos da tela de Ajustes: ela abre com a lista deles e cada um tem a própria página (#grupo). */
-const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean }[] = [
+const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean; oculto?: boolean }[] = [
   { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'nuvem', semKids: true },
   { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
-  { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista' },
+  // Oculto da lista de grupos (continua abrindo por /ajustes#listas).
+  { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
   { id: 'reproducao', nome: 'Reprodução', sobre: 'Ao iniciar, nitidez, volume e atraso do ao vivo', icone: 'reproducao' },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
   { id: 'aparencia', nome: 'Aparência e acessibilidade', sobre: 'Tamanho do texto, cores, fundo, animações e brilho', icone: 'acessibilidade' },
   { id: 'perfis', nome: 'Perfis e dados', sobre: 'Perfis, episódios novos, estatísticas e limpezas', icone: 'grupo' },
-  { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, apoiar e comunidade', icone: 'mais' },
+  { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, ajuda e sobre', icone: 'mais' },
   { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto e senha', icone: 'escudo', semKids: true },
 ];
 
@@ -227,7 +228,7 @@ function AjustesConteudo() {
           <h1 className="tela-titulo">Ajustes</h1>
             {!perfil.kids && conta.token && <CartaoPerfil />}
             <nav className="ajustes-grupos" aria-label="Grupos de ajustes">
-            {GRUPOS.filter((x) => !x.semKids || !perfil.kids).map((x, n) => (
+            {GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids)).map((x, n) => (
               <button key={x.id} type="button" data-grupo={x.id}
                 className={`ajustes-grupo-botao${x.id === 'conta' && !conta.token ? ' destaque' : ''}`}
                 autoFocus={n === 0}
@@ -429,18 +430,30 @@ function AjustesConteudo() {
                   </div>
                 </section>
           </>)}
-          {g.id === 'mais' && (<>
-                <section className="ajustes-bloco">
-                  <h2>Mais</h2>
-                  <div className="ajustes-botoes">
-                    <button className="ajustes-botao" onClick={() => navigate('/app')}>Baixar o app (TV Box, Roku, Smart TVs, celular, PC/Mac)</button>
-                    <button className="ajustes-botao" onClick={() => navigate('/novidades')}>Novidades</button>
-                    {listas.canais && (
-                      <a className="ajustes-botao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">Lista de canais (texto)</a>
-                    )}
-                  </div>
-                </section>
-          </>)}
+          {g.id === 'mais' && (
+            <nav className="ajustes-mais" aria-label="Mais opções">
+              {[
+                { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Roku, Smart TVs, celular e PC/Mac', icone: 'telas' as NomeIcone, cor: '79, 227, 208' },
+                { rota: '/novidades', titulo: 'Novidades', sobre: 'O que mudou nas últimas versões', icone: 'dica' as NomeIcone, cor: '251, 191, 36' },
+                { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Dúvidas, problemas e contato', icone: 'pessoa' as NomeIcone, cor: '96, 165, 250' },
+                { rota: '/sobre', titulo: 'Sobre o Ovion', sobre: 'Quem somos e como funciona', icone: 'reproducao' as NomeIcone, cor: '167, 139, 250' },
+                { rota: '/privacidade', titulo: 'Privacidade e termos', sobre: 'Como cuidamos dos seus dados', icone: 'escudo' as NomeIcone, cor: '148, 163, 184' },
+              ].map((x) => (
+                <button key={x.rota} type="button" className="ajustes-grupo-botao" onClick={() => navigate(x.rota)}>
+                  <span className="ajustes-grupo-quadro" style={{ '--c': x.cor } as React.CSSProperties}><IconeMaterial nome={x.icone} className="ajustes-grupo-icone" /></span>
+                  <span className="ajustes-grupo-texto"><strong>{x.titulo}</strong><span>{x.sobre}</span></span>
+                  <IconeMaterial nome="seta" className="ajustes-grupo-seta" />
+                </button>
+              ))}
+              {listas.canais && (
+                <a className="ajustes-grupo-botao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">
+                  <span className="ajustes-grupo-quadro" style={{ '--c': '244, 114, 182' } as React.CSSProperties}><IconeMaterial nome="tv" className="ajustes-grupo-icone" /></span>
+                  <span className="ajustes-grupo-texto"><strong>Lista de canais</strong><span>Todos os canais em texto</span></span>
+                  <IconeMaterial nome="novaAba" className="ajustes-grupo-seta" />
+                </a>
+              )}
+            </nav>
+          )}
           {g.id === 'parental' && <ControleParental />}
         </>)}
       </div>

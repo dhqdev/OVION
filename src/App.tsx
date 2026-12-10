@@ -1,10 +1,9 @@
 import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
 import { ConnectTv } from './connect/ConnectTv';
-import { HashRouter, BrowserRouter, Routes, Route, useNavigate, useLocation, useParams } from 'react-router-dom';
+import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
 import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
 import { Inicio } from './telas/Inicio';
-import { Eventos } from './telas/Eventos';
 import { Radios } from './telas/Radios';
 import { Favoritos } from './telas/Favoritos';
 import { Busca } from './telas/Busca';
@@ -700,7 +699,7 @@ function AppLayout() {
       <Route path="/suporte" element={<Suporte />} />
       <Route path="/formato" element={<Formato />} />
       <Route path="/busca" element={<Busca key={chave} />} />
-      <Route path="/eventos" element={<Eventos />} />
+      <Route path="/eventos" element={<Navigate to="/home" replace />} />
       <Route path="/favoritos" element={<Favoritos key={chave} />} />
       <Route path="/radios" element={<Radios key={chave} />} />
       <Route path="/ajustes" element={<Ajustes />} />

@@ -1696,3 +1696,166 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 .vod-ep-marcar.ativo { opacity: 1; }
 .vod-ep-marcar.ativo { background: #4fe3d0; color: #071311; border-color: #4fe3d0; }
 @media (hover: none) { .vod-ep-marcar { opacity: 1; } }
+
+/* ═════════ Visual limpo: busca em cima, abas que quebram linha, sem rolagem lateral ═════════ */
+
+.vod-catalog { overflow-x: clip; }
+.vod-catalog .vod-fundo-destaque { opacity: 0.55; }
+
+.vod-sub-barra {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 22px;
+  margin-top: 1.2rem;
+  background: rgba(14, 16, 28, 0.9);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.vod-sub-barra-acoes { width: 100%; }
+
+.vod-sub-busca {
+  flex: 1;
+  width: 100%;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  gap: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-sizing: border-box;
+}
+.vod-sub-busca svg { width: 19px; height: 19px; }
+/* 16px: abaixo disso o Safari do iPhone dá zoom na página ao tocar na busca. */
+.vod-sub-busca input,
+.vod-sub-busca input:focus {
+  flex: 1;
+  width: 100% !important;
+  min-width: 0;
+  font-size: 16px;
+}
+.vod-sub-busca input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.vod-sub-busca input::-webkit-search-cancel-button { display: none; }
+.vod-sub-busca-limpar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.vod-sub-busca-limpar:hover { background: rgba(255, 255, 255, 0.22); }
+
+.vod-sub-barra-pills,
+.vod-sub-barra .vod-sub-barra-pills {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 6px;
+  padding: 0;
+}
+.vod-sub-pill { font-size: 0.84rem; padding: 7px 14px; }
+.vod-sub-pill:not(.ativa) { background: rgba(255, 255, 255, 0.05); }
+.vod-sub-pill.ativa { box-shadow: none; }
+
+@media (max-width: 768px) {
+  .vod-sub-barra { position: relative; top: 0; margin: 0.6rem 12px 1rem; width: calc(100% - 24px); }
+}
+
+/* Categorias: grade que quebra linha, cartões simples. */
+.vod-secoes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  overflow: visible;
+}
+.vod-card-secao {
+  width: auto;
+  flex: none;
+  height: 110px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.vod-card-secao:hover { transform: translateY(-2px); box-shadow: none; border-color: rgba(255, 255, 255, 0.2); }
+.vod-card-secao-colagem { opacity: 0.45; }
+.vod-card-secao-veu { background: linear-gradient(180deg, rgba(10, 11, 20, 0.15), rgba(10, 11, 20, 0.92)); }
+.vod-card-secao-icone { display: none; }
+.vod-card-secao-info { padding: 12px 14px; }
+.vod-card-secao-info h3 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0; }
+.vod-card-secao-info p { font-size: 0.74rem; color: rgba(255, 255, 255, 0.55); }
+@media (max-width: 600px) {
+  .vod-secoes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .vod-card-secao { height: 88px; }
+}
+
+/* Fileiras em grade (sem rolagem lateral). */
+.vod-fileira-trilho.vod-fileira-grade {
+  display: grid;
+  gap: 18px 16px;
+  overflow: visible;
+  scroll-snap-type: none;
+  padding-top: 6px;
+  padding-bottom: 0;
+}
+.vod-fileira-grade .vod-card-poster,
+.vod-fileira-grade .vod-card-poster-wrap,
+.vod-fileira-grade .vod-card-ver-todos { width: auto; flex: none; min-width: 0; }
+@media (max-width: 600px) {
+  .vod-fileira-trilho.vod-fileira-grade { gap: 14px 10px; }
+}
+.vod-fileira-header { margin-bottom: 4px; }
+.vod-fileira-header h2 { font-size: 1.1rem; font-weight: 600; }
+
+/* Cartões minimalistas: capa limpa, sem moldura colorida, nome em uma linha. */
+.vod-card-poster { gap: 7px; min-width: 0; }
+.vod-card-poster-thumb {
+  border-radius: 10px;
+  border: none;
+  box-shadow: none;
+  background: rgba(255, 255, 255, 0.05);
+  outline: 1px solid rgba(255, 255, 255, 0.06);
+  outline-offset: -1px;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.vod-card-poster:hover .vod-card-poster-thumb,
+.vod-card-poster:focus-visible .vod-card-poster-thumb {
+  transform: scale(1.03);
+  border-color: transparent;
+  box-shadow: none;
+  filter: brightness(1.08);
+}
+.vod-card-poster:focus-visible { outline: none; }
+.vod-card-poster:focus-visible .vod-card-poster-thumb { outline: 2px solid #fff; outline-offset: 2px; }
+.vod-card-poster-nome {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  height: auto;
+  min-height: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+.vod-card-poster-ano { font-size: 0.72rem; color: rgba(255, 255, 255, 0.45); margin-top: -4px; }
+.vod-poster-letra { font-size: 1.8rem; color: rgba(255, 255, 255, 0.18); }
+.vod-badge-favorito { width: 22px; height: 22px; font-size: 0.72rem; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
+.vod-card-progresso { height: 3px; }
+.vod-card-ver-todos-thumb { border-radius: 10px; backdrop-filter: none; background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); }
+.vod-card-ver-todos-icone { font-size: 2rem; font-weight: 400; }
+.vod-card-ver-todos strong { font-size: 0.8rem; font-weight: 500; }
+
+/* Grade de resultados da busca */
+.vod-grade-cards { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 16px; }
+@media (max-width: 600px) {
+  .vod-grade-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  .vod-conteudo-grade { padding: 0 12px; }
+}

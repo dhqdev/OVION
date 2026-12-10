@@ -5,7 +5,6 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Abertura } from '../components/Abertura';
 import { BarraTopo } from '../components/BarraTopo';
 import { CartaoCapa, CartaoLargo, Fileira, Heroi, SemLista } from '../components/Telas';
 import { useCanais } from '../hooks/useCanais';
@@ -114,7 +113,6 @@ export function Inicio() {
 
   return (
     <div className="tela tela-com-barra">
-      <Abertura />
       <BarraTopo />
       <Heroi item={heroi} />
 

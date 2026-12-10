@@ -46,7 +46,6 @@ import {
   type AddonItemDestaque,
 } from '../services/addons';
 import {
-  LETRAS,
   buscar,
   todos as listarTudo,
   capaDaFicha,
@@ -99,7 +98,7 @@ import {
   contem as ehFavorito,
 } from '../services/vodFavoritos';
 import { aoMudarAssistidos, desmarcarAssistido, ehAssistido, marcarAssistido } from '../services/assistidos';
-import { carregarDetalhes, detalheDe, faixasDeAno, nomeDoPais, paisesDoAcervo, type Detalhes } from '../services/infoDosTitulos';
+import { carregarDetalhes, detalheDe, faixasDeAno, type Detalhes } from '../services/infoDosTitulos';
 import { NovelinhasTela } from './Novelinhas';
 import { carregarNovelinhas } from '../services/novelinhas';
 import './VodCatalog.css';
@@ -124,9 +123,6 @@ const NOME_SECAO: Record<Secao, string> = {
   novelinhas: 'Novelinhas',
   extra: '18+ Adulto',
 };
-function ehSecaoCategoria(s: Secao | null): s is SecaoCategoria {
-  return s === 'animes' || s === 'doramas' || s === 'novelas' || s === 'kids';
-}
 /** Nome sem ano, acento e pontuação: junta "Naruto" da coleção com o do acervo. */
 function chaveNome(titulo: string): string {
   return titulo.replace(/\s*\(\d{4}\)\s*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -208,16 +204,6 @@ const ORDEM_GENEROS = [
   'Action & Adventure',
 ];
 
-const SOBRE_SECAO: Record<Secao, string> = {
-  filmes: 'Lançamentos, clássicos e tudo entre eles, dublados e legendados.',
-  series: 'Temporadas completas, com o próximo episódio emendando sozinho.',
-  animes: 'Os animes do momento e os que marcaram época.',
-  doramas: 'Romance, drama e suspense da Coreia, do Japão e da China.',
-  novelas: 'Novelas brasileiras, mexicanas e turcas, do primeiro ao último capítulo.',
-  kids: 'Desenhos, animações e filmes para a família, com classificação livre.',
-  novelinhas: 'Minisséries em pé, de um minuto por episódio, para maratonar no celular.',
-  extra: 'Catálogo adulto reservado e protegido por senha.',
-};
 
 function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]+/g, '').toLowerCase();
@@ -316,10 +302,10 @@ export function VodCatalog({
   const [modo, setModo] = useState<'fileiras' | 'explorar'>('fileiras');
   const [generoFiltro, setGeneroFiltro] = useState<string>('');
   // Filtros como nos grandes serviços: ano, idade, nota e ordem (detalhes.txt).
-  const [anosFiltro, setAnosFiltro] = useState<string>('');
-  const [idadeFiltro, setIdadeFiltro] = useState<string>('');
-  const [notaFiltro, setNotaFiltro] = useState<string>('');
-  const [paisFiltro, setPaisFiltro] = useState<string>('');
+  const [anosFiltro] = useState<string>('');
+  const [idadeFiltro] = useState<string>('');
+  const [notaFiltro] = useState<string>('');
+  const [paisFiltro] = useState<string>('');
   // Coleção (colecoes.txt): Marvel, DC, Star Wars, Pixar, Netflix, temas...
   const [colecaoFiltro, setColecaoFiltro] = useState<string>('');
   const [colecoes, setColecoes] = useState<Colecoes | null>(null);
@@ -327,11 +313,11 @@ export function VodCatalog({
   // Muda quando um episódio é marcado ou concluído: refaz os ✓ da lista.
   const [versaoAssistidos, setVersaoAssistidos] = useState(0);
   useEffect(() => aoMudarAssistidos(() => setVersaoAssistidos((v) => v + 1)), []);
-  const [ordemFiltro, setOrdemFiltro] = useState<'az' | 'novos' | 'populares' | 'melhores'>('az');
+  const [ordemFiltro] = useState<'az' | 'novos' | 'populares' | 'melhores'>('az');
   const [detalhes, setDetalhes] = useState<Detalhes | null>(null);
   useEffect(() => { carregarDetalhes().then((m) => setDetalhes(m.size ? m : null)); }, []);
   const filtrosExtras = !!(anosFiltro || idadeFiltro || notaFiltro || paisFiltro || colecaoFiltro || ordemFiltro !== 'az');
-  const [letraFiltro, setLetraFiltro] = useState<string>('A');
+  const [letraFiltro] = useState<string>('');
   const [termoBusca, setTermoBusca] = useState<string>('');
 
   // Favoritos
@@ -1084,44 +1070,6 @@ export function VodCatalog({
       }));
   }, [secao, generos, versaoAndamento, categoriasMapa]);
 
-  // Hero Destaque: título, selos e sinopse
-  const heroiAtual = useMemo(() => {
-    if (itemSobMouse) {
-      const tituloLimpo = semAno(itemSobMouse.titulo);
-      const selos: string[] = [];
-      if (fichaSobMouse?.nota && fichaSobMouse.nota > 0) selos.push(`★ ${fichaSobMouse.nota.toFixed(1)}`);
-      if (itemSobMouse.ano) selos.push(itemSobMouse.ano);
-      if (fichaSobMouse?.duracao) {
-        const d = fichaSobMouse.duracao;
-        selos.push(itemSobMouse.tipo !== 'f' ? `${d} min/ep` : d >= 60 ? `${Math.floor(d / 60)}h ${d % 60}m` : `${d} min`);
-      }
-      if (fichaSobMouse?.temporadas) selos.push(`${fichaSobMouse.temporadas} temporada${fichaSobMouse.temporadas > 1 ? 's' : ''}`);
-      if (fichaSobMouse?.generos?.length) selos.push(...fichaSobMouse.generos.slice(0, 3));
-
-      return {
-        titulo: tituloLimpo,
-        selos: selos.length ? selos : [itemSobMouse.tipo === 's' ? 'Série' : itemSobMouse.tipo === 'a' ? 'Anime' : itemSobMouse.tipo === 'd' ? 'Dorama' : 'Filme'],
-        sinopse: fichaSobMouse?.sinopse || '',
-      };
-    }
-
-    // Estado Padrão Idle
-    if (!secao) {
-      return {
-        titulo: 'On Demand',
-        selos: [`${contagens.totalGeral.toLocaleString('pt-BR')} títulos`],
-        sinopse: 'Filmes, séries, animes, doramas, novelas e kids. Lançamentos, clássicos e produções completas.',
-      };
-    }
-
-    const nome = NOME_SECAO[secao];
-    const total = contagens[secao] || 0;
-    return {
-      titulo: nome,
-      selos: [`${total.toLocaleString('pt-BR')} títulos`],
-      sinopse: SOBRE_SECAO[secao] || '',
-    };
-  }, [itemSobMouse, fichaSobMouse, secao, contagens]);
 
   // Fundo de cinema dinâmico: nunca usa capa vertical de poster como fundo!
   // Carrega apenas fundos 16:9 legítimos do TMDB, pré-carregados para evitar flash.
@@ -1638,99 +1586,6 @@ export function VodCatalog({
     return lista;
   }, [itensGrade, filtrosExtras, anosFiltro, idadeFiltro, notaFiltro, paisFiltro, colecaoFiltro, colecoes, ordemFiltro, detalhes]);
 
-  const paisesDisponiveis = useMemo(() => paisesDoAcervo(detalhes), [detalhes]);
-
-  /**
-   * Os filtros do acervo (coleção, ano, idade, nota, país, ordem; no alto das
-   * fileiras também tipo e gênero). Valem para o acervo inteiro: escolher um
-   * nas fileiras abre a grade já filtrada (sem seção, filmes e séries juntos).
-   */
-  const barraDeFiltros = (noTopo: boolean) => {
-    const mudar = (fn: () => void) => { fn(); if (modo !== 'explorar') setModo('explorar'); };
-    return (
-      <div className={`vod-filtros-barra${noTopo ? ' vod-filtros-topo' : ''}`}>
-              {noTopo && secao === null && (
-                <label className="vod-filtro">
-                  <span>Tipo</span>
-                  <select value="" onChange={(e) => { const v = e.target.value as '' | 'filmes' | 'series'; if (v) { setSecao(v); setModo('explorar'); } }}>
-                    <option value="">Filmes e séries</option>
-                    <option value="filmes">Só filmes</option>
-                    <option value="series">Só séries</option>
-                  </select>
-                </label>
-              )}
-              {noTopo && generos && generos.todos.length > 0 && (
-                <label className={`vod-filtro${generoFiltro ? ' ativo' : ''}`}>
-                  <span>Gênero</span>
-                  <select value={generoFiltro} onChange={(e) => mudar(() => setGeneroFiltro(e.target.value))}>
-                    <option value="">Todos</option>
-                    {generos.todos.map((g) => <option key={g} value={g}>{g}</option>)}
-                  </select>
-                </label>
-              )}
-
-              {colecoes && (
-                <label className={`vod-filtro${colecaoFiltro ? ' ativo' : ''}`}>
-                  <span>Coleção</span>
-                  <select value={colecaoFiltro} onChange={(e) => mudar(() => setColecaoFiltro(e.target.value))}>
-                    <option value="">Todas</option>
-                    {[...new Set(colecoes.filtros.map((f) => f.grupo))].map((g) => (
-                      <optgroup key={g} label={g}>
-                        {colecoes.filtros.filter((f) => f.grupo === g).map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className={`vod-filtro${anosFiltro ? ' ativo' : ''}`}>
-                <span>Ano</span>
-                <select value={anosFiltro} onChange={(e) => mudar(() => setAnosFiltro(e.target.value))}>
-                  <option value="">Todos</option>
-                  {faixasDeAno().map((f) => <option key={f.rotulo} value={f.rotulo}>{f.rotulo}</option>)}
-                </select>
-              </label>
-              <label className={`vod-filtro${idadeFiltro ? ' ativo' : ''}`}>
-                <span>Idade</span>
-                <select value={idadeFiltro} onChange={(e) => mudar(() => setIdadeFiltro(e.target.value))}>
-                  <option value="">Todas</option>
-                  <option value="0">Livre</option>
-                  {[10, 12, 14, 16].map((i) => <option key={i} value={String(i)}>Até {i} anos</option>)}
-                </select>
-              </label>
-              <label className={`vod-filtro${notaFiltro ? ' ativo' : ''}`}>
-                <span>Nota</span>
-                <select value={notaFiltro} onChange={(e) => mudar(() => setNotaFiltro(e.target.value))}>
-                  <option value="">Qualquer</option>
-                  {[6, 7, 8].map((n) => <option key={n} value={String(n)}>{n} ou mais</option>)}
-                </select>
-              </label>
-              {paisesDisponiveis.length > 0 && (
-                <label className={`vod-filtro${paisFiltro ? ' ativo' : ''}`}>
-                  <span>País</span>
-                  <select value={paisFiltro} onChange={(e) => mudar(() => setPaisFiltro(e.target.value))}>
-                    <option value="">Todos</option>
-                    {paisesDisponiveis.map((c) => <option key={c} value={c}>{nomeDoPais(c)}</option>)}
-                  </select>
-                </label>
-              )}
-              <label className={`vod-filtro${ordemFiltro !== 'az' ? ' ativo' : ''}`}>
-                <span>Ordem</span>
-                <select value={ordemFiltro} onChange={(e) => mudar(() => setOrdemFiltro(e.target.value as typeof ordemFiltro))}>
-                  <option value="az">A–Z</option>
-                  <option value="populares">Mais populares</option>
-                  <option value="melhores">Mais bem avaliados</option>
-                  <option value="novos">Mais novos</option>
-                </select>
-              </label>
-              {filtrosExtras && (
-                <button className="vod-filtro-limpar" onClick={() => { setAnosFiltro(''); setIdadeFiltro(''); setNotaFiltro(''); setPaisFiltro(''); setColecaoFiltro(''); setOrdemFiltro('az'); }}>
-                  Limpar filtros
-                </button>
-              )}
-              {modo === 'explorar' && <span className="vod-filtro-total">{itensFiltrados.length.toLocaleString('pt-BR')} títulos</span>}
-                  </div>
-    );
-  };
 
   return (
     <div className="vod-catalog">
@@ -1749,25 +1604,44 @@ export function VodCatalog({
         <div className="vod-fundo-destaque-veu-vert" />
       </div>
 
-      {/* ── Hero Destaque Topo (DestaqueTopo) ── */}
-      <header className="vod-destaque-topo">
-        <h1 className="vod-destaque-titulo" title={heroiAtual.titulo}>
-          {heroiAtual.titulo}
-        </h1>
-        <div className="vod-destaque-meta">
-          {heroiAtual.selos.map((s, idx) => (
-            <span key={idx} className={s.startsWith('★') ? 'com-nota' : ''}>
-              {s}
-            </span>
-          ))}
-        </div>
-        <p className="vod-destaque-sinopse">
-          {heroiAtual.sinopse || '\u00A0'}
-        </p>
-      </header>
-
       {/* ── Barra de Navegação / Sub-Categorias ── */}
       <nav className="vod-sub-barra" aria-label="Subcategorias do On Demand">
+        <div className="vod-sub-barra-acoes">
+          <label className="vod-sub-busca" title="Buscar no catálogo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              placeholder="Buscar filmes, séries, animes…"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              aria-label="Buscar título"
+              value={termoBusca}
+              onChange={(e) => {
+                const v = e.target.value;
+                setTermoBusca(v);
+                if (v.trim().length >= 2) setModo('explorar');
+                else if (!v.trim()) setModo('fileiras');
+              }}
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+            />
+            {termoBusca && (
+              <button
+                type="button"
+                className="vod-sub-busca-limpar"
+                aria-label="Limpar busca"
+                onClick={() => { setTermoBusca(''); setModo('fileiras'); }}
+              >
+                ×
+              </button>
+            )}
+          </label>
+        </div>
+
         <div className="vod-sub-barra-pills" ref={subBarraPillsRef}>
           {(secao !== null || modo === 'explorar') ? (
             <button
@@ -1854,31 +1728,6 @@ export function VodCatalog({
           )}
         </div>
 
-        <div className="vod-sub-barra-acoes">
-          <label className="vod-sub-busca" title="Buscar no catálogo">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            <input
-              type="search"
-              placeholder="Buscar título…"
-              value={termoBusca}
-              onChange={(e) => {
-                setTermoBusca(e.target.value);
-                if (e.target.value.trim().length >= 2) setModo('explorar');
-              }}
-            />
-          </label>
-
-          {secao !== 'novelinhas' && <button
-            className={`vod-sub-btn-modo${modo === 'explorar' ? ' ativo' : ''}`}
-            onClick={() => setModo((m) => (m === 'fileiras' ? 'explorar' : 'fileiras'))}
-            title={modo === 'fileiras' ? 'Filtrar por gênero, ano, idade e nota' : 'Ver em fileiras'}
-          >
-            {modo === 'fileiras' ? 'Filtrar' : 'Fileiras'}
-          </button>}
-        </div>
       </nav>
 
       {/* ── Novelinhas: grade em pé e player vertical próprios ── */}
@@ -1887,7 +1736,6 @@ export function VodCatalog({
       {/* ── Exibição: FILEIRAS (Modo Principal) ── */}
       {modo === 'fileiras' && secao !== 'novelinhas' && (
         <div className="vod-conteudo-fileiras">
-          {(secao === null || secao === 'filmes' || secao === 'series') && (detalhes || colecoes || generos) && barraDeFiltros(true)}
           {/* Fileira 1: Categorias (Quando na raiz On Demand) */}
           {secao === null && (
             <section className="vod-fileira">
@@ -2291,45 +2139,6 @@ export function VodCatalog({
       {/* ── Exibição: EXPLORAR / GRADE A-Z (Modo Grade) ── */}
       {modo === 'explorar' && secao !== 'novelinhas' && (
         <div className="vod-conteudo-grade">
-          {/* Barra de Letras A-Z (com filtros de ano, idade, nota ou ordem, a busca é na seção inteira) */}
-          {!ehSecaoCategoria(secao) && !filtrosExtras && (
-            <div className="vod-letras-barra" role="tablist" aria-label="Letras do alfabeto">
-              {LETRAS.map((l) => (
-                <button
-                  key={l}
-                  className={`vod-letra-pill${letraFiltro === l ? ' ativa' : ''}`}
-                  onClick={() => setLetraFiltro(l)}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Barra de Gêneros */}
-          {generos && generos.todos.length > 0 && (
-            <div className="vod-generos-barra">
-              <button
-                className={`vod-genero-pill${generoFiltro === '' ? ' ativa' : ''}`}
-                onClick={() => setGeneroFiltro('')}
-              >
-                Todos
-              </button>
-              {generos.todos.map((g) => (
-                <button
-                  key={g}
-                  className={`vod-genero-pill${generoFiltro === g ? ' ativa' : ''}`}
-                  onClick={() => setGeneroFiltro(generoFiltro === g ? '' : g)}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Filtros: coleção, ano, idade, nota, país e ordem */}
-          {(detalhes || colecoes) && barraDeFiltros(false)}
-
           {/* Grade de Cartões */}
           <div className="vod-grade-cards">
             {itensFiltrados.slice(0, visiveis).map((item) => {
@@ -2379,7 +2188,7 @@ export function VodCatalog({
           <div ref={sentinelaRef} className="vod-sentinela" aria-hidden="true" />
 
           {itensFiltrados.length === 0 && !carregandoDados && (
-            <p className="vod-aviso">Nenhum título encontrado com os filtros atuais.</p>
+            <p className="vod-aviso">{buscaAtiva ? `Nada encontrado para “${termoBusca.trim()}”. Tente outra palavra ou só parte do nome.` : 'Nenhum título encontrado.'}</p>
           )}
         </div>
       )}
@@ -2891,32 +2700,32 @@ function CarrosselFileira({
   verTodos,
   rotuloVerTodos = 'Ver todos',
 }: CarrosselFileiraProps) {
+  // Sem rolagem lateral: a fileira vira uma grade que mostra só as linhas que cabem
+  // (2 no computador, 3 no celular); o resto fica no "Ver todos".
   const trilhoRef = useRef<HTMLDivElement | null>(null);
-  const [borda, setBorda] = useState({ esq: false, dir: true });
-
-  const medir = useCallback(() => {
-    const el = trilhoRef.current;
-    if (!el) return;
-    const esq = el.scrollLeft > 6;
-    const dir = el.scrollLeft + el.clientWidth < el.scrollWidth - 6;
-    setBorda((prev) => (prev.esq !== esq || prev.dir !== dir ? { esq, dir } : prev));
-  }, []);
+  const [colunas, setColunas] = useState(6);
 
   useEffect(() => {
+    const el = trilhoRef.current;
+    if (!el) return;
+    const medir = () => {
+      const largura = el.clientWidth;
+      const minimo = largura < 600 ? 104 : 150;
+      const vao = largura < 600 ? 10 : 16;
+      setColunas(Math.max(2, Math.floor((largura + vao) / (minimo + vao))));
+    };
     medir();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
     window.addEventListener('resize', medir);
-    return () => window.removeEventListener('resize', medir);
-  }, [medir, itens]);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', medir); };
+  }, []);
 
-  const rolar = (sentido: number) => {
-    trilhoRef.current?.scrollBy({ left: sentido * 540, behavior: 'smooth' });
-  };
-
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && trilhoRef.current) {
-      trilhoRef.current.scrollLeft += e.deltaY * 1.3;
-    }
-  };
+  const linhas = colunas <= 4 ? 3 : 2;
+  const limite = colunas * linhas - (verTodos ? 1 : 0);
+  const [expandida, setExpandida] = useState(false);
+  const sobra = !verTodos && itens.length > limite;
+  const visiveisNaFileira = expandida ? itens : itens.slice(0, Math.max(1, limite));
 
   return (
     <section className="vod-fileira">
@@ -2927,23 +2736,21 @@ function CarrosselFileira({
             {rotuloVerTodos} ›
           </button>
         )}
+        {sobra && (
+          <button className="vod-fileira-ver" onClick={() => setExpandida((v) => !v)}>
+            {expandida ? 'Ver menos' : `Ver mais (${itens.length})`}
+          </button>
+        )}
       </header>
 
       <div className="vod-fileira-trilho-wrapper">
-        {borda.esq && (
-          <button className="vod-fileira-seta esq" onClick={() => rolar(-1)} aria-label="Anterior">
-            ‹
-          </button>
-        )}
-
         <div
-          className="vod-fileira-trilho"
+          className="vod-fileira-trilho vod-fileira-grade"
           ref={trilhoRef}
-          onScroll={medir}
-          onWheel={onWheel}
+          style={{ gridTemplateColumns: `repeat(${colunas}, minmax(0, 1fr))` }}
           onMouseLeave={() => aoPassar(null)}
         >
-          {itens.map((item) => {
+          {visiveisNaFileira.map((item) => {
             const fav = ehFavorito(item);
             const posterBtn = (
               <button
@@ -3007,12 +2814,6 @@ function CarrosselFileira({
             </button>
           )}
         </div>
-
-        {borda.dir && (
-          <button className="vod-fileira-seta dir" onClick={() => rolar(1)} aria-label="Próximo">
-            ›
-          </button>
-        )}
       </div>
     </section>
   );
