@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  gerarPix, linkWhatsapp, mandarComprovante, meusPagamentos, planosPublicos, telefoneBr,
+  gerarPix, linkWhatsapp, mandarComprovante, meusPagamentos, planosPublicos,
   type PagamentoOvion, type PixGerado, type PlanoPublico,
 } from '../conta/conta';
 import { buildQrSvg } from '../utils/qrCode';
@@ -126,7 +126,7 @@ export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnvia
 
   const contato = zap && (
     <a className="px-zap" href={zap} target="_blank" rel="noreferrer noopener">
-      Falar com o administrador{whatsapp ? ` · ${telefoneBr(whatsapp)}` : ''}
+      Falar com o administrador
     </a>
   );
 

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
-  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
+  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair,
   type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
@@ -133,7 +133,7 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
         ) : (
           info && conta.ativo && (
             <a className="ovion-botao ovion-botao-link" href={linkWhatsapp(zap, 'Olá! Quero liberar meu acesso ao Ovion.')} target="_blank" rel="noreferrer noopener">
-              Falar com o administrador · {telefoneBr(zap)}
+              Falar com o administrador
             </a>
           )
         )}
