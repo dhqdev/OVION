@@ -25,6 +25,7 @@ import {
   camposDoPacote, canalRemovido, chaveTitulo, gravarRegistro, gravarRegistroListas, juntarRegistro, juntarRegistroListas,
   lerRegistro, lerRegistroListas, listaRemovida, tituloRemovido, type Registro,
 } from './remocoes';
+import { CHAVE_CURTIDAS, EVENTO_CURTIDAS, juntarCurtidas, lerCurtidas } from '../perfis/curtidas';
 import { aoMudarAddons, aplicarDadosConnect, exportConnectDadosPayload } from '../services/addons';
 
 type Obj = Record<string, any>;
@@ -73,7 +74,8 @@ export function dadosDoPerfil(id: string): DadosDoPerfil {
   const favCanais = lerLista<string>(C_FAV_CANAIS, id)
     .map((c) => nomeDoCanal(c))
     .filter((n): n is string => !!n);
-  return { progresso, favTitulos, favCanais, extras: camposDoPacote(reg) };
+  const curtidas = lerCurtidas(() => lerDoPerfil(CHAVE_CURTIDAS, id));
+  return { progresso, favTitulos, favCanais, extras: { ...camposDoPacote(reg), ...(curtidas.length ? { curtidas } : {}) } };
 }
 
 /** Tira daqui o que foi removido (em outro aparelho) depois de entrar. */
@@ -146,6 +148,13 @@ export function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj)
       mudou = true;
     }
     if (mudou) gravarNoPerfil(C_FAV_TITULOS, id, JSON.stringify(atuais));
+  }
+
+  // Curtidas: por título, vale a mais recente (tirar a nota também viaja).
+  const curtidas = juntarCurtidas(lerCurtidas(() => lerDoPerfil(CHAVE_CURTIDAS, id)), chegou.curtidas);
+  if (curtidas) {
+    gravarNoPerfil(CHAVE_CURTIDAS, id, JSON.stringify(curtidas));
+    if (id === idAtivo()) window.dispatchEvent(new Event(EVENTO_CURTIDAS));
   }
 
   // Canais favoritos: união pelos ids do site.
@@ -271,7 +280,7 @@ function anotarMudanca(chave: string, antes: string | null, depois: string | nul
 
 /** Mudanças daqui que vão para a conta. */
 function aoMudarLocal(f: () => void): void {
-  const chaves = new Set([C_FAV_CANAIS, C_FAV_TITULOS, C_CONTINUAR, 'saimo-perfis', 'saimo-perfis-removidos']);
+  const chaves = new Set([C_FAV_CANAIS, C_FAV_TITULOS, C_CONTINUAR, CHAVE_CURTIDAS, 'saimo-perfis', 'saimo-perfis-removidos']);
   const anotadas = new Set([C_FAV_CANAIS, C_FAV_TITULOS, C_CONTINUAR]);
   // O site grava direto no localStorage; olhar o setItem pega tudo, de qualquer tela.
   // (A sincronia grava pelo acesso cru de perfis.ts e não passa por aqui.)
