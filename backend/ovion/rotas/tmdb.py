@@ -62,6 +62,31 @@ async def fechar_cliente() -> None:
         _cliente = None
 
 
+# Chave que respondeu por último: as próximas buscas começam por ela.
+_preferida = 0
+# Recusa da chave (inválida, suspensa) ou limite: vale tentar a próxima.
+_TROCAR = {401, 403, 429}
+
+
+async def _pedir_com_reserva(caminho: str, params: dict[str, str], chaves: list[str]) -> httpx.Response | None:
+    """Tenta a chave que funcionou por último; se ela cair, passa para a outra (e volta depois)."""
+    global _preferida
+    ultima: httpx.Response | None = None
+    inicio = _preferida % len(chaves)
+    for i in range(len(chaves)):
+        n = (inicio + i) % len(chaves)
+        try:
+            r = await _http().get(BASE + caminho, params=params | {"api_key": chaves[n]})
+        except httpx.HTTPError:
+            continue
+        ultima = r
+        if r.status_code in _TROCAR or r.status_code >= 500:
+            continue
+        _preferida = n
+        return r
+    return ultima
+
+
 @rotas.get("/api/tmdb/{caminho:path}")
 async def tmdb(caminho: str, req: Request, db: Session = Depends(obter_db)) -> Response:
     if sessao_do_token(db, token_do_pedido(req)) is None:
@@ -70,8 +95,8 @@ async def tmdb(caminho: str, req: Request, db: Session = Depends(obter_db)) -> R
     caminho = caminho.strip("/")
     if not _PERMITIDO.match(caminho):
         raise Erro(404, "Rota não encontrada", "rota")
-    chave = cfg.config.tmdb_chave
-    if not chave:
+    chaves = cfg.config.tmdb_chaves
+    if not chaves:
         raise Erro(503, "Catálogo indisponível", "tmdb")
 
     params = {k: v[:200] for k, v in req.query_params.items() if k in _PARAMS}
@@ -82,9 +107,8 @@ async def tmdb(caminho: str, req: Request, db: Session = Depends(obter_db)) -> R
         _cache.move_to_end(id_cache)
         status, corpo = guardado[1], guardado[2]
     else:
-        try:
-            r = await _http().get(BASE + caminho, params=params | {"api_key": chave})
-        except httpx.HTTPError:
+        r = await _pedir_com_reserva(caminho, params, chaves)
+        if r is None:
             return JSONResponse({"erro": "origem", "mensagem": "Catálogo não respondeu"}, status_code=502)
         status, corpo = r.status_code, r.content
         if status == 200:

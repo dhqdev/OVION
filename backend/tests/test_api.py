@@ -536,3 +536,26 @@ def test_aviso_de_atualizacao(cliente, monkeypatch):
     assert cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()["nova"] is False
     monkeypatch.setattr(atualizacao, "COMMIT", "")
     assert cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()["nova"] is None
+
+
+def test_tmdb_troca_de_chave_quando_uma_cai(cliente, monkeypatch):
+    import httpx
+    from ovion import config
+    from ovion.rotas import tmdb
+    monkeypatch.setattr(config.config, "tmdb_chaves", ["nova", "antiga"])
+    tmdb._cache.clear()
+    tmdb._preferida = 0
+    usadas = []
+
+    def responder(pedido: httpx.Request) -> httpx.Response:
+        chave = pedido.url.params["api_key"]
+        usadas.append(chave)
+        return httpx.Response(401 if chave == "nova" else 200, json={"id": 550})
+
+    monkeypatch.setattr(tmdb, "_cliente", httpx.AsyncClient(transport=httpx.MockTransport(responder)))
+    t = entrar(cliente, *ADMIN)
+    r = cliente.get("/api/tmdb/movie/550", headers=h(t))
+    assert r.status_code == 200 and r.json() == {"id": 550}
+    assert usadas == ["nova", "antiga"]
+    r = cliente.get("/api/tmdb/movie/551", headers=h(t))
+    assert usadas[-1] == "antiga" and tmdb._preferida == 1  # já começa pela que funciona

@@ -63,7 +63,11 @@ class Config:
     lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "https://filmes-saimo.pages.dev/").strip())
     # Chave do TMDB (capas, sinopses, elenco). Fica só no servidor: o app pede por /api/tmdb.
     # A antiga já esteve no código do navegador: gere outra em themoviedb.org e ponha aqui.
-    tmdb_chave: str = field(default_factory=lambda: (os.getenv("OVION_TMDB_CHAVE") or "15d2ea6d0dc1d476efbca3eba2b9bbfb").strip())
+    # Aceita mais de uma, separadas por vírgula: se uma cair (bloqueada, limite), usa a outra.
+    # A antiga fica sempre por último, de reserva.
+    tmdb_chaves: list[str] = field(default_factory=lambda: list(dict.fromkeys(
+        [c.strip() for c in os.getenv("OVION_TMDB_CHAVE", "").split(",") if c.strip()]
+        + [c.strip() for c in os.getenv("OVION_TMDB_CHAVE_RESERVA", "15d2ea6d0dc1d476efbca3eba2b9bbfb").split(",") if c.strip()])))
     # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
     imagem_atualizacao: str = field(default_factory=lambda: os.getenv("OVION_IMAGEM_ATUALIZACAO", "ghcr.io/dhqdev/ovion:latest").strip())
     # Botão "Atualizar agora": webhook que baixa a imagem nova e reinicia (Portainer: webhook do serviço;
