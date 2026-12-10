@@ -1547,16 +1547,40 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
   const [previa, setPrevia] = useState<{ fracao: number; tempo: number } | null>(null);
   const previaVideoRef = useRef<HTMLVideoElement>(null);
+  /** O que aparece na prévia: o último quadro pronto (nunca fica preto enquanto o próximo carrega). */
+  const previaCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previaCaixaRef = useRef<HTMLDivElement>(null);
   const previaHlsRef = useRef<Hls | null>(null);
   const previaFonteRef = useRef<string | null>(null);
-  const previaBuscaRef = useRef<{ buscando: boolean; alvo: number | null }>({ buscando: false, alvo: null });
+  const previaOuvintesRef = useRef<AbortController | null>(null);
+  const previaBuscaRef = useRef<{ buscando: boolean; alvo: number | null; desde: number; iniciou: boolean }>(
+    { buscando: false, alvo: null, desde: 0, iniciou: false },
+  );
   const comPrevia = !ehTv();
 
+  const marcarPreviaCarregando = useCallback((sim: boolean) => {
+    previaCaixaRef.current?.classList.toggle('carregando', sim);
+  }, []);
+
+  /** Copia o quadro atual de um vídeo para a prévia. Vídeo de outra origem também desenha (só não dá para ler os pixels). */
+  const pintarPrevia = useCallback((origem: HTMLVideoElement | null): boolean => {
+    const c = previaCanvasRef.current;
+    if (!c || !origem || origem.readyState < 2 || !origem.videoWidth) return false;
+    try {
+      c.getContext('2d')?.drawImage(origem, 0, 0, c.width, c.height);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const desmontarPrevia = useCallback(() => {
+    previaOuvintesRef.current?.abort();
+    previaOuvintesRef.current = null;
     previaHlsRef.current?.destroy();
     previaHlsRef.current = null;
     previaFonteRef.current = null;
-    previaBuscaRef.current = { buscando: false, alvo: null };
+    previaBuscaRef.current = { buscando: false, alvo: null, desde: 0, iniciou: false };
     const v = previaVideoRef.current;
     if (v) { v.removeAttribute('src'); v.load(); }
   }, []);
@@ -1564,25 +1588,69 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // Fonte trocada (ou player fechado): a prévia da anterior não serve mais.
   useEffect(() => desmontarPrevia, [urlAtiva, desmontarPrevia]);
 
+  /** Pede o quadro de `tempo` ao vídeo da prévia; com uma busca em curso, guarda só o último pedido. */
+  const buscarPrevia = useCallback((tempo: number) => {
+    const v = previaVideoRef.current;
+    if (!v) return;
+    const estado = previaBuscaRef.current;
+    const hls = previaHlsRef.current;
+    if (hls && !estado.iniciou) {
+      // A prévia HLS só começa a baixar aqui, já do ponto pedido (e na menor qualidade).
+      estado.iniciou = true;
+      hls.startLoad(tempo);
+    }
+    // Uma busca que não terminou em 4 s (rede caiu) não trava as próximas.
+    if (v.readyState < 1 || (estado.buscando && performance.now() - estado.desde < 4000)) {
+      estado.alvo = tempo;
+      marcarPreviaCarregando(true);
+      return;
+    }
+    estado.buscando = true;
+    estado.desde = performance.now();
+    estado.alvo = null;
+    marcarPreviaCarregando(true);
+    v.currentTime = tempo;
+  }, [marcarPreviaCarregando]);
+
   const prepararPrevia = useCallback(() => {
     const v = previaVideoRef.current;
     const fonte = urlTocandoRef.current;
     if (!v || !fonte || previaFonteRef.current === fonte.url) return;
     desmontarPrevia();
     previaFonteRef.current = fonte.url;
+    const ouvintes = new AbortController();
+    previaOuvintesRef.current = ouvintes;
+    const opcoes = { signal: ouvintes.signal };
     v.muted = true;
-    v.addEventListener('seeked', () => {
+    const quadroPronto = () => {
       const estado = previaBuscaRef.current;
       estado.buscando = false;
-      if (estado.alvo != null && Math.abs(estado.alvo - v.currentTime) > 0.5) {
-        estado.buscando = true;
-        v.currentTime = estado.alvo;
+      if (pintarPrevia(v)) marcarPreviaCarregando(estado.alvo != null);
+      if (estado.alvo != null) buscarPrevia(estado.alvo);
+    };
+    v.addEventListener('seeked', () => {
+      // O quadro pode ainda não estar decodificado no "seeked": espera o próximo quadro pintado.
+      const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+      if (rvfc) {
+        let feito = false;
+        rvfc.call(v, () => { if (!feito) { feito = true; quadroPronto(); } });
+        setTimeout(() => { if (!feito) { feito = true; quadroPronto(); } }, 250);
+      } else {
+        quadroPronto();
       }
-      estado.alvo = null;
-    });
+    }, opcoes);
+    v.addEventListener('loadedmetadata', () => {
+      const alvo = previaBuscaRef.current.alvo;
+      if (alvo != null) buscarPrevia(alvo);
+    }, opcoes);
+    v.addEventListener('error', () => {
+      previaBuscaRef.current.buscando = false;
+      marcarPreviaCarregando(false);
+    }, opcoes);
     if (fonte.hls && Hls.isSupported()) {
       const h = new Hls({
         enableWorker: true,
+        autoStartLoad: false,
         startLevel: 0,
         capLevelToPlayerSize: true,
         maxBufferLength: 2,
@@ -1597,8 +1665,20 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     } else {
       v.preload = 'metadata';
       v.src = fonte.url;
+      // iPhone/iPad não baixam nada de um vídeo que nunca tocou: um play mudo e
+      // pausa na hora libera a busca de quadros.
+      const ehIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ehIos) v.play().then(() => v.pause()).catch(() => { /* sem permissão: segue só com o tempo */ });
     }
-  }, [desmontarPrevia]);
+  }, [desmontarPrevia, pintarPrevia, marcarPreviaCarregando, buscarPrevia]);
+
+  // A prévia já fica pronta pouco depois de o filme começar: no primeiro arraste ela não começa do zero.
+  useEffect(() => {
+    if (!comPrevia || !isPlaying) return;
+    const id = window.setTimeout(prepararPrevia, 2500);
+    return () => window.clearTimeout(id);
+  }, [comPrevia, isPlaying, urlAtiva, prepararPrevia]);
 
   const mostrarPrevia = useCallback((clientX: number) => {
     if (!comPrevia) return;
@@ -1606,27 +1686,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const total = videoRef.current?.duration ?? 0;
     if (fracao == null || !Number.isFinite(total) || total <= 0) return;
     const tempo = fracao * total;
-    setPrevia({ fracao, tempo });
+    setPrevia((antes) => {
+      // Primeira vez aberta: começa com o quadro que está na tela, não com preto.
+      if (!antes && !previaBuscaRef.current.buscando) pintarPrevia(videoRef.current);
+      return { fracao, tempo };
+    });
     prepararPrevia();
-    const v = previaVideoRef.current;
-    if (!v) return;
-    const estado = previaBuscaRef.current;
-    if (estado.buscando || v.readyState < 1) {
-      estado.alvo = tempo;
-      if (v.readyState < 1) {
-        v.addEventListener('loadedmetadata', () => {
-          if (previaBuscaRef.current.alvo != null) {
-            previaBuscaRef.current.buscando = true;
-            v.currentTime = previaBuscaRef.current.alvo;
-            previaBuscaRef.current.alvo = null;
-          }
-        }, { once: true });
-      }
-      return;
-    }
-    estado.buscando = true;
-    v.currentTime = tempo;
-  }, [comPrevia, posicaoDoEvento, prepararPrevia]);
+    buscarPrevia(tempo);
+  }, [comPrevia, posicaoDoEvento, prepararPrevia, buscarPrevia, pintarPrevia]);
 
   const aoPegarBarra = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
@@ -1676,6 +1743,11 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   }, [arrastando, irPara]);
+
+  /** Onde a bolinha fica: segurando a barra, ela acompanha o dedo/mouse; solta, segue o vídeo. */
+  const posicaoBarra = arrastando && previa
+    ? previa.fracao * 100
+    : duration ? (currentTime / duration) * 100 : 0;
 
   const handleRetry = useCallback(() => {
     if (!movie) return;
@@ -1825,33 +1897,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       {isLoading && (
         <div className="player-overlay loading" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <LogoCarregando src={movie?.logo} nome={movie?.name} />
-          <span style={{ marginTop: '14px', marginBottom: fontes.length > 1 ? '20px' : '0' }}>Carregando...</span>
-          
-          {fontes.length > 1 && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                const proxima = proximaNaoTentada(fonteIdx);
-                if (proxima === -1) tentadas().clear();
-                setFonteIdx(proxima === -1 ? (fonteIdx + 1) % fontes.length : proxima);
-              }}
-              style={{
-                background: 'rgba(255, 255, 255, 0.15)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                padding: '10px 20px',
-                color: 'white',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '15px',
-                transition: 'background 0.2s',
-                zIndex: 9999
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.25)'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.15)'}
-            >
-              Trocar Fonte
-            </button>
-          )}
+          {/* A troca de fonte é automática (relógio acima): sem botão manual aqui. */}
+          <span style={{ marginTop: '14px' }}>Carregando...</span>
         </div>
       )}
 
@@ -1901,27 +1948,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                   Baixar o aplicativo
                 </a>
               </div>
-
-              {(fontesHttp.length > 1 || (!externaHttp && fontesHttp.length > 0)) && (
-                <div className="aviso-fontes">
-                  <p>Selecione a fonte para abrir fora do site:</p>
-                  <div className="aviso-fontes-lista">
-                    {fontesHttp.map((fonte) => (
-                      <button
-                        key={fonte.url}
-                        className={fonte.url === urlExterna ? 'atual' : undefined}
-                        aria-pressed={fonte.url === urlExterna}
-                        onClick={() => setFonteAviso(fonte.url)}
-                        data-focusable="true"
-                        data-nav-group="aviso-fontes"
-                      >
-                        <strong>{`Fonte ${fontes.indexOf(fonte) + 1}`}</strong>
-                        <span>{fonte.versao === 'leg' ? 'Legendado' : 'Dublado'}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {externaHttp && <>
               <div className="error-actions">
@@ -2404,19 +2430,25 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
           >
             {comPrevia && (
               <div
+                ref={previaCaixaRef}
                 className={`progress-previa${previa ? ' visivel' : ''}`}
                 style={{ left: `clamp(84px, ${(previa?.fracao ?? 0) * 100}%, calc(100% - 84px))` }}
                 aria-hidden="true"
               >
-                <video ref={previaVideoRef} className="progress-previa-video" muted playsInline disablePictureInPicture />
+                {/* O vídeo da prévia fica por baixo, invisível: quem aparece é o último quadro pronto. */}
+                <div className="progress-previa-quadro">
+                  <video ref={previaVideoRef} className="progress-previa-video" muted playsInline disablePictureInPicture preload="none" />
+                  <canvas ref={previaCanvasRef} className="progress-previa-canvas" width={320} height={180} />
+                  <span className="progress-previa-girando" />
+                </div>
                 <span className="progress-previa-tempo">{formatTime(previa?.tempo ?? 0)}</span>
               </div>
             )}
             <div className="progress-buffered" style={{ width: `${buffered}%` }} />
-            <div className="progress-played" style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
+            <div className="progress-played" style={{ width: `${posicaoBarra}%` }} />
             <div 
               className="progress-thumb" 
-              style={{ left: `${duration ? (currentTime / duration) * 100 : 0}%` }} 
+              style={{ left: `${posicaoBarra}%` }} 
             />
           </div>
 
@@ -2534,7 +2566,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               {/* Time and Resolution */}
               <div className="time-resolution-display">
                 <span className="time-display">
-                  {formatTime(currentTime)} / {formatTime(duration)}
+                  {formatTime(arrastando && previa ? previa.tempo : currentTime)} / {formatTime(duration)}
                 </span>
                 {videoResolution && (
                   <span className="video-resolution">

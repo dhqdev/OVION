@@ -483,3 +483,53 @@ def test_front_sem_arquivos_escondidos_e_com_csp(tmp_path, monkeypatch):
         csp = r.headers["content-security-policy"]
         assert "script-src 'self' 'sha256-" in csp and "'unsafe-hashes'" in csp
         assert "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0]
+
+
+def test_uso_do_cliente_trafego_tempo_e_armazenamento(cliente, monkeypatch):
+    from ovion import db as banco, uso
+    t = entrar(cliente, *ADMIN)
+    mensal = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}["Mensal"]
+    uid = cliente.post("/api/admin/usuarios", headers=h(t), json={
+        "email": "uso@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"]}).json()["usuario"]["id"]
+    tc = entrar(cliente, "uso@ex.com", "SenhaBoa123")
+    cliente.put("/v1/dados", headers=h(tc), json={"dados": {"perfis": [{"id": "principal", "nome": "Eu"}]}})
+    # Tempo assistido: dois avisos de "tocando" com 30 s entre eles.
+    relogio = {"ms": banco.agora_ms()}
+    from ovion import servicos
+    monkeypatch.setattr(servicos, "agora_ms", lambda: relogio["ms"])
+    assert cliente.post("/v1/assistindo", headers=h(tc), json={"perfil": "principal", "titulo": "Filme"}).status_code == 200
+    relogio["ms"] += 30_000
+    assert cliente.post("/v1/assistindo", headers=h(tc), json={"perfil": "principal", "titulo": "Filme"}).status_code == 200
+    # Tráfego do proxy (somado em memória, gravado ao ler).
+    uso.somar_trafego(uid, 5 * 1024 * 1024, 3)
+    d = cliente.get(f"/api/admin/usuarios/{uid}", headers=h(t)).json()["uso"]
+    assert d["trafego"]["hoje"] == 5 * 1024 * 1024 and d["trafego"]["total"] == 5 * 1024 * 1024
+    assert d["assistido"]["hoje"] == 30
+    assert len(d["porDia"]) == 30 and d["porDia"][-1]["bytes"] == 5 * 1024 * 1024
+    assert d["armazenamento"]["dadosBytes"] > 0 and d["armazenamento"]["sessoes"] == 1
+    lista = cliente.get("/api/admin/usuarios", headers=h(t)).json()["usuarios"]
+    assert next(u for u in lista if u["id"] == uid)["trafego30Dias"] == 5 * 1024 * 1024
+    assert cliente.get("/api/admin/resumo", headers=h(t)).json()["uso30Dias"]["bytes"] == 5 * 1024 * 1024
+    # Cliente não vê o painel de uso.
+    assert cliente.get(f"/api/admin/usuarios/{uid}", headers=h(tc)).status_code == 403
+
+
+def test_aviso_de_atualizacao(cliente, monkeypatch):
+    from ovion import atualizacao
+    assert atualizacao.separar_imagem("ghcr.io/dhqdev/ovion:latest") == ("ghcr.io", "dhqdev/ovion", "latest")
+    assert atualizacao.separar_imagem("nginx") == ("registry-1.docker.io", "library/nginx", "latest")
+    assert atualizacao.separar_imagem("localhost:5000/x/y") == ("localhost:5000", "x/y", "latest")
+
+    async def falsa(_ref):
+        return {"commit": "b" * 40, "versao": "", "criadaEm": "2026-12-10T12:00:00Z", "mensagem": "Novidade"}
+    monkeypatch.setattr(atualizacao, "ultima_publicada", falsa)
+    monkeypatch.setattr(atualizacao, "COMMIT", "a" * 40)
+    monkeypatch.setattr(atualizacao, "CONSTRUIDO_EM", "2026-12-01T00:00:00Z")
+    t = entrar(cliente, *ADMIN)
+    r = cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()
+    assert r["nova"] is True and r["ultima"]["mensagem"] == "Novidade" and r["podeAplicar"] is False
+    assert cliente.post("/api/admin/atualizacao/aplicar", headers=h(t)).status_code == 400
+    monkeypatch.setattr(atualizacao, "COMMIT", "b" * 40)
+    assert cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()["nova"] is False
+    monkeypatch.setattr(atualizacao, "COMMIT", "")
+    assert cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()["nova"] is None

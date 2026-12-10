@@ -9,9 +9,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from .. import atualizacao, uso
+from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
-from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Plano, Reproducao, Sessao, Usuario
+from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Plano, Reproducao, Sessao, UsoDiario, Usuario
 from ..seguranca import hash_senha, senha_fraca
 from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
@@ -217,7 +219,26 @@ def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -
         "vencendo": [assinatura_json(a, agora) | {"email": a.usuario.email, "nome": a.usuario.nome}
                      for a in sorted(vencendo, key=lambda a: a.expira_em or 0)[:10]],
         "ultimosAcessos": [_acesso_json(x) for x in ultimos],
+        "uso30Dias": uso.trafego_total(db, 30),
     }
+
+
+# ───────────── atualização ─────────────
+
+@rotas.get("/atualizacao")
+async def ver_atualizacao(forcar: bool = False, _: Usuario = Depends(super_admin_atual)) -> dict:
+    return await atualizacao.verificar(forcar)
+
+
+@rotas.post("/atualizacao/aplicar")
+async def aplicar_atualizacao(_: Usuario = Depends(super_admin_atual)) -> dict:
+    if not cfg.config.webhook_atualizar:
+        raise Erro(400, "Atualização automática não configurada (OVION_WEBHOOK_ATUALIZAR)", "sem-webhook")
+    try:
+        await atualizacao.aplicar()
+    except Exception as e:  # noqa: BLE001
+        raise Erro(502, f"Não consegui disparar a atualização: {e}", "webhook") from None
+    return {"ok": True}
 
 
 # ───────────── usuários ─────────────
@@ -231,7 +252,9 @@ def listar_usuarios(q: str = "", situacao: str = "", _: Usuario = Depends(admin_
         termo = f"%{q.strip().lower()}%"
         consulta = consulta.where(or_(func.lower(Usuario.email).like(termo), func.lower(Usuario.nome).like(termo),
                                       Usuario.telefone.like(termo)))
-    lista = [_usuario_json(db, u, agora) for u in db.scalars(consulta)]
+    uso.gravar_pendentes(db)
+    trafego = uso.trafego_por_usuario(db, 30)
+    lista = [_usuario_json(db, u, agora) | {"trafego30Dias": trafego.get(u.id, 0)} for u in db.scalars(consulta)]
     if situacao == "ativos":
         lista = [x for x in lista if x["liberado"]]
     elif situacao == "sem-assinatura":
@@ -291,6 +314,24 @@ def ver_usuario(uid: int, _: Usuario = Depends(admin_atual), db: Session = Depen
         "assinaturas": [assinatura_json(a, agora) for a in assinaturas],
         "sessoes": [_sessao_json(s, _assistindo_agora(db, uid)) for s in sessoes],
         "acessos": [_acesso_json(a) for a in acessos],
+        "uso": _uso_do_cliente(db, uid),
+    }
+
+
+def _uso_do_cliente(db: Session, uid: int) -> dict:
+    """Quanto o cliente usa: dados pelo proxy, tempo assistido e o que a conta ocupa no servidor."""
+    from .conta import MAX_DADOS
+    d = db.get(DadosDaConta, uid)
+    contar = lambda m: db.scalar(select(func.count()).select_from(m).where(m.usuario_id == uid)) or 0  # noqa: E731
+    dados_bytes = len(d.dados.encode("utf-8")) if d else 0
+    registros = {"sessoes": contar(Sessao), "acessos": contar(Acesso), "assinaturas": contar(Assinatura),
+                 "diasDeUso": contar(UsoDiario)}
+    # Estimativa do que as linhas das tabelas ocupam (fora o pacote sincronizado, que é medido exato).
+    outros = registros["sessoes"] * 600 + registros["acessos"] * 400 + registros["assinaturas"] * 200 + registros["diasDeUso"] * 60
+    return uso.resumo_do_usuario(db, uid, 30) | {
+        "armazenamento": {"dadosBytes": dados_bytes, "limiteDadosBytes": MAX_DADOS, "outrosBytes": outros,
+                          "totalBytes": dados_bytes + outros, **registros},
+        "telasAgora": len(_assistindo_agora(db, uid)),
     }
 
 

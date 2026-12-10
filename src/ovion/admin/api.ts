@@ -18,6 +18,29 @@ export interface Usuario {
   id: number; email: string; nome: string; papel: 'usuario' | 'superadmin'; ativo: boolean;
   telefone: string; observacao: string; criadoEm: number; ultimoAcessoEm: number | null; liberado: boolean;
   sessoes: number; assinatura: Assinatura | null;
+  /** Dados que passaram pelo servidor nos últimos 30 dias (bytes; só na lista). */
+  trafego30Dias?: number;
+}
+
+/** Quanto o cliente usa (aba "Uso" do cliente). */
+export interface UsoCliente {
+  trafego: { hoje: number; dias7: number; dias30: number; total: number };
+  assistido: { hoje: number; dias7: number; dias30: number; total: number };
+  porDia: { dia: string; bytes: number; segundos: number; pedidos: number }[];
+  medindoDesde: string | null;
+  armazenamento: {
+    dadosBytes: number; limiteDadosBytes: number; outrosBytes: number; totalBytes: number;
+    sessoes: number; acessos: number; assinaturas: number; diasDeUso: number;
+  };
+  telasAgora: number;
+}
+
+export interface Atualizacao {
+  atual: { versao: string; commit: string; construidaEm: string };
+  ultima: { commit: string; versao: string; criadaEm: string; mensagem: string } | null;
+  /** true = tem versão nova; false = em dia; null = não dá para saber. */
+  nova: boolean | null;
+  imagem: string; podeAplicar: boolean; erro: string | null; conferidoEm: number;
 }
 
 /** Um perfil (sub-usuário) que o cliente criou no app, com o que está assistindo. */
@@ -43,6 +66,7 @@ export interface Resumo {
   usuarios: number; admins: number; bloqueados: number; assinaturasAtivas: number; semAssinatura: number;
   vencendoEm7Dias: number; receitaMensalCentavos: number; logins24h: number; falhas24h: number; online: number;
   novos30Dias: number; vencendo: Assinatura[]; ultimosAcessos: Acesso[];
+  uso30Dias?: { bytes: number; segundos: number };
 }
 
 const q = (p: Record<string, string | number | boolean | undefined | null>) => {
@@ -52,10 +76,13 @@ const q = (p: Record<string, string | number | boolean | undefined | null>) => {
 };
 
 export const adminApi = {
+  atualizacao: (forcar = false) => chamarConta<Atualizacao>('GET', `/api/admin/atualizacao${q({ forcar: forcar || undefined })}`),
+  aplicarAtualizacao: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/atualizacao/aplicar'),
   resumo: () => chamarConta<Resumo>('GET', '/api/admin/resumo'),
   usuarios: (busca = '', situacao = '') => chamarConta<{ usuarios: Usuario[] }>('GET', `/api/admin/usuarios${q({ q: busca, situacao })}`),
   usuario: (id: number) => chamarConta<{
     usuario: Usuario; assinaturas: Assinatura[]; sessoes: Sessao[]; acessos: Acesso[]; perfis: PerfilCliente[]; dadosAtualizadosEm: number | null;
+    uso?: UsoCliente;
   }>('GET', `/api/admin/usuarios/${id}`),
   criarUsuario: (d: Record<string, unknown>) => chamarConta<{ usuario: Usuario }>('POST', '/api/admin/usuarios', d),
   editarUsuario: (id: number, d: Record<string, unknown>) => chamarConta<{ usuario: Usuario }>('PATCH', `/api/admin/usuarios/${id}`, d),
@@ -94,3 +121,21 @@ export const paraInputData = (ms: number | null | undefined) => {
 export const deInputData = (s: string) => (s ? new Date(`${s}T23:59:59`).getTime() : null);
 
 export const DIA = 86_400_000;
+
+/** 1536 → "1,5 KB"; 5242880 → "5 MB". */
+export const tamanho = (bytes: number | null | undefined) => {
+  const b = Math.max(0, bytes ?? 0);
+  if (b < 1024) return `${b} B`;
+  const un = ['KB', 'MB', 'GB', 'TB'];
+  let v = b / 1024, i = 0;
+  while (v >= 1024 && i < un.length - 1) { v /= 1024; i++; }
+  return `${v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${un[i]}`;
+};
+
+/** 5400 → "1h30"; 7200 → "2h"; 90 → "1 min"; 20 → "20 s". */
+export const duracao = (segundos: number | null | undefined) => {
+  const s = Math.max(0, Math.round(segundos ?? 0));
+  if (s < 60) return `${s} s`;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`;
+};

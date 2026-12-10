@@ -625,3 +625,57 @@
 .adm-total { color: var(--adm-texto); }
 .adm-assistindo-agora { display: block; margin-top: 2px; color: var(--adm-acento); font-size: 12px; }
 .adm-telas .adm-linha > * { flex: 1 1 180px; }
+
+/* aviso de atualização */
+.adm-atualizar {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid rgba(79, 227, 208, 0.45); background: linear-gradient(140deg, rgba(79, 227, 208, 0.16), rgba(139, 92, 246, 0.18));
+  color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.adm-atualizar:hover { border-color: #4fe3d0; }
+.adm-atualizar i { width: 8px; height: 8px; border-radius: 50%; background: #4fe3d0; box-shadow: 0 0 0 0 rgba(79, 227, 208, 0.6); animation: adm-pulsar 1.8s ease-out infinite; }
+@keyframes adm-pulsar { to { box-shadow: 0 0 0 8px rgba(79, 227, 208, 0); } }
+@media (prefers-reduced-motion: reduce) { .adm-atualizar i { animation: none; } }
+@media (max-width: 640px) {
+  .adm-atualizar { padding: 7px 10px; font-size: 12px; }
+  .adm-atualizar span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+}
+.adm-versao {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--adm-borda); background: transparent; color: var(--adm-fraco); font-size: 12px; cursor: pointer; text-align: left;
+}
+.adm-versao span { color: var(--adm-fraco); }
+.adm-versao span.nova { color: #4fe3d0; font-weight: 600; }
+.adm-atualizacao { display: flex; flex-direction: column; gap: 14px; }
+.adm-atualizacao p { margin: 0; }
+.adm-versoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.adm-versoes > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--adm-borda); background: var(--adm-painel); min-width: 0; }
+.adm-versoes span { color: var(--adm-fraco); font-size: 12px; }
+.adm-versoes small { overflow-wrap: anywhere; }
+.adm-como { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.adm-como ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.adm-como code { font-size: 12px; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); overflow-wrap: anywhere; }
+.adm-atualizacao .adm-botoes { justify-content: space-between; align-items: center; }
+.adm-erro-texto { color: #fca5a5; }
+
+/* uso do cliente */
+button.adm-kpi.clicavel { color: inherit; text-align: left; cursor: pointer; font: inherit; }
+button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
+.adm-uso { display: flex; flex-direction: column; gap: 16px; }
+.adm-uso-tabela td, .adm-uso-tabela th { white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 8px; padding-right: 8px; }
+.adm-uso .adm-nota { margin-top: 10px; }
+.adm-uso-arm { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.adm-uso-arm strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+.adm-uso-item { display: flex; justify-content: space-between; gap: 10px; margin: 10px 0 6px; font-size: 13px; }
+.adm-uso-item b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.adm-uso-registros { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; color: var(--adm-fraco); }
+.adm-uso-registros b { color: var(--adm-texto); }
+.adm-uso-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.adm-uso-cabeca h3 { margin: 0; }
+.adm-uso-leitura { margin: 10px 0 6px; min-height: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.adm-uso-grafico { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--adm-borda); }
+.adm-uso-coluna { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; padding: 0; border: 0; background: transparent; cursor: pointer; min-width: 0; }
+.adm-uso-coluna i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: #4fe3d0; opacity: 0.75; transition: opacity 100ms ease; }
+.adm-uso-coluna:hover i, .adm-uso-coluna.foco i { opacity: 1; }
+.adm-uso-coluna:hover, .adm-uso-coluna.foco { background: rgba(255, 255, 255, 0.04); }
+.adm-uso-eixo { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; }

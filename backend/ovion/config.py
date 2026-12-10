@@ -64,6 +64,12 @@ class Config:
     # Chave do TMDB (capas, sinopses, elenco). Fica só no servidor: o app pede por /api/tmdb.
     # A antiga já esteve no código do navegador: gere outra em themoviedb.org e ponha aqui.
     tmdb_chave: str = field(default_factory=lambda: (os.getenv("OVION_TMDB_CHAVE") or "15d2ea6d0dc1d476efbca3eba2b9bbfb").strip())
+    # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
+    imagem_atualizacao: str = field(default_factory=lambda: os.getenv("OVION_IMAGEM_ATUALIZACAO", "ghcr.io/dhqdev/ovion:latest").strip())
+    # Botão "Atualizar agora": webhook que baixa a imagem nova e reinicia (Portainer: webhook do serviço;
+    # Watchtower: http://watchtower:8080/v1/update). Vazio: o painel mostra como atualizar à mão.
+    webhook_atualizar: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_ATUALIZAR", "").strip())
+    webhook_token: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_TOKEN", "").strip())
     cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
     # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
     dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))

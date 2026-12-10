@@ -82,7 +82,9 @@ subir() {
     else
       $SUDO git -C "$DIR/codigo" pull --ff-only
     fi
-    $SUDO docker build -t ovion:local "$DIR/codigo"
+    $SUDO docker build -t ovion:local \
+      --build-arg OVION_COMMIT="$($SUDO git -C "$DIR/codigo" rev-parse HEAD)" \
+      --build-arg OVION_CONSTRUIDO_EM="$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$DIR/codigo"
     $SUDO sed -i 's#^OVION_IMAGEM=.*#OVION_IMAGEM=ovion:local#' "$DIR/.env"
   fi
   azul "→ Iniciando…"

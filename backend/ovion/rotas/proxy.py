@@ -22,6 +22,7 @@ from .. import config as cfg
 from ..db import obter_db
 from ..deps import Erro, token_do_pedido
 from ..servicos import liberado, sessao_do_token
+from ..uso import somar_trafego
 
 rotas = APIRouter(tags=["proxy"])
 
@@ -167,6 +168,24 @@ def _cors(r: Response) -> Response:
     return r
 
 
+async def _contando(resp: httpx.Response, dono: int | None):
+    """Repassa o vídeo e soma os bytes para o cliente (em memória; uso.py grava a cada minuto)."""
+    if dono is None:
+        async for parte in resp.aiter_raw():
+            yield parte
+        return
+    total = 0
+    try:
+        async for parte in resp.aiter_raw():
+            total += len(parte)
+            if total >= 4 * 1024 * 1024:  # vídeo longo: vai somando de 4 em 4 MB
+                somar_trafego(dono, total)
+                total = 0
+            yield parte
+    finally:
+        somar_trafego(dono, total, 1)
+
+
 @rotas.options("/api/proxy")
 def proxy_options() -> Response:
     r = Response(status_code=204)
@@ -181,12 +200,14 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
     url = req.query_params.get("url", "")
     if not url:
         return _cors(JSONResponse({"erro": "url", "mensagem": "Informe ?url="}, status_code=400))
+    s = sessao_do_token(db, token_do_pedido(req))
     if not cfg.config.proxy_aberto:
-        s = sessao_do_token(db, token_do_pedido(req))
         if s is None:
             raise Erro(401, "Entre na sua conta", "sessao")
         if not liberado(db, s.usuario):
             raise Erro(402, "Assinatura inativa", "assinatura")
+    # De quem é o tráfego (o "entrar como" do super admin não conta para o cliente).
+    dono = s.usuario_id if s is not None and s.por_admin_id is None else None
     db.close()  # o vídeo pode durar horas: não segura a conexão com o banco
 
     referer = req.query_params.get("referer", "")
@@ -231,6 +252,8 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
         texto = corpo.decode("utf-8", errors="replace")
         if texto.lstrip().startswith("#EXTM3U"):
             texto = reescrever_playlist(texto, atual, referer, ua)
+        if dono is not None:
+            somar_trafego(dono, len(corpo), 1)
         r = Response(texto, status_code=resp.status_code, media_type="application/vnd.apple.mpegurl")
         r.headers["cache-control"] = "no-cache"
         r.headers["content-security-policy"] = "default-src 'none'; sandbox"
@@ -245,6 +268,6 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
     cabecalhos["x-content-type-options"] = "nosniff"
     if urlsplit(atual).path.lower().endswith(".ts") and "video" not in tipo:
         cabecalhos["content-type"] = "video/mp2t"
-    r = StreamingResponse(resp.aiter_raw(), status_code=resp.status_code, headers=cabecalhos,
+    r = StreamingResponse(_contando(resp, dono), status_code=resp.status_code, headers=cabecalhos,
                           background=BackgroundTask(resp.aclose))
     return _cors(r)

@@ -1,7 +1,7 @@
 """Tabelas do Ovion. Datas em milissegundos desde 1970 (UTC), como no front."""
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, agora_ms
@@ -111,6 +111,19 @@ class Reproducao(Base):
     vista_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
 
     sessao: Mapped["Sessao"] = relationship()
+
+
+class UsoDiario(Base):
+    """Quanto cada cliente usou por dia: dados que passaram pelo proxy do servidor e tempo assistido."""
+    __tablename__ = "uso_diario"
+    __table_args__ = (UniqueConstraint("usuario_id", "dia", name="uq_uso_usuario_dia"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    dia: Mapped[str] = mapped_column(String(10), index=True)  # AAAA-MM-DD no fuso do servidor
+    bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    pedidos: Mapped[int] = mapped_column(Integer, default=0)
+    segundos: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Acesso(Base):

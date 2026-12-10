@@ -145,3 +145,11 @@
     .navegacao-mobile-indicador, .navegacao-mobile-item svg { transition: none; }
   }
 }
+
+/* Seis seções: em tela bem estreita (iPhone SE) o nome encolhe um pouco para caber inteiro. */
+@media (max-width: 360px) {
+  .navegacao-mobile-item {
+    font-size: 9.5px;
+    letter-spacing: -0.02em;
+  }
+}

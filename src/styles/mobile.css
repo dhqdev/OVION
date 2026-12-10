@@ -168,6 +168,11 @@ body:has(.movie-player-overlay) {
     display: none;
   }
 
+  /* Em pé o mudo também é o botão do aparelho: abre espaço para "Áudio, legendas e qualidade". */
+  .movie-player .volume-control .control-btn {
+    display: none;
+  }
+
   .movie-player .controls-row .control-btn {
     width: 34px;
     height: 34px;

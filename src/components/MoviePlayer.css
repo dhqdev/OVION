@@ -1885,14 +1885,59 @@
   visibility: visible;
 }
 
-.progress-previa-video {
+.progress-previa-quadro {
+  position: relative;
   width: 168px;
   height: 94px;
-  object-fit: cover;
+  overflow: hidden;
   background: #111;
   border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+/* O vídeo da prévia decodifica por baixo; quem aparece é o canvas com o último quadro pronto. */
+.progress-previa-video,
+.progress-previa-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.progress-previa-video {
+  opacity: 0;
+}
+
+.progress-previa-canvas {
+  transition: filter 0.15s ease;
+}
+
+.progress-previa.carregando .progress-previa-canvas {
+  filter: brightness(0.6);
+}
+
+.progress-previa-girando {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  opacity: 0;
+  animation: previa-gira 0.8s linear infinite;
+}
+
+.progress-previa.carregando .progress-previa-girando {
+  opacity: 1;
+}
+
+@keyframes previa-gira {
+  to { transform: rotate(360deg); }
 }
 
 .progress-previa-tempo {
@@ -1907,7 +1952,7 @@
 
 @media (max-width: 600px) {
   .progress-previa { width: 136px; }
-  .progress-previa-video { width: 136px; height: 76px; }
+  .progress-previa-quadro { width: 136px; height: 76px; }
 }
 
 /* ========================================

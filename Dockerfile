@@ -13,6 +13,11 @@ RUN npx tsc -b && npx vite build
 
 # ---------- 2) servidor ----------
 FROM python:3.12-slim AS final
+# Commit e data deste build: o painel compara com a última imagem publicada (aviso de atualização).
+ARG OVION_COMMIT=""
+ARG OVION_CONSTRUIDO_EM=""
+ENV OVION_COMMIT=${OVION_COMMIT} \
+    OVION_CONSTRUIDO_EM=${OVION_CONSTRUIDO_EM}
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
