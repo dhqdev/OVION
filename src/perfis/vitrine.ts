@@ -48,6 +48,14 @@ async function buscar(): Promise<ItemVitrine[]> {
   return itens;
 }
 
+/** Os títulos em alta como promessa (o onboarding espera por eles antes de abrir). */
+export function carregarVitrine(): Promise<ItemVitrine[]> {
+  const c = lerCache();
+  if (c && Date.now() - c.em < VALIDADE && c.itens.length) return Promise.resolve(c.itens);
+  pedido ??= buscar().finally(() => { pedido = null; });
+  return pedido.catch(() => c?.itens ?? []);
+}
+
 /** Os títulos em alta: o que está guardado já na primeira pintura, e a lista nova quando chegar. */
 export function useVitrine(): ItemVitrine[] {
   const [itens, setItens] = useState<ItemVitrine[]>(() => lerCache()?.itens ?? []);

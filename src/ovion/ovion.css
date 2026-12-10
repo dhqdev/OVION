@@ -176,3 +176,26 @@
   .ovion-recursos li { padding: 11px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .ovion-recursos li { animation: none; } }
+
+/* Cadastro: botões juntos (Voltar + Continuar); no celular presos embaixo, subindo com o teclado */
+.ovion-rodape { width: 100%; display: flex; gap: 10px; margin-top: 6px; }
+.ovion-rodape .ovion-botao { flex: 1; margin-top: 0; }
+.ovion-rodape .ovion-botao-voltar { flex: 0 0 auto; width: auto; padding: 0 22px; color: #fff; background: rgba(255, 255, 255, 0.1); }
+.ovion-recursos li { align-items: center; }
+.ovion-recursos strong { font-size: 0.92rem; }
+.ovion-cadastro h1 { animation: ovion-recurso 0.4s ease both; }
+.ovion-cadastro .ovion-campo { animation: ovion-recurso 0.4s 0.08s ease both; }
+@media (max-width: 600px) {
+  .ovion-tela:has(.ovion-cadastro) { padding-bottom: calc(110px + var(--teclado, 0px)); align-items: start; }
+  .ovion-cadastro .ovion-rodape {
+    position: fixed; left: 0; right: 0; bottom: var(--teclado, 0px); z-index: 50; margin: 0;
+    padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(8, 11, 32, 0), rgba(8, 11, 32, 0.94) 30%, #080b20);
+    transition: bottom 0.18s ease;
+  }
+  html.com-teclado .ovion-cadastro .ovion-rodape { padding-bottom: 10px; }
+  .ovion-cadastro .ovion-rodape .ovion-botao { height: 52px; }
+  .ovion-recursos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ovion-recursos li { flex-direction: column; text-align: center; gap: 8px; padding: 14px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .ovion-cadastro h1, .ovion-cadastro .ovion-campo { animation: none; } }

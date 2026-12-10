@@ -19,7 +19,7 @@ export function GradeGeneros({ escolhidos, aoAlternar }: { escolhidos: string[];
             className={`onb-genero ${on ? 'on' : ''} ${capa ? 'com-capa' : ''}`}
             style={{ '--a': g.cor[0], '--b': g.cor[1], '--k': k } as CSSProperties}
             onClick={() => aoAlternar(g.id)}>
-            {capa && <img className="onb-genero-capa" src={capa} alt="" loading="lazy" draggable={false} />}
+            {capa && <img className="onb-genero-capa" src={capa} alt="" draggable={false} />}
             <span className="onb-genero-nome">{g.nome}</span>
             <span className="onb-genero-marca" aria-hidden="true"><IconeMarca /></span>
           </button>

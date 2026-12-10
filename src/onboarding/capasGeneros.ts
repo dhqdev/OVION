@@ -50,6 +50,14 @@ async function buscar(): Promise<Capas> {
   return capas;
 }
 
+/** As capas como promessa (o onboarding espera por elas antes de abrir). */
+export function carregarCapasGeneros(): Promise<Capas> {
+  const c = lerCache();
+  if (c && Date.now() - c.em < VALIDADE && Object.keys(c.capas).length) return Promise.resolve(c.capas);
+  pedido ??= buscar().finally(() => { pedido = null; });
+  return pedido.catch(() => c?.capas ?? {});
+}
+
 export function useCapasGeneros(): Capas {
   const [capas, setCapas] = useState<Capas>(() => lerCache()?.capas ?? {});
   useEffect(() => {

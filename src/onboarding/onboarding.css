@@ -350,3 +350,55 @@
   .onb-gostos .onb-genero-nome { left: 11px; bottom: 9px; }
   .onb-gostos > .onb-botao { max-width: none; }
 }
+
+/* ── espera: só abre com as imagens baixadas ── */
+.onb-esperando { display: grid; place-items: center; }
+.onb-pulsa { animation: onb-pulsa 1.2s ease-in-out infinite; filter: drop-shadow(0 10px 40px rgba(139, 92, 246, 0.45)); }
+@keyframes onb-pulsa { 50% { opacity: 0.5; transform: scale(0.92); } }
+
+/* ── botões do passo (rodapé) ── */
+.onb-rodape { display: flex; gap: 10px; margin-top: 26px; animation: onb-rodape 0.45s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.onb-rodape .onb-botao { flex: 1; }
+.onb-rodape .onb-rodape-voltar { flex: 0 0 auto; height: 54px; padding: 0 22px; }
+@keyframes onb-rodape { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.onb-boas .onb-rodape, .onb-pronto .onb-rodape { justify-content: center; margin-top: 34px; }
+.onb-boas .onb-rodape .onb-botao, .onb-pronto .onb-rodape .onb-botao { flex: 0 1 320px; margin-top: 0; animation: none; }
+.onb-gostos .onb-rodape { position: sticky; bottom: 0; z-index: 3; padding-top: 14px; margin-top: 12px;
+  background: linear-gradient(180deg, transparent, rgba(16, 19, 38, 0.96) 40%); }
+.onb-boas p { font-size: 20px; }
+.onb-gostos-topo h2 { flex: 1; }
+.onb-contador { font-variant-numeric: tabular-nums; }
+
+/* Família: campo + botão de adicionar na mesma linha */
+.onb-adicionar-linha { display: flex; gap: 10px; }
+.onb-adicionar-linha .onb-campo { flex: 1; }
+.onb-mais { flex: none; width: 54px; height: 54px; padding: 0; font-size: 28px; font-weight: 600; }
+
+/* Mais vida: o gênero escolhido dá um pulinho */
+.onb-genero.on { animation: onb-escolhe 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes onb-escolhe { 0% { transform: scale(0.94); } 100% { transform: none; } }
+.onb-cartao h2 { animation: onb-sobe-texto 0.5s 0.05s ease both; }
+.onb-pronto-perfis li { animation: onb-surge 0.45s calc(0.25s + var(--k) * 80ms) cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+
+/* Celular: os botões ficam presos embaixo, largos, e sobem junto com o teclado. */
+@media (max-width: 700px) {
+  .onb-topo .onb-voltar { visibility: hidden; }
+  .onb-palco { padding-bottom: calc(108px + var(--teclado, 0px) + env(safe-area-inset-bottom)); }
+  .onb-rodape, .onb-gostos .onb-rodape, .onb-boas .onb-rodape, .onb-pronto .onb-rodape {
+    position: fixed; left: 0; right: 0; bottom: var(--teclado, 0px); z-index: 20; margin: 0;
+    padding: 18px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(5, 6, 13, 0), rgba(5, 6, 13, 0.92) 30%, #05060d);
+    transition: bottom 0.18s ease;
+  }
+  html.com-teclado .onb-rodape { padding-bottom: 10px; }
+  .onb-boas .onb-rodape .onb-botao, .onb-pronto .onb-rodape .onb-botao { flex: 1; }
+  .onb-rodape .onb-botao { height: 54px; margin: 0; }
+  .onb-cartao { padding: 22px 18px; }
+  .onb-perfil-preview { flex-direction: column; gap: 14px; }
+  .onb-avatares { max-height: none; overflow: visible; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .onb-boas p { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onb-rodape, .onb-genero.on, .onb-cartao h2, .onb-pronto-perfis li, .onb-pulsa { animation: none; }
+}
+.onb-rodape .onb-botao:disabled { opacity: 1; background: #24273d; color: rgba(255, 255, 255, 0.55); }

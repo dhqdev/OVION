@@ -14,6 +14,7 @@ import { EntrarComQrOuEmail } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { PagarComPix } from './PagarComPix';
+import { useAlturaDoTeclado } from '../plataforma/teclado';
 import './ovion.css';
 
 const CACHE = 'ovion-liberado-v1';
@@ -144,11 +145,11 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   );
 }
 
-const RECURSOS: { icone: NomeIcone; titulo: string; texto: string }[] = [
-  { icone: 'filme', titulo: 'Filmes e séries', texto: 'Lançamentos e clássicos, com capa, sinopse e elenco.' },
-  { icone: 'tv', titulo: 'Canais ao vivo', texto: 'TV, esportes e notícias na hora, com a programação.' },
-  { icone: 'telas', titulo: 'Em qualquer tela', texto: 'Celular, tablet, computador e TV. Continue de onde parou.' },
-  { icone: 'grupo', titulo: 'Perfis da família', texto: 'Cada um com a sua lista, perfil Kids e controle dos pais.' },
+const RECURSOS: { icone: NomeIcone; titulo: string }[] = [
+  { icone: 'filme', titulo: 'Filmes e séries' },
+  { icone: 'tv', titulo: 'Canais ao vivo' },
+  { icone: 'telas', titulo: 'Em qualquer tela' },
+  { icone: 'grupo', titulo: 'Perfis da família' },
 ];
 
 /** Cadastro em 4 passos: nome completo, e-mail, senha (com confirmação) e a apresentação do app. */
@@ -161,6 +162,7 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const dias = info.diasDeTeste > 0 ? info.diasDeTeste : 1;
+  useAlturaDoTeclado();
 
   const ir = (p: number) => { setAviso(''); setPasso(p); };
 
@@ -217,7 +219,6 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
             <input className="ovion-campo" type="email" inputMode="email" autoComplete="email" autoFocus value={email}
               placeholder="voce@email.com" onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <p className="ovion-dica ovion-dica-email">Este e-mail é o dono da conta: é com ele que você entra em qualquer aparelho.</p>
         </>
       )}
       {passo === 3 && (
@@ -234,32 +235,36 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
       )}
       {passo === 4 && (
         <div className="ovion-apresenta">
-          <p className="ovion-sub">{primeiro ? `${primeiro}, olha o que te espera:` : 'Olha o que te espera:'}</p>
+          {primeiro && <p className="ovion-sub">Tudo pronto para você, {primeiro}.</p>}
           <ul className="ovion-recursos">
             {RECURSOS.map((r, k) => (
               <li key={r.titulo} style={{ '--k': k } as CSSProperties}>
                 <span className="ovion-recurso-icone"><IconeMaterial nome={r.icone} /></span>
-                <span><strong>{r.titulo}</strong><small>{r.texto}</small></span>
+                <strong>{r.titulo}</strong>
               </li>
             ))}
           </ul>
           <div className="ovion-gratis">
             <span className="ovion-recurso-icone"><IconeMaterial nome="estrela" /></span>
             <span>
-              <strong>{dias} {dias === 1 ? 'dia grátis' : 'dias grátis'} para testar à vontade</strong>
-              <small>Depois, é só assinar com Pix aqui mesmo no app para continuar assistindo.</small>
+              <strong>{dias} {dias === 1 ? 'dia grátis' : 'dias grátis'} para testar</strong>
+              <small>Depois, assine com Pix pelo app.</small>
             </span>
           </div>
         </div>
       )}
       {aviso && <p className="ovion-erro">{aviso}</p>}
-      <button className="ovion-botao" type="submit" disabled={ocupado}>
-        {ocupado ? 'Criando a conta…' : passo === 4 ? 'Criar conta e começar' : 'Continuar'}
-      </button>
-      <div className="ovion-opcoes">
-        {passo > 1 && <button type="button" className="ovion-link" onClick={() => ir(passo - 1)}>Voltar</button>}
-        {passo === 1 && <button type="button" className="ovion-link" onClick={aoVoltarParaEntrar}>Já tenho conta</button>}
+      <div className="ovion-rodape">
+        {passo > 1 && <button type="button" className="ovion-botao ovion-botao-voltar" onClick={() => ir(passo - 1)}>Voltar</button>}
+        <button className="ovion-botao" type="submit" disabled={ocupado}>
+          {ocupado ? 'Criando a conta…' : passo === 4 ? 'Criar conta' : 'Continuar'}
+        </button>
       </div>
+      {passo === 1 && (
+        <div className="ovion-opcoes">
+          <button type="button" className="ovion-link" onClick={aoVoltarParaEntrar}>Já tenho conta</button>
+        </div>
+      )}
     </form>
   );
 }

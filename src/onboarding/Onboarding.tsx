@@ -6,7 +6,7 @@
  * Abre só depois do cadastro (marcado em conta.ts) e no lugar da escolha de
  * perfil. Pular em qualquer passo conclui o onboarding com o que já foi feito.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useConta } from '../conta/ContaSaimo';
 import { agendar } from '../conta/conta';
@@ -16,7 +16,9 @@ import {
   AVATARES, MAX_NOME, PRINCIPAL, apagar, assinar, avatarUrl, criar, editar, entrar,
   limitePerfis, marcarEscolhido, perfis, versaoAtual,
 } from '../perfis/perfis';
-import { useVitrine, type ItemVitrine } from '../perfis/vitrine';
+import { carregarVitrine, useVitrine, type ItemVitrine } from '../perfis/vitrine';
+import { carregarCapasGeneros } from './capasGeneros';
+import { useAlturaDoTeclado } from '../plataforma/teclado';
 import { GradeGeneros } from './GradeGeneros';
 import { definirGostos, gostosDe } from '../perfis/gostos';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
@@ -33,17 +35,63 @@ export function Onboarding() {
     window.addEventListener(EVENTO_ONBOARDING, f);
     return () => window.removeEventListener(EVENTO_ONBOARDING, f);
   }, []);
+  const pronto = useImagensProntas(!!pendente);
   if (!conta.token || !pendente || (conta.email && conta.email.toLowerCase() !== pendente.email)) return null;
   // No <body>: fora de qualquer camada da página que desloque o position: fixed.
-  return createPortal(<Fluxo nomeInicial={pendente.nome} email={pendente.email} />, document.body);
+  return createPortal(pronto
+    ? <Fluxo nomeInicial={pendente.nome} />
+    : <div className="onb onb-esperando" aria-busy="true" aria-label="Carregando"><MarcaOvion tamanho={72} className="onb-pulsa" /></div>,
+  document.body);
 }
 
-function Fluxo({ nomeInicial, email }: { nomeInicial: string; email: string }) {
+/** Baixa um lote de imagens; resolve quando todas chegaram (ou falharam). */
+function baixarImagens(urls: string[]): Promise<void> {
+  return Promise.all([...new Set(urls.filter(Boolean))].map((url) => new Promise<void>((ok) => {
+    const img = new Image();
+    img.onload = () => { (img.decode?.() ?? Promise.resolve()).catch(() => {}).finally(() => ok()); };
+    img.onerror = () => ok();
+    img.src = url;
+  }))).then(() => undefined);
+}
+
+/** O que a parede de cartazes mostra: as mesmas contas da ParedeDeCartazes. */
+const COLUNAS = 6;
+function cartazesDaParede(itens: ItemVitrine[]): string[][] {
+  const cartazes = itens.map((x) => x.cartaz);
+  return Array.from({ length: COLUNAS }, (_, c) => (cartazes.length
+    ? Array.from({ length: 6 }, (_, k) => cartazes[(c * 3 + k * 5) % cartazes.length])
+    : Array.from({ length: 6 }, () => '')));
+}
+
+/**
+ * O onboarding só abre com as imagens já baixadas (cartazes do fundo, capas dos
+ * gêneros e avatares): nada aparece pela metade. Sem rede, abre em até 8 s.
+ */
+function useImagensProntas(ativo: boolean): boolean {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => {
+    if (!ativo) return;
+    let vivo = true;
+    const fim = () => { if (vivo) setPronto(true); };
+    const limite = window.setTimeout(fim, 8000);
+    Promise.all([
+      carregarVitrine().then((itens) => baixarImagens(cartazesDaParede(itens).flat())),
+      carregarCapasGeneros().then((capas) => baixarImagens(Object.values(capas))),
+      baixarImagens(AVATARES.map(avatarUrl)),
+    ]).catch(() => {}).finally(fim);
+    return () => { vivo = false; window.clearTimeout(limite); };
+  }, [ativo]);
+  return pronto;
+}
+
+function Fluxo({ nomeInicial }: { nomeInicial: string }) {
   useSyncExternalStore(assinar, versaoAtual);
   const [passo, setPasso] = useState<Passo>('boas');
   const [direcao, setDirecao] = useState<1 | -1>(1);
   const vitrine = useVitrine();
   const i = PASSOS.indexOf(passo);
+  useAlturaDoTeclado();
+  const [raiz, setRaiz] = useState<HTMLElement | null>(null);
 
   const ir = (p: Passo) => { setDirecao(PASSOS.indexOf(p) >= i ? 1 : -1); setPasso(p); };
   const proximo = () => ir(PASSOS[Math.min(i + 1, PASSOS.length - 1)]);
@@ -71,7 +119,8 @@ function Fluxo({ nomeInicial, email }: { nomeInicial: string; email: string }) {
   }, []);
 
   return (
-    <div className={`onb onb-passo-${passo}`} role="dialog" aria-modal="true" aria-label="Bem-vindo ao Ovion">
+    <AlvoDoRodape.Provider value={raiz}>
+    <div ref={setRaiz} className={`onb onb-passo-${passo}`} role="dialog" aria-modal="true" aria-label="Bem-vindo ao Ovion">
       <ParedeDeCartazes itens={vitrine} forte={passo === 'boas' || passo === 'pronto'} />
       <header className="onb-topo">
         {i > 0 && passo !== 'pronto'
@@ -88,31 +137,27 @@ function Fluxo({ nomeInicial, email }: { nomeInicial: string; email: string }) {
       </header>
       <main key={passo} className={`onb-palco ${direcao > 0 ? 'vai' : 'volta'}`}>
         {passo === 'boas' && <PassoBoas nome={nomeInicial} aoSeguir={proximo} />}
-        {passo === 'perfil' && <PassoPerfil nomeInicial={nomeInicial} aoSeguir={proximo} />}
-        {passo === 'familia' && <PassoFamilia email={email} aoSeguir={proximo} />}
-        {passo === 'gostos' && <PassoGostos aoSeguir={proximo} />}
-        {passo === 'pronto' && <PassoPronto email={email} aoTerminar={terminar} />}
+        {passo === 'perfil' && <PassoPerfil nomeInicial={nomeInicial} aoSeguir={proximo} aoVoltar={voltar} />}
+        {passo === 'familia' && <PassoFamilia aoSeguir={proximo} aoVoltar={voltar} />}
+        {passo === 'gostos' && <PassoGostos aoSeguir={proximo} aoVoltar={voltar} />}
+        {passo === 'pronto' && <PassoPronto aoTerminar={terminar} />}
       </main>
     </div>
+    </AlvoDoRodape.Provider>
   );
 }
 
 /* ───────────── fundo: colunas de cartazes em alta, deslizando ───────────── */
 
 function ParedeDeCartazes({ itens, forte }: { itens: ItemVitrine[]; forte: boolean }) {
-  const cartazes = itens.map((x) => x.cartaz);
-  const colunas = 6;
   return (
     <div className={`onb-parede ${forte ? 'forte' : ''}`} aria-hidden="true">
       <div className="onb-parede-giro">
-        {Array.from({ length: colunas }, (_, c) => {
-          const daColuna = cartazes.length
-            ? Array.from({ length: 6 }, (_, k) => cartazes[(c * 3 + k * 5) % cartazes.length])
-            : Array.from({ length: 6 }, () => '');
+        {cartazesDaParede(itens).map((daColuna, c) => {
           return (
             <div key={c} className={`onb-coluna ${c % 2 ? 'sobe' : 'desce'}`} style={{ '--d': `${38 + c * 4}s` } as CSSProperties}>
               {[...daColuna, ...daColuna].map((url, k) => (
-                <span key={k} className="onb-cartaz">{url && <img src={url} alt="" loading="lazy" draggable={false} />}</span>
+                <span key={k} className="onb-cartaz">{url && <img src={url} alt="" draggable={false} />}</span>
               ))}
             </div>
           );
@@ -131,14 +176,44 @@ function PassoBoas({ nome, aoSeguir }: { nome: string; aoSeguir: () => void }) {
   return (
     <section className="onb-boas">
       <MarcaOvion tamanho={88} className="onb-marca-grande" />
-      <h1>{primeiro ? <>Bem-vindo, <span className="onb-grad">{primeiro}</span></> : <>Bem-vindo ao <span className="onb-grad">Ovion</span></>}</h1>
-      <p>Filmes e séries em alta, do seu jeito, em qualquer tela. Vamos deixar tudo com a sua cara em menos de um minuto.</p>
-      <button ref={botao} type="button" className="onb-botao" onClick={aoSeguir} data-focusable="true">Começar</button>
+      <h1>{primeiro ? <>Oi, <span className="onb-grad">{primeiro}</span></> : <>Bem-vindo ao <span className="onb-grad">Ovion</span></>}</h1>
+      <p>Vamos deixar tudo com a sua cara.</p>
+      <Rodape>
+        <button ref={botao} type="button" className="onb-botao" onClick={aoSeguir} data-focusable="true">Começar</button>
+      </Rodape>
     </section>
   );
 }
 
-function PassoPerfil({ nomeInicial, aoSeguir }: { nomeInicial: string; aoSeguir: () => void }) {
+/** Onde o rodapé vai no celular: direto na raiz do onboarding (o cartão tem blur e animação, que prenderiam o position: fixed). */
+const AlvoDoRodape = createContext<HTMLElement | null>(null);
+const CELULAR = '(max-width: 700px)';
+
+function useCelular(): boolean {
+  const [e, setE] = useState(() => window.matchMedia(CELULAR).matches);
+  useEffect(() => {
+    const m = window.matchMedia(CELULAR);
+    const f = () => setE(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return e;
+}
+
+/** Os botões do passo: no celular ficam presos embaixo, largos, e sobem com o teclado. */
+function Rodape({ aoVoltar, children }: { aoVoltar?: () => void; children: ReactNode }) {
+  const alvo = useContext(AlvoDoRodape);
+  const celular = useCelular();
+  const rodape = (
+    <div className="onb-rodape">
+      {aoVoltar && <button type="button" className="onb-botao secundario onb-rodape-voltar" onClick={aoVoltar} data-focusable="true">Voltar</button>}
+      {children}
+    </div>
+  );
+  return celular && alvo ? createPortal(rodape, alvo) : rodape;
+}
+
+function PassoPerfil({ nomeInicial, aoSeguir, aoVoltar }: { nomeInicial: string; aoSeguir: () => void; aoVoltar: () => void }) {
   const principal = perfis()[0];
   const [nome, setNome] = useState(principal.nome === 'Principal' ? nomeInicial.trim().split(/\s+/)[0] ?? '' : principal.nome);
   const [avatar, setAvatar] = useState(principal.avatar);
@@ -152,29 +227,29 @@ function PassoPerfil({ nomeInicial, aoSeguir }: { nomeInicial: string; aoSeguir:
   };
   return (
     <section className="onb-cartao">
-      <h2>Crie o seu perfil</h2>
-      <p className="onb-sub">É assim que você vai aparecer em "Quem está assistindo?".</p>
+      <h2>Seu perfil</h2>
       <div className="onb-perfil-preview">
-        <span key={pulso} className="onb-avatar-grande"><Avatar perfil={{ nome: nome || '?', avatar }} tamanho={128} /></span>
-        <input ref={campo} className="onb-campo" value={nome} maxLength={MAX_NOME} placeholder="Seu nome" autoFocus
+        <span key={pulso} className="onb-avatar-grande"><Avatar perfil={{ nome: nome || '?', avatar }} tamanho={112} /></span>
+        <input ref={campo} className="onb-campo" value={nome} maxLength={MAX_NOME} placeholder="Seu nome"
           onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') salvar(); }} data-focusable="true" />
       </div>
-      <p className="onb-rotulo">Escolha um avatar</p>
       <div className="onb-avatares" role="radiogroup" aria-label="Avatar">
         {AVATARES.map((a, k) => (
           <button key={a} type="button" role="radio" aria-checked={a === avatar} aria-label={a}
             className={a === avatar ? 'on' : ''} style={{ '--k': k } as CSSProperties} data-focusable="true"
             onClick={() => { setAvatar(a); setPulso((n) => n + 1); }}>
-            <img src={avatarUrl(a)} alt="" loading="lazy" draggable={false} />
+            <img src={avatarUrl(a)} alt="" draggable={false} />
           </button>
         ))}
       </div>
-      <button type="button" className="onb-botao" disabled={!valido} onClick={salvar} data-focusable="true">Continuar</button>
+      <Rodape aoVoltar={aoVoltar}>
+        <button type="button" className="onb-botao" disabled={!valido} onClick={salvar} data-focusable="true">Continuar</button>
+      </Rodape>
     </section>
   );
 }
 
-function PassoFamilia({ email, aoSeguir }: { email: string; aoSeguir: () => void }) {
+function PassoFamilia({ aoSeguir, aoVoltar }: { aoSeguir: () => void; aoVoltar: () => void }) {
   const lista = perfis();
   const limite = limitePerfis();
   const [nome, setNome] = useState('');
@@ -185,7 +260,7 @@ function PassoFamilia({ email, aoSeguir }: { email: string; aoSeguir: () => void
   const adicionar = () => {
     const limpo = nome.trim();
     if (!limpo) return;
-    if (kids && !/^\d{4}$/.test(pin)) { setAviso('O perfil Kids precisa de um código de 4 números (para sair dele).'); return; }
+    if (kids && !/^\d{4}$/.test(pin)) { setAviso('O Kids precisa de um código de 4 números.'); return; }
     const usados = new Set(perfis().map((p) => p.avatar));
     const avatar = (kids ? ['heroi-mini', 'heroina-mini'] : AVATARES).find((a) => !usados.has(a)) ?? AVATARES[lista.length % AVATARES.length];
     const p = criar(limpo, avatar, kids ? { kids: true, idadeMax: 12, codigo: pin } : {});
@@ -194,8 +269,7 @@ function PassoFamilia({ email, aoSeguir }: { email: string; aoSeguir: () => void
   };
   return (
     <section className="onb-cartao">
-      <h2>Quem mais assiste com você?</h2>
-      <p className="onb-sub">Cada pessoa tem o seu perfil, com a própria lista, o que está assistindo e as curtidas.</p>
+      <h2>Quem mais assiste?</h2>
       <ul className="onb-familia">
         {lista.map((p, k) => (
           <li key={p.id} style={{ '--k': k } as CSSProperties}>
@@ -212,29 +286,32 @@ function PassoFamilia({ email, aoSeguir }: { email: string; aoSeguir: () => void
       </ul>
       {vaga ? (
         <form className="onb-adicionar" onSubmit={(e) => { e.preventDefault(); adicionar(); }}>
-          <input className="onb-campo" value={nome} maxLength={MAX_NOME} placeholder="Nome de quem assiste" onChange={(e) => setNome(e.target.value)} data-focusable="true" />
+          <div className="onb-adicionar-linha">
+            <input className="onb-campo" value={nome} maxLength={MAX_NOME} placeholder="Nome" onChange={(e) => setNome(e.target.value)} data-focusable="true" />
+            <button type="submit" className="onb-botao secundario onb-mais" disabled={!nome.trim()} aria-label="Adicionar perfil" data-focusable="true">+</button>
+          </div>
           <label className={`onb-chave ${kids ? 'on' : ''}`}>
             <input type="checkbox" checked={kids} onChange={(e) => { setKids(e.target.checked); setAviso(''); }} />
             <span className="onb-chave-trilho" aria-hidden="true" />
-            <span>Perfil Kids</span>
+            <span>Kids</span>
           </label>
           {kids && (
-            <input className="onb-campo onb-pin" type="password" inputMode="numeric" maxLength={4} placeholder="Código de 4 números"
+            <input className="onb-campo onb-pin" type="password" inputMode="numeric" maxLength={4} placeholder="Código (4 números)"
               value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} data-focusable="true" />
           )}
-          <button type="submit" className="onb-botao secundario" disabled={!nome.trim()} data-focusable="true">Adicionar perfil</button>
         </form>
       ) : (
-        <p className="onb-sub">Seu plano tem {limite} perfis. Dá para pedir mais depois, em Ajustes.</p>
+        <p className="onb-sub">Seu plano tem {limite} perfis.</p>
       )}
       {aviso && <p className="onb-aviso" role="alert">{aviso}</p>}
-      <p className="onb-ligados"><IconeElo /><span>Todos os perfis ficam ligados à sua conta <strong>{email}</strong>.</span></p>
-      <button type="button" className="onb-botao" onClick={aoSeguir} data-focusable="true">{lista.length > 1 ? 'Continuar' : 'Só eu, continuar'}</button>
+      <Rodape aoVoltar={aoVoltar}>
+        <button type="button" className="onb-botao" onClick={aoSeguir} data-focusable="true">{lista.length > 1 ? 'Continuar' : 'Só eu'}</button>
+      </Rodape>
     </section>
   );
 }
 
-function PassoGostos({ aoSeguir }: { aoSeguir: () => void }) {
+function PassoGostos({ aoSeguir, aoVoltar }: { aoSeguir: () => void; aoVoltar: () => void }) {
   const [escolhidos, setEscolhidos] = useState<string[]>(() => gostosDe(PRINCIPAL));
   const alternar = (id: string) => setEscolhidos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const salvar = () => {
@@ -245,23 +322,20 @@ function PassoGostos({ aoSeguir }: { aoSeguir: () => void }) {
   return (
     <section className="onb-cartao onb-gostos">
       <div className="onb-gostos-topo">
-        <div>
-          <h2>Do que você gosta?</h2>
-          <p className="onb-sub">Escolha pelo menos 3. Isso ajuda a montar o seu Início.</p>
-        </div>
-        <span className={`onb-contador ${faltam === 0 ? 'ok' : ''}`} aria-live="polite">
-          {escolhidos.length} escolhido{escolhidos.length === 1 ? '' : 's'}
-        </span>
+        <h2>Do que você gosta?</h2>
+        <span className={`onb-contador ${faltam === 0 ? 'ok' : ''}`} aria-live="polite">{escolhidos.length}/3+</span>
       </div>
       <GradeGeneros escolhidos={escolhidos} aoAlternar={alternar} />
-      <button type="button" className="onb-botao" disabled={faltam > 0} onClick={salvar} data-focusable="true">
-        {faltam > 0 ? `Escolha mais ${faltam}` : 'Continuar'}
-      </button>
+      <Rodape aoVoltar={aoVoltar}>
+        <button type="button" className="onb-botao" disabled={faltam > 0} onClick={salvar} data-focusable="true">
+          {faltam > 0 ? `Escolha mais ${faltam}` : 'Continuar'}
+        </button>
+      </Rodape>
     </section>
   );
 }
 
-function PassoPronto({ email, aoTerminar }: { email: string; aoTerminar: () => void }) {
+function PassoPronto({ aoTerminar }: { aoTerminar: () => void }) {
   const lista = perfis();
   const botao = useRef<HTMLButtonElement>(null);
   // Foco no botão (controle remoto) sem rolar a tela até ele.
@@ -270,18 +344,14 @@ function PassoPronto({ email, aoTerminar }: { email: string; aoTerminar: () => v
     <section className="onb-pronto">
       <span className="onb-check" aria-hidden="true"><IconeCheck /></span>
       <h1>Tudo pronto!</h1>
-      <p>Sua conta <strong>{email}</strong> está com {lista.length === 1 ? '1 perfil' : `${lista.length} perfis`}.</p>
       <ul className="onb-pronto-perfis">
         {lista.map((p, k) => (
-          <li key={p.id} style={{ '--k': k } as CSSProperties}><Avatar perfil={p} tamanho={64} /><span>{p.nome}</span></li>
+          <li key={p.id} style={{ '--k': k } as CSSProperties}><Avatar perfil={p} tamanho={72} /><span>{p.nome}</span></li>
         ))}
       </ul>
-      <ul className="onb-dicas">
-        <li><strong>Continue de onde parou</strong> no celular, na TV e no computador.</li>
-        <li><strong>Curta o que assistir</strong> e veja mais do que você gosta.</li>
-        <li><strong>Troque de perfil</strong> tocando no seu avatar, lá no topo.</li>
-      </ul>
-      <button ref={botao} type="button" className="onb-botao" onClick={aoTerminar} data-focusable="true">Começar a assistir</button>
+      <Rodape>
+        <button ref={botao} type="button" className="onb-botao" onClick={aoTerminar} data-focusable="true">Começar a assistir</button>
+      </Rodape>
     </section>
   );
 }
@@ -293,7 +363,4 @@ function IconeVoltar() {
 }
 function IconeCheck() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>;
-}
-function IconeElo() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z" /></svg>;
 }
