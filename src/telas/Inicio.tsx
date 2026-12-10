@@ -3,7 +3,7 @@
  *
  * No alto, o destaque (no celular, um cartaz grande com os botões embaixo; no
  * computador, a imagem larga ocupando a primeira tela inteira). Depois: Continue
- * assistindo, Top 10 do dia, Minha lista, "Porque você curte ..." (os gêneros
+ * assistindo, Top 10 do dia, "Porque você curte ..." (os gêneros
  * favoritos do perfil, perfis/gostos.ts), em alta, populares, aclamados e
  * "Porque você curtiu". Com gêneros escolhidos, o destaque também prefere um
  * título deles. Canais ao vivo e rádios ficam nas abas deles.
@@ -35,7 +35,7 @@ import { ROTULO_TIPO, useAbrirVod, useHeroiVod } from './compartilhado';
 import { CHAVE_AO_INICIAR } from '../plataforma/reproducao';
 import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
 import {
-  alternar as alternarFav, aoMudar as aoMudarVodFav, contem as ehFav, lista as vodFavoritos,
+  alternar as alternarFav, aoMudar as aoMudarVodFav, contem as ehFav,
 } from '../services/vodFavoritos';
 import { curtidos, EVENTO_CURTIDAS } from '../perfis/curtidas';
 import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtual as versaoPerfis } from '../perfis/perfis';
@@ -195,11 +195,9 @@ export function Inicio() {
   const temAddons = useTemAddons();
   const [populares, setPopulares] = useState<FilaPopular[] | null>(null);
   const [filasCatalogo, setFilas] = useState<FilaDestaque[]>([]);
-  const [vodFav, setVodFav] = useState(vodFavoritos);
   const [andamento, setAndamento] = useState(listaAndamento);
   const [parecidosAchados, setParecidos] = useState<{ de: string; itens: ItemPopular[] } | null>(null);
   useEffect(() => aoMudarAndamento(() => setAndamento(listaAndamento())), []);
-  useEffect(() => aoMudarVodFav(() => setVodFav(vodFavoritos())), []);
 
   /** Uma fileira por tipo: Filmes, Séries, Animes, Doramas. */
   const fileirasAndamento = useMemo(() => TIPOS_ANDAMENTO
@@ -498,15 +496,6 @@ export function Inicio() {
       )}
 
       {primeiraFamosa && fileiraDe(primeiraFamosa)}
-
-      {vodFav.length > 0 && (
-        <Fileira titulo="Minha lista" aoVerTodos={() => navigate('/favoritos')}>
-          {vodFav.slice(0, 20).map((i) => (
-            <CartaoTitulo key={`${i.tipo}${i.titulo}${i.ano}`} item={i}
-              rotulo={ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
-          ))}
-        </Fileira>
-      )}
 
       {fileirasGenero.map((fila) => (
         <Fileira key={fila.id} titulo={fila.titulo} className="fileira-genero">

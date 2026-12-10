@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /**
@@ -20,7 +20,15 @@ function versaoDoBuild() {
     configResolved(c: { build: { outDir: string }; root: string }) { saida = resolve(c.root, c.build.outDir) },
     closeBundle() {
       const sw = resolve(saida, 'sw.js')
-      if (existsSync(sw)) writeFileSync(sw, readFileSync(sw, 'utf-8').replace(/__OVION_BUILD__/g, BUILD))
+      // Tudo o que o app precisa para abrir sem internet: o código de todas as telas, os avatares e os ícones.
+      const pasta = (nome: string, filtro: RegExp) => existsSync(resolve(saida, nome))
+        ? readdirSync(resolve(saida, nome)).filter((f) => filtro.test(f)).map((f) => `/${nome}/${f}`) : []
+      const arquivos = [...pasta('assets', /\.(js|css|woff2?)$/), ...pasta('avatares', /\.(svg|png|webp)$/), ...pasta('icons', /\.png$/)]
+      if (existsSync(sw)) {
+        writeFileSync(sw, readFileSync(sw, 'utf-8')
+          .replace(/__OVION_BUILD__/g, BUILD)
+          .replace("'__OVION_ARQUIVOS__'", JSON.stringify(arquivos)))
+      }
       writeFileSync(resolve(saida, 'version.json'),
         JSON.stringify({ version: VERSAO, build: BUILD, forceUpdate: true }, null, 2) + '\n')
     },
