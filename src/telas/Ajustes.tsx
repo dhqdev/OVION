@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { aoMudarVibracao, ligarVibracao, vibracaoLigada } from '../plataforma/vibrar';
+import { aoMudarSomDaIntro, ligarSomDaIntro, somDaIntroLigado } from '../ovion/intro/som';
 import { BarraTopo } from '../components/BarraTopo';
 import { FormListas } from '../components/FormListas';
 import { AddonsModal } from '../components/AddonsModal';
@@ -389,6 +390,7 @@ function AjustesConteudo() {
                 </a>
               )}
               <ChaveVibracao />
+              <ChaveSomDaIntro />
             </nav>
           )}
           {g.id === 'parental' && <ControleParental />}
@@ -396,6 +398,19 @@ function AjustesConteudo() {
         </>)}
       </div>
     </div>
+  );
+}
+
+/** Liga/desliga o som da intro ao entrar no perfil (ovion/intro/som.ts). */
+function ChaveSomDaIntro() {
+  const ligado = useSyncExternalStore(aoMudarSomDaIntro, somDaIntroLigado, () => true);
+  return (
+    <button type="button" className="ajc-cartao" role="switch" aria-checked={ligado}
+      onClick={() => ligarSomDaIntro(!ligado)}>
+      <span className="ajc-icone"><IconeMaterial nome={ligado ? 'volumeUp' : 'volumeOff'} /></span>
+      <span className="ajc-texto"><strong>Som da intro</strong><span>{ligado ? 'Ligado' : 'Desligado'}</span></span>
+      <span className={`ajc-chave ${ligado ? 'on' : ''}`} aria-hidden="true"><i /></span>
+    </button>
   );
 }
 

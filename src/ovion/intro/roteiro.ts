@@ -1,7 +1,8 @@
 /**
- * Roteiro da intro do Ovion: o "íon" (o ponto de luz da marca) entra pulando
- * pela direita, quica no "n" e no "o", sobe no "i", amassa a perna dele, dá
- * um mortal e, quando a perna devolve o impulso, vira o pingo do "i".
+ * Roteiro da intro do Ovion: o Mochi (de chapéu escrito OVION) entra pulando
+ * pela direita, quica no "n" e no "o", sobe no "i", percebe que falta o pingo,
+ * amassa a perna dele, dá um mortal e, quando a perna devolve o impulso, vira
+ * o pingo do "i". Ele fala só pelos olhos (e acena com a mãozinha no fim).
  *
  * Tudo aqui é uma função do tempo, sem DOM: a intro amostra estas poses e
  * entrega ao navegador como animações de transform (rodam fora da thread
@@ -16,8 +17,14 @@ export const BASE = 330;
 export const ALTURA = 170;
 export const TRACO = 32;
 export const TOPO = BASE - ALTURA;
-/** Raio do íon (é também o pingo do "i"). */
-export const R = 40;
+/** Escala do Mochi no palco (unidades do palco por unidade do desenho dele). */
+export const ESCALA_MOCHI = 1.15;
+/** Meia-altura do corpo do Mochi (do centro ao pé). Ele vira o pingo do "i". */
+export const R = 32 * ESCALA_MOCHI;
+/** Meia-largura do corpo (para o pulso de luz em volta). */
+export const MEIA_LARGURA = 42 * ESCALA_MOCHI;
+/** Quanto o chapéu sobe acima do corpo (para caber na tela no salto). */
+export const ALTURA_CHAPEU = 50 * ESCALA_MOCHI;
 /** Centro do pingo do "i" quando a marca está pronta. */
 export const PINGO_Y = TOPO - 20 - R;
 
@@ -33,15 +40,15 @@ export const LETRAS = {
 export const RAIO_O = (ALTURA - TRACO) / 2;
 /** Do meio da tampa de baixo ao meio da tampa de cima da perna do "i". */
 export const PERNA_I = ALTURA - TRACO;
-/** Onde o íon pousa em cima do "n" (o alto do arco). */
+/** Onde o Mochi pousa em cima do "n" (o alto do arco). */
 const X_N = LETRAS.n.perna + LETRAS.n.raio;
 /** Do "o" da esquerda ao fim do "n": o que precisa caber na tela. */
 export const LARGURA_NOME = LETRAS.n.perna + 2 * LETRAS.n.raio + TRACO / 2 - (LETRAS.o1 - RAIO_O - TRACO / 2);
-/** Ponto mais alto do mortal (centro do íon). */
-export const Y_MAIS_ALTO = TOPO - R - 250;
+/** Ponto mais alto do mortal (centro do Mochi). */
+export const Y_MAIS_ALTO = TOPO - R - 250 - ALTURA_CHAPEU;
 
 /** A animação acaba aqui; depois a tela some em fade. */
-export const DURACAO = 4.3;
+export const DURACAO = 4.7;
 
 /* ───────────── curvas ───────────── */
 
@@ -87,7 +94,7 @@ function reacao(tPouso: number, tSai: number, forca = 1): Chave[] {
   ];
 }
 
-/** Pulinho das vizinhas quando o íon bate com força na perna do "i". */
+/** Pulinho das vizinhas quando o Mochi bate com força na perna do "i". */
 function tremor(t0: number, altura: number): { dy: Chave[]; sy: Chave[] } {
   return {
     dy: [[t0, 0], [t0 + 0.08, -altura, sai], [t0 + 0.17, 0, entra]],
@@ -113,17 +120,17 @@ const pernaI = trilha([
 ]);
 /** A perna engorda um pouco quando amassa. */
 const larguraI = (t: number) => 1 + (1 - pernaI(t)) * 0.35;
-/** Depois de soltar o íon, a perna balança de leve. */
+/** Depois de soltar o Mochi, a perna balança de leve. */
 const inclinaI = trilha([[3.17, 0], [3.25, -4], [3.34, 3], [3.43, -1.5], [3.52, 0]]);
 
-/** Alto de cada superfície onde o íon pousa, no tempo t. */
+/** Alto de cada superfície onde o Mochi pousa, no tempo t. */
 function topoDe(sup: 'n' | 'o2' | 'i', t: number): number {
   if (sup === 'i') return BASE - TRACO / 2 - PERNA_I * pernaI(t) - TRACO / 2;
   const l = sup === 'n' ? n : o2;
   return BASE - ALTURA * l.sy(t) + l.dy(t);
 }
 
-/* ───────────── o íon ───────────── */
+/* ───────────── o Mochi (o "íon" no código: a peça que vira o pingo) ───────────── */
 
 type Fase =
   | { tipo: 'ar'; t0: number; t1: number; de: [number, 'n' | 'o2' | 'i' | 'chao']; para: [number, 'n' | 'o2' | 'i']; h: number }
@@ -158,7 +165,7 @@ const amassa = trilha([
   [3.9, 1], [3.94, 0.88], [3.99, 1.1, sai], [4.06, 0.95], [4.13, 1],
 ]);
 
-/** Altura do íon na parte final: a perna o lança, ele sobe, desce e "trava" no lugar do pingo. */
+/** Altura do Mochi na parte final: a perna o lança, ele sobe, desce e "trava" no lugar do pingo. */
 const yLivre = trilha([
   [3.17, TOPO - R], [3.31, TOPO - R - 98, sai], [3.43, PINGO_Y, entra],
   [3.5, PINGO_Y + 8, sai], [3.57, PINGO_Y - 3], [3.64, PINGO_Y],
@@ -174,30 +181,88 @@ const giro = trilha([
   [2.58, 0], [2.97, -360, suave3],
 ]);
 
-/* ───────────── o rosto ───────────── */
+/* ───────────── o rosto (o Mochi fala só pelos olhos) ───────────── */
 
-const olharX = trilha([[0, -8], [1.44, -8], [1.54, -2], [1.7, 0], [1.8, 2], [1.9, 0], [3.44, 0], [3.5, -6], [3.6, -6], [3.68, 0]]);
-const olharY = trilha([[0, 1], [1.44, 1], [1.54, 11], [1.66, 11], [1.72, 0], [1.8, -11], [1.9, -4], [2.3, -4], [2.4, 0], [3.44, 0], [3.5, -2], [3.6, -2], [3.68, 0]]);
-/** 1 = olho aberto, perto de 0 = fechado. */
-const piscar = trilha([
-  [0.46, 1], [0.49, 0.45], [0.55, 1], [0.94, 1], [0.97, 0.45], [1.03, 1],
-  [1.72, 1], [1.745, 0.1], [1.78, 1],
-  [3.72, 1], [3.75, 0.1], [3.79, 1],
+/** Para onde ele olha, em unidades do desenho do Mochi (até ±6,5 de lado e ±4,5 em pé). */
+const olharX = trilha([[0, -6], [1.44, -6], [1.54, -1], [1.7, 0], [1.8, 1.5], [1.9, 0], [3.5, 0], [3.54, -6], [3.6, -6], [3.64, 6], [3.7, 6], [3.76, 0]]);
+const olharY = trilha([[0, 0.5], [1.44, 0.5], [1.54, 4.5], [1.66, 4.5], [1.72, 0], [1.8, -4.5], [1.92, -3], [2.3, -2], [2.4, 0], [3.5, 0], [3.54, -1], [3.7, -1], [3.76, 0]]);
+
+/** Qual olho aparece (0 a 1): ponto (o normal), felizes (^ ^), bravos (decidido), rindo (> <), tontos (espiral). */
+const passo = (pontos: [number, number][]) => trilha(pontos.map(([t, v]) => [t, v, lin] as Chave));
+const olhosFelizes = passo([
+  [0, 1], [0.45, 1], [0.47, 0], [0.61, 0], [0.63, 1], [0.93, 1], [0.95, 0], [1.09, 0], [1.11, 1], [1.43, 1], [1.45, 0],
+  [1.95, 0], [1.97, 1], [2.19, 1], [2.21, 0], [3.84, 0], [3.87, 1],
 ]);
-/** Escala dos olhos: aperta antes do mortal (decidido) e arregala na pancada. */
-const olhoSx = trilha([[2.36, 1], [2.42, 1.08], [2.5, 1], [3.04, 1], [3.07, 1.2, sai], [3.42, 1.2], [3.55, 1]]);
-const olhoSy = trilha([[2.36, 1], [2.42, 0.5], [2.5, 1], [3.04, 1], [3.07, 1.35, sai], [3.42, 1.35], [3.55, 1]]);
-const feliz = trilha([[3.84, 0], [3.89, 1]]);
-const bocaO = trilha([[3.04, 0], [3.08, 1, sai], [3.42, 1], [3.5, 0]]);
-const brilho = trilha([[0, 0.55], [3.42, 0.55], [3.46, 1, sai], [3.8, 0.7], [3.95, 0.7], [4.02, 1], [4.2, 0.8]]);
+const olhosBravos = passo([[2.32, 0], [2.35, 1], [2.49, 1], [2.51, 0]]);
+const olhosRindo = passo([[2.51, 0], [2.53, 1], [3.02, 1], [3.04, 0]]);
+const olhosTontos = passo([[3.2, 0], [3.23, 1], [3.5, 1], [3.53, 0]]);
+const olhosPonto = (t: number) => Math.max(0, 1 - olhosFelizes(t) - olhosBravos(t) - olhosRindo(t) - olhosTontos(t));
+/** Tamanho de cada olho: curioso (um maior), surpreso (os dois), arregalado na pancada. */
+const olhoE = trilha([[1.5, 1], [1.55, 0.85, sai], [1.7, 0.85], [1.74, 1], [1.79, 1], [1.83, 1.3, sai], [1.94, 1.3], [1.98, 1], [3.03, 1], [3.07, 1.4, sai], [3.19, 1.4], [3.22, 1]]);
+const olhoD = trilha([[1.5, 1], [1.55, 1.3, sai], [1.7, 1.3], [1.74, 1], [1.79, 1], [1.83, 1.3, sai], [1.94, 1.3], [1.98, 1], [3.03, 1], [3.07, 1.4, sai], [3.19, 1.4], [3.22, 1]]);
+/** 1 = aberto, perto de 0 = fechado. */
+const piscar = trilha([
+  [0.46, 1], [0.49, 0.3], [0.55, 1], [0.94, 1], [0.97, 0.3], [1.03, 1],
+  [1.72, 1], [1.745, 0.08], [1.78, 1],
+  [3.72, 1], [3.75, 0.08], [3.79, 1],
+]);
+/** O "!" que pula em cima da cabeça quando ele percebe que falta o pingo. */
+const exclama = trilha([[1.8, 0], [1.85, 1.15, sai], [1.9, 1], [2.08, 1], [2.14, 0]]);
+/** Aceno da mãozinha no fim (0 = escondida atrás do corpo, 1 = no alto). */
+const acenoSobe = trilha([[3.9, 0], [4.02, 1, sai], [4.55, 1], [4.7, 0.95]]);
+const acenoBalanca = trilha([[4.02, -22], [4.12, 20], [4.22, -20], [4.32, 20], [4.42, -16], [4.52, 8], [4.62, -4]]);
+/** Mãozinhas para fora (0 = escondidas): no susto do "!", abertas no salto e tontas depois da pancada. */
+const maosAbertas = trilha([
+  [1.8, 0], [1.86, 1, sai], [2.06, 1], [2.14, 0],
+  [2.56, 0], [2.66, 0.9, sai], [2.94, 0.9], [3.02, 0],
+  [3.22, 0], [3.28, 0.7, sai], [3.46, 0.7], [3.52, 0],
+]);
+const brilho = trilha([[0, 0.35], [3.42, 0.35], [3.46, 0.9, sai], [3.8, 0.45], [3.95, 0.45], [4.02, 0.8], [4.3, 0.5]]);
 const pulso = trilha([[3.43, 0], [3.98, 1, lin]]);
+
+/** Faíscas: estrelinhas que saem das batidas (pousos, a pancada e quando ele vira o pingo). */
+export const ESTOUROS = [
+  { t: 0.46, x: LETRAS.n.perna + LETRAS.n.raio, y: TOPO, raio: 52, n: 6, dur: 0.34, grupo: 0 },
+  { t: 0.94, x: LETRAS.o2, y: TOPO, raio: 52, n: 6, dur: 0.34, grupo: 0 },
+  { t: 1.44, x: LETRAS.i, y: TOPO, raio: 48, n: 6, dur: 0.34, grupo: 0 },
+  { t: 3.06, x: LETRAS.i, y: TOPO + 40, raio: 120, n: 8, dur: 0.5, grupo: 1 },
+  { t: 3.44, x: LETRAS.i, y: PINGO_Y, raio: 110, n: 8, dur: 0.6, grupo: 2 },
+] as const;
+/** Quantas estrelinhas cada grupo usa (as peças são reaproveitadas entre estouros do mesmo grupo). */
+export const FAISCAS_POR_GRUPO = [6, 8, 8];
+
+function faiscas(t: number): Pose['faiscas'] {
+  const saida: Pose['faiscas'] = FAISCAS_POR_GRUPO.map((n) => Array.from({ length: n }, () => ({ x: 0, y: 0, escala: 0, giro: 0, forca: 0 })));
+  for (const e of ESTOUROS) {
+    const u = (t - e.t) / e.dur;
+    if (u < 0 || u > 1) continue;
+    for (let k = 0; k < e.n; k++) {
+      // Saem para cima e para os lados (o chão fica de fora), cada uma num ângulo.
+      const ang = Math.PI * (1.05 + (0.9 * k) / (e.n - 1)) + (k % 2 ? 0.08 : -0.08);
+      const d = e.raio * (k % 2 ? 0.75 : 1) * sai3(u);
+      saida[e.grupo][k] = {
+        x: e.x + Math.cos(ang) * d,
+        y: e.y + Math.sin(ang) * d,
+        escala: (k % 2 ? 0.75 : 1) * (u < 0.25 ? sai(u / 0.25) : 1 - 0.6 * ((u - 0.25) / 0.75)),
+        giro: 140 * u * (k % 2 ? -1 : 1),
+        forca: u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4,
+      };
+    }
+  }
+  return saida;
+}
 
 /* ───────────── a pose ───────────── */
 
 export type Pose = {
   /** `longo`: escala ao longo do `eixo` (graus); `cruzado`: na direção de través. */
   ion: { x: number; y: number; giro: number; eixo: number; longo: number; cruzado: number };
-  rosto: { x: number; y: number; olhoSx: number; olhoSy: number; feliz: number; bocaO: number; brilho: number };
+  rosto: {
+    x: number; y: number; olhoE: number; olhoD: number; piscar: number;
+    ponto: number; felizes: number; bravos: number; rindo: number; tontos: number;
+    exclama: number; brilho: number; aceno: number; acenoGiro: number; maos: number;
+  };
+  faiscas: { x: number; y: number; escala: number; giro: number; forca: number }[][];
   luz: { x: number; escala: number; forca: number };
   pulso: { escala: number; forca: number };
   letras: Record<'o1' | 'v' | 'o2' | 'n', { dy: number; sx: number; sy: number }>;
@@ -208,7 +273,7 @@ function letra(sy: number, dy: number) {
   return { dy, sy, sx: 1 + (1 - sy) * 0.5 };
 }
 
-/** Centro do íon (sem amassar) no tempo t, para as fases de pulo e de apoio. */
+/** Centro do Mochi (sem amassar) no tempo t, para as fases de pulo e de apoio. */
 function centro(fs: Fase[], t: number): { x: number; y: number; fase: Fase } {
   const f = fs.find((p) => t < p.t1) ?? fs[fs.length - 1];
   if (f.tipo === 'ar') {
@@ -248,10 +313,11 @@ export function poseEm(t: number, xEntrada = 1100): Pose {
   return {
     ion,
     rosto: {
-      x: olharX(t), y: olharY(t),
-      olhoSx: olhoSx(t), olhoSy: olhoSy(t) * piscar(t),
-      feliz: feliz(t), bocaO: bocaO(t), brilho: brilho(t),
+      x: olharX(t), y: olharY(t), olhoE: olhoE(t), olhoD: olhoD(t), piscar: piscar(t),
+      ponto: olhosPonto(t), felizes: olhosFelizes(t), bravos: olhosBravos(t), rindo: olhosRindo(t), tontos: olhosTontos(t),
+      exclama: exclama(t), brilho: brilho(t), aceno: acenoSobe(t), acenoGiro: acenoBalanca(t), maos: maosAbertas(t),
     },
+    faiscas: faiscas(t),
     luz: { x: c.x, escala: 1 + alturaDoChao / 260, forca: Math.max(0.12, 1 - alturaDoChao / 380) },
     pulso: { escala: 0.7 + 2.1 * sai3(pulsoU), forca: pulsoU > 0 && pulsoU < 1 ? 0.85 * (1 - pulsoU) : 0 },
     letras: {
@@ -267,25 +333,25 @@ export function poseEm(t: number, xEntrada = 1100): Pose {
 /** Quadros-chave, com o que acontece em cada um (para a folha de quadros). */
 export const QUADROS_CHAVE: { t: number; nome: string }[] = [
   { t: 0.0, nome: 'A palavra está lá; o "i" sem pingo' },
-  { t: 0.2, nome: 'O íon entra pulando pela direita' },
+  { t: 0.2, nome: 'O Mochi entra pulando, feliz (^ ^)' },
   { t: 0.44, nome: 'Esticado, chegando no "n"' },
-  { t: 0.47, nome: 'Pousa: amassa e o "n" afunda' },
+  { t: 0.47, nome: 'Pousa: amassa, pisca, o "n" afunda' },
   { t: 0.58, nome: 'Agacha (antecipação)' },
-  { t: 0.77, nome: 'Arco por cima, olhando o caminho' },
+  { t: 0.77, nome: 'Arco por cima, inclinado para a frente' },
   { t: 0.95, nome: 'Quica no "o"' },
   { t: 1.26, nome: 'Pulo até o "i"' },
   { t: 1.46, nome: 'Pousa no "i": a perna amassa' },
-  { t: 1.6, nome: 'Olha para baixo: "o que é isso?"' },
-  { t: 1.84, nome: 'Olha para cima: falta o pingo!' },
+  { t: 1.6, nome: 'Olha para baixo, curioso (um olho maior)' },
+  { t: 1.86, nome: 'Olha para cima: falta o pingo! "!"' },
   { t: 2.08, nome: 'Pulinho de teste: boing' },
-  { t: 2.46, nome: 'Agacha fundo, olhos apertados' },
-  { t: 2.62, nome: 'Salto alto, esticado' },
+  { t: 2.42, nome: 'Agacha fundo, olhar decidido' },
+  { t: 2.62, nome: 'Salto alto, rindo (> <), mãos abertas' },
   { t: 2.78, nome: 'Mortal no ar' },
-  { t: 3.08, nome: 'Pancada: o "i" amassa e as letras pulam' },
-  { t: 3.2, nome: 'A perna devolve o impulso' },
-  { t: 3.31, nome: 'Sobe com o susto' },
-  { t: 3.45, nome: 'Trava no lugar do pingo: pulso de luz' },
+  { t: 3.08, nome: 'Pancada: o "i" amassa, as letras pulam' },
+  { t: 3.22, nome: 'A perna devolve: fica tonto (@ @)' },
+  { t: 3.31, nome: 'Sobe com o impulso' },
+  { t: 3.46, nome: 'Trava no lugar do pingo: luz e faíscas' },
   { t: 3.75, nome: 'Olha para você e pisca' },
   { t: 4.0, nome: 'Pulinho de alegria' },
-  { t: 4.3, nome: 'Marca pronta: ovion' },
+  { t: 4.4, nome: 'Acena: marca pronta, ovion' },
 ];

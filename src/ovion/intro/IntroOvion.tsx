@@ -1,42 +1,98 @@
 /**
- * Intro do Ovion, ao entrar no perfil: o íon (o ponto de luz da marca) entra
- * pulando, quica nas letras, amassa a perna do "i" e vira o pingo dele.
+ * Intro do Ovion, ao entrar no perfil: o Mochi (de chapéu escrito OVION) entra
+ * pulando, quica nas letras, amassa a perna do "i", dá um mortal e vira o pingo
+ * dele. Em volta, os enfeites da época (Natal, Junina, Halloween...) e o som dela.
  *
  * As poses vêm de roteiro.ts e viram animações de transform/opacity (Web
  * Animations), que o navegador roda fora da thread principal: fica liso mesmo
  * com o app carregando por baixo. Toque, clique ou qualquer tecla pula.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { BASE, DURACAO, LARGURA_NOME, LETRAS, PERNA_I, PINGO_Y, R, RAIO_O, TOPO, TRACO, Y_MAIS_ALTO, poseEm, type Pose } from './roteiro';
+import {
+  ALTURA, ALTURA_CHAPEU, BASE, DURACAO, ESCALA_MOCHI, FAISCAS_POR_GRUPO, LARGURA_NOME, LETRAS, MEIA_LARGURA, PERNA_I,
+  PINGO_Y, R, RAIO_O, TOPO, TRACO, Y_MAIS_ALTO, poseEm, type Pose,
+} from './roteiro';
+import { Mochi } from './Mochi';
+import { Enfeites, type Aparelho, type Area } from './enfeites/Enfeites';
+import { TEMAS } from './enfeites/temas';
+import { epocaAtual, type Epoca } from './epocas';
+import { tocarSomDaIntro } from './som';
 import { ehTv } from '../../plataforma/tv';
+import { ehCelularAgora } from '../../plataforma/celular';
 import './intro.css';
 
-const SAIDA_MS = 380;
+const SAIDA_MS = 420;
+const APAGAR_MS = 320;
 const QUADROS_POR_SEGUNDO = 60;
+/** Onde a palavra começa e acaba no palco (o palco tem 1000 de largura, com a palavra no meio). */
+const X_NOME = 500 - LARGURA_NOME / 2;
 
-/** Escala e posição do palco (1000 de largura) para caber na tela. */
-function medirPalco(largura: number, altura: number) {
-  const fracao = largura < 700 ? 0.9 : 0.6;
-  const k = Math.min((fracao * largura) / LARGURA_NOME, (0.6 * altura) / (BASE - (Y_MAIS_ALTO - R)));
+function aparelhoDe(largura: number, altura: number): Aparelho {
+  if (ehTv()) return 'tv';
+  if (ehCelularAgora()) return 'celular';
+  const toque = window.matchMedia?.('(pointer: coarse)').matches;
+  return toque && Math.min(largura, altura) >= 600 ? 'tablet' : 'computador';
+}
+
+/** Escala e posição do palco para caber na tela, e a área que a cena ocupa (os enfeites ficam fora dela). */
+function medirPalco(largura: number, altura: number, aparelho: Aparelho) {
+  const emPe = altura > largura * 1.05;
+  // A palavra ocupa mais da tela no celular em pé; no computador e na TV sobra lado para os enfeites.
+  const fracao = emPe ? 0.88 : aparelho === 'celular' ? 0.62 : aparelho === 'tablet' ? 0.6 : 0.54;
+  const alturaDoSalto = BASE - (Y_MAIS_ALTO - R);
+  const k = Math.min((fracao * largura) / LARGURA_NOME, ((emPe ? 0.6 : 0.7) * altura) / alturaDoSalto);
   const x = largura / 2 - 500 * k;
-  const y = altura * 0.6 - BASE * k;
-  /** Borda direita da tela, nas medidas do palco: o íon nasce logo depois dela. */
-  const xEntrada = (largura - x) / k + R + 24;
-  return { k, x, y, xEntrada };
+  // Linha de base um pouco abaixo do meio; o salto mais alto não pode passar do topo.
+  const y = Math.max(altura * (emPe ? 0.58 : 0.62) - BASE * k, altura * 0.03 - (Y_MAIS_ALTO - R) * k);
+  /** Borda direita da tela, nas medidas do palco: o Mochi nasce logo depois dela. */
+  const xEntrada = (largura - x) / k + MEIA_LARGURA + 40;
+  const cena: Area = {
+    esq: x + X_NOME * k,
+    dir: x + (1000 - X_NOME) * k,
+    topo: y + (PINGO_Y - R - ALTURA_CHAPEU) * k,
+    base: y + (BASE + 36) * k,
+  };
+  return { k, x, y, xEntrada, cena, largura, altura, aparelho };
 }
 
 type Alvo = { sel: string; quadro: (p: Pose) => Keyframe };
 const n2 = (v: number) => Math.round(v * 100) / 100;
+const E = ESCALA_MOCHI;
+const rad = Math.PI / 180;
+
+/** Mãozinhas: a esquerda acena no fim (sobe num arco e balança); as duas saem para os lados no susto. */
+function mao(p: Pose, lado: 'e' | 'd'): Keyframe {
+  const s = lado === 'e' ? -1 : 1;
+  let dx = s * 10 * p.rosto.maos;
+  let dy = -14 * p.rosto.maos;
+  let giro = s * 25 * p.rosto.maos;
+  if (lado === 'e' && p.rosto.aceno > 0) {
+    // Ombro em (28, 80) no desenho; braço de 28; o aceno balança o ângulo.
+    const ang = (35 + p.rosto.acenoGiro) * rad;
+    const alvoX = 28 - 28 * Math.sin(ang) - 22;
+    const alvoY = 80 - 28 * Math.cos(ang) - 90;
+    dx = alvoX * p.rosto.aceno;
+    dy = alvoY * p.rosto.aceno;
+    giro = -(20 + p.rosto.acenoGiro) * p.rosto.aceno;
+  }
+  return { transform: `translate(${n2(dx * E)}px, ${n2(dy * E)}px) rotate(${n2(giro)}deg)` };
+}
 
 const ALVOS: Alvo[] = [
   { sel: 'ion', quadro: (p) => ({ transform: `translate(${n2(p.ion.x)}px, ${n2(p.ion.y)}px)` }) },
   { sel: 'forma', quadro: (p) => ({ transform: `rotate(${n2(p.ion.eixo)}deg) scale(${n2(p.ion.longo)}, ${n2(p.ion.cruzado)}) rotate(${n2(-p.ion.eixo)}deg)` }) },
   { sel: 'giro', quadro: (p) => ({ transform: `rotate(${n2(p.ion.giro)}deg)` }) },
-  { sel: 'rosto', quadro: (p) => ({ transform: `translate(${n2(p.rosto.x)}px, ${n2(p.rosto.y)}px)` }) },
-  { sel: 'olhos', quadro: (p) => ({ transform: `scale(${n2(p.rosto.olhoSx)}, ${n2(p.rosto.olhoSy)})`, opacity: n2(1 - p.rosto.feliz) }) },
-  { sel: 'feliz', quadro: (p) => ({ opacity: n2(p.rosto.feliz) }) },
-  { sel: 'boca', quadro: (p) => ({ transform: `scale(${n2(Math.max(0.001, p.rosto.bocaO))})` }) },
+  { sel: 'olhar', quadro: (p) => ({ transform: `translate(${n2(p.rosto.x * E)}px, ${n2(p.rosto.y * E)}px)` }) },
+  { sel: 'olho-e', quadro: (p) => ({ transform: `scale(${n2(p.rosto.olhoE)}, ${n2(p.rosto.olhoE * p.rosto.piscar)})`, opacity: n2(p.rosto.ponto) }) },
+  { sel: 'olho-d', quadro: (p) => ({ transform: `scale(${n2(p.rosto.olhoD)}, ${n2(p.rosto.olhoD * p.rosto.piscar)})`, opacity: n2(p.rosto.ponto) }) },
+  { sel: 'olhos-felizes', quadro: (p) => ({ opacity: n2(p.rosto.felizes) }) },
+  { sel: 'olhos-bravos', quadro: (p) => ({ opacity: n2(p.rosto.bravos) }) },
+  { sel: 'olhos-rindo', quadro: (p) => ({ opacity: n2(p.rosto.rindo) }) },
+  { sel: 'olhos-tontos', quadro: (p) => ({ opacity: n2(p.rosto.tontos) }) },
+  { sel: 'exclama', quadro: (p) => ({ transform: `translateY(${n2((1 - Math.min(1, p.rosto.exclama)) * 14)}px) scale(${n2(Math.max(0.001, p.rosto.exclama))})`, opacity: n2(Math.min(1, p.rosto.exclama * 3)) }) },
+  { sel: 'mao-e', quadro: (p) => mao(p, 'e') },
+  { sel: 'mao-d', quadro: (p) => mao(p, 'd') },
   { sel: 'brilho', quadro: (p) => ({ opacity: n2(p.rosto.brilho) }) },
   { sel: 'luz', quadro: (p) => ({ transform: `translate(${n2(p.luz.x)}px, ${BASE}px) scale(${n2(p.luz.escala)})`, opacity: n2(p.luz.forca) }) },
   { sel: 'pulso', quadro: (p) => ({ transform: `scale(${n2(p.pulso.escala)})`, opacity: n2(p.pulso.forca) }) },
@@ -47,6 +103,13 @@ const ALVOS: Alvo[] = [
   { sel: 'i', quadro: (p) => ({ transform: `rotate(${n2(p.i.inclina)}deg) scaleX(${n2(p.i.largura)})` }) },
   { sel: 'i-perna', quadro: (p) => ({ transform: `scaleY(${n2(p.i.perna)})` }) },
   { sel: 'i-tampa', quadro: (p) => ({ transform: `translateY(${n2(PERNA_I * (1 - p.i.perna))}px)` }) },
+  ...FAISCAS_POR_GRUPO.flatMap((n, g) => Array.from({ length: n }, (_, k) => ({
+    sel: `faisca-${g}-${k}`,
+    quadro: (p: Pose) => {
+      const f = p.faiscas[g][k];
+      return { transform: `translate(${n2(f.x)}px, ${n2(f.y)}px) rotate(${n2(f.giro)}deg) scale(${n2(Math.max(0.001, f.escala))})`, opacity: n2(f.forca) };
+    },
+  }))),
 ];
 
 /** Cria as animações de todas as peças (cena e reflexo). */
@@ -64,35 +127,80 @@ function animar(raiz: HTMLElement, xEntrada: number): Animation[] {
   return anims;
 }
 
-/** Degradê das letras (violeta, como o anel da marca), de cima (y = TOPO) até a base. */
-function Degrade({ id }: { id: string }) {
+/* ───────────── as letras, com volume ───────────── */
+
+/** Profundidade das letras (a "lateral" escura aparece embaixo e à direita). */
+const FUNDO: [number, number][] = [[1.1, 2.7], [2.2, 5.4], [3.2, 8]];
+
+/** Tinta das letras: degradê violeta (como o anel da marca), lateral escura, reflexo e grão. */
+function Tintas({ id, x0, largura }: { id: string; x0: number; largura: number }) {
   return (
-    <linearGradient id={id} x1="0" y1={TOPO} x2="0" y2={BASE} gradientUnits="userSpaceOnUse">
-      <stop offset="0" stopColor="#ddd6fe" />
-      <stop offset="0.5" stopColor="#a78bfa" />
-      <stop offset="1" stopColor="#7c3aed" />
-    </linearGradient>
+    <>
+      <linearGradient id={`${id}-face`} x1="0" y1={TOPO - TRACO / 2} x2="0" y2={BASE + TRACO / 2} gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#f5efff" />
+        <stop offset="0.28" stopColor="#c9b8ff" />
+        <stop offset="0.62" stopColor="#9061f9" />
+        <stop offset="1" stopColor="#6425d6" />
+      </linearGradient>
+      <linearGradient id={`${id}-lado`} x1="0" y1={TOPO} x2="0" y2={BASE + 10} gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#5b21b6" />
+        <stop offset="1" stopColor="#2a0f63" />
+      </linearGradient>
+      <linearGradient id={`${id}-reflexo`} x1="0" y1={TOPO - TRACO / 2} x2="0" y2={TOPO + 70} gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#fff" stopOpacity="0.85" />
+        <stop offset="1" stopColor="#fff" stopOpacity="0" />
+      </linearGradient>
+      {/* Grão fininho, como um brinquedo de vinil fosco. */}
+      <filter id={`${id}-grao`} filterUnits="userSpaceOnUse" x={x0} y={TOPO - TRACO} width={largura} height={ALTURA + 2 * TRACO}>
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="4" />
+        <feColorMatrix type="matrix" values="0 0 0 0.9 0  0 0 0 0.9 0  0 0 0 0.9 0  0 0 0 0 1" />
+        <feComposite in2="SourceAlpha" operator="in" />
+      </filter>
+    </>
   );
 }
 
 /** Uma letra em SVG, na caixa dela, com a origem do transform no pé (linha de base). */
-function Letra({ nome, x0, x1, pe, prefixo, children }: { nome: string; x0: number; x1: number; pe: number; prefixo: string; children: ReactNode }) {
+function Letra({ nome, x0, x1, pe, prefixo, d, simples }: { nome: string; x0: number; x1: number; pe: number; prefixo: string; d: string; simples?: boolean }) {
   const id = `${prefixo}-${nome}`;
-  const topo = TOPO - 4;
-  const alto = BASE - topo + 4;
+  const topo = TOPO - 22;
+  const alto = BASE - topo + 30;
+  const largura = x1 - x0;
   return (
     <div className="intro-letra" data-p={nome}
-      style={{ left: x0, top: topo, width: x1 - x0, height: alto, transformOrigin: `${pe - x0}px ${BASE - topo}px` }}>
-      <svg width={x1 - x0} height={alto} viewBox={`${x0} ${topo} ${x1 - x0} ${alto}`} fill="none" aria-hidden="true">
-        <defs><Degrade id={id} /></defs>
-        <g stroke={`url(#${id})`} strokeWidth={TRACO} strokeLinecap="round" strokeLinejoin="round">{children}</g>
+      style={{ left: x0, top: topo, width: largura, height: alto, transformOrigin: `${pe - x0}px ${BASE - topo}px` }}>
+      <svg width={largura} height={alto} viewBox={`${x0} ${topo} ${largura} ${alto}`} fill="none" aria-hidden="true">
+        <defs><Tintas id={id} x0={x0} largura={largura} /></defs>
+        <g strokeWidth={TRACO} strokeLinecap="round" strokeLinejoin="round">
+          {FUNDO.map(([dx, dy]) => <path key={dy} d={d} stroke={`url(#${id}-lado)`} transform={`translate(${dx} ${dy})`} />)}
+          <path d={d} stroke={`url(#${id}-face)`} />
+          {!simples && <path d={d} stroke="#808080" filter={`url(#${id}-grao)`} className="intro-letra-grao" />}
+          {/* Brilho de cima (luz vindo do alto, à esquerda) e a borda de baixo mais escura. */}
+          <path d={d} stroke={`url(#${id}-reflexo)`} strokeWidth={9} transform="translate(-3 -6)" />
+          <path d={d} stroke="#2a0f63" strokeOpacity={0.18} strokeWidth={6} transform="translate(2 10)" />
+        </g>
       </svg>
     </div>
   );
 }
 
-/** A cena inteira: letras, o íon e a luz dele. Desenhada duas vezes (a segunda é o reflexo no chão). */
-function Cena({ prefixo }: { prefixo: string }) {
+/** Círculo como caminho (o "o"), para a mesma tinta das outras letras. */
+const anel = (cx: number, cy: number, r: number) => `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
+
+/** O "i" em três peças (pé, perna, tampa) para amassar sem achatar as pontas redondas. */
+function PecasDoI({ classe, estilo }: { classe: string; estilo?: CSSProperties }) {
+  const esq = LETRAS.i - TRACO / 2;
+  return (
+    <div className={classe} style={estilo}>
+      <div className="intro-i-pe" style={{ left: esq, top: BASE - TRACO }} />
+      <div className="intro-i-perna" data-p="i-perna" style={{ left: esq, top: TOPO + TRACO / 2, height: PERNA_I }} />
+      <div className="intro-i-tampa" data-p="i-tampa" style={{ left: esq, top: TOPO }} />
+    </div>
+  );
+}
+
+/** A cena inteira: letras, o Mochi e a luz dele. Desenhada duas vezes (a segunda é o reflexo no chão). */
+function Cena({ prefixo, epoca, simples }: { prefixo: string; epoca: Epoca; simples?: boolean }) {
   const meio = (BASE + TOPO) / 2;
   const { v, n } = LETRAS;
   const alto = TOPO + TRACO / 2;
@@ -100,79 +208,78 @@ function Cena({ prefixo }: { prefixo: string }) {
   return (
     <>
       <div className="intro-luz" data-p="luz" />
-      <Letra nome="o1" prefixo={prefixo} x0={LETRAS.o1 - 90} x1={LETRAS.o1 + 90} pe={LETRAS.o1}>
-        <circle cx={LETRAS.o1} cy={meio} r={RAIO_O} />
-      </Letra>
-      <Letra nome="v" prefixo={prefixo} x0={v.esq - 22} x1={v.dir + 22} pe={v.meio}>
-        <path d={`M${v.esq} ${alto} L${v.meio} ${baixo} L${v.dir} ${alto}`} />
-      </Letra>
-      <Letra nome="o2" prefixo={prefixo} x0={LETRAS.o2 - 90} x1={LETRAS.o2 + 90} pe={LETRAS.o2}>
-        <circle cx={LETRAS.o2} cy={meio} r={RAIO_O} />
-      </Letra>
-      <Letra nome="n" prefixo={prefixo} x0={n.perna - 20} x1={n.perna + 2 * n.raio + 20} pe={n.perna + n.raio}>
-        <path d={`M${n.perna} ${alto} V${baixo} M${n.perna} ${baixo} V${alto + n.raio} A${n.raio} ${n.raio} 0 0 1 ${n.perna + 2 * n.raio} ${alto + n.raio} V${baixo}`} />
-      </Letra>
-      {/* O "i" em três peças (tampa, perna, pé) para amassar sem achatar as pontas redondas. */}
+      <Letra nome="o1" prefixo={prefixo} simples={simples} x0={LETRAS.o1 - 100} x1={LETRAS.o1 + 100} pe={LETRAS.o1} d={anel(LETRAS.o1, meio, RAIO_O)} />
+      <Letra nome="v" prefixo={prefixo} simples={simples} x0={v.esq - 30} x1={v.dir + 30} pe={v.meio} d={`M${v.esq} ${alto} L${v.meio} ${baixo} L${v.dir} ${alto}`} />
+      <Letra nome="o2" prefixo={prefixo} simples={simples} x0={LETRAS.o2 - 100} x1={LETRAS.o2 + 100} pe={LETRAS.o2} d={anel(LETRAS.o2, meio, RAIO_O)} />
+      <Letra nome="n" prefixo={prefixo} simples={simples} x0={n.perna - 30} x1={n.perna + 2 * n.raio + 30} pe={n.perna + n.raio}
+        d={`M${n.perna} ${alto} V${baixo} M${n.perna} ${baixo} V${alto + n.raio} A${n.raio} ${n.raio} 0 0 1 ${n.perna + 2 * n.raio} ${alto + n.raio} V${baixo}`} />
       <div className="intro-i" data-p="i" style={{ transformOrigin: `${LETRAS.i}px ${BASE}px` }}>
-        <div className="intro-i-pe" style={{ left: LETRAS.i - TRACO / 2, top: BASE - TRACO }} />
-        <div className="intro-i-perna" data-p="i-perna" style={{ left: LETRAS.i - TRACO / 2, top: alto, height: PERNA_I }} />
-        <div className="intro-i-tampa" data-p="i-tampa" style={{ left: LETRAS.i - TRACO / 2, top: TOPO }} />
+        {FUNDO.map(([dx, dy]) => <PecasDoI key={dy} classe="intro-i-lado" estilo={{ transform: `translate(${dx}px, ${dy}px)` }} />)}
+        <PecasDoI classe={`intro-i-face ${simples ? 'simples' : ''}`} />
       </div>
-      <div className="intro-pulso" data-p="pulso" style={{ left: LETRAS.i - R, top: PINGO_Y - R, width: 2 * R, height: 2 * R }} />
+      <div className="intro-pulso" data-p="pulso"
+        style={{ left: LETRAS.i - MEIA_LARGURA, top: PINGO_Y - R, width: 2 * MEIA_LARGURA, height: 2 * R }} />
       <div className="intro-ion" data-p="ion">
         <div className="intro-ion-brilho" data-p="brilho" />
         <div className="intro-ion-forma" data-p="forma">
-          <div className="intro-ion-corpo" style={{ left: -R, top: -R, width: 2 * R, height: 2 * R }} />
-          <div className="intro-ion-giro" data-p="giro">
-            {/* O rosto foi desenhado para raio 34; acompanha o tamanho do íon. */}
-            <div className="intro-ion-cara" style={{ transform: `scale(${R / 34})` }}>
-              <div className="intro-ion-rosto" data-p="rosto">
-                <div className="intro-ion-olhos" data-p="olhos"><i /><i /></div>
-                <div className="intro-ion-feliz" data-p="feliz"><i /><i /><b /></div>
-                <div className="intro-ion-boca" data-p="boca" />
-                <div className="intro-ion-bochechas"><i /><i /></div>
-              </div>
-            </div>
-          </div>
+          <div className="intro-ion-giro" data-p="giro"><Mochi epoca={epoca} escala={E} /></div>
         </div>
       </div>
+      {!simples && FAISCAS_POR_GRUPO.map((qtd, g) => Array.from({ length: qtd }, (_, k) => (
+        <div key={`${g}-${k}`} className={`intro-faisca intro-faisca-${g} ${k % 2 ? 'par' : ''}`} data-p={`faisca-${g}-${k}`}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z" /></svg>
+        </div>
+      )))}
     </>
   );
 }
 
 type Props = {
-  aoAcabar: () => void;
+  /** `pulou`: a pessoa tocou para pular (senão, a intro chegou ao fim). */
+  aoAcabar: (pulou: boolean) => void;
+  /** Época dos enfeites, do chapéu e do som (padrão: a de hoje). */
+  epoca?: Epoca;
+  /** No fim, fica na marca pronta (sem sumir): quem chamou troca de página por baixo. */
+  segurarNoFim?: boolean;
   /** Só para a folha de quadros: congela no tempo dado e entrega o controle do relógio. */
   quadro?: (ir: (t: number) => void) => void;
 };
 
-export function IntroOvion({ aoAcabar, quadro }: Props) {
+export function IntroOvion({ aoAcabar, epoca: epocaPedida, segurarNoFim, quadro }: Props) {
   const raiz = useRef<HTMLDivElement>(null);
-  const [saindo, setSaindo] = useState(false);
-  const [palco] = useState(() => medirPalco(window.innerWidth, window.innerHeight));
+  /** Saindo: no fim da animação, ou porque a pessoa pulou. */
+  const [saindo, setSaindo] = useState<false | 'fim' | 'pulou'>(false);
+  const [epoca] = useState<Epoca>(() => epocaPedida ?? epocaAtual());
+  const [palco] = useState(() => {
+    const w = window.innerWidth, h = window.innerHeight;
+    return medirPalco(w, h, aparelhoDe(w, h));
+  });
   // Na TV, sem o reflexo no chão: metade das peças para o aparelho animar.
-  const [comReflexo] = useState(() => !ehTv());
+  const comReflexo = palco.aparelho !== 'tv';
   const acabar = useRef(aoAcabar);
   useEffect(() => { acabar.current = aoAcabar; }, [aoAcabar]);
+  const pararSom = useRef<(imediato?: boolean) => void>(() => {});
 
   useLayoutEffect(() => {
     const el = raiz.current;
-    if (!el || typeof el.animate !== 'function') { acabar.current(); return; }
+    if (!el || typeof el.animate !== 'function') { acabar.current(false); return; }
     const anims = animar(el, palco.xEntrada);
     const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let fim = 0;
+    const noFim = () => setSaindo((s) => s || 'fim');
     if (quadro) {
       anims.forEach((a) => a.pause());
       quadro((t) => anims.forEach((a) => { a.currentTime = t * 1000; }));
     } else if (reduzir) {
-      // Sem movimento: mostra a marca pronta um instante e sai.
+      // Sem movimento: a marca pronta um instante, e sai.
       anims.forEach((a) => { a.pause(); a.currentTime = DURACAO * 1000; });
-      fim = window.setTimeout(() => setSaindo(true), 900);
+      fim = window.setTimeout(noFim, 1100);
     } else {
-      anims[0]?.finished.then(() => setSaindo(true), () => {});
+      pararSom.current = tocarSomDaIntro(epoca);
+      anims[0]?.finished.then(noFim, () => {});
     }
-    return () => { window.clearTimeout(fim); anims.forEach((a) => a.cancel()); };
-  }, [palco, quadro]);
+    return () => { window.clearTimeout(fim); anims.forEach((a) => a.cancel()); pararSom.current(true); };
+  }, [palco, quadro, epoca]);
 
   // Pular com qualquer tecla (na TV, o OK ou o voltar): a tecla fica só com a intro, não chega no app.
   useEffect(() => {
@@ -180,7 +287,7 @@ export function IntroOvion({ aoAcabar, quadro }: Props) {
     const pular = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      setSaindo(true);
+      setSaindo((s) => s || 'pulou');
     };
     window.addEventListener('keydown', pular, true);
     return () => window.removeEventListener('keydown', pular, true);
@@ -188,22 +295,28 @@ export function IntroOvion({ aoAcabar, quadro }: Props) {
 
   useEffect(() => {
     if (!saindo) return;
-    const t = window.setTimeout(() => acabar.current(), SAIDA_MS);
+    pararSom.current();
+    // Trocando de perfil: a cena apaga para o fundo da página (que recarrega logo depois), sem mostrar a tela de antes.
+    const t = window.setTimeout(() => acabar.current(saindo === 'pulou'), segurarNoFim ? APAGAR_MS : SAIDA_MS);
     return () => window.clearTimeout(t);
-  }, [saindo]);
+  }, [saindo, segurarNoFim]);
 
+
+  const tema = TEMAS[epoca];
+  const estiloRaiz = { background: tema.fundo, '--chao': tema.chao ?? 'rgba(139, 92, 246, 0.22)' } as CSSProperties;
   const estiloPalco = { transform: `translate(${palco.x}px, ${palco.y}px) scale(${palco.k})` };
   return createPortal(
-    <div ref={raiz} className={`intro-ovion ${saindo ? 'saindo' : ''} ${quadro ? 'parada' : ''}`}
-      onClick={() => setSaindo(true)} role="presentation" aria-label="Ovion">
+    <div ref={raiz} className={`intro-ovion intro-${palco.aparelho} ${saindo ? (segurarNoFim ? 'apagando' : 'saindo') : ''} ${quadro ? 'parada' : ''}`}
+      style={estiloRaiz} onClick={() => setSaindo((s) => s || 'pulou')} role="presentation" aria-label="Ovion" data-epoca={epoca}>
+      <Enfeites epoca={epoca} largura={palco.largura} altura={palco.altura} aparelho={palco.aparelho} cena={palco.cena} />
       <div className="intro-palco" style={estiloPalco}>
         <div className="intro-chao" />
         {comReflexo && (
           <div className="intro-reflexo" aria-hidden="true">
-            <div className="intro-reflexo-cena"><Cena prefixo="rf" /></div>
+            <div className="intro-reflexo-cena"><Cena prefixo="rf" epoca={epoca} simples /></div>
           </div>
         )}
-        <Cena prefixo="ct" />
+        <Cena prefixo="ct" epoca={epoca} simples={palco.aparelho === 'tv'} />
       </div>
     </div>,
     document.body,

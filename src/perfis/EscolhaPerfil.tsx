@@ -115,10 +115,14 @@ export function EscolhaPerfil() {
       if (p.id === atual) {
         setAberto(false);
         // Entrando de novo no mesmo perfil (escolha da abertura ou "sair do perfil"): a intro toca agora.
-        // Outro perfil recarrega a página, e a intro toca lá.
         if (obrigatoria) pedirIntro();
-      } else setSaindo(p.id);
-      entrar(p.id);
+        entrar(p.id);
+      } else {
+        // Outro perfil recarrega a página: a intro toca já (no toque, para o som poder tocar)
+        // e a troca acontece por baixo dela, no fim.
+        setSaindo(p.id);
+        pedirIntro(() => entrar(p.id));
+      }
     };
     // Sair do Kids pede o código dele; entrar em perfil com PIN pede o PIN.
     const entrarNo = () => comCodigo(p, `Para entrar no perfil ${p.nome}, digite o PIN.`, ir, 'escolher', true);

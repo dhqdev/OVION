@@ -6,16 +6,25 @@
   z-index: 10000;
   overflow: hidden;
   cursor: pointer;
-  background:
-    radial-gradient(60% 50% at 50% 58%, rgba(124, 58, 237, 0.26), transparent 72%),
-    radial-gradient(60% 50% at 12% 92%, rgba(76, 29, 149, 0.32), transparent 70%),
-    radial-gradient(55% 45% at 90% 8%, rgba(167, 139, 250, 0.12), transparent 70%),
-    linear-gradient(170deg, #15103b, #08061c 70%);
+  /* O fundo vem do tema da época (enfeites/temas.tsx). */
+  background: linear-gradient(170deg, #15103b, #08061c 70%);
   opacity: 1;
   transition: opacity 380ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 .intro-ovion.saindo { opacity: 0; pointer-events: none; }
+/* Trocando de perfil: apaga para o fundo da página, que recarrega em seguida no perfil novo. */
+.intro-ovion::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--saimo-fundo, #0a0a0a);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.intro-ovion.apagando::after { opacity: 1; }
 
 .intro-palco {
   position: absolute;
@@ -37,7 +46,7 @@
   top: 330px;
   width: 1600px;
   height: 260px;
-  background: radial-gradient(50% 60% at 50% 0%, rgba(139, 92, 246, 0.2), transparent 70%);
+  background: radial-gradient(50% 60% at 50% 0%, var(--chao, rgba(139, 92, 246, 0.22)), transparent 70%);
   /* Sem a borda dura na linha de base. */
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px);
   mask-image: linear-gradient(to bottom, transparent, #000 18px);
@@ -68,18 +77,58 @@
 .intro-letra { will-change: transform; }
 .intro-letra svg { display: block; overflow: visible; }
 
-/* "i": pé, perna e tampa com o mesmo degradê das letras (170 de altura, do topo à base). */
+/* "i": pé, perna e tampa (170 de altura, do topo à base), com a mesma tinta das letras:
+   a lateral escura (três cópias deslocadas) e a face com degradê, brilho e grão. */
 .intro-i { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-.intro-i > div {
+.intro-i > div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.intro-i > div > div {
   position: absolute;
   width: 32px;
-  background: linear-gradient(#ddd6fe, #a78bfa 50%, #7c3aed) no-repeat;
-  background-size: 32px 170px;
+  overflow: hidden;
   will-change: transform;
+}
+.intro-i-lado > div { background: linear-gradient(#5b21b6, #2a0f63) no-repeat; background-size: 32px 180px; }
+.intro-i-face > div {
+  background: linear-gradient(#f5efff, #c9b8ff 28%, #9061f9 62%, #6425d6) no-repeat;
+  background-size: 32px 202px;
 }
 .intro-i-tampa { height: 32px; border-radius: 50%; background-position: 0 0 !important; }
 .intro-i-perna { transform-origin: 50% 100%; background-position: 0 -16px !important; }
 .intro-i-pe { height: 32px; border-radius: 50%; background-position: 0 -138px !important; }
+/* Grão de vinil fosco (o mesmo das outras letras). */
+.intro-i-face > div::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 .9 0 0 0 0 .9 0 0 0 0 .9 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23g)'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  opacity: 0.55;
+}
+.intro-i-face.simples > div::before { display: none; }
+/* Reflexo de cima, como nas outras letras. */
+.intro-i-face .intro-i-tampa::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  width: 22px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+}
+.intro-i-face .intro-i-perna::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 0;
+  width: 7px;
+  height: 60%;
+  border-radius: 4px;
+  background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+}
+
+/* Grão das letras em SVG: mistura suave por cima da face. */
+.intro-letra-grao { mix-blend-mode: soft-light; opacity: 0.55; }
 
 /* A luz do íon no chão: mais forte e menor quanto mais perto. */
 .intro-luz {
@@ -94,104 +143,62 @@
 .intro-luz { transform-origin: 110px 26px; }
 
 .intro-pulso {
-  border-radius: 50%;
+  border-radius: 46%;
   border: 3px solid #c4b5fd;
   box-sizing: border-box;
   opacity: 0;
   will-change: transform, opacity;
 }
 
-/* ───────── o íon ───────── */
+/* ───────── o Mochi ───────── */
 .intro-ion { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
 .intro-ion > div, .intro-ion-forma > div { position: absolute; }
+/* Uma aura violeta clarinha atrás dele (mais forte quando vira o pingo). */
 .intro-ion-brilho {
-  left: -110px;
-  top: -110px;
-  width: 220px;
+  left: -120px;
+  top: -112px;
+  width: 240px;
   height: 220px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(221, 214, 254, 0.6), rgba(167, 139, 250, 0.28) 40%, rgba(124, 58, 237, 0.1) 65%, transparent);
+  background: radial-gradient(closest-side, rgba(221, 214, 254, 0.42), rgba(167, 139, 250, 0.2) 45%, rgba(124, 58, 237, 0.08) 68%, transparent);
   will-change: opacity;
 }
 .intro-ion-forma { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-.intro-ion-corpo {
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 30%, #fff 0, #fbfaff 22%, #ede9fe 52%, #d6ccfd 80%, #c4b5fd 100%);
-  box-shadow: inset -5px -7px 12px rgba(124, 58, 237, 0.28), 0 0 18px rgba(221, 214, 254, 0.55);
-}
 .intro-ion-giro { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-.intro-ion-cara { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.intro-ion-rosto { position: absolute; left: 0; top: 2px; width: 0; height: 0; will-change: transform; }
-.intro-ion-rosto > div { position: absolute; }
 
-.intro-ion-olhos { left: -18px; top: -9px; width: 36px; height: 16px; transform-origin: 18px 8px; will-change: transform, opacity; }
-.intro-ion-olhos i {
+.mochi { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.mochi-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.mochi-camada { position: absolute; will-change: transform, opacity; }
+.mochi-camada svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mochi-oculto { opacity: 0; }
+.mochi-olhar { position: absolute; width: 0; height: 0; will-change: transform; }
+.mochi-corpo { filter: drop-shadow(0 2px 3px rgba(20, 8, 50, 0.35)); }
+.mochi-chapeu { filter: drop-shadow(0 1.5px 1.5px rgba(20, 8, 50, 0.3)); }
+.mochi-gira { animation: mochi-gira 0.6s linear infinite; }
+@keyframes mochi-gira { to { transform: rotate(360deg); } }
+.mochi-helice { transform-origin: 60px 18px; animation: mochi-helice 0.35s linear infinite; }
+@keyframes mochi-helice { to { transform: scaleX(-1); } }
+.mochi-exclama {
   position: absolute;
-  top: 0;
-  width: 10px;
-  height: 15px;
-  border-radius: 50%;
-  background: #1e1238;
-}
-.intro-ion-olhos i:first-child { left: 2px; }
-.intro-ion-olhos i:last-child { right: 2px; }
-/* Brilhinho no olho. */
-.intro-ion-olhos i::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 2.5px;
-  width: 3.5px;
-  height: 3.5px;
-  border-radius: 50%;
-  background: #fff;
+  font: 900 1em/1 Inter, system-ui, -apple-system, sans-serif;
+  color: #ffd84d;
+  -webkit-text-stroke: 0.06em #3b0764;
+  paint-order: stroke fill;
+  text-shadow: 0 0.06em 0 #3b0764;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
-/* Olhos felizes (^ ^) e o sorriso. */
-.intro-ion-feliz { left: -18px; top: -9px; width: 36px; height: 26px; opacity: 0; will-change: opacity; }
-.intro-ion-feliz i {
-  position: absolute;
-  top: 3px;
-  width: 12px;
-  height: 9px;
-  border: 3px solid #1e1238;
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  box-sizing: border-box;
-}
-.intro-ion-feliz i:first-child { left: 1px; }
-.intro-ion-feliz i:nth-child(2) { right: 1px; }
-.intro-ion-feliz b {
-  position: absolute;
-  left: 13px;
-  top: 15px;
-  width: 10px;
-  height: 6px;
-  border: 2.5px solid #1e1238;
-  border-top: 0;
-  border-radius: 0 0 10px 10px;
-  box-sizing: border-box;
-}
+/* ───────── faíscas das batidas ───────── */
+.intro-faisca { left: -15px; top: -15px; width: 30px; height: 30px; opacity: 0; will-change: transform, opacity; }
+.intro-faisca svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #fff6d0; filter: drop-shadow(0 0 4px rgba(255, 226, 140, 0.8)); }
+.intro-faisca.par svg { fill: #e4dcff; filter: drop-shadow(0 0 4px rgba(196, 181, 253, 0.9)); }
 
-.intro-ion-boca {
-  left: -3.5px;
-  top: 7px;
-  width: 7px;
-  height: 8px;
-  border-radius: 50%;
-  background: #1e1238;
-  transform: scale(0);
-  will-change: transform;
-}
+/* A palavra fica em cima dos enfeites. */
+.intro-ovion > .en { z-index: 0; }
+.intro-palco { z-index: 1; }
 
-.intro-ion-bochechas { left: -25px; top: 6px; width: 50px; height: 6px; }
-.intro-ion-bochechas i {
-  position: absolute;
-  top: 0;
-  width: 10px;
-  height: 6px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(244, 114, 182, 0.7), rgba(244, 114, 182, 0));
+@media (prefers-reduced-motion: reduce) {
+  .mochi-gira, .mochi-helice { animation: none; }
 }
-.intro-ion-bochechas i:first-child { left: 0; }
-.intro-ion-bochechas i:last-child { right: 0; }
