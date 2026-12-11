@@ -17,6 +17,7 @@ import { estadoConta } from '../conta/conta';
 import { MarcaOvion } from '../ovion/Logo';
 import { onboardingPendente } from '../onboarding/estado';
 import { MIDIA_CARTAZ, cartazGrande, prepararProximaVitrine, useDestaque, useVitrine } from './vitrine';
+import { pedirIntro } from '../ovion/intro/pedir';
 import './perfis.css';
 
 export function Avatar({ perfil, tamanho = 96 }: { perfil: Pick<Perfil, 'nome' | 'avatar'>; tamanho?: number }) {
@@ -111,8 +112,12 @@ export function EscolhaPerfil() {
       setModo('escolher');
       setObrigatoria(false);
       marcarEscolhido();
-      if (p.id === atual) setAberto(false);
-      else setSaindo(p.id);
+      if (p.id === atual) {
+        setAberto(false);
+        // Entrando de novo no mesmo perfil (escolha da abertura ou "sair do perfil"): a intro toca agora.
+        // Outro perfil recarrega a página, e a intro toca lá.
+        if (obrigatoria) pedirIntro();
+      } else setSaindo(p.id);
       entrar(p.id);
     };
     // Sair do Kids pede o código dele; entrar em perfil com PIN pede o PIN.

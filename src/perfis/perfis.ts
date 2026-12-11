@@ -298,21 +298,10 @@ export function marcarEscolhido(): void {
  * Entra no perfil. Mesmo perfil: só fecha a escolha. Outro: grava e recarrega
  * a página, para tudo (favoritos, progresso, recentes) ser lido do perfil novo.
  */
-/** Trocar de perfil recarrega a página; a nova entra direto, sem a logo de abertura. */
-const CHAVE_TROCOU = 'ovion-trocou-perfil';
-export const abriuTrocandoDePerfil = (() => {
-  try {
-    const v = sessionStorage.getItem(CHAVE_TROCOU) === '1';
-    sessionStorage.removeItem(CHAVE_TROCOU);
-    return v;
-  } catch { return false; }
-})();
-
 export function entrar(id: string): void {
   marcarEscolhido();
   if (id === idAtivo()) { avisar(); return; }
   cru.set(CHAVE_ATIVO, id);
-  try { sessionStorage.setItem(CHAVE_TROCOU, '1'); } catch { /* sem sessionStorage: a logo toca */ }
   if (location.protocol === 'file:' || location.protocol === 'app:') { location.reload(); return; }
   const destino = location.pathname.startsWith('/tv') || location.pathname === '/' ? '/home' : location.pathname;
   location.replace(destino);

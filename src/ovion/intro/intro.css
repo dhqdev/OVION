@@ -1,0 +1,197 @@
+/* Intro do Ovion ao entrar no perfil. As medidas abaixo são do palco (1000 de
+   largura), que é escalado inteiro para caber na tela. */
+.intro-ovion {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  cursor: pointer;
+  background:
+    radial-gradient(60% 50% at 50% 58%, rgba(124, 58, 237, 0.26), transparent 72%),
+    radial-gradient(60% 50% at 12% 92%, rgba(76, 29, 149, 0.32), transparent 70%),
+    radial-gradient(55% 45% at 90% 8%, rgba(167, 139, 250, 0.12), transparent 70%),
+    linear-gradient(170deg, #15103b, #08061c 70%);
+  opacity: 1;
+  transition: opacity 380ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.intro-ovion.saindo { opacity: 0; pointer-events: none; }
+
+.intro-palco {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1000px;
+  height: 400px;
+  transform-origin: 0 0;
+  animation: intro-aparece 260ms ease-out both;
+}
+.intro-ovion.parada .intro-palco { animation: none; }
+@keyframes intro-aparece { from { opacity: 0; } to { opacity: 1; } }
+
+.intro-palco > *, .intro-reflexo-cena > * { position: absolute; }
+
+/* Chão: um brilho suave na linha de base, onde as letras "pisam". */
+.intro-chao {
+  left: -300px;
+  top: 330px;
+  width: 1600px;
+  height: 260px;
+  background: radial-gradient(50% 60% at 50% 0%, rgba(139, 92, 246, 0.2), transparent 70%);
+  /* Sem a borda dura na linha de base. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px);
+}
+
+/* Reflexo: a cena espelhada na linha de base, apagando para baixo. */
+.intro-reflexo {
+  left: -300px;
+  top: 330px;
+  width: 1600px;
+  height: 190px;
+  overflow: hidden;
+  opacity: 0.24;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  pointer-events: none;
+}
+.intro-reflexo-cena {
+  position: absolute;
+  left: 300px;
+  top: -330px;
+  width: 1000px;
+  height: 400px;
+  transform-origin: 0 0;
+  transform: translateY(660px) scaleY(-1);
+}
+
+.intro-letra { will-change: transform; }
+.intro-letra svg { display: block; overflow: visible; }
+
+/* "i": pé, perna e tampa com o mesmo degradê das letras (170 de altura, do topo à base). */
+.intro-i { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.intro-i > div {
+  position: absolute;
+  width: 32px;
+  background: linear-gradient(#ddd6fe, #a78bfa 50%, #7c3aed) no-repeat;
+  background-size: 32px 170px;
+  will-change: transform;
+}
+.intro-i-tampa { height: 32px; border-radius: 50%; background-position: 0 0 !important; }
+.intro-i-perna { transform-origin: 50% 100%; background-position: 0 -16px !important; }
+.intro-i-pe { height: 32px; border-radius: 50%; background-position: 0 -138px !important; }
+
+/* A luz do íon no chão: mais forte e menor quanto mais perto. */
+.intro-luz {
+  left: -110px;
+  top: -26px;
+  width: 220px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(221, 214, 254, 0.55), rgba(139, 92, 246, 0.22) 55%, transparent);
+  will-change: transform, opacity;
+}
+.intro-luz { transform-origin: 110px 26px; }
+
+.intro-pulso {
+  border-radius: 50%;
+  border: 3px solid #c4b5fd;
+  box-sizing: border-box;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* ───────── o íon ───────── */
+.intro-ion { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.intro-ion > div, .intro-ion-forma > div { position: absolute; }
+.intro-ion-brilho {
+  left: -110px;
+  top: -110px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(221, 214, 254, 0.6), rgba(167, 139, 250, 0.28) 40%, rgba(124, 58, 237, 0.1) 65%, transparent);
+  will-change: opacity;
+}
+.intro-ion-forma { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.intro-ion-corpo {
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff 0, #fbfaff 22%, #ede9fe 52%, #d6ccfd 80%, #c4b5fd 100%);
+  box-shadow: inset -5px -7px 12px rgba(124, 58, 237, 0.28), 0 0 18px rgba(221, 214, 254, 0.55);
+}
+.intro-ion-giro { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.intro-ion-cara { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.intro-ion-rosto { position: absolute; left: 0; top: 2px; width: 0; height: 0; will-change: transform; }
+.intro-ion-rosto > div { position: absolute; }
+
+.intro-ion-olhos { left: -18px; top: -9px; width: 36px; height: 16px; transform-origin: 18px 8px; will-change: transform, opacity; }
+.intro-ion-olhos i {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 15px;
+  border-radius: 50%;
+  background: #1e1238;
+}
+.intro-ion-olhos i:first-child { left: 2px; }
+.intro-ion-olhos i:last-child { right: 2px; }
+/* Brilhinho no olho. */
+.intro-ion-olhos i::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2.5px;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* Olhos felizes (^ ^) e o sorriso. */
+.intro-ion-feliz { left: -18px; top: -9px; width: 36px; height: 26px; opacity: 0; will-change: opacity; }
+.intro-ion-feliz i {
+  position: absolute;
+  top: 3px;
+  width: 12px;
+  height: 9px;
+  border: 3px solid #1e1238;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  box-sizing: border-box;
+}
+.intro-ion-feliz i:first-child { left: 1px; }
+.intro-ion-feliz i:nth-child(2) { right: 1px; }
+.intro-ion-feliz b {
+  position: absolute;
+  left: 13px;
+  top: 15px;
+  width: 10px;
+  height: 6px;
+  border: 2.5px solid #1e1238;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-sizing: border-box;
+}
+
+.intro-ion-boca {
+  left: -3.5px;
+  top: 7px;
+  width: 7px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1e1238;
+  transform: scale(0);
+  will-change: transform;
+}
+
+.intro-ion-bochechas { left: -25px; top: 6px; width: 50px; height: 6px; }
+.intro-ion-bochechas i {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(244, 114, 182, 0.7), rgba(244, 114, 182, 0));
+}
+.intro-ion-bochechas i:first-child { left: 0; }
+.intro-ion-bochechas i:last-child { right: 0; }
