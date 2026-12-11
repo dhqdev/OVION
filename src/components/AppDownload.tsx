@@ -54,7 +54,7 @@ const APPS: App[] = [
       { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
       { titulo: 'Digite o endereço', texto: 'Abra o Downloader e digite o endereço mostrado acima. O download do Ovion começa sozinho.' },
       { titulo: 'Permita a instalação', texto: 'Se o aparelho pedir, ative “Instalar apps desconhecidos” para o Downloader.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador, feito para o controle remoto. Ele se atualiza sozinho, sem reinstalar.' },
+      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador, feito para o controle remoto. Se aparecer “App não instalado”, desinstale o Ovion antigo e instale de novo. Depois disso ele se atualiza sozinho.' },
     ],
   },
   {
@@ -69,7 +69,7 @@ const APPS: App[] = [
     passos: [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
       { titulo: 'Baixe o arquivo', texto: 'Baixe o OvionTV-Samsung.wgt no computador pelo botão acima.' },
-      { titulo: 'Assine e instale', texto: 'No Tizen Studio (ou em um instalador de .wgt), gere o certificado Samsung com o ID da sua TV, assine o pacote e instale pelo sdb: sdb connect IP-DA-TV e tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV.' },
+      { titulo: 'Assine e instale', texto: 'No Tizen Studio, abra o Certificate Manager e crie um certificado do tipo Samsung (TV) com a sua conta Samsung e o DUID da TV. Depois, no terminal: sdb connect IP-DA-TV, tizen package -t wgt -s NOME-DO-CERTIFICADO -- OvionTV-Samsung.wgt e tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV (o nome aparece em sdb devices).' },
       { titulo: 'Pronto', texto: 'Abra o Ovion em Apps: é o mesmo Ovion do computador, feito para o controle remoto. Ele se atualiza sozinho, sem reinstalar.' },
     ],
   },
@@ -83,9 +83,9 @@ const APPS: App[] = [
     botao: 'Baixar para LG',
     requisitos: ['TV LG de 2018 ou mais nova', 'Conta LG e o app “Developer Mode” da TV', 'Um computador na mesma rede para instalar'],
     passos: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store, entre com a conta LG e ligue “Dev Mode Status” e “Key Server”.' },
+      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store e entre com uma conta de desenvolvedor LG (grátis, criada em webostv.developer.lge.com). Ligue “Dev Mode Status” (a TV reinicia) e depois “Key Server”.' },
       { titulo: 'Baixe o arquivo', texto: 'Baixe o OvionTV-LG.ipk no computador pelo botão acima.' },
-      { titulo: 'Instale', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV OvionTV-LG.ipk.' },
+      { titulo: 'Instale', texto: 'Instale o webOS CLI no computador (npm install -g @webos-tools/cli). Depois: ares-setup-device (adicione a TV com o IP que aparece no Developer Mode), ares-novacom --device TV --getkey (digite a senha mostrada na TV) e ares-install --device TV OvionTV-LG.ipk.' },
       { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Ovion instalado. O Ovion se atualiza sozinho, sem reinstalar.' },
     ],
   },
@@ -102,7 +102,7 @@ const APPS: App[] = [
       { titulo: 'Baixe o APK', texto: 'Toque no botão acima. O navegador pode avisar que o arquivo é um app: confirme o download.' },
       { titulo: 'Abra o arquivo', texto: 'Toque na notificação de download concluído, ou abra o arquivo pela pasta Downloads.' },
       { titulo: 'Permita a instalação', texto: 'Se o Android pedir, ative “Permitir desta fonte” para o navegador e volte.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador. Ele se atualiza sozinho, sem reinstalar.' },
+      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador. Se aparecer “App não instalado”, desinstale o Ovion antigo e instale de novo. Depois disso ele se atualiza sozinho.' },
     ],
   },
   {
@@ -133,7 +133,7 @@ const APPS: App[] = [
     passos: [
       { titulo: 'Baixe o AppImage', texto: 'Clique no botão acima. Ele roda em qualquer distribuição e já traz o reprodutor de vídeo junto.' },
       { titulo: 'Permita executar', texto: 'Clique com o botão direito no arquivo › Propriedades › marque “Permitir executar como programa”. No terminal: chmod +x Ovion-Linux-x86_64.AppImage' },
-      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique no arquivo. É o mesmo Ovion do navegador, numa janela própria, e se atualiza sozinho.' },
+      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique no arquivo. É o mesmo Ovion do navegador, numa janela própria, e se atualiza sozinho. Se não abrir no Ubuntu 22.04 ou mais novo, instale o FUSE (sudo apt install libfuse2t64, ou libfuse2 no 22.04) ou use o .deb.' },
       { titulo: 'Prefere instalar?', texto: 'No Ubuntu, Debian, Mint e Pop!_OS, baixe o .deb (link abaixo do botão) e abra com a Central de Programas, ou: sudo apt install ./Ovion-Linux-amd64.deb' },
     ],
   },
@@ -266,7 +266,7 @@ export function AppDownload() {
       <main className="download-main">
         <section className="download-hero">
           <h1>Baixe o Ovion</h1>
-          <p>Grátis e sem cadastro. Escolha onde vai assistir.</p>
+          <p>Baixe grátis e entre com a sua conta Ovion. Escolha onde vai assistir.</p>
           <p className="download-detected">Você está em: <strong>{deteccao.aparelho}</strong></p>
           {deteccao.aviso && <p className="download-aviso">{deteccao.aviso}</p>}
           <button type="button" className="download-guia-tv" onClick={() => navigate('/na-tv')} data-focusable="true" data-focus-key="download-guia-tv">

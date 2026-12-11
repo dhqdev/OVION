@@ -221,6 +221,13 @@ export function iniciarTv(): void {
   if (!marca) return;
   ligado = true;
   document.documentElement.classList.add('modo-tv', `tv-${marca}`);
+  // Área de 1920 px de largura, como as TVs Samsung e LG já dão. Sem isto, o TV Box
+  // Android abre a página com 960 px (tela 1080p com densidade 2): as regras de
+  // tablet entravam (menu só com ícones, telas cortadas) e o zoom de 0,5 encolhia
+  // tudo o que usa vh/vw. O WebView do app (useWideViewPort) segue esta largura e
+  // encaixa na tela; no navegador do computador ela é ignorada.
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp) vp.setAttribute('content', 'width=1920, user-scalable=no');
   ajustarEscalaTv(w);
   w.addEventListener('resize', () => ajustarEscalaTv(w));
   // Algumas TVs só informam o tamanho final da janela depois de abrir.

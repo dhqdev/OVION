@@ -53,7 +53,7 @@ const TVS: Tv[] = [
       { titulo: 'Instale o Downloader', texto: 'Na loja da TV (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
       { titulo: 'Digite o endereço', texto: `Abra o Downloader e digite ${site()}/apps/OvionTV.apk no lugar do endereço. O download do Ovion começa sozinho.` },
       { titulo: 'Permita a instalação', texto: 'Se a TV pedir, ative “Instalar apps desconhecidos” para o Downloader e volte.' },
-      { titulo: 'Instale e abra', texto: 'Confirme a instalação e abra o Ovion pela lista de apps. É o mesmo Ovion do computador e ele se atualiza sozinho.' },
+      { titulo: 'Instale e abra', texto: 'Confirme a instalação e abra o Ovion pela lista de apps (no Fire TV: Apps > Seus apps). Se aparecer “App não instalado”, desinstale o Ovion antigo e instale de novo. Depois disso ele se atualiza sozinho.' },
     ],
   },
   {
@@ -65,7 +65,7 @@ const TVS: Tv[] = [
     instalar: [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do computador que vai instalar. Reinicie a TV.' },
       { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba Samsung, e baixe o arquivo OvionTV-Samsung.wgt.' },
-      { titulo: 'Instale pela rede', texto: 'Com o Tizen Studio, assine o pacote com o certificado Samsung da sua TV e instale: sdb connect IP-DA-TV e depois tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV.' },
+      { titulo: 'Assine e instale pela rede', texto: 'No Tizen Studio, abra o Certificate Manager e crie um certificado do tipo Samsung (TV) com a sua conta Samsung e o DUID da TV. Depois, no terminal: sdb connect IP-DA-TV, tizen package -t wgt -s NOME-DO-CERTIFICADO -- OvionTV-Samsung.wgt e tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV (o nome aparece em sdb devices).' },
       { titulo: 'Abra o Ovion', texto: 'O Ovion aparece em Apps, na TV. Ele se atualiza sozinho, sem reinstalar.' },
     ],
   },
@@ -76,9 +76,9 @@ const TVS: Tv[] = [
     sobre: 'Smart TVs LG de 2018 em diante',
     precisaComputador: true,
     instalar: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na LG Content Store, instale o app “Developer Mode”, entre com a sua conta LG e ligue “Dev Mode Status” e “Key Server”.' },
+      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na LG Content Store, instale o app “Developer Mode” e entre com uma conta de desenvolvedor LG (grátis, criada em webostv.developer.lge.com). Ligue “Dev Mode Status” (a TV reinicia) e depois “Key Server”.' },
       { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba LG, e baixe o arquivo OvionTV-LG.ipk.' },
-      { titulo: 'Instale pela rede', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV OvionTV-LG.ipk.' },
+      { titulo: 'Instale pela rede', texto: 'Instale o webOS CLI no computador (npm install -g @webos-tools/cli). Depois: ares-setup-device (adicione a TV com o IP que aparece no Developer Mode), ares-novacom --device TV --getkey (digite a senha mostrada na TV) e ares-install --device TV OvionTV-LG.ipk.' },
       { titulo: 'Abra e mantenha', texto: 'O Ovion aparece na lista de apps. O modo desenvolvedor da LG vence em cerca de 40 dias: abra o app “Developer Mode” e toque em “Extend” para não perder o Ovion.' },
     ],
   },

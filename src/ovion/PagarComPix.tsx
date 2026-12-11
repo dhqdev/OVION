@@ -2,13 +2,18 @@
  * Pagar com Pix: o cliente escolhe o plano, paga pelo QR (ou copia e cola) no app do banco
  * e anexa o comprovante. O super admin aprova no painel (Pagamentos) e o acesso volta.
  * Usado na tela de bloqueio (Portao) e em Ajustes > Assinatura.
+ *
+ * Na TV não dá para copiar nem anexar arquivo com o controle remoto: aparecem dois QR
+ * lado a lado, o do Pix (app do banco) e o do site (o celular entra na mesma conta e
+ * anexa o comprovante). A TV confere a conta sozinha e libera quando o admin aprovar.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  gerarPix, linkWhatsapp, mandarComprovante, meusPagamentos, planosPublicos,
+  gerarPix, linkWhatsapp, mandarComprovante, meusPagamentos, planosPublicos, telefoneBr,
   type PagamentoOvion, type PixGerado, type PlanoPublico,
 } from '../conta/conta';
 import { buildQrSvg } from '../utils/qrCode';
+import { ehTv } from '../plataforma/tv';
 import './pagar-pix.css';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -87,6 +92,8 @@ export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnvia
   }, [planoId]);
 
   const qr = useMemo(() => (pix ? buildQrSvg(pix.copiaECola, 220) : ''), [pix]);
+  const tv = ehTv();
+  const qrCelular = useMemo(() => (tv ? buildQrSvg(location.origin + '/home', 220) : ''), [tv]);
   const ultimo = pagamentos[0];
   const esperando = ultimo?.status === 'enviado' && !outro;
   const zap = linkWhatsapp(whatsapp, 'Olá! Quero assinar o Ovion.');
@@ -124,11 +131,14 @@ export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnvia
     }
   };
 
-  const contato = zap && (
+  // Na TV o link do WhatsApp não abre nada: mostra o número.
+  const contato = zap && (tv ? (
+    <p className="px-zap">WhatsApp do administrador: {telefoneBr(whatsapp)}</p>
+  ) : (
     <a className="px-zap" href={zap} target="_blank" rel="noreferrer noopener">
       Falar com o administrador
     </a>
-  );
+  ));
 
   if (esperando) {
     return (
@@ -169,7 +179,29 @@ export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnvia
               })}
             </div>
           )}
-          {pix ? (
+          {pix && tv ? (
+            <>
+              <div className="px-tv">
+                <div className="px-tv-col">
+                  <span className="px-tv-passo">1. Pague com o app do banco</span>
+                  <div className="px-qr" aria-label="QR Code do Pix" dangerouslySetInnerHTML={{ __html: qr }} />
+                  <div className="px-valor">
+                    <strong>{reais(pix.valorCentavos)}</strong>
+                    <span>{pix.planoNome} · {pix.dias} dias · para {pix.recebedor}</span>
+                  </div>
+                </div>
+                <div className="px-tv-col">
+                  <span className="px-tv-passo">2. Anexe o comprovante pelo celular</span>
+                  <div className="px-qr" aria-label="QR Code para abrir o Ovion no celular" dangerouslySetInnerHTML={{ __html: qrCelular }} />
+                  <div className="px-valor">
+                    <strong>{location.host}</strong>
+                    <span>Leia com a câmera e entre com esta mesma conta</span>
+                  </div>
+                </div>
+              </div>
+              <p className="px-texto">Quando o administrador aprovar, esta TV libera sozinha.</p>
+            </>
+          ) : pix ? (
             <>
               <div className="px-qr" aria-label="QR Code do Pix" dangerouslySetInnerHTML={{ __html: qr }} />
               <div className="px-valor">

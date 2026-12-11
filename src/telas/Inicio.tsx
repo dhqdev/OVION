@@ -44,6 +44,9 @@ import { useFichaDe } from '../hooks/useFichaDe';
 import { generos as lerGeneros, idDaFicha } from '../services/vodService';
 import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
 import { MarcaOvion } from '../ovion/Logo';
+import { ehTv } from '../plataforma/tv';
+import { VitrineTv } from './VitrineTv';
+import { mostrarNaVitrine } from './vitrineTvFoco';
 import './Inicio.css';
 
 /**
@@ -396,6 +399,10 @@ export function Inicio() {
   }, [escolhido, fichaHeroi]);
 
   const semNada = !temVod && !temAddons;
+  // TV: o topo mostra a capa em foco (VitrineTv) e as fileiras rolam por baixo.
+  const tv = ehTv();
+  const fileirasTv = useRef<HTMLDivElement>(null);
+  const passar = (i: ItemDestaque) => (tv ? () => mostrarNaVitrine(i) : undefined);
   const carregando = populares === null && !semNada;
 
   const fileiraDe = (fila: FilaPopular) => {
@@ -404,7 +411,7 @@ export function Inicio() {
         <Fileira key={fila.id} titulo={fila.titulo} className="fileira-ranking">
           {fila.itens.map((i, n) => (
             <CartaoRanking key={`${i.tipo}${i.titulo}`} posicao={n + 1} titulo={i.titulo} capa={i.capa}
-              aoAbrir={() => abrirVod(i)} />
+              aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
           ))}
         </Fileira>
       );
@@ -415,7 +422,7 @@ export function Inicio() {
         rotuloVerTodos="Ver mais">
         {fila.itens.map((i) => (
           <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-            rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
+            rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
         ))}
       </Fileira>
     );
@@ -434,15 +441,8 @@ export function Inicio() {
   // Top 10 de filmes logo depois do Continue assistindo; o resto na ordem da lista.
   const [primeiraFamosa, ...outrasFamosas] = famosas;
 
-  return (
-    <div className="tela tela-com-barra tela-inicio">
-      <BarraTopo />
-      {celular && <TopoCelular />}
-      {celular
-        ? <HeroiCartaz item={heroi} logo={logoHeroi} linha={linhaCartaz} acoes={acoesHeroi}
-            aoAbrir={() => { if (itemHeroi) abrirVod({ ...itemHeroi, fundo: heroi?.fundo }); }} />
-        : <Heroi item={heroi} logo={logoHeroi} acoes={acoesHeroi} />}
-
+  const fileiras = (
+    <>
       {semNada && <SemLista tipo="filmes" />}
 
       {continuar.length > 0 && (
@@ -455,6 +455,7 @@ export function Inicio() {
               progresso={a.fracao}
               // Toca direto de onde parou (série: o episódio em que parou).
               aoAbrir={() => assistir(a.origem)}
+              aoPassar={passar(a.origem)}
               aoRemover={() => {
                 removerAndamento(a.origem.titulo);
                 setAndamento(listaAndamento());
@@ -491,7 +492,7 @@ export function Inicio() {
         <Fileira key={fila.id} titulo={fila.titulo} className="fileira-genero">
           {fila.itens.map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
           ))}
         </Fileira>
       ))}
@@ -512,7 +513,7 @@ export function Inicio() {
         <Fileira titulo={`Porque você curtiu ${parecidos.de}`}>
           {parecidos.itens.map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
           ))}
         </Fileira>
       )}
@@ -523,10 +524,25 @@ export function Inicio() {
         <Fileira key={fila.titulo} titulo={fila.titulo} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
           {fila.itens.map((i) => (
             <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} />
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
           ))}
         </Fileira>
       ))}
+    </>
+  );
+
+  return (
+    <div className={`tela tela-com-barra tela-inicio${tv ? ' com-vitrine' : ''}`}>
+      <BarraTopo />
+      {celular && <TopoCelular />}
+      {tv
+        ? <VitrineTv padrao={heroi} logoPadrao={logoHeroi} acoes={acoesHeroi}
+            aoFocarTopo={() => fileirasTv.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
+        : celular
+          ? <HeroiCartaz item={heroi} logo={logoHeroi} linha={linhaCartaz} acoes={acoesHeroi}
+              aoAbrir={() => { if (itemHeroi) abrirVod({ ...itemHeroi, fundo: heroi?.fundo }); }} />
+          : <Heroi item={heroi} logo={logoHeroi} acoes={acoesHeroi} />}
+      {tv ? <div ref={fileirasTv} className="inicio-tv-fileiras" data-rolar-fileira="">{fileiras}</div> : fileiras}
     </div>
   );
 }

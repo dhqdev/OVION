@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
-  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair,
+  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
   type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
@@ -80,11 +80,13 @@ export function Portao({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const t0 = setTimeout(() => void conferir(), 0);
-    const t = setInterval(() => void conferir(), 5 * 60_000);
+    // Bloqueado, confere a cada 30 s: o cliente paga e anexa pelo celular e a TV
+    // (ou qualquer outra tela aberta) libera sozinha quando o admin aprovar.
+    const t = setInterval(() => void conferir(), liberado ? 5 * 60_000 : 30_000);
     const aoVoltar = () => { if (document.visibilityState === 'visible') void conferir(); };
     document.addEventListener('visibilitychange', aoVoltar);
     return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', aoVoltar); };
-  }, [conferir, tentativa]);
+  }, [conferir, tentativa, liberado]);
 
   if (!sessao.token) return <TelaEntrada />;
   if (liberado) return <>{children}</>;
@@ -125,22 +127,29 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   const comPix = podePagar && !!info?.pix && !conta.peloAdmin;
   return (
     <div className="ovion-tela">
-      <div className="ovion-cartao">
-        <MarcaOvion tamanho={56} />
-        <h1>{titulo}</h1>
-        <p className="ovion-sub">{texto}</p>
+      <div className="ovion-cartao ovion-cartao-assinatura">
+        <div className="ovion-assin-info">
+          <MarcaOvion tamanho={56} />
+          <h1>{titulo}</h1>
+          <p className="ovion-sub">{texto}</p>
+        </div>
         {comPix ? (
           <PagarComPix whatsapp={zap} />
         ) : (
-          info && conta.ativo && (
+          info && conta.ativo && (ehTv() ? (
+            // Na TV o link do WhatsApp não abre nada: mostra o número.
+            <p className="ovion-botao ovion-botao-link">WhatsApp do administrador: {telefoneBr(zap)}</p>
+          ) : (
             <a className="ovion-botao ovion-botao-link" href={linkWhatsapp(zap, 'Olá! Quero liberar meu acesso ao Ovion.')} target="_blank" rel="noreferrer noopener">
               Falar com o administrador
             </a>
-          )
+          ))
         )}
-        <p className="ovion-quem">Conectado como <strong>{conta.email}</strong></p>
-        <button className="ovion-link" onClick={aoConferir}>Já fui liberado? Conferir de novo</button>
-        <button className="ovion-link" onClick={() => void sair()}>Sair e entrar com outra conta</button>
+        <div className="ovion-assin-rodape">
+          <p className="ovion-quem">Conectado como <strong>{conta.email}</strong></p>
+          <button className="ovion-link" onClick={aoConferir}>Já fui liberado? Conferir de novo</button>
+          <button className="ovion-link" onClick={() => void sair()}>Sair e entrar com outra conta</button>
+        </div>
       </div>
     </div>
   );

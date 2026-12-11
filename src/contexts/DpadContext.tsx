@@ -113,6 +113,15 @@ function rolarAteVer(el: HTMLElement): void {
   // Na vertical: o painel que rola mais próximo (lista de episódios numa janela,
   // por exemplo) e depois a página. Antes só se olhava a janela inteira: o
   // episódio saía da área visível do painel sem sair da tela e nada rolava.
+  // Fileiras debaixo da vitrine da TV (Início): a fileira em foco encosta no topo da
+  // área delas, e a página não rola (a vitrine fica parada no alto).
+  const areaFileiras = el.closest<HTMLElement>('[data-rolar-fileira]');
+  if (areaFileiras) {
+    const bloco = el.closest<HTMLElement>('.fileira, .inicio-convite-gostos') ?? el;
+    const delta = bloco.getBoundingClientRect().top - areaFileiras.getBoundingClientRect().top - 6;
+    if (Math.abs(delta) > 2) areaFileiras.scrollBy({ top: delta, behavior: suave });
+    return;
+  }
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
     if (p.scrollHeight <= p.clientHeight + 1) continue;
     const oy = window.getComputedStyle(p).overflowY;

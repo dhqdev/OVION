@@ -199,3 +199,20 @@
   .ovion-recursos li { flex-direction: column; text-align: center; gap: 8px; padding: 14px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .ovion-cadastro h1, .ovion-cadastro .ovion-campo { animation: none; } }
+
+/* Tela de assinatura (bloqueio): no celular e no computador os grupos não mudam nada. */
+.ovion-assin-info, .ovion-assin-rodape { display: contents; }
+
+/* Na TV: tudo numa tela só, sem rolar. Texto e links à esquerda, Pix à direita. */
+.modo-tv .ovion-cartao-assinatura {
+  max-width: 1560px; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-areas: 'info pix' 'rodape pix'; column-gap: 72px; row-gap: 28px;
+  align-items: center; padding: 64px 72px; text-align: left;
+}
+.modo-tv .ovion-cartao-assinatura > .ovion-assin-info { grid-area: info; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; align-self: end; }
+.modo-tv .ovion-cartao-assinatura > .ovion-assin-rodape { grid-area: rodape; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; align-self: start; }
+.modo-tv .ovion-cartao-assinatura > .px,
+.modo-tv .ovion-cartao-assinatura > .ovion-botao { grid-area: pix; }
+.modo-tv .ovion-cartao-assinatura h1 { font-size: 2.3rem; line-height: 1.15; margin: 6px 0 0; }
+.modo-tv .ovion-cartao-assinatura .ovion-sub { font-size: 1.15rem; }
+.modo-tv .ovion-cartao-assinatura .ovion-link { padding-left: 0; padding-right: 0; }

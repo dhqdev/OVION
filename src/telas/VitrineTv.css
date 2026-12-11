@@ -1,0 +1,51 @@
+/* Vitrine da TV (VitrineTv.tsx): o topo do Início mostra a capa em foco e as
+   fileiras rolam por baixo. Medidas na área lógica de 1920 x 1080 (plataforma/tv.ts). */
+.modo-tv .tela-inicio.com-vitrine {
+  height: 1080px; padding-top: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+.vitrine-tv { position: relative; flex: 0 0 590px; overflow: hidden; background: #0b0d18; }
+.vitrine-tv-imagens { position: absolute; top: 0; right: 0; width: 70%; height: 100%; }
+.vitrine-tv-fundo {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
+  animation: vitrine-tv-entra 0.5s ease both;
+}
+.vitrine-tv-fundo.so-capa { object-fit: contain; object-position: 78% center; padding: 120px 0 30px; box-sizing: border-box; }
+@keyframes vitrine-tv-entra { from { opacity: 0; } to { opacity: 1; } }
+.vitrine-tv-vinheta {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, #0b0d18 0%, #0b0d18 30%, rgba(11, 13, 24, 0.82) 40%, rgba(11, 13, 24, 0.25) 58%, rgba(11, 13, 24, 0) 72%),
+    linear-gradient(0deg, #0b0d18 0%, rgba(11, 13, 24, 0) 26%),
+    linear-gradient(180deg, rgba(11, 13, 24, 0.75) 0%, rgba(11, 13, 24, 0) 150px);
+}
+.vitrine-tv-texto {
+  position: absolute; left: 7%; top: 140px; width: 41%;
+  animation: vitrine-tv-texto 0.35s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+@keyframes vitrine-tv-texto { from { opacity: 0; transform: translate3d(-14px, 0, 0); } to { opacity: 1; transform: none; } }
+.vitrine-tv-texto h1 {
+  margin: 0; font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; color: #fff;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vitrine-tv-logo img { display: block; max-width: 520px; max-height: 140px; object-fit: contain; object-position: left bottom; }
+.vitrine-tv-meta { display: flex; flex-wrap: wrap; align-items: center; margin-top: 18px; font-size: 0.9rem; font-weight: 600; color: rgba(255, 255, 255, 0.78); }
+.vitrine-tv-meta span + span::before { content: '·'; margin: 0 12px; color: rgba(255, 255, 255, 0.45); }
+.vitrine-tv-meta span:first-child { color: #c4b5fd; font-weight: 800; }
+.vitrine-tv-texto p {
+  margin: 14px 0 0; font-size: 0.92rem; line-height: 1.5; color: rgba(255, 255, 255, 0.84);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vitrine-tv-acoes { position: absolute; left: 7%; bottom: 34px; margin: 0; transition: opacity 0.25s ease; }
+.vitrine-tv.com-foco .vitrine-tv-acoes { opacity: 0; }
+
+/* As fileiras: a que tem o foco fica logo abaixo da vitrine (DpadContext, data-rolar-fileira). */
+.inicio-tv-fileiras {
+  flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+  padding: 6px 0 520px;
+}
+.inicio-tv-fileiras::-webkit-scrollbar { display: none; }
+.modo-tv .inicio-tv-fileiras .cartao-capa { width: 196px; }
+.modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .vitrine-tv-fundo, .vitrine-tv-texto { animation: none; }
+}

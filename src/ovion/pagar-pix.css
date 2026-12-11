@@ -38,3 +38,12 @@
 .px-estado.recusado { background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.4); color: #fecaca; }
 .px-ok { margin: 0; color: #86efac; font-size: 0.9rem; text-align: center; }
 .px-erro { margin: 0; color: #fca5a5; font-size: 0.9rem; text-align: center; }
+
+/* TV: dois QR lado a lado (Pix e o site para anexar pelo celular). */
+.px-tv { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.px-tv-col { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 18px; border-radius: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.px-tv-passo { font-weight: 700; color: #fff; font-size: 1rem; text-align: center; }
+.px-tv .px-qr { width: 250px; }
+.px-tv .px-valor strong { font-size: 1.3rem; }
+.modo-tv .px { gap: 16px; }
+.modo-tv .px-zap { margin: 0; padding: 0 16px; }
