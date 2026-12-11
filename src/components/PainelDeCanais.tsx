@@ -3,6 +3,7 @@ import type { Channel } from '../types/channel';
 import { categoryOrder } from '../data/categorias';
 import { ChannelIcon } from './ChannelIcon';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
+import { ehTv } from '../plataforma/tv';
 import './PainelDeCanais.css';
 
 interface PainelDeCanaisProps {
@@ -495,7 +496,9 @@ export const PainelDeCanais = memo(function PainelDeCanais({
 
       {/* Rodapé explicativo */}
       <div className="painel-rodape">
-        Clique assiste · botão direito: fontes e favoritos · ⌘↑ ⌘↓ trocam de canal
+        {ehTv()
+          ? 'OK assiste · → controles do player · CH+ CH− trocam de canal'
+          : 'Clique assiste · botão direito: fontes e favoritos · ⌘↑ ⌘↓ trocam de canal'}
       </div>
 
       {/* Menu de Contexto (botão direito) */}
