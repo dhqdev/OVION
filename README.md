@@ -407,10 +407,10 @@ Cada push na `main` vira uma versão nova sozinho, contando a partir da última 
 | No commit | Versão |
 |---|---|
 | nada de especial | sobe o patch (`v1.1.0` → `v1.1.1`) |
-| `[minor]` na mensagem | sobe o minor (`v1.1.3` → `v1.2.0`) |
-| `[major]` ou `BREAKING` na mensagem | sobe o major (`v1.4.2` → `v2.0.0`) |
+| `[minor]` no título do commit | sobe o minor (`v1.1.3` → `v1.2.0`) |
+| `[major]` ou `BREAKING` no título do commit | sobe o major (`v1.4.2` → `v2.0.0`) |
 | `version` do `package.json` maior que a última tag | usa a do `package.json` |
-| `[sem release]` na mensagem | não gera versão nesse push |
+| `[sem release]` no título do commit | não gera versão nesse push |
 
 Se a release falhar (teste ou build quebrado), a tag não é criada e o próximo push tenta de novo com o mesmo número.
 Ainda dá para lançar uma versão na mão:

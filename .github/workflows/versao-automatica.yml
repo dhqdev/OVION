@@ -3,11 +3,12 @@ name: Versão automática
 # A cada push na main: calcula a próxima versão, cria a tag vX.Y.Z e publica a release.
 #
 # Como a versão sobe (a partir da última tag v*):
-#   normal                                  -> patch  (v1.1.0 -> v1.1.1)
-#   alguma mensagem com [minor]             -> minor  (v1.1.3 -> v1.2.0)
-#   alguma mensagem com [major] ou BREAKING -> major  (v1.4.2 -> v2.0.0)
+#   normal                                          -> patch  (v1.1.0 -> v1.1.1)
+#   título de algum commit com [minor]              -> minor  (v1.1.3 -> v1.2.0)
+#   título de algum commit com [major] ou BREAKING  -> major  (v1.4.2 -> v2.0.0)
 #   "version" do package.json maior que a última tag -> usa a do package.json
-#   alguma mensagem com [sem release]       -> não gera versão nesse push
+#   título do último commit com [sem release]       -> não gera versão nesse push
+# Só o título (primeira linha) conta: texto no corpo da mensagem não mexe na versão.
 #
 # A tag é criada pelo GITHUB_TOKEN, que não dispara outros workflows (sem loop).
 # Por isso este workflow chama o release.yml direto e depois marca a imagem Docker com a versão.
@@ -55,13 +56,14 @@ jobs:
           ULTIMA="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
           ULTIMA="${ULTIMA:-v0.0.0}"
           if [ "$ULTIMA" = v0.0.0 ]; then FAIXA="$SHA"; else FAIXA="$ULTIMA..$SHA"; fi
-          MENSAGENS="$(git log --format='%B' "$FAIXA")"
+          # Só o título de cada commit conta (texto no corpo não muda a versão sem querer).
+          MENSAGENS="$(git log --format='%s' "$FAIXA")"
 
           if [ -z "$(git log --format=%H "$FAIXA")" ]; then
             echo "::notice::Nenhum commit novo desde $ULTIMA."
             exit 0
           fi
-          if printf '%s' "$(git log -1 --format=%B "$SHA")" | grep -qiF '[sem release]'; then
+          if printf '%s' "$(git log -1 --format=%s "$SHA")" | grep -qiF '[sem release]'; then
             echo "::notice::Commit marcado com [sem release]."
             exit 0
           fi
