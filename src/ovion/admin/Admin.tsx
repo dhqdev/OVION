@@ -47,6 +47,9 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
 ];
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
+/** Celular: só as seções do dia a dia vão na barra de baixo; o resto fica no "Mais". */
+const ABAS_BARRA = ABAS.filter((a) => a.id === 'painel' || a.id === 'usuarios' || a.id === 'pagamentos' || a.id === 'planos');
+const ABAS_MAIS = ABAS.filter((a) => !ABAS_BARRA.includes(a));
 
 /** Onde o painel está: `#usuarios/12` abre o usuário 12; `#usuarios?f=vencendo` filtra a lista. */
 interface Rota { aba: Aba; usuario: number | null; filtro: string }
@@ -1503,6 +1506,7 @@ export default function Admin() {
     acessos: resumo.online ? <><i className="adm-online" /> {resumo.online}</> : undefined,
   } : {};
   const nomeEu = eu.nome || eu.email.split('@')[0];
+  const naBarra = ABAS_BARRA.findIndex((a) => a.id === rota.aba);
 
   return (
     <div className="adm">
@@ -1570,9 +1574,9 @@ export default function Admin() {
 
       {/* Celular: barra de baixo suspensa, como a do app. */}
       <nav className="adm-nav-baixo" aria-label="Seções do painel"
-        style={{ '--itens': ABAS.length + 1, '--ativo': mais ? ABAS.length : Math.max(0, ABAS.findIndex((a) => a.id === rota.aba)) } as CSSProperties}>
+        style={{ '--itens': ABAS_BARRA.length + 1, '--ativo': naBarra < 0 || mais ? ABAS_BARRA.length : naBarra } as CSSProperties}>
         <span className="adm-nav-baixo-pilula" aria-hidden="true" />
-        {ABAS.map((a) => {
+        {ABAS_BARRA.map((a) => {
           const ativa = !mais && rota.aba === a.id;
           return (
             <button key={a.id} className={ativa ? 'ativa' : ''} aria-current={ativa ? 'page' : undefined}
@@ -1581,7 +1585,8 @@ export default function Admin() {
             </button>
           );
         })}
-        <button className={mais ? 'ativa' : ''} onClick={() => setMais((m) => !m)} aria-expanded={mais}>{Icone.mais}<span>Mais</span></button>
+        <button className={mais || naBarra < 0 ? 'ativa' : ''} aria-current={!mais && naBarra < 0 ? 'page' : undefined}
+          onClick={() => setMais((m) => !m)} aria-expanded={mais}>{Icone.mais}<span>Mais</span></button>
       </nav>
       {verAtualizacao && atualizacao && (
         <ModalAtualizacao info={atualizacao} aoFechar={() => setVerAtualizacao(false)} aoVerificar={() => conferirAtualizacao(true)} />
@@ -1598,6 +1603,16 @@ export default function Admin() {
                 <div><strong>{resumo.online}</strong><small>online</small></div>
               </div>
             )}
+            <div className="adm-folha-secoes">
+              {ABAS_MAIS.map((a) => (
+                <button key={a.id} className={`adm-folha-secao${rota.aba === a.id ? ' ativa' : ''}`} aria-current={rota.aba === a.id ? 'page' : undefined}
+                  onClick={() => irPara({ aba: a.id })}>
+                  <span className="adm-nav-icone">{a.icone}</span>
+                  <span><strong>{a.nome}</strong><small>{a.descricao}</small></span>
+                  {contador[a.id] !== undefined && <span className="adm-nav-conta">{contador[a.id]}</span>}
+                </button>
+              ))}
+            </div>
             <button className="adm-folha-item" onClick={() => irPara({ aba: 'pagamentos' })}>{Icone.pagamentos}Comprovantes de Pix{resumo?.pagamentosPendentes ? <b>{resumo.pagamentosPendentes}</b> : null}</button>
             <button className="adm-folha-item" onClick={() => irPara({ aba: 'usuarios', filtro: 'vencendo' })}>{Icone.usuarios}Vencendo em 7 dias{resumo?.vencendoEm7Dias ? <b>{resumo.vencendoEm7Dias}</b> : null}</button>
             <button className="adm-folha-item" onClick={() => irPara({ aba: 'acessos', filtro: 'falhas' })}>{Icone.acessos}Tentativas recusadas{resumo?.falhas24h ? <b>{resumo.falhas24h}</b> : null}</button>

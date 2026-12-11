@@ -468,10 +468,43 @@
   }
   .adm-folha-item b { margin-left: auto; padding: 2px 9px; border-radius: 99px; background: rgba(251, 191, 36, 0.16); color: #fcd34d; font-size: 12px; }
   .adm-folha-item.perigo { color: #fca5a5; }
+  /* Seções que não cabem na barra (Curtidas, Acessos): cartões lado a lado no topo do "Mais". */
+  .adm-folha-secoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+  .adm-folha-secao {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px;
+    border: 1px solid var(--adm-borda); border-radius: 16px; background: rgba(255, 255, 255, 0.04);
+    color: var(--adm-fraco); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .adm-folha-secao > span:nth-child(2) { display: flex; flex-direction: column; gap: 1px; min-width: 0; max-width: 100%; }
+  .adm-folha-secao strong { color: var(--adm-texto); font-size: 15px; font-weight: 600; }
+  .adm-folha-secao small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adm-folha-secao .adm-nav-conta { position: absolute; top: 12px; right: 12px; }
+  .adm-folha-secao:active { transform: scale(0.97); }
+  .adm-folha-secao.ativa { border-color: rgba(167, 139, 250, 0.45); background: linear-gradient(120deg, rgba(79, 227, 208, 0.12), rgba(139, 92, 246, 0.18)); }
+  .adm-folha-secao.ativa .adm-nav-icone { background: linear-gradient(140deg, #4fe3d0, #8b5cf6); color: #071018; }
+
+  /* Movimento no celular: folhas e modais sobem de baixo, e os cartões entram em
+     cascata, de cima para baixo, cada um subindo um pouco até o lugar. */
+  .adm-folha { animation: adm-folha-sobe 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .adm-cartoes > *, .adm-kpis > *, .adm-conteudo .adm-bloco, .adm-tabela tbody tr, .adm-folha > * {
+    animation: adm-cascata 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .adm-cartoes > :nth-child(2), .adm-kpis > :nth-child(2), .adm-tabela tbody tr:nth-child(2), .adm-folha > :nth-child(2) { animation-delay: 40ms; }
+  .adm-cartoes > :nth-child(3), .adm-kpis > :nth-child(3), .adm-tabela tbody tr:nth-child(3), .adm-folha > :nth-child(3) { animation-delay: 80ms; }
+  .adm-cartoes > :nth-child(4), .adm-kpis > :nth-child(4), .adm-tabela tbody tr:nth-child(4), .adm-folha > :nth-child(4) { animation-delay: 120ms; }
+  .adm-cartoes > :nth-child(5), .adm-kpis > :nth-child(5), .adm-tabela tbody tr:nth-child(5), .adm-folha > :nth-child(5) { animation-delay: 160ms; }
+  .adm-cartoes > :nth-child(6), .adm-kpis > :nth-child(6), .adm-tabela tbody tr:nth-child(6), .adm-folha > :nth-child(6) { animation-delay: 200ms; }
+  .adm-cartoes > :nth-child(7), .adm-kpis > :nth-child(7), .adm-tabela tbody tr:nth-child(7), .adm-folha > :nth-child(7) { animation-delay: 240ms; }
+  .adm-cartoes > :nth-child(n+8), .adm-kpis > :nth-child(n+8), .adm-tabela tbody tr:nth-child(n+8), .adm-folha > :nth-child(n+8) { animation-delay: 280ms; }
+  .adm-conteudo .adm-bloco { animation-delay: 220ms; }
+  .adm-conteudo .adm-bloco ~ .adm-bloco { animation-delay: 300ms; }
 }
+@keyframes adm-folha-sobe { from { transform: translateY(100%); } }
+@keyframes adm-cascata { from { opacity: 0; transform: translateY(18px); } }
 
 @media (max-width: 860px) and (prefers-reduced-motion: reduce) {
   .adm-nav-baixo-pilula, .adm-nav-baixo button svg { transition: none; }
+  .adm-folha, .adm-modal, .adm-cartoes > *, .adm-kpis > *, .adm-conteudo .adm-bloco, .adm-tabela tbody tr, .adm-folha > * { animation: none; }
 }
 
 .adm-tabela .adm-botoes { flex-wrap: nowrap; }
@@ -501,8 +534,9 @@
   .adm-tabela .adm-botoes button { padding: 8px 12px; font-size: 13px; }
   .adm-modal-corpo { padding: 14px 16px 18px; }
   .adm-fundo { padding: 0; align-items: end; }
-  .adm-modal { max-height: 92vh; border-radius: 18px 18px 0 0; }
+  .adm-modal { max-height: 92vh; border-radius: 18px 18px 0 0; animation: adm-folha-sobe 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 }
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) { .adm-modal { animation: none; } }
 
 @media (max-width: 640px) { .adm-pessoa small { display: block; } }
 
