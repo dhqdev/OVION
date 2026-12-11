@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './NavegacaoMobile.css';
 import { trocarTela } from '../plataforma/transicaoTela';
+import { useChat } from '../chat/estado';
+import '../chat/raiz-chat.css';
 
 /*
  * A barra de baixo do celular, a mesma em todas as telas — como nos apps.
@@ -59,6 +61,7 @@ const ITENS: Item[] = [
 export function NavegacaoMobile() {
   const navigate = useNavigate();
   const { pathname, hash } = useLocation();
+  const chat = useChat();
 
   const ehAtiva = (caminho: string) =>
     caminho === '/home' ? (pathname === '/home' || pathname === '/') : pathname.startsWith(caminho);
@@ -111,6 +114,8 @@ export function NavegacaoMobile() {
             }}
           >
             {item.icone}
+            {/* Mensagem nova do suporte: um ponto nos Ajustes (onde fica "Falar com o suporte"). */}
+            {item.caminho === '/ajustes' && chat.naoLidas > 0 && <span className="ch-ponto" aria-hidden="true" />}
           </button>
         );
       })}

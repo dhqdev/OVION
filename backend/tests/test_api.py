@@ -666,8 +666,8 @@ def test_crc_do_br_code_do_manual():
     exemplo = ("00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR"
                "5913Fulano de Tal6008BRASILIA62070503***63041D3D")
     assert pix.crc16(exemplo[:-4]) == "1D3D"
-    cc = pix.copia_e_cola("+5519995378302", "José da Silvá", "Campinas", 990, "OVION7")
-    assert "0014br.gov.bcb.pix0114+5519995378302" in cc and "54049.90" in cc and "5913JOSE DA SILVA" in cc
+    cc = pix.copia_e_cola("+5519912345678", "José da Silvá", "Campinas", 990, "OVION7")
+    assert "0014br.gov.bcb.pix0114+5519912345678" in cc and "54049.90" in cc and "5913JOSE DA SILVA" in cc
     assert "0506OVION7" in cc and cc[-4:] == pix.crc16(cc[:-4])
 
 
@@ -679,7 +679,7 @@ def test_cadastro_ganha_1_dia_e_quem_ficou_sem_ganha_ao_abrir(cliente):
     tk = r.json()["token"]
     assert r.json()["conta"]["liberado"] is False
     aj = cliente.put("/api/admin/ajustes", headers=h(t), json={"diasDeTeste": 1}).json()["ajustes"]
-    assert aj["diasDeTeste"] == 1 and aj["whatsapp"] == "19995378302"
+    assert aj["diasDeTeste"] == 1 and aj["whatsapp"] == ""
     assert cliente.get("/v1/info").json()["diasDeTeste"] == 1
     conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
     assert conta["liberado"] and conta["assinatura"]["teste"]
@@ -700,10 +700,10 @@ def test_pix_comprovante_aprovar_e_recusar(cliente):
     tk = r.json()["token"]
     # Sem configurar, o Pix não sai.
     assert cliente.get("/v1/pix", headers=h(tk)).status_code == 503
-    r = cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "(19) 99537-8302"})
-    assert r.status_code == 200 and r.json()["ajustes"]["pixChave"] == "+5519995378302"
+    r = cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "(19) 91234-5678"})
+    assert r.status_code == 200 and r.json()["ajustes"]["pixChave"] == "+5519912345678"
     assert cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "cpf", "pixChave": "123"}).status_code == 400
-    cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "19995378302",
+    cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "19912345678",
                                                           "pixNome": "David", "pixCidade": "Campinas"})
     assert cliente.get("/v1/info").json()["pix"] is True
     px = cliente.get("/v1/pix", headers=h(tk)).json()
@@ -764,7 +764,7 @@ def test_apagar_super_admin_criado(cliente):
 def test_pix_no_teste_conta_do_pagamento_sem_somar_os_dias_gratis(cliente):
     import base64
     t = entrar(cliente, *ADMIN)
-    cliente.put("/api/admin/ajustes", headers=h(t), json={"diasDeTeste": 2, "pixTipo": "telefone", "pixChave": "19995378302",
+    cliente.put("/api/admin/ajustes", headers=h(t), json={"diasDeTeste": 2, "pixTipo": "telefone", "pixChave": "19912345678",
                                                           "pixNome": "David", "pixCidade": "Campinas"})
     r = cliente.post("/v1/senha/cadastrar", json={"email": "teste2@ex.com", "senha": "SenhaBoa123", "nome": "Dois Dias"})
     tk = r.json()["token"]
@@ -813,10 +813,10 @@ def test_whatsapp_comandos_e_painel(cliente):
     # Sem a ponte rodando (testes), o painel mostra indisponível e não quebra o resto.
     r = cliente.get("/api/admin/whatsapp", headers=h(t))
     assert r.status_code == 200 and r.json()["whatsapp"]["estado"] == "indisponivel"
-    assert r.json()["config"] == {"destino": "", "avisarComprovante": True, "avisarCadastro": True}
+    assert r.json()["config"] == {"destino": "", "avisarComprovante": True, "avisarCadastro": True, "avisarChat": True}
     assert cliente.put("/api/admin/whatsapp", headers=h(t), json={"destino": "123"}).status_code == 400
-    r = cliente.put("/api/admin/whatsapp", headers=h(t), json={"destino": "(19) 99537-8302", "avisarCadastro": False})
-    assert r.json()["config"] == {"destino": "5519995378302", "avisarComprovante": True, "avisarCadastro": False}
+    r = cliente.put("/api/admin/whatsapp", headers=h(t), json={"destino": "(19) 91234-5678", "avisarCadastro": False})
+    assert r.json()["config"] == {"destino": "5519912345678", "avisarComprovante": True, "avisarCadastro": False, "avisarChat": True}
     tk = cliente.post("/v1/senha/cadastrar", json={"email": "zap@ex.com", "senha": "SenhaBoa123", "nome": "Zé"}).json()["token"]
     assert cliente.get("/api/admin/whatsapp", headers=h(tk)).status_code == 403
     # A volta da ponte exige o token da subida.
@@ -828,7 +828,7 @@ def test_whatsapp_comandos_e_painel(cliente):
         # Quem não é o super admin fica sem resposta.
         assert whatsapp.tratar_comando(s, "5511988887777", False, f"liberar {pid}", "") is None
         # O número cadastrado, com ou sem o 9, pode mandar comando.
-        assert "nº " + str(pid) in whatsapp.tratar_comando(s, "551995378302", False, "pendentes", "")
+        assert "nº " + str(pid) in whatsapp.tratar_comando(s, "551912345678", False, "pendentes", "")
         assert whatsapp.tratar_comando(s, "", True, "ok", "") is None  # "ok" solto não é comando
         from ovion.modelos import Pagamento
         p = s.get(Pagamento, pid)

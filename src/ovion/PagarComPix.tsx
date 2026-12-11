@@ -9,11 +9,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  gerarPix, linkWhatsapp, mandarComprovante, meusPagamentos, planosPublicos, telefoneBr,
+  gerarPix, mandarComprovante, meusPagamentos, planosPublicos,
   type PagamentoOvion, type PixGerado, type PlanoPublico,
 } from '../conta/conta';
 import { buildQrSvg } from '../utils/qrCode';
 import { ehTv } from '../plataforma/tv';
+import { abrirChat } from '../chat/estado';
 import './pagar-pix.css';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -62,7 +63,7 @@ async function prepararArquivo(f: File): Promise<{ arquivo: string; tipo: string
   }
 }
 
-export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnviar?: () => void }) {
+export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; aoEnviar?: () => void }) {
   const [planos, setPlanos] = useState<PlanoPublico[]>([]);
   const [planoId, setPlanoId] = useState<number | undefined>();
   const [pix, setPix] = useState<PixGerado | null>(null);
@@ -96,7 +97,6 @@ export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnvia
   const qrCelular = useMemo(() => (tv ? buildQrSvg(location.origin + '/home', 220) : ''), [tv]);
   const ultimo = pagamentos[0];
   const esperando = ultimo?.status === 'enviado' && !outro;
-  const zap = linkWhatsapp(whatsapp, 'Olá! Quero assinar o Ovion.');
 
   const copiar = async () => {
     if (!pix) return;
@@ -131,14 +131,12 @@ export function PagarComPix({ whatsapp, aoEnviar }: { whatsapp?: string; aoEnvia
     }
   };
 
-  // Na TV o link do WhatsApp não abre nada: mostra o número.
-  const contato = zap && (tv ? (
-    <p className="px-zap">WhatsApp do administrador: {telefoneBr(whatsapp)}</p>
+  // Dúvidas vão pelo chat do app (na TV não tem chat: o celular abre a conversa).
+  const contato = semContato ? null : tv ? (
+    <p className="px-zap">Dúvidas? Fale com o suporte pelo chat do Ovion no celular.</p>
   ) : (
-    <a className="px-zap" href={zap} target="_blank" rel="noreferrer noopener">
-      Falar com o administrador
-    </a>
-  ));
+    <button type="button" className="px-zap" onClick={abrirChat}>Falar com o suporte</button>
+  );
 
   if (esperando) {
     return (

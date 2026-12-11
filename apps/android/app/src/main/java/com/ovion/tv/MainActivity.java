@@ -11,7 +11,10 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -33,6 +36,7 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
 
     private static final int ESCOLHER_ARQUIVO = 7;
+    private static final int PEDIR_MICROFONE = 8;
     private static final String FUNDO = "#07060d";
 
     private WebView web;
@@ -43,6 +47,8 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fecharTelaCheia;
     /** Pedido de arquivo da página (comprovante do Pix, foto do perfil). */
     private ValueCallback<Uri[]> arquivoPedido;
+    /** Pedido do microfone da página (gravar áudio no chat com o suporte). */
+    private PermissionRequest microfonePedido;
 
     @Override
     protected void onCreate(Bundle salvo) {
@@ -108,6 +114,20 @@ public class MainActivity extends Activity {
             web.destroy();
         }
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] resultados) {
+        if (pedido == PEDIR_MICROFONE && microfonePedido != null) {
+            if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) {
+                microfonePedido.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+            } else {
+                microfonePedido.deny();
+            }
+            microfonePedido = null;
+            return;
+        }
+        super.onRequestPermissionsResult(pedido, permissoes, resultados);
     }
 
     @Override
@@ -225,6 +245,27 @@ public class MainActivity extends Activity {
     }
 
     private class Cromo extends WebChromeClient {
+        /** Microfone só para o próprio Ovion (áudio no chat). Pede a permissão do Android na primeira vez. */
+        @Override
+        public void onPermissionRequest(PermissionRequest pedido) {
+            boolean doOvion = pedido.getOrigin() != null && pedido.getOrigin().toString().startsWith(BuildConfig.OVION_URL.replaceAll("/+$", ""));
+            boolean soAudio = false;
+            for (String r : pedido.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) soAudio = true;
+                else { soAudio = false; break; }
+            }
+            if (!doOvion || !soAudio || !BuildConfig.CELULAR) { pedido.deny(); return; }
+            if (Build.VERSION.SDK_INT >= 23) {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    if (microfonePedido != null) microfonePedido.deny();
+                    microfonePedido = pedido;
+                    requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, PEDIR_MICROFONE);
+                    return;
+                }
+            }
+            pedido.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        }
+
         @Override
         public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> retorno, FileChooserParams params) {
             if (arquivoPedido != null) arquivoPedido.onReceiveValue(null);

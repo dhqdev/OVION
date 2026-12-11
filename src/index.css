@@ -168,7 +168,10 @@ body { background: var(--saimo-fundo); }
 
 /* Transição suave entre telas (o pedido do sistema por menos movimento a desliga) */
 @keyframes saimo-entrada { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.tela { animation: saimo-entrada 0.28s ease both; }
+/* backwards, não both: uma animação de transform que fica valendo depois do
+   fim prende o que é position: fixed dentro da tela (a barra do topo rolava
+   junto com o Início no notebook). */
+.tela { animation: saimo-entrada 0.28s ease backwards; }
 @media (prefers-reduced-motion: reduce) {
   .tela { animation: none; }
 }

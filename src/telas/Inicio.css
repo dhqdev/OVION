@@ -18,6 +18,8 @@
     -webkit-tap-highlight-color: transparent; transition: transform 0.15s;
   }
   .inicio-topo-botoes button:active { transform: scale(0.9); }
+  .inicio-topo-chat { position: relative; color: #ede9fe !important; }
+  .inicio-topo-chat svg { width: 24px; height: 24px; }
   .inicio-topo-perfil img, .inicio-topo-perfil > * { border-radius: 8px; }
 
 

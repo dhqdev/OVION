@@ -36,6 +36,9 @@ import { ehDono, pedeCodigo } from '../perfis/perfis';
 import { EstatisticasPessoais, LegendasAjustes, NotificacoesAjustes } from './AjustesExtras';
 import { CartaoPerfil, PainelAssinatura } from '../ovion/CartaoAssinatura';
 import { PrivacidadeEDados } from './PrivacidadeEDados';
+import { abrirChat, useChat } from '../chat/estado';
+import { BALAO, SeloChat } from '../chat/BotaoChat';
+import { ehTv } from '../plataforma/tv';
 import { GradeGeneros } from '../onboarding/GradeGeneros';
 import { definirGostos, useGostos } from '../perfis/gostos';
 
@@ -85,6 +88,21 @@ const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semK
   // Fora da lista (continua abrindo por /ajustes#listas).
   { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
 ];
+
+/** Falar com o suporte: abre o chat por cima (com o número de mensagens novas). */
+function CartaoSuporte() {
+  const c = useChat();
+  return (
+    <button type="button" className="ajc-cartao" onClick={abrirChat}>
+      <span className="ajc-icone ajc-icone-chat">{BALAO}<SeloChat n={c.naoLidas} /></span>
+      <span className="ajc-texto">
+        <strong>{c.suporte ? 'Mensagens dos clientes' : 'Falar com o suporte'}</strong>
+        <span>{c.naoLidas ? `${c.naoLidas} mensage${c.naoLidas === 1 ? 'm nova' : 'ns novas'}` : c.suporte ? 'Abrir a caixa de entrada no painel' : 'Chat com a gente: texto, áudio, fotos e comprovantes'}</span>
+      </span>
+      <IconeMaterial nome="seta" className="ajc-seta" />
+    </button>
+  );
+}
 
 /** Endereços antigos (#minhas-listas, #addons, #aparencia) caem num grupo que existe. */
 function grupoDoEndereco(hash: string): IdGrupo | null {
@@ -238,6 +256,7 @@ function AjustesConteudo() {
                 <IconeMaterial nome="seta" className="ajc-seta" />
               </button>
             ))}
+            {conta.token && !ehTv() && !perfil.kids && <CartaoSuporte />}
           </nav>
         </>)}
         {g && (<>

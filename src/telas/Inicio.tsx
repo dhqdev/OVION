@@ -44,6 +44,7 @@ import { Avatar } from '../perfis/EscolhaPerfil';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { generos as lerGeneros, idDaFicha } from '../services/vodService';
 import { EVENTO_PUXAR_ATUALIZAR, type DetalhePuxarAtualizar } from '../plataforma/elastico';
+import { BotaoChat } from '../chat/BotaoChat';
 import { MarcaOvion } from '../ovion/Logo';
 import { ehTv } from '../plataforma/tv';
 import { VitrineTv } from './VitrineTv';
@@ -177,6 +178,7 @@ function TopoCelular() {
           <h1>Início</h1>
         </div>
         <div className="inicio-topo-botoes">
+          <BotaoChat className="inicio-topo-chat" />
           <button type="button" className="inicio-topo-perfil" onClick={() => abrirEscolha()} aria-label={`Perfil ${perfil.nome}. Trocar`}>
             <Avatar perfil={perfil} tamanho={30} />
           </button>

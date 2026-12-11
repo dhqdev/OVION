@@ -30,8 +30,10 @@
 .px-link { align-self: center; background: none; border: 0; padding: 6px; color: var(--saimo-roxo-claro, #c4b5fd); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .px-zap {
   display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 12px; text-decoration: none;
-  color: #86efac; border: 1px solid rgba(134, 239, 172, 0.35); background: rgba(34, 197, 94, 0.08); font-weight: 600; font-size: 0.9rem;
+  color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); background: rgba(139, 92, 246, 0.1); font: inherit; font-weight: 600; font-size: 0.9rem;
+  cursor: pointer; width: 100%;
 }
+p.px-zap { cursor: default; text-align: center; }
 .px-estado { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; font-size: 0.88rem; line-height: 1.4; }
 .px-estado strong { color: #fff; }
 .px-estado.espera { background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.4); color: #fde68a; }
