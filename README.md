@@ -306,7 +306,8 @@ OVION/
 ├── public/                  arquivos servidos como estão: ícones, avatares, manifest, sw.js, version.json
 ├── tests/                   testes do front (node:test), com dados em tests/dados/
 │
-├── tv/                      apps de TV: android/ (TV Box, APK), tizen/ (Samsung), webos/ (LG), comum/ (entrada Samsung/LG)
+├── apps/                    android/ (TV Box e celular, APK) e desktop/ (Windows, Mac e Linux, Tauri)
+├── tv/                      apps das TVs Samsung e LG: tizen/, webos/, comum/ (tela de entrada)
 ├── scripts/                 build e publicação (veja a tabela abaixo)
 │
 ├── deploy/                  portainer-stack.yml (Swarm + Traefik + Postgres)
@@ -328,7 +329,7 @@ OVION/
 
 | Script | O que faz |
 |---|---|
-| [`scripts/montar_tv.sh`](scripts/montar_tv.sh) | monta os apps de TV em `public/apps/`: `OvionTV.apk` (TV Box), `OvionTV-Samsung.wgt` e `OvionTV-LG.ipk` |
+| [`scripts/montar_apps.sh`](scripts/montar_apps.sh) | monta os apps em `public/apps/`: `OvionTV.apk` (TV Box), `Ovion.apk` (celular), `OvionTV-Samsung.wgt` e `OvionTV-LG.ipk` |
 
 ---
 
@@ -371,24 +372,34 @@ a imagem nova, que os servidores enxergam pelo aviso de atualização do painel.
 
 ---
 
-## Apps para TV (TV Box, Samsung e LG)
+## Apps (TV, celular e computador)
 
-Os três apps de TV abrem o próprio Ovion (o mesmo site do notebook) em tela cheia. O site liga o
-modo TV sozinho (`src/plataforma/tv.ts`): escala de TV (1920 x 1080 lógicos) e navegação pelo
-controle remoto. Como o código vem do servidor, cada atualização do site chega à TV sem reinstalar.
+Todos os apps abrem o próprio Ovion (o mesmo site do notebook). Nas TVs o site liga o modo TV
+sozinho (`src/plataforma/tv.ts`): escala de TV (1920 x 1080 lógicos) e navegação pelo controle
+remoto. Como o código vem do servidor, cada atualização do site chega aos apps sem reinstalar.
+O site serve os arquivos em `/apps/`, e a página Baixar o app (`/app`) aponta para eles.
 
-- **TV Box, Android TV, Google TV, Fire TV** (`tv/android/`): app Android com uma WebView; o site o
-  reconhece pelo `OvionTV` no user agent. A tecla Voltar do controle chama `window.__ovionVoltar()`.
-  Assinado com a chave dos secrets `OVION_TV_CHAVE_B64` (o `.jks` em base64, alias `ovion`) e
-  `OVION_TV_SENHA`; sem eles, sai com chave provisória e a TV só aceita a versão nova depois de
-  desinstalar a anterior.
-- **Samsung (Tizen)** e **LG (webOS)** (`tv/tizen/`, `tv/webos/`, `tv/comum/`): uma tela de entrada
-  que confere a conexão e abre o site com `?tv=tizen` ou `?tv=webos`.
+| App | Pasta | Arquivo |
+|---|---|---|
+| TV Box, Android TV, Google TV, Fire TV | `apps/android/` (sabor `tv`) | `OvionTV.apk` |
+| Celular e tablet Android | `apps/android/` (sabor `celular`) | `Ovion.apk` |
+| TV Samsung (Tizen) | `tv/tizen/` + `tv/comum/` | `OvionTV-Samsung.wgt` |
+| TV LG (webOS) | `tv/webos/` + `tv/comum/` | `OvionTV-LG.ipk` |
+| Windows, Mac (chip Apple), Linux | `apps/desktop/` (Tauri) | `Ovion-Windows-Instalador.exe`, `Ovion-Mac.dmg`, `Ovion-Linux-x86_64.AppImage`, `Ovion-Linux-amd64.deb` |
 
-`bash scripts/montar_tv.sh` monta os três em `public/apps/` (o APK precisa de JDK 17 e do Android
-SDK; `OVION_SEM_APK=1` pula). No GitHub, o `docker.yml` monta os apps antes da imagem e o site os
-serve em `/apps/OvionTV.apk`, `/apps/OvionTV-Samsung.wgt` e `/apps/OvionTV-LG.ipk`. O `.wgt` sai
-sem assinatura: a Samsung só instala depois de assinado com o certificado da TV (Tizen Studio).
+- **Android**: WebView em tela cheia. O de TV se anuncia com `OvionTV` no user agent (liga o modo
+  TV) e a tecla Voltar chama `window.__ovionVoltar()`. Assinatura: secrets `OVION_APK_CHAVE_B64` (o
+  `.jks` em base64, alias `ovion`) e `OVION_APK_SENHA`; sem eles sai com chave provisória e a versão
+  nova só entra depois de desinstalar a anterior.
+- **Samsung e LG**: uma tela de entrada que confere a conexão e abre o site com `?tv=tizen` ou
+  `?tv=webos`. O `.wgt` sai sem assinatura: a Samsung só instala depois de assinado com o
+  certificado da TV (Tizen Studio).
+- **Computador**: janela Tauri que abre `/home`. Montado pelo `desktop.yml` (Windows, Mac e Linux)
+  quando `apps/desktop/` muda; os arquivos ficam na release `apps-desktop`, de onde o `docker.yml`
+  os põe na imagem.
+
+`bash scripts/montar_apps.sh` monta os de TV e Android (o APK precisa de JDK 17 e do Android SDK;
+`OVION_SEM_APK=1` pula). No GitHub, o `docker.yml` monta tudo antes da imagem.
 
 ---
 

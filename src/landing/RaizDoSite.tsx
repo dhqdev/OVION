@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { ehAppDaTv, ehTv } from '../plataforma/tv';
 import { Landing } from './Landing';
 
-/** Aberto como app instalado (PWA, tela cheia própria)? */
+/** Aberto como app instalado (PWA, tela cheia própria, ou os apps Ovion de Android)? */
 export function comoAppInstalado(): boolean {
   try {
-    return window.matchMedia?.('(display-mode: standalone)').matches
+    return /\bOvion(App|TV)\//.test(navigator.userAgent)
+      || window.matchMedia?.('(display-mode: standalone)').matches
       || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   } catch { return false; }
 }

@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Endereço do Ovion que o app abre. Outro servidor: gradle assembleRelease -PovionUrl=https://outro/
+def ovionUrl = (project.findProperty('ovionUrl') ?: 'https://ovion.tekvosoft.com/').toString()
+// Versão: minutos desde 2026 (sempre cresce: a TV e o celular aceitam a versão nova por cima).
+def numero = (int) (System.currentTimeMillis().intdiv(60000L) - 29454720L)
+// Chave de assinatura: apps/android/montar.sh passa o arquivo e a senha (ver lá).
+def chave = System.getenv('OVION_APK_CHAVE')
+def senha = System.getenv('OVION_APK_SENHA')
+if (!chave || !senha) throw new GradleException('Falta a chave de assinatura: rode apps/android/montar.sh')
+
+android {
+    namespace 'com.ovion.tv'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 21
+        targetSdk 35
+        versionCode numero
+        versionName "2.1.${numero}"
+        buildConfigField 'String', 'OVION_URL', "\"${ovionUrl}\""
+    }
+
+    // Dois apps do mesmo código: o da TV (controle remoto, tela de TV) e o do celular.
+    flavorDimensions 'aparelho'
+    productFlavors {
+        tv {
+            dimension 'aparelho'
+            applicationId 'com.ovion.tv'
+            // "OvionTV" no user agent liga o modo TV do site (src/plataforma/tv.ts).
+            buildConfigField 'String', 'MARCA_UA', '"OvionTV"'
+            buildConfigField 'boolean', 'CELULAR', 'false'
+            manifestPlaceholders = [orientacao: 'sensorLandscape', tema: '@android:style/Theme.Black.NoTitleBar.Fullscreen']
+        }
+        celular {
+            dimension 'aparelho'
+            applicationId 'com.ovion.app'
+            buildConfigField 'String', 'MARCA_UA', '"OvionApp"'
+            buildConfigField 'boolean', 'CELULAR', 'true'
+            manifestPlaceholders = [orientacao: 'unspecified', tema: '@android:style/Theme.Material.NoActionBar']
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(chave)
+            storePassword senha
+            keyAlias 'ovion'
+            keyPassword senha
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

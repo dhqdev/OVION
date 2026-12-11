@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ovion</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;color:#fff;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{background:radial-gradient(120% 140% at 20% 0%,#2a1a52 0%,#0d0b1a 55%,#07060d 100%)}
+#tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#marca{display:flex;align-items:center;gap:24px}
+#marca img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 40px rgba(124,58,237,.35)}
+#marca span{font-size:56px;font-weight:800;letter-spacing:6px}
+#aviso{margin-top:40px;font-size:18px;color:#c4b5fd;min-height:24px}
+#tentar{margin-top:28px;font:700 17px inherit;font-family:inherit;color:#fff;border:0;border-radius:14px;padding:14px 36px;cursor:pointer;
+  background:linear-gradient(135deg,#a78bfa,#7c3aed)}
+#tentar[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="tela">
+  <div id="marca"><img src="icon.png" alt=""><span>OVION</span></div>
+  <div id="aviso">Abrindo o Ovion…</div>
+  <button id="tentar" hidden>Tentar de novo</button>
+</div>
+<script>
+// Confere se o servidor responde e abre o próprio Ovion (o mesmo site do notebook).
+// O endereço vem do build (apps/desktop/montar: OVION_URL); o padrão é o do Ovion.
+(function () {
+  var URL_OVION = 'https://ovion.tekvosoft.com/';
+  var aviso = document.getElementById('aviso');
+  var tentar = document.getElementById('tentar');
+  var proxima = null;
+  function conferir() {
+    clearTimeout(proxima);
+    tentar.hidden = true;
+    aviso.textContent = 'Abrindo o Ovion…';
+    var feito = false;
+    function fim(ok) {
+      if (feito) return;
+      feito = true;
+      if (ok) { window.location.replace(URL_OVION + 'home'); return; }
+      aviso.textContent = 'Sem conexão com o Ovion. Confira a internet.';
+      tentar.hidden = false;
+      tentar.focus();
+      proxima = setTimeout(conferir, 15000);
+    }
+    var img = new Image();
+    img.onload = function () { fim(true); };
+    img.onerror = function () { fim(false); };
+    img.src = URL_OVION + 'favicon.png?t=' + Date.now();
+    setTimeout(function () { fim(false); }, 8000);
+  }
+  tentar.onclick = conferir;
+  conferir();
+})();
+</script>
+</body>
+</html>

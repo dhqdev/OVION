@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { buscarVersao, type Plataforma, type Versao } from '../services/versao';
 import { descreverAparelho } from '../services/telemetria';
 import { BarraTopo } from './BarraTopo';
 import './AppDownload.css';
 
 /**
- * Download dos apps: TV Box, celular e Mac, com o do aparelho já escolhido.
+ * Download dos apps (TV, celular e computador), com o do aparelho já escolhido.
  *
- * Os links e a versão vêm do versao.json publicado (services/versao.ts): a
- * página nunca aponta para versão velha e não sabe em que GitHub os arquivos
- * moram. Sem o arquivo, o botão vira "Tentar novamente" em vez de ficar morto.
+ * Todos os arquivos vêm do próprio servidor do Ovion, em /apps/, e todos abrem o
+ * mesmo Ovion do site: por isso atualizam sozinhos e não têm número de versão aqui.
  */
 
 type AppId = 'tvbox' | 'cell' | 'samsung' | 'lg' | 'windows' | 'linux' | 'mac' | 'ios';
@@ -21,18 +19,13 @@ interface App {
   titulo: string;
   subtitulo: string;
   arquivo: string;
-  /** Caminho curto no próprio site (public/_redirects), para digitar na TV. */
+  /** Onde o próprio servidor do Ovion serve o arquivo (scripts/montar_apps.sh, desktop.yml). */
   atalho: string;
   botao: string;
   requisitos: string[];
   passos: { titulo: string; texto: string }[];
   /** Ainda não foi lançado: a aba mostra o aviso "em breve" em vez do download. */
   emBreve?: boolean;
-  /**
-   * Arquivo servido pelo próprio servidor do Ovion (apps de TV, montados junto com o site em
-   * scripts/montar_tv.sh). Abrem o mesmo Ovion do notebook e atualizam sozinhos com o site.
-   */
-  doServidor?: boolean;
 }
 
 const APPS: App[] = [
@@ -56,7 +49,6 @@ const APPS: App[] = [
     arquivo: 'OvionTV.apk',
     atalho: '/apps/OvionTV.apk',
     botao: 'Baixar para TV Box',
-    doServidor: true,
     requisitos: ['Android 5.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
     passos: [
       { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
@@ -73,7 +65,6 @@ const APPS: App[] = [
     arquivo: 'OvionTV-Samsung.wgt',
     atalho: '/apps/OvionTV-Samsung.wgt',
     botao: 'Baixar para Samsung',
-    doServidor: true,
     requisitos: ['TV Samsung de 2017 ou mais nova', 'Modo desenvolvedor ligado na TV', 'Um computador na mesma rede para instalar'],
     passos: [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
@@ -90,7 +81,6 @@ const APPS: App[] = [
     arquivo: 'OvionTV-LG.ipk',
     atalho: '/apps/OvionTV-LG.ipk',
     botao: 'Baixar para LG',
-    doServidor: true,
     requisitos: ['TV LG de 2018 ou mais nova', 'Conta LG e o app “Developer Mode” da TV', 'Um computador na mesma rede para instalar'],
     passos: [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store, entre com a conta LG e ligue “Dev Mode Status” e “Key Server”.' },
@@ -104,15 +94,15 @@ const APPS: App[] = [
     aba: 'Celular',
     titulo: 'Ovion para celular',
     subtitulo: 'Celulares e tablets Android',
-    arquivo: 'SaimoCell.apk',
-    atalho: '/celular',
+    arquivo: 'Ovion.apk',
+    atalho: '/apps/Ovion.apk',
     botao: 'Baixar para celular',
-    requisitos: ['Android 7.0 ou mais novo', 'Cerca de 30 MB livres', 'Conexão com a internet'],
+    requisitos: ['Android 5.0 ou mais novo', 'Conexão com a internet'],
     passos: [
       { titulo: 'Baixe o APK', texto: 'Toque no botão acima. O navegador pode avisar que o arquivo é um app: confirme o download.' },
       { titulo: 'Abra o arquivo', texto: 'Toque na notificação de download concluído, ou abra o arquivo pela pasta Downloads.' },
       { titulo: 'Permita a instalação', texto: 'Se o Android pedir, ative “Permitir desta fonte” para o navegador e volte.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Ovion. As próximas versões são oferecidas dentro do próprio app.' },
+      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador. Ele se atualiza sozinho, sem reinstalar.' },
     ],
   },
   {
@@ -120,31 +110,31 @@ const APPS: App[] = [
     aba: 'Windows',
     titulo: 'Ovion para Windows',
     subtitulo: 'PC e notebook com Windows 10 ou 11 (64 bits)',
-    arquivo: 'SaimoTV-Windows.zip',
-    atalho: '/windows',
+    arquivo: 'Ovion-Windows-Instalador.exe',
+    atalho: '/apps/Ovion-Windows-Instalador.exe',
     botao: 'Baixar para Windows',
-    requisitos: ['Windows 10 ou 11, 64 bits', 'Cerca de 200 MB livres', 'Conexão com a internet'],
+    requisitos: ['Windows 10 ou 11, 64 bits', 'Conexão com a internet'],
     passos: [
-      { titulo: 'Baixe o arquivo', texto: 'Clique no botão acima. É um .zip, sem instalador. Se o navegador avisar que o arquivo é pouco baixado, mande manter.' },
-      { titulo: 'Extraia', texto: 'Botão direito no “SaimoTV-Windows.zip” > Extrair tudo, numa pasta sua (por exemplo Documentos). Não abra o app de dentro do zip.' },
-      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique em “Ovion.exe” na pasta extraída. Se o Windows mostrar “O Windows protegeu o computador”, clique em “Mais informações” e “Executar assim mesmo”.' },
-      { titulo: 'Atalho e atualização', texto: 'Para criar um atalho: botão direito no Ovion.exe > Enviar para > Área de trabalho. Quando sair versão nova, o app avisa: baixe o zip novo e extraia por cima da mesma pasta.' },
+      { titulo: 'Baixe o instalador', texto: 'Clique no botão acima. Se o navegador avisar que o arquivo é pouco baixado, mande manter.' },
+      { titulo: 'Instale', texto: 'Abra o Ovion-Windows-Instalador.exe. Se aparecer “O Windows protegeu o computador”, clique em “Mais informações” e “Executar assim mesmo”. Não precisa de senha de administrador.' },
+      { titulo: 'Abra o Ovion', texto: 'O Ovion aparece no menu Iniciar e na área de trabalho.' },
+      { titulo: 'Pronto', texto: 'É o mesmo Ovion do navegador, numa janela própria. Ele se atualiza sozinho, sem reinstalar.' },
     ],
   },
   {
     id: 'linux',
     aba: 'Linux',
     titulo: 'Ovion para Linux',
-    subtitulo: 'PC e notebook com Linux: o mesmo app do Windows, com a mesma tela',
-    arquivo: 'SaimoTV-Linux-x86_64.AppImage',
-    atalho: '/linux',
+    subtitulo: 'PC e notebook com Linux (x86_64)',
+    arquivo: 'Ovion-Linux-x86_64.AppImage',
+    atalho: '/apps/Ovion-Linux-x86_64.AppImage',
     botao: 'Baixar para Linux',
-    requisitos: ['Distribuição de 2022 para cá (Ubuntu 22.04, Debian 12, Fedora 36, Mint 21 ou mais novo)', 'PC comum (x86_64) ou ARM (aarch64)', 'Cerca de 200 MB livres', 'Conexão com a internet'],
+    requisitos: ['Distribuição de 2022 para cá (Ubuntu 22.04, Debian 12, Fedora 36, Mint 21 ou mais novo)', 'PC comum (x86_64)', 'Conexão com a internet'],
     passos: [
       { titulo: 'Baixe o AppImage', texto: 'Clique no botão acima. Ele roda em qualquer distribuição e já traz o reprodutor de vídeo junto.' },
-      { titulo: 'Permita executar', texto: 'Clique com o botão direito no arquivo › Propriedades › marque “Permitir executar como programa”. No terminal: chmod +x SaimoTV-Linux-x86_64.AppImage' },
-      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique no arquivo. O app avisa quando sair versão nova e abre o download no navegador.' },
-      { titulo: 'Prefere instalar?', texto: 'No Ubuntu, Debian, Mint e Pop!_OS, baixe o .deb (link abaixo do botão) e abra com a Central de Programas, ou: sudo apt install ./SaimoTV-Linux-amd64.deb' },
+      { titulo: 'Permita executar', texto: 'Clique com o botão direito no arquivo › Propriedades › marque “Permitir executar como programa”. No terminal: chmod +x Ovion-Linux-x86_64.AppImage' },
+      { titulo: 'Abra o Ovion', texto: 'Dê um duplo clique no arquivo. É o mesmo Ovion do navegador, numa janela própria, e se atualiza sozinho.' },
+      { titulo: 'Prefere instalar?', texto: 'No Ubuntu, Debian, Mint e Pop!_OS, baixe o .deb (link abaixo do botão) e abra com a Central de Programas, ou: sudo apt install ./Ovion-Linux-amd64.deb' },
     ],
   },
   {
@@ -152,15 +142,15 @@ const APPS: App[] = [
     aba: 'Mac',
     titulo: 'Ovion para Mac',
     subtitulo: 'Macs com chip Apple (M1, M2, M3, M4…)',
-    arquivo: 'SaimoTV.dmg',
-    atalho: '/mac',
+    arquivo: 'Ovion-Mac.dmg',
+    atalho: '/apps/Ovion-Mac.dmg',
     botao: 'Baixar para Mac',
-    requisitos: ['macOS 15 Sequoia ou mais novo', 'Mac com chip Apple (não roda em Mac Intel)', 'Conexão com a internet'],
+    requisitos: ['macOS 11 Big Sur ou mais novo', 'Mac com chip Apple (não roda em Mac Intel)', 'Conexão com a internet'],
     passos: [
       { titulo: 'Baixe o DMG', texto: 'Clique no botão acima. O arquivo vai para a pasta Downloads.' },
-      { titulo: 'Arraste para Aplicativos', texto: 'Abra o SaimoTV.dmg e arraste o Ovion para a pasta Aplicativos, substituindo o antigo se houver.' },
+      { titulo: 'Arraste para Aplicativos', texto: 'Abra o Ovion-Mac.dmg e arraste o Ovion para a pasta Aplicativos.' },
       { titulo: 'Libere na primeira abertura', texto: 'Se o macOS disser que não pode verificar o app, vá em Ajustes do Sistema › Privacidade e Segurança e clique em “Abrir Mesmo Assim”.' },
-      { titulo: 'Pronto', texto: 'O app avisa quando sair versão nova, baixa por trás e abre o DMG: é só arrastar por cima, como da primeira vez.' },
+      { titulo: 'Pronto', texto: 'É o mesmo Ovion do navegador, numa janela própria. Ele se atualiza sozinho, sem reinstalar.' },
     ],
   },
 ];
@@ -223,25 +213,6 @@ function detectar(): Deteccao {
   return { recomendado: null, aparelho, aviso: null };
 }
 
-const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos' };
-
-/** O navegador conta quando o Linux é ARM (Raspberry Pi, notebooks ARM). */
-function linuxArm(): boolean {
-  return /aarch64|arm64|armv8/i.test(navigator.userAgent);
-}
-
-/** Os outros pacotes do Linux, mostrados embaixo do botão. */
-const OUTROS_LINUX: { plataforma: Plataforma; rotulo: string }[] = [
-  { plataforma: 'linux-deb', rotulo: '.deb para Ubuntu, Debian e Mint' },
-  { plataforma: 'linux-arm64', rotulo: 'AppImage para ARM' },
-  { plataforma: 'linux-deb-arm64', rotulo: '.deb para ARM' },
-  { plataforma: 'linux', rotulo: 'AppImage para PC comum (x86_64)' },
-];
-
-function megas(bytes?: number): string {
-  return bytes ? `${Math.round(bytes / 1024 / 1024)} MB` : '';
-}
-
 function Icone({ id }: { id: AppId }) {
   const comum = {
     viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
@@ -272,32 +243,9 @@ export function AppDownload() {
   const [busca] = useSearchParams();
   const pedido = APPS.find((a) => a.id === busca.get('aparelho'))?.id;
   const [aba, setAba] = useState<AppId>(pedido ?? deteccao.recomendado ?? 'tvbox');
-  const [lancamento, setLancamento] = useState<Versao | null>(null);
-  const [estado, setEstado] = useState<'carregando' | 'pronto' | 'erro'>('carregando');
-  const [tentativa, setTentativa] = useState(0);
-
-  useEffect(() => {
-    let vivo = true;
-    setEstado('carregando');
-    buscarVersao().then(v => {
-      if (!vivo) return;
-      setLancamento(v);
-      setEstado(v ? 'pronto' : 'erro');
-    });
-    return () => { vivo = false; };
-  }, [tentativa]);
 
   const app = APPS.find(a => a.id === aba)!;
   const linkCurto = `${window.location.host}${app.atalho}`;
-  const plataforma = app.id === 'linux' && linuxArm() ? 'linux-arm64' : PLATAFORMA[app.id];
-  const arquivo = app.doServidor
-    ? { nome: app.arquivo, url: app.atalho, bytes: 0 }
-    : plataforma ? lancamento?.arquivos[plataforma] : undefined;
-  const detalhes = [
-    lancamento && !app.doServidor ? `Versão ${lancamento.versao}` : '',
-    megas(arquivo?.bytes),
-  ].filter(Boolean).join(' · ');
-
   return (
     <div className="app-download-page">
       <BarraTopo />
@@ -362,11 +310,11 @@ export function AppDownload() {
               <p>O Ovion para iPhone e iPad está a caminho da App Store. Quando sair, o botão de download aparece aqui.</p>
               <p className="download-embreve-dica">Enquanto isso, o Ovion funciona direto no navegador: no Safari, toque em Compartilhar › Adicionar à Tela de Início.</p>
             </div>
-          ) : arquivo ? (
+          ) : (
             <a
               className="download-button"
-              href={arquivo.url}
-              download={app.doServidor ? app.arquivo : undefined}
+              href={app.atalho}
+              download={app.arquivo}
               rel="noopener"
               data-focusable="true"
               data-focus-key="download-button"
@@ -378,37 +326,14 @@ export function AppDownload() {
               </svg>
               <span>{app.botao}</span>
             </a>
-          ) : (
-            <button
-              type="button"
-              className="download-button"
-              disabled={estado === 'carregando'}
-              onClick={() => setTentativa(t => t + 1)}
-              data-focusable="true"
-              data-focus-key="download-button"
-            >
-              <span>{estado === 'carregando' ? 'Carregando…' : 'Não consegui buscar o download. Tentar novamente'}</span>
-            </button>
           )}
-          {!app.emBreve && detalhes && <p className="download-meta">{detalhes}</p>}
 
           {!app.emBreve && <p className="download-short">
             {app.id === 'tvbox' ? 'No Downloader, digite:' : 'Para baixar em outro aparelho, abra:'} <code>{linkCurto}</code>
           </p>}
-          {app.id === 'windows' && (
-            <p className="download-short">
-              Aplicativo de verdade, não é o site numa janela: a lista, o guia e o vídeo rodam no próprio PC.
-            </p>
-          )}
           {app.id === 'linux' && (
             <p className="download-short">
-              Também em:{' '}
-              {OUTROS_LINUX.filter(o => o.plataforma !== plataforma && lancamento?.arquivos[o.plataforma]).map((o, i, lista) => (
-                <span key={o.plataforma}>
-                  <a href={lancamento!.arquivos[o.plataforma]!.url} rel="noopener" data-focusable="true">{o.rotulo}</a>
-                  {i < lista.length - 1 ? ' · ' : ''}
-                </span>
-              ))}
+              Também em: <a href="/apps/Ovion-Linux-amd64.deb" download="Ovion-Linux-amd64.deb" rel="noopener" data-focusable="true">.deb para Ubuntu, Debian e Mint</a>
             </p>
           )}
 

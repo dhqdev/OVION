@@ -1,14 +1,16 @@
 #!/bin/bash
 #
-# Monta os apps Ovion para TV:
+# Monta os apps do Ovion que o site serve em /apps/:
 #   OvionTV-Samsung.wgt  (Samsung, Tizen)
 #   OvionTV-LG.ipk       (LG, webOS)
-#   OvionTV.apk          (TV Box, Android TV, Google TV, Fire TV), se houver JDK + Android SDK
+#   OvionTV.apk          (TV Box, Android TV, Google TV, Fire TV)  } se houver JDK 17 +
+#   Ovion.apk            (celulares e tablets Android)            } Android SDK
 #
-# Os três abrem o próprio Ovion (o mesmo site do notebook) em modo TV: escala de TV e controle
-# remoto. Nada de código antigo dentro do pacote: cada atualização do site chega sozinha na TV.
+# Todos abrem o próprio Ovion (o mesmo site do notebook); nas TVs, em modo TV (escala de TV e
+# controle remoto). Nada de código antigo dentro do pacote: cada atualização do site chega sozinha.
+# Os de computador (Windows, Mac, Linux) são montados à parte: .github/workflows/desktop.yml.
 #
-#   scripts/montar_tv.sh [pasta-de-saida]        (padrão: public/apps, que o site serve em /apps/)
+#   scripts/montar_apps.sh [pasta-de-saida]      (padrão: public/apps)
 #
 # OVION_URL troca o endereço que os apps abrem (padrão: https://ovion.tekvosoft.com/).
 # OVION_SEM_APK=1 pula o APK. O .wgt sai sem assinatura: a Samsung só instala depois de assinado
@@ -65,7 +67,7 @@ rm -f "$SAIDA/OvionTV-LG.ipk"
 (cd "$L" && ar rc "$SAIDA/OvionTV-LG.ipk" debian-binary control.tar.gz data.tar.gz)
 
 if [ -z "${OVION_SEM_APK:-}" ]; then
-  echo "==> Android (TV Box, Android TV, Fire TV): OvionTV.apk"
-  OVION_URL="$URL" bash "$RAIZ/tv/android/montar.sh" "$SAIDA"
+  echo "==> Android: OvionTV.apk (TV Box, Android TV, Fire TV) e Ovion.apk (celular)"
+  OVION_URL="$URL" bash "$RAIZ/apps/android/montar.sh" "$SAIDA"
 fi
 ls -la "$SAIDA"
