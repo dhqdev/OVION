@@ -13,9 +13,11 @@ permissions:
   contents: read
   packages: write
 
+# Uma imagem por vez, sem cancelar a que já está montando: o desktop.yml pede uma imagem nova
+# logo depois de um push, e cancelar a primeira deixava o commit marcado com erro (X vermelho).
 concurrency:
   group: docker-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   imagem:
