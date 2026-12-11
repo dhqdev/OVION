@@ -16,6 +16,7 @@
 import { tmdbFetch } from './tmdbApi';
 import { generos, todos, type Achado, type ItemDestaque } from './vodService';
 import { ehKids } from '../perfis/kids';
+import { idConfere, normalizarNome } from '../utils/casarTitulo';
 
 const IMG = 'https://image.tmdb.org/t/p/';
 const CHAVE_CACHE = 'ovion-populares-v1';
@@ -133,17 +134,7 @@ function brutos(): Promise<Record<string, Bruto[]>> {
   return emVoo;
 }
 
-/** Nome sem acento, caixa e pontuação, para casar "Duna: Parte Dois" com "Duna - Parte Dois". */
-export function normalizarNome(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\(\d{4}\)/g, '')
-    .replace(/&/g, 'e')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
+export { normalizarNome };
 
 /** Casa títulos do TMDB com o acervo (ou devolve null quando não há acervo). */
 export interface Casador {
@@ -175,8 +166,10 @@ export function criarCasador(chave: string): Promise<Casador> {
         const m = b.serie ? 's' : 'f';
         const doId = g?.porId.get(b.serie ? -b.id : b.id);
         if (doId) {
+          // O id das fichas só vale quando o nome também confere: um "Cara" do
+          // acervo com o id de "Cara de Barro" abria o filme errado.
           const a = porTitulo.get(`${m}|${doId}`);
-          if (a) return a;
+          if (a && idConfere(a, b)) return a;
         }
         for (const nome of [b.titulo, b.original]) {
           if (!nome) continue;

@@ -491,7 +491,7 @@ export function VodCatalog({
         const tmdbParaAddon =
           item.tmdbId ||
           (generos ? idDaFicha(generos, item.titulo, false) : null) ||
-          (await melhorMatch(item.titulo, 'movie').then((m) => m?.resultado?.id).catch(() => undefined));
+          (await melhorMatch(item.ano && !/\(\d{4}\)\s*$/.test(item.titulo) ? `${item.titulo} (${item.ano})` : item.titulo, 'movie').then((m) => m?.resultado?.id).catch(() => undefined));
 
         const addonProm = hasEnabledStreamAddons()
           ? resolveAddonStreamsForTitle({
