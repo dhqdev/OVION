@@ -1,7 +1,7 @@
 /* Vitrine da TV (VitrineTv.tsx): o topo do Início mostra a capa em foco e as
    fileiras rolam por baixo. Medidas na área lógica de 1920 x 1080 (plataforma/tv.ts). */
 .modo-tv .tela-inicio.com-vitrine {
-  height: 1080px; padding-top: 0; display: flex; flex-direction: column; overflow: hidden;
+  height: 1080px; padding-top: 0; padding-left: 0; display: flex; flex-direction: column; overflow: hidden;
 }
 .vitrine-tv { position: relative; flex: 0 0 590px; overflow: hidden; background: #0b0d18; }
 .vitrine-tv-imagens { position: absolute; top: 0; right: 0; width: 70%; height: 100%; }
@@ -16,10 +16,10 @@
   background:
     linear-gradient(90deg, #0b0d18 0%, #0b0d18 30%, rgba(11, 13, 24, 0.82) 40%, rgba(11, 13, 24, 0.25) 58%, rgba(11, 13, 24, 0) 72%),
     linear-gradient(0deg, #0b0d18 0%, rgba(11, 13, 24, 0) 26%),
-    linear-gradient(180deg, rgba(11, 13, 24, 0.75) 0%, rgba(11, 13, 24, 0) 150px);
+    linear-gradient(180deg, rgba(11, 13, 24, 0.55) 0%, rgba(11, 13, 24, 0) 120px);
 }
 .vitrine-tv-texto {
-  position: absolute; left: 7%; top: 140px; width: 41%;
+  position: absolute; left: 160px; top: 96px; width: 44%;
   animation: vitrine-tv-texto 0.35s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 @keyframes vitrine-tv-texto { from { opacity: 0; transform: translate3d(-14px, 0, 0); } to { opacity: 1; transform: none; } }
@@ -35,14 +35,18 @@
   margin: 14px 0 0; font-size: 0.92rem; line-height: 1.5; color: rgba(255, 255, 255, 0.84);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-.vitrine-tv-acoes { position: absolute; left: 7%; bottom: 34px; margin: 0; transition: opacity 0.25s ease; }
+.vitrine-tv-acoes { position: absolute; left: 160px; bottom: 34px; margin: 0; transition: opacity 0.25s ease; }
 .vitrine-tv.com-foco .vitrine-tv-acoes { opacity: 0; }
 
 /* As fileiras: a que tem o foco fica logo abaixo da vitrine (DpadContext, data-rolar-fileira). */
 .inicio-tv-fileiras {
   flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
-  padding: 6px 0 520px;
+  padding: 0 0 520px 112px;
 }
+.modo-tv .inicio-tv-fileiras .fileira { padding-left: 48px; padding-right: 0; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira > header,
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho { padding-left: 0; padding-right: 48px; scroll-padding-left: 0; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho { padding-right: 140px; }
 .inicio-tv-fileiras::-webkit-scrollbar { display: none; }
 .modo-tv .inicio-tv-fileiras .cartao-capa { width: 196px; }
 .modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 8px; }

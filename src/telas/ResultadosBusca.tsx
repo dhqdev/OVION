@@ -1,7 +1,9 @@
 /**
- * Os resultados da busca: filmes, séries, animes, doramas, canais e pessoas
- * enquanto se digita, sem ligar para acento, com as buscas recentes. Usado
- * pela barra de busca de cada aba (painel abaixo dela) e pela tela /busca.
+ * Os resultados da busca: filmes, séries, animes, doramas e canais enquanto se
+ * digita, sem ligar para acento. Sem nada digitado, mostra o que foi buscado e
+ * os títulos abertos pela busca por último. Atores não aparecem (pedido do
+ * David, dez/2026): só os títulos. Usado pela barra de busca de cada aba
+ * (painel abaixo dela) e pela tela /busca.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -19,16 +21,20 @@ import {
   useTemAddons,
 } from '../services/addons';
 import {
-  buscar, capaDaFicha, colecao, generos as lerGeneros, notaBusca, semAno, todos as listarTudo, tituloDoId,
-  type Achado, type Generos, type ItemDestaque, type SerieColecao,
+  buscar, capaDaFicha, colecao, generos as lerGeneros, notaBusca, semAno,
+  type Generos, type ItemDestaque, type SerieColecao,
 } from '../services/vodService';
-import { buscarPessoas, creditosDe, type PessoaAchada } from '../services/tmdbService';
 import { chave } from '../services/radios';
 import { ROTULO_TIPO, useAbrirVod } from './compartilhado';
 
 const RECENTES = 'saimo-buscas-recentes';
 const lerRecentes = (): string[] => {
   try { const l = JSON.parse(localStorage.getItem(RECENTES) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
+};
+/** Os títulos abertos pela busca, do último para o primeiro. */
+const ABERTOS = 'ovion-busca-abertos';
+const lerAbertos = (): ItemDestaque[] => {
+  try { const l = JSON.parse(localStorage.getItem(ABERTOS) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 };
 
 export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
@@ -52,11 +58,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   const [colecoes, setColecoes] = useState<{ animes: SerieColecao[]; doramas: SerieColecao[] } | null>(null);
   const [fichas, setFichas] = useState<Generos | null>(null);
   const [recentes, setRecentes] = useState(lerRecentes);
-  // Atores e diretores: o nome digitado também procura gente, e escolher uma
-  // pessoa mostra o que dela existe no acervo.
-  const [pessoas, setPessoas] = useState<PessoaAchada[]>([]);
-  const [pessoa, setPessoa] = useState<PessoaAchada | null>(null);
-  const [achados, setAchados] = useState<{ id: number; lista: ItemDestaque[] } | null>(null);
+  const [abertos, setAbertos] = useState(lerAbertos);
   const t = termo.trim();
 
   useEffect(() => {
@@ -111,51 +113,23 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
     return () => { vivo = false; window.clearTimeout(espera); };
   }, [t, podeVod, temVod, assinaturaVod, temAddons, addons]);
 
-  useEffect(() => {
-    if (t.length < 3) return;
-    let vivo = true;
-    const espera = window.setTimeout(() => {
-      void buscarPessoas(t).then((l) => { if (vivo) setPessoas(l); });
-    }, 350);
-    return () => { vivo = false; window.clearTimeout(espera); };
-  }, [t]);
-
-  useEffect(() => {
-    if (!pessoa || !fichas) return;
-    let vivo = true;
-    void (async () => {
-      const creditos = await creditosDe(pessoa.id);
-      const [comFilmes, comSeries] = await Promise.all([listarTudo(false), listarTudo(true)]);
-      if (!vivo) return;
-      const porNome = new Map<string, Achado>();
-      for (const a of [...comFilmes, ...comSeries]) porNome.set(`${a.serie ? 's' : 'f'}|${a.titulo}`, a);
-      const vistos = new Set<string>();
-      const saida: ItemDestaque[] = [];
-      for (const c of creditos) {
-        const titulo = tituloDoId(fichas, c.id, c.serie);
-        if (!titulo) continue;
-        const marca = c.serie ? 's' : 'f';
-        const achado = porNome.get(`${marca}|${titulo}`) ?? porNome.get(`${marca}|${semAno(titulo)}`);
-        if (!achado) continue;
-        const k = `${marca}|${achado.titulo}`;
-        if (vistos.has(k)) continue;
-        vistos.add(k);
-        saida.push({ tipo: marca, titulo: achado.titulo, letra: achado.letra, ano: achado.ano, capa: c.capa ?? capaDaFicha(fichas, achado.titulo, achado.serie) ?? '' });
-      }
-      setAchados({ id: pessoa.id, lista: saida });
-    })();
-    return () => { vivo = false; };
-  }, [pessoa, fichas]);
-
-  // Só vale enquanto o termo tem 3 letras ou mais, e para a pessoa escolhida.
-  const pessoasVisiveis = t.length >= 3 ? pessoas : [];
-  const trabalhos = pessoa && achados?.id === pessoa.id ? achados.lista : null;
-
   const guardar = (q: string) => {
     if (q.length < 2) return;
-    const nova = [q, ...lerRecentes().filter((x) => x !== q)].slice(0, 8);
-    localStorage.setItem(RECENTES, JSON.stringify(nova));
+    const nova = [q, ...lerRecentes().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+    try { localStorage.setItem(RECENTES, JSON.stringify(nova)); } catch { /* armazenamento cheio */ }
     setRecentes(nova);
+  };
+  const guardarAberto = (i: ItemDestaque) => {
+    const k = (x: ItemDestaque) => `${x.tipo}|${x.titulo}`;
+    const nova = [i, ...lerAbertos().filter((x) => k(x) !== k(i))].slice(0, 12);
+    try { localStorage.setItem(ABERTOS, JSON.stringify(nova)); } catch { /* armazenamento cheio */ }
+    setAbertos(nova);
+  };
+  const abrir = (i: ItemDestaque) => {
+    if (t) guardar(t);
+    guardarAberto(i);
+    aoEscolher?.();
+    abrirVod(i);
   };
 
   const comCapa = (i: ItemDestaque) => i.capa || (fichas ? capaDaFicha(fichas, i.titulo, i.tipo !== 'f') ?? '' : '');
@@ -190,11 +164,19 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   const nada = t.length >= 2 && !canaisAchados.length && !achadosAcervo.length
     && !daColecao.animes.length && !daColecao.doramas.length;
 
+  // Parou de digitar e achou alguma coisa: o termo entra nas buscas recentes.
+  const achouAlgo = !nada && t.length >= 3;
+  useEffect(() => {
+    if (!achouAlgo) return;
+    const espera = window.setTimeout(() => guardar(t), 1800);
+    return () => window.clearTimeout(espera);
+  }, [t, achouAlgo]);
+
   const grade = (titulo: string, itens: ItemDestaque[]) => itens.length > 0 && (
     <Fileira titulo={titulo}>
       {itens.map((i) => (
         <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={semAno(i.titulo)} capa={comCapa(i)}
-          rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => { guardar(t); aoEscolher?.(); abrirVod({ ...i, capa: comCapa(i) }); }} />
+          rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrir({ ...i, capa: comCapa(i) })} />
       ))}
     </Fileira>
   );
@@ -207,49 +189,32 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
             <h2 className="grade-titulo">Buscas recentes</h2>
             <div className="pilulas">
               {recentes.map((r) => <button key={r} onClick={() => aoTrocarTermo(r)}>{r}</button>)}
-              <button onClick={() => { localStorage.removeItem(RECENTES); setRecentes([]); }}>Limpar</button>
+              <button onClick={() => {
+                localStorage.removeItem(RECENTES); localStorage.removeItem(ABERTOS);
+                setRecentes([]); setAbertos([]);
+              }}>Limpar</button>
             </div>
           </>
         )}
-        {!t && !recentes.length && <p className="busca-dica">Filmes, séries, animes, doramas, canais e atores.</p>}
-        {pessoasVisiveis.length > 0 && !pessoa && links.filmes && (
-          <>
-            <h2 className="grade-titulo">Atores e diretores</h2>
-            <div className="busca-pessoas">
-              {pessoasVisiveis.map((p) => (
-                <button key={p.id} className="busca-pessoa" onClick={() => { guardar(t); setPessoa(p); }}>
-                  {p.foto ? <img src={p.foto} alt="" loading="lazy" /> : <span className="busca-pessoa-sem" />}
-                  <span><strong>{p.nome}</strong><small>{[p.area, p.conhecidaPor].filter(Boolean).join(' · ')}</small></span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {pessoa && (
-          <>
-            <div className="busca-pessoa-cab">
-              <button className="busca-pessoa-voltar" onClick={() => setPessoa(null)}>‹ Voltar</button>
-              <h2 className="grade-titulo">No acervo, com {pessoa.nome}</h2>
-            </div>
-            {trabalhos === null && <p className="ajustes-dica">Procurando no acervo…</p>}
-            {trabalhos?.length === 0 && <p className="ajustes-dica">Nada de {pessoa.nome} no acervo agora.</p>}
-          </>
-        )}
+        {!t && !recentes.length && !abertos.length && <p className="busca-dica">Filmes, séries, animes, doramas e canais.</p>}
         {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
         {!temVod && !temAddons && <SemLista tipo="filmes" />}
         {nada && (links.canais || temMinhas || podeVod) && <div className="tela-vazio"><h2>Nada encontrado</h2><p>Nada para “{t}”. Tente outro nome.</p></div>}
       </div>
 
-      {pessoa && trabalhos && trabalhos.length > 0 && (
-        <div className="busca-pessoa-grade">
-          {trabalhos.map((i) => (
-            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={semAno(i.titulo)} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => { aoEscolher?.(); abrirVod(i); }} />
+      {!t && abertos.length > 0 && (
+        <Fileira titulo="Vistos na busca">
+          {abertos.map((i) => (
+            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={semAno(i.titulo)} capa={comCapa(i)}
+              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrir(i)} />
           ))}
-        </div>
+        </Fileira>
       )}
-
-      {!pessoa && canaisAchados.length > 0 && (
+      {grade('Filmes', filmes)}
+      {grade('Séries', series)}
+      {grade('Animes', daColecao.animes)}
+      {grade('Doramas', daColecao.doramas)}
+      {canaisAchados.length > 0 && (
         <Fileira titulo="Canais">
           {canaisAchados.map((c) => (
             <CartaoLargo key={c.id} titulo={c.name} logo={c.logo} linha={c.category}
@@ -257,10 +222,6 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
           ))}
         </Fileira>
       )}
-      {!pessoa && grade('Filmes', filmes)}
-      {!pessoa && grade('Séries', series)}
-      {!pessoa && grade('Animes', daColecao.animes)}
-      {!pessoa && grade('Doramas', daColecao.doramas)}
     </>
   );
 }

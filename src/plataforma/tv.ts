@@ -257,3 +257,13 @@ export function hlsNativo(): boolean {
     return !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
   } catch { return false; }
 }
+
+/**
+ * Dentro de um app Ovion (TV, TV Box, celular Android, computador): aí não faz
+ * sentido sugerir "baixe o aplicativo". Os apps abrem o site com a marca no
+ * navegador (OvionTV/OvionApp) ou com ?tv=; o de computador tem proxy próprio.
+ */
+export function noAppOvion(): boolean {
+  if (typeof navigator !== 'undefined' && /\bOvion(App|TV)\//.test(navigator.userAgent)) return true;
+  return marcaTv() !== null || !!(globalThis as { __SAIMO_PROXY__?: string }).__SAIMO_PROXY__;
+}

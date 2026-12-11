@@ -13,7 +13,7 @@ export function Busca() {
   return (
     <div className="tela tela-com-barra">
       <BarraTopo />
-      <div className="tela-miolo" style={{ maxWidth: 760, margin: '0 auto' }}>
+      <div className="tela-miolo busca-miolo">
         <h1 className="tela-titulo">Buscar</h1>
         <div className="busca-campo-universal"><CampoBusca valor={termo} aoMudar={setTermo} placeholder="Filmes, séries, animes, doramas e canais" autoFocus /></div>
       </div>

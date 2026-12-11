@@ -1,0 +1,71 @@
+/* Menu lateral da TV (BarraTopo.tsx, só com .modo-tv). Fechado: uma coluna de
+   ícones. Com o foco do controle dentro: abre por cima da tela com os nomes, e a
+   opção marcada cresce. Medidas na área lógica de 1920 x 1080. */
+.menu-tv {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 900; width: 112px; overflow: hidden;
+  display: flex; flex-direction: column; padding: 34px 0 30px; box-sizing: border-box;
+  background: linear-gradient(90deg, rgba(7, 8, 18, 0.92) 0%, rgba(7, 8, 18, 0.7) 62%, rgba(7, 8, 18, 0) 100%);
+  transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.28s, transform 0.3s ease;
+  contain: layout paint;
+}
+/* Ao vivo com o canal na tela: o menu sai de cena e volta quando o foco chega nele. */
+.menu-tv.oculto:not(:focus-within) { transform: translateX(-100%); }
+.menu-tv:focus-within {
+  width: 380px; z-index: 970;
+  background: linear-gradient(90deg, rgba(9, 10, 24, 0.99) 0%, rgba(12, 11, 30, 0.97) 82%, rgba(12, 11, 30, 0.9) 100%);
+  box-shadow: 30px 0 80px rgba(0, 0, 0, 0.55);
+}
+.menu-tv-sombra {
+  position: fixed; inset: 0; z-index: 899; pointer-events: none; opacity: 0; transition: opacity 0.28s;
+  background: linear-gradient(90deg, rgba(4, 4, 12, 0.85) 0%, rgba(4, 4, 12, 0.55) 45%, rgba(4, 4, 12, 0.25) 100%);
+}
+.menu-tv:focus-within + .menu-tv-sombra { opacity: 1; z-index: 969; }
+
+.menu-tv-lista { display: flex; flex-direction: column; gap: 6px; margin: auto 0; }
+.menu-tv-item {
+  position: relative; display: flex; align-items: center; gap: 18px; width: calc(100% - 44px); margin: 0 14px;
+  min-height: 64px; padding: 0 0 0 12px; box-sizing: border-box; border: 0; border-radius: 18px;
+  background: none; color: rgba(255, 255, 255, 0.72); font: inherit; text-align: left; cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  transform-origin: left center; white-space: nowrap;
+}
+.menu-tv-icone { flex: 0 0 60px; width: 60px; height: 48px; display: grid; place-items: center; }
+.menu-tv-icone svg { width: 30px; height: 30px; }
+.menu-tv-rotulo {
+  display: flex; flex-direction: column; font-size: 1.02rem; font-weight: 700; letter-spacing: 0.01em;
+  opacity: 0; transform: translateX(-10px); transition: opacity 0.2s ease, transform 0.25s ease;
+}
+.menu-tv-rotulo small { font-size: 0.66rem; font-weight: 600; color: rgba(255, 255, 255, 0.55); margin-top: 2px; }
+.menu-tv:focus-within .menu-tv-rotulo { opacity: 1; transform: none; transition-delay: 0.06s; }
+
+/* A tela aberta: ícone aceso e um traço roxo ao lado. */
+.menu-tv-item.on { color: #fff; }
+.menu-tv-item.on .menu-tv-icone { color: #c4b5fd; }
+.menu-tv-item.on::before {
+  content: ''; position: absolute; left: -14px; top: 16px; bottom: 16px; width: 4px; border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, #a78bfa, #7c3aed);
+}
+
+/* A opção com o foco do controle cresce e acende. */
+.menu-tv .menu-tv-item.dpad-focused,
+.menu-tv .menu-tv-item:focus {
+  outline: none !important; box-shadow: 0 10px 30px rgba(124, 58, 237, 0.45);
+  background: linear-gradient(135deg, #a78bfa, #7c3aed); color: #fff; transform: scale(1.05);
+}
+.menu-tv .menu-tv-item.dpad-focused .menu-tv-icone,
+.menu-tv .menu-tv-item:focus .menu-tv-icone { color: #fff; }
+.menu-tv .menu-tv-item.dpad-focused .menu-tv-rotulo small,
+.menu-tv .menu-tv-item:focus .menu-tv-rotulo small { color: rgba(255, 255, 255, 0.8); }
+
+.menu-tv-perfil .menu-tv-icone > * { border-radius: 12px; }
+.menu-tv-marca { margin-top: 0; }
+.menu-tv-marca .menu-tv-rotulo { font-size: 1.05rem; letter-spacing: 0.08em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-tv, .menu-tv-item, .menu-tv-rotulo, .menu-tv-sombra { transition: none; }
+}
+
+/* Telas com peças fixas na esquerda: abrem ao lado do menu. */
+.modo-tv .painel-de-canais-container { left: 128px; top: 24px; }
+/* Canal na tela e o menu recolhido para fora: a lista volta para o canto. */
+.modo-tv body.barra-topo-oculta .painel-de-canais-container { left: 16px; top: 76px; }

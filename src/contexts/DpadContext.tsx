@@ -141,6 +141,11 @@ function rolarAteVer(el: HTMLElement): void {
   }
 }
 
+/** O primeiro da tela: na TV, fora do menu lateral (ele só abre quando se vai até ele). */
+function primeiroDaTela(l: HTMLElement[]): HTMLElement {
+  return l.find((e) => !e.closest('.menu-tv')) ?? l[0];
+}
+
 /** A janela de cima (dialog visível mais recente), se houver. */
 function janelaAberta(): HTMLElement | null {
   const todas = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]'))
@@ -262,9 +267,12 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     const currentRect = currentElement.getBoundingClientRect();
     let bestElement: HTMLElement | null = null;
     let bestDistance = Infinity;
+    // No menu lateral da TV só se entra pela esquerda (nem descendo, nem subindo).
+    const foraDoMenu = direction !== 'left' && !currentElement.closest('.menu-tv');
 
     for (const element of elements) {
       if (element === currentElement) continue;
+      if (foraDoMenu && element.closest('.menu-tv')) continue;
       
       const elementRect = element.getBoundingClientRect();
       const distance = calculateDistance(currentRect, elementRect, direction);
@@ -275,6 +283,11 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       }
     }
 
+    // Entrando no menu lateral da TV: o foco cai na tela aberta, não no ícone mais perto.
+    if (bestElement?.closest('.menu-tv') && !currentElement.closest('.menu-tv')) {
+      const aberta = document.querySelector<HTMLElement>('.menu-tv .menu-tv-item.on');
+      if (aberta) return aberta;
+    }
     return bestElement;
   }, [getFocusableElements, isElementVisible, calculateDistance]);
 
@@ -359,7 +372,7 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     if (!currentFocusRef.current || !isElementVisible(currentFocusRef.current)) {
       const elements = getFocusableElements();
       if (elements.length > 0) {
-        setFocus(elements[0]);
+        setFocus(primeiroDaTela(elements));
         return true;
       }
       return false;
@@ -760,8 +773,9 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     if (isUsingDpad) {
       // Delay para garantir que a página carregou completamente
       const timer = setTimeout(() => {
-        // Verifica se o elemento atual ainda existe e está visível
-        if (currentFocusRef.current && isElementVisible(currentFocusRef.current)) {
+        // Verifica se o elemento atual ainda existe e está visível. No menu lateral da
+        // TV não fica: escolhida a tela, o foco vai para ela e o menu fecha.
+        if (currentFocusRef.current && isElementVisible(currentFocusRef.current) && !currentFocusRef.current.closest('.menu-tv')) {
           // Elemento ainda existe, mantém o foco
           return;
         }
@@ -777,7 +791,7 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
         // Foca no primeiro elemento disponível
         const elements = getFocusableElements();
         if (elements.length > 0) {
-          setFocus(elements[0]);
+          setFocus(primeiroDaTela(elements));
         }
       }, 300);
       
@@ -793,7 +807,7 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     const timer = setTimeout(() => {
       if (!currentFocusRef.current || !isElementVisible(currentFocusRef.current)) {
         const elementos = getFocusableElements();
-        if (elementos.length > 0) setFocus(elementos[0]);
+        if (elementos.length > 0) setFocus(primeiroDaTela(elementos));
       }
     }, 1500);
     return () => clearTimeout(timer);

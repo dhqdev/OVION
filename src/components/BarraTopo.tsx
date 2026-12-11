@@ -7,6 +7,7 @@
  * Vinte cliques no ícone abrem o PIN do modo adulto, como no site de sempre.
  */
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAdultMode } from '../contexts/adultoContexto';
 import { assinar, atual as atualRadio, parar as pararRadio } from '../services/radioPlayer';
@@ -19,6 +20,8 @@ import { ehKids } from '../perfis/kids';
 import { trocarTela } from '../plataforma/transicaoTela';
 import { BuscaUniversal } from './BuscaUniversal';
 import { MarcaOvion } from '../ovion/Logo';
+import { ehTv } from '../plataforma/tv';
+import './MenuLateralTv.css';
 
 interface Aba {
   rota: string;
@@ -49,6 +52,8 @@ const ABAS: Aba[] = [
   { rota: '/radios', rotulo: 'Rádios', icone: <svg viewBox="0 0 24 24" {...tr}><rect x="3" y="8" width="18" height="12" rx="2" /><circle cx="15" cy="14" r="3" /><path d="M7 12h3M7 16h3M5 8l11-5" /></svg> },
   { rota: '/ajustes', rotulo: 'Ajustes', icone: ENGRENAGEM },
 ];
+
+const LUPA = <svg viewBox="0 0 24 24" {...tr}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 
 const relogio = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -194,6 +199,73 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
     setPin('');
   };
 
+  const pinModal = (
+        <div className="pin-modal-backdrop" onClick={() => setPedePin(false)}>
+          <div className="pin-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="pin-modal-header">
+              <h2>Modo Adulto (+18)</h2>
+              <p>Digite o PIN para desbloquear</p>
+            </div>
+            <div className="pin-modal-content">
+              <input
+                type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} placeholder="••••"
+                value={pin} className="pin-input" autoFocus
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                onKeyDown={(e) => { if (e.key === 'Enter' && pin.length === 4) enviarPin(); }}
+              />
+            </div>
+            <div className="pin-modal-actions">
+              <button className="cancel-btn" onClick={() => { setPedePin(false); setPin(''); }}>Cancelar</button>
+              <button className="unlock-btn" onClick={enviarPin} disabled={pin.length !== 4}>Desbloquear</button>
+            </div>
+          </div>
+        </div>
+  );
+
+  // TV: menu na lateral esquerda, só com os ícones. Com o foco do controle nele, ele
+  // se abre por cima da tela com os nomes, e a opção marcada cresce.
+  if (ehTv()) {
+    const ir = (a: Aba) => {
+      const de = ABAS.findIndex((x) => ativa(x, pathname));
+      const para = ABAS.indexOf(a);
+      trocarTela(() => navigate(a.rota), de < 0 || de === para ? 0 : para > de ? 1 : -1);
+    };
+    // No body: a tela que entra anima com transform, e isso prenderia um
+    // position: fixed dentro dela (o menu rolaria junto com a página).
+    return createPortal(
+      <>
+        <nav className={`menu-tv${isVisivel ? '' : ' oculto'}`} aria-label="Menu"
+          onFocus={() => setFocoDentro(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocoDentro(false); }}>
+          <button className="menu-tv-item menu-tv-perfil" onClick={() => abrirEscolha()} aria-label={`Perfil ${perfil.nome}. Trocar de perfil`}>
+            <span className="menu-tv-icone"><Avatar perfil={perfil} tamanho={44} /></span>
+            <span className="menu-tv-rotulo">{perfil.nome}<small>Trocar perfil</small></span>
+          </button>
+          <div className="menu-tv-lista">
+            <button className={`menu-tv-item${pathname === '/busca' ? ' on' : ''}`} onClick={() => navigate('/busca')}>
+              <span className="menu-tv-icone">{LUPA}</span>
+              <span className="menu-tv-rotulo">Buscar</span>
+            </button>
+            {ABAS.map((a) => (
+              <button key={a.rota} className={`menu-tv-item${ativa(a, pathname) ? ' on' : ''}`} onClick={() => ir(a)}
+                aria-current={ativa(a, pathname) ? 'page' : undefined}>
+                <span className="menu-tv-icone">{a.icone}</span>
+                <span className="menu-tv-rotulo">{a.rotulo}</span>
+              </button>
+            ))}
+          </div>
+          <button className="menu-tv-item menu-tv-marca" onClick={aoClicarLogo} aria-label="Ovion — início">
+            <span className="menu-tv-icone"><MarcaOvion tamanho={38} /></span>
+            <span className="menu-tv-rotulo">Ovion<small>{hora}</small></span>
+          </button>
+        </nav>
+        <div className="menu-tv-sombra" aria-hidden="true" />
+        {pedePin && pinModal}
+      </>,
+      document.body,
+    );
+  }
+
   return (
     <>
       <header
@@ -278,28 +350,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
         </div>
       </header>
 
-      {pedePin && (
-        <div className="pin-modal-backdrop" onClick={() => setPedePin(false)}>
-          <div className="pin-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="pin-modal-header">
-              <h2>Modo Adulto (+18)</h2>
-              <p>Digite o PIN para desbloquear</p>
-            </div>
-            <div className="pin-modal-content">
-              <input
-                type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} placeholder="••••"
-                value={pin} className="pin-input" autoFocus
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                onKeyDown={(e) => { if (e.key === 'Enter' && pin.length === 4) enviarPin(); }}
-              />
-            </div>
-            <div className="pin-modal-actions">
-              <button className="cancel-btn" onClick={() => { setPedePin(false); setPin(''); }}>Cancelar</button>
-              <button className="unlock-btn" onClick={enviarPin} disabled={pin.length !== 4}>Desbloquear</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {pedePin && pinModal}
     </>
   );
 });

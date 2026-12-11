@@ -114,7 +114,9 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
 /* O conteúdo dos resultados é que desliza; o fundo já entra no lugar. */
 .busca-painel-miolo { animation: busca-miolo-entra 0.24s ease-out both; }
 @keyframes busca-miolo-entra { from { transform: translateY(-6px); } }
-.busca-miolo { max-width: 760px; margin: 0 auto; }
+/* O campo e as buscas recentes alinham à esquerda, com as fileiras de resultados. */
+.busca-miolo { max-width: 860px; }
+.modo-tv .busca-miolo { padding-left: 7%; max-width: 1000px; }
 .busca-dica { color: rgba(255, 255, 255, 0.5); font-size: 0.92rem; margin: 0.6rem 0 1rem; }
 @media (max-width: 768px) {
   .busca-painel { background: var(--saimo-fundo); }

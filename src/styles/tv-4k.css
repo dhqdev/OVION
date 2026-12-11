@@ -14,7 +14,9 @@
 .modo-tv .barra-capsula { height: 58px; border-radius: 29px; }
 .modo-tv .barra-direita { gap: 14px; font-size: 1.05rem; }
 .modo-tv .barra-direita svg { width: 28px; height: 28px; }
-.modo-tv .tela, .modo-tv .tela-com-barra { padding-top: 140px; }
+/* Sem barra no topo: o menu da TV fica na lateral esquerda (MenuLateralTv.css). */
+.modo-tv .tela, .modo-tv .tela-com-barra { padding-top: 56px; padding-left: 112px; }
+.modo-tv .page-container { padding-left: 112px; }
 
 /* Capas e cartões maiores (~6 por fileira) e margem lateral de 7% */
 .modo-tv { font-size: 23px; }
@@ -45,7 +47,9 @@
    de leve. Só opacidade e transform (o compositor faz sozinho, sem pesar na TV). */
 @keyframes tv-tela-entra { from { opacity: 0; transform: translate3d(0, 22px, 0); } to { opacity: 1; transform: none; } }
 .modo-tv .tela,
-.modo-tv .page-container { animation: tv-tela-entra 0.4s cubic-bezier(0.22, 0.8, 0.24, 1) both; }
+/* backwards (e não both): terminada a entrada, a tela fica sem transform, que
+   prenderia os position: fixed de dentro dela (painéis, modais). */
+.modo-tv .page-container { animation: tv-tela-entra 0.4s cubic-bezier(0.22, 0.8, 0.24, 1) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .modo-tv .tela, .modo-tv .page-container { animation: none; }
 }

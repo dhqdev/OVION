@@ -18,7 +18,7 @@ import { iniciarVigiaAoVivo, type VigiaAoVivoHandle, type LatenciaInfo } from '.
 import * as telemetria from '../services/telemetria';
 import './VideoPlayer.css';
 import './AvisoApp.css';
-import { ehAppDaTv, ehTv } from '../plataforma/tv';
+import { ehAppDaTv, ehTv, noAppOvion } from '../plataforma/tv';
 import { BotaoModoTela } from './BotaoModoTela';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo } from '../utils/modoTela';
@@ -1206,7 +1206,7 @@ export const VideoPlayer = memo(function VideoPlayer({
               <p className="http-dica">
                 Se o navegador baixar um arquivo em vez de tocar, abra esse arquivo no VLC.
               </p>
-              <div className="aviso-app">
+              {!noAppOvion() && <div className="aviso-app">
                 <div>
                   <strong>No aplicativo, este canal abre normalmente.</strong>
                   <span>
@@ -1217,7 +1217,7 @@ export const VideoPlayer = memo(function VideoPlayer({
                 <a href={rota('/app')} className="aviso-app-botao" data-focusable="true">
                   Baixar o aplicativo
                 </a>
-              </div>
+              </div>}
               <button onClick={retryLoad} className="retry-btn retry-btn-secundario">
                 Tentar de novo aqui
               </button>
@@ -1263,7 +1263,7 @@ export const VideoPlayer = memo(function VideoPlayer({
                   </div>
                 </div>
               )}
-              {!proxyDeVideoLiberado() && (
+              {!proxyDeVideoLiberado() && !noAppOvion() && (
                 <div className="aviso-app">
                   <div>
                     <strong>No aplicativo, este canal pode abrir normalmente.</strong>

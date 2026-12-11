@@ -1,0 +1,81 @@
+/* Cartão deitado (CartaoDeitado.tsx): fileiras do Início na TV e no computador. */
+.cartao-deitado {
+  position: relative; z-index: 1; flex: 0 0 auto; width: clamp(230px, 18vw, 310px); scroll-snap-align: start;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cartao-deitado-abrir {
+  display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.cartao-deitado-img {
+  position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden;
+  background: linear-gradient(135deg, #1d1a3a, #11132a); border: 2px solid transparent;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); transition: border-color 0.2s, box-shadow 0.25s;
+}
+.cartao-deitado-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cartao-deitado-img img.so-capa { object-position: center 20%; }
+.cartao-deitado-img::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(0deg, rgba(6, 6, 16, 0.88) 0%, rgba(6, 6, 16, 0.35) 34%, rgba(6, 6, 16, 0) 58%);
+}
+.cartao-deitado-nome {
+  position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; font-style: normal;
+  font-weight: 800; font-size: 1.02rem; line-height: 1.1; letter-spacing: -0.01em; color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cartao-deitado-prog { position: absolute; left: 12px; right: 12px; bottom: 8px; z-index: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
+.cartao-deitado-prog b { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+.cartao-deitado-prog ~ .cartao-deitado-nome { bottom: 20px; }
+.cartao-deitado-info {
+  display: block; padding: 9px 2px 0; opacity: 0; transform: translateY(-6px);
+  transition: opacity 0.2s ease, transform 0.25s ease;
+}
+.cartao-deitado-info strong { display: block; font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cartao-deitado-info small { display: block; margin-top: 2px; font-size: 0.76rem; color: rgba(255, 255, 255, 0.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cartao-deitado-remover {
+  position: absolute; top: 6px; right: 6px; z-index: 6; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(10, 12, 22, 0.85); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff;
+  opacity: 0; transition: opacity 0.15s;
+}
+.cartao-deitado:hover .cartao-deitado-remover, .cartao-deitado-remover:focus-visible { opacity: 1; }
+
+/* Fileira de cartões deitados: espaço para o cartão crescer sem ser cortado. */
+.fileira-deitada .fileira-trilho { gap: 10px; padding-top: 28px; margin-top: -10px; padding-bottom: 26px; }
+.fileira-deitada > header { margin-bottom: 0; }
+
+/* Computador: o cartão cresce com o mouse parado em cima (e com o Tab), mostra o
+   nome e o ano embaixo, e o clique abre. */
+@media (hover: hover) and (pointer: fine) {
+  html:not(.modo-tv) .cartao-deitado:hover,
+  html:not(.modo-tv) .cartao-deitado:has(.cartao-deitado-abrir:focus-visible) {
+    transform: scale(1.22); z-index: 4; transition-delay: 0.16s;
+  }
+  html:not(.modo-tv) .cartao-deitado:first-child { transform-origin: left center; }
+  html:not(.modo-tv) .cartao-deitado:hover .cartao-deitado-img,
+  html:not(.modo-tv) .cartao-deitado:has(.cartao-deitado-abrir:focus-visible) .cartao-deitado-img {
+    border-color: #a78bfa; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  }
+  html:not(.modo-tv) .cartao-deitado:hover .cartao-deitado-info,
+  html:not(.modo-tv) .cartao-deitado:has(.cartao-deitado-abrir:focus-visible) .cartao-deitado-info {
+    opacity: 1; transform: none; transition-delay: 0.16s;
+  }
+  html:not(.modo-tv) .cartao-deitado-abrir:focus-visible { outline: none; }
+}
+
+/* TV: o cartão com o foco do controle cresce e os seguintes abrem espaço
+   (só transform: o compositor faz, sem pesar na TV). */
+.modo-tv .cartao-deitado { width: 320px; transform-origin: left top; transition-duration: 0.24s; }
+.modo-tv .fileira-deitada .fileira-trilho { gap: 16px; padding-top: 6px; margin-top: 0; padding-bottom: 74px; }
+.modo-tv .cartao-deitado:focus-within { transform: scale(1.24); z-index: 4; }
+.modo-tv .cartao-deitado:focus-within ~ .cartao-deitado { transform: translateX(77px); }
+.modo-tv .cartao-deitado:focus-within .cartao-deitado-img { border-color: #fff; box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.75), 0 18px 40px rgba(0, 0, 0, 0.7); }
+.modo-tv .cartao-deitado:focus-within .cartao-deitado-info { opacity: 1; transform: none; }
+.modo-tv .cartao-deitado-abrir.dpad-focused,
+.modo-tv .cartao-deitado-abrir.dpad-focused:focus { outline: none !important; box-shadow: none; }
+.modo-tv .cartao-deitado-nome { font-size: 1.05rem; }
+.modo-tv .cartao-deitado-info strong { font-size: 0.86rem; }
+.modo-tv .cartao-deitado-info small { font-size: 0.72rem; }
+@media (prefers-reduced-motion: reduce) {
+  .cartao-deitado, .cartao-deitado-info { transition: none; }
+}

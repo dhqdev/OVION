@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CartaoTitulo } from '../components/CartaoTitulo';
+import { CartaoDeitado } from '../components/CartaoDeitado';
 import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
 import { useEhCelular } from '../hooks/useEhCelular';
 import { useListas } from '../services/listas';
@@ -403,6 +404,18 @@ export function Inicio() {
   const tv = ehTv();
   const fileirasTv = useRef<HTMLDivElement>(null);
   const passar = (i: ItemDestaque) => (tv ? () => mostrarNaVitrine(i) : undefined);
+  // TV e computador: cartões deitados (a imagem do filme), que crescem com o foco
+  // ou com o mouse. O celular continua com as capas em pé.
+  const deitado = !celular;
+  const classeDeitada = deitado ? ' fileira-deitada' : '';
+  const cartao = (i: ItemDestaque) => (deitado ? (
+    <CartaoDeitado key={`${i.tipo}${i.titulo}${i.ano}`} item={i} fundo={(i as ItemPopular).fundo}
+      rotulo={[ROTULO_TIPO[i.tipo], i.ano].filter(Boolean).join(' · ')}
+      aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
+  ) : (
+    <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
+      rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
+  ));
   const carregando = populares === null && !semNada;
 
   const fileiraDe = (fila: FilaPopular) => {
@@ -417,13 +430,10 @@ export function Inicio() {
       );
     }
     return (
-      <Fileira key={fila.id} titulo={fila.titulo}
+      <Fileira key={fila.id} titulo={fila.titulo} className={classeDeitada}
         aoVerTodos={() => navigate('/movies', { state: { secao: fila.id.endsWith('series') ? 'series' : 'filmes' } })}
         rotuloVerTodos="Ver mais">
-        {fila.itens.map((i) => (
-          <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-            rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
-        ))}
+        {fila.itens.map(cartao)}
       </Fileira>
     );
   };
@@ -446,8 +456,21 @@ export function Inicio() {
       {semNada && <SemLista tipo="filmes" />}
 
       {continuar.length > 0 && (
-        <Fileira titulo="Continuar assistindo" className="fileira-continuar">
-          {continuar.map(({ chave, a, nov }) => (a ? (
+        <Fileira titulo="Continuar assistindo" className={`fileira-continuar${classeDeitada}`}>
+          {continuar.map(({ chave, a, nov }) => (a ? (deitado ? (
+            <CartaoDeitado
+              key={chave}
+              item={a.origem}
+              rotulo={rotuloDoAndamento(a) || ROTULO_TIPO[tipoDoAndamento(a)]}
+              progresso={a.fracao}
+              aoAbrir={() => assistir(a.origem)}
+              aoPassar={passar(a.origem)}
+              aoRemover={tv ? undefined : () => {
+                removerAndamento(a.origem.titulo);
+                setAndamento(listaAndamento());
+              }}
+            />
+          ) : (
             <CartaoTitulo
               key={chave}
               item={a.origem}
@@ -462,7 +485,16 @@ export function Inicio() {
               }}
               extra={<span className="cartao-capa-play" aria-hidden="true"><IconePlay /></span>}
             />
-          ) : nov && (
+          )) : nov && (deitado ? (
+            <CartaoDeitado
+              key={chave}
+              item={{ tipo: 's', titulo: nov.n.titulo, letra: '', ano: '', capa: nov.n.capa }}
+              semFicha
+              rotulo={`Novelinha · Ep. ${nov.ep} de ${nov.n.episodios}`}
+              progresso={Math.min(1, nov.ep / nov.n.episodios)}
+              aoAbrir={() => navigate('/movies', { state: { secao: 'novelinhas', novelinha: nov.n.id } })}
+            />
+          ) : (
             <CartaoCapa
               key={chave}
               titulo={nov.n.titulo}
@@ -471,7 +503,7 @@ export function Inicio() {
               progresso={Math.min(1, nov.ep / nov.n.episodios)}
               aoAbrir={() => navigate('/movies', { state: { secao: 'novelinhas', novelinha: nov.n.id } })}
             />
-          )))}
+          ))))}
         </Fileira>
       )}
 
@@ -489,11 +521,8 @@ export function Inicio() {
       {primeiraFamosa && fileiraDe(primeiraFamosa)}
 
       {fileirasGenero.map((fila) => (
-        <Fileira key={fila.id} titulo={fila.titulo} className="fileira-genero">
-          {fila.itens.map((i) => (
-            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
-          ))}
+        <Fileira key={fila.id} titulo={fila.titulo} className={`fileira-genero${classeDeitada}`}>
+          {fila.itens.map(cartao)}
         </Fileira>
       ))}
 
@@ -510,22 +539,16 @@ export function Inicio() {
       {outrasFamosas.slice(0, 3).map(fileiraDe)}
 
       {parecidos && (
-        <Fileira titulo={`Porque você curtiu ${parecidos.de}`}>
-          {parecidos.itens.map((i) => (
-            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
-          ))}
+        <Fileira titulo={`Porque você curtiu ${parecidos.de}`} className={classeDeitada}>
+          {parecidos.itens.map(cartao)}
         </Fileira>
       )}
 
       {outrasFamosas.slice(3).map(fileiraDe)}
 
       {filas.map((fila) => (
-        <Fileira key={fila.titulo} titulo={fila.titulo} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
-          {fila.itens.map((i) => (
-            <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
-              rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
-          ))}
+        <Fileira key={fila.titulo} titulo={fila.titulo} className={classeDeitada} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
+          {fila.itens.map(cartao)}
         </Fileira>
       ))}
     </>
