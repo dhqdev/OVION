@@ -11,6 +11,7 @@ import {
 import { gravacaoDisponivel, useGravador } from './gravador';
 import type { Conversa as EstadoConversa } from './useConversa';
 import './chat.css';
+import { CuboCarregando } from '../components/CuboCarregando';
 
 const VerPdf = lazy(() => import('../ovion/admin/VerPdf'));
 
@@ -518,7 +519,7 @@ export function ConversaChat({ conversa, lado, usuarioId, visivel, vazio, itensE
       }}>
       <div className="ch-lista" ref={lista} onScroll={aoRolar} data-carregando-mais={conversa.temMais ? '1' : undefined}>
         <div className="ch-lista-dentro">
-          {conversa.carregando && <div className="ch-carregando"><span /><span /><span /></div>}
+          {conversa.carregando && <CuboCarregando />}
           {conversa.erro && !conversa.carregando && (
             <div className="ch-erro-carregar"><p>{conversa.erro}</p><button type="button" onClick={conversa.recarregar}>Tentar de novo</button></div>
           )}

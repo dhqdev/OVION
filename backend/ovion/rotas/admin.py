@@ -275,8 +275,9 @@ async def ver_atualizacao(forcar: bool = False, _: Usuario = Depends(super_admin
 
 @rotas.post("/atualizacao/aplicar")
 async def aplicar_atualizacao(_: Usuario = Depends(super_admin_atual)) -> dict:
-    if not cfg.config.webhook_atualizar:
-        raise Erro(400, "Atualização automática não configurada (OVION_WEBHOOK_ATUALIZAR)", "sem-webhook")
+    if atualizacao.modo_aplicar() is None:
+        raise Erro(400, "Atualização com um clique não configurada: falta o serviço ovion-atualizador na stack",
+                   "sem-atualizador")
     try:
         await atualizacao.aplicar()
     except Exception as e:  # noqa: BLE001

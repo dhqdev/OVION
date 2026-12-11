@@ -5,6 +5,7 @@ import { ChannelIcon } from './ChannelIcon';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
 import { ehTv } from '../plataforma/tv';
 import './PainelDeCanais.css';
+import { CuboCarregando } from './CuboCarregando';
 
 interface PainelDeCanaisProps {
   channels: Channel[];
@@ -489,7 +490,7 @@ export const PainelDeCanais = memo(function PainelDeCanais({
         )}
         {canaisVisiveis.length < canaisFiltrados.length && (
           <div ref={sentinelaRef} className="painel-carregando-mais">
-            <span>Carregando mais canais…</span>
+            <CuboCarregando tamanho="mini" texto="Carregando mais canais…" />
           </div>
         )}
       </div>

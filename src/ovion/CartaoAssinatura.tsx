@@ -17,6 +17,7 @@ import { PagarComPix } from './PagarComPix';
 import { ehTv } from '../plataforma/tv';
 import { abrirChat } from '../chat/estado';
 import './cartao-assinatura.css';
+import { CuboCarregando } from '../components/CuboCarregando';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (ms: number | null | undefined) =>
@@ -267,7 +268,7 @@ export function PainelAssinatura() {
   const pagamentos = useMeusPagamentos(cliente, vez);
   const atualizar = useCallback(() => { setAgora(Date.now()); recarregar(); setVez((n) => n + 1); }, [recarregar]);
 
-  if (carregando && !conta) return <section className="ajustes-bloco"><p>Carregando a sua assinatura…</p></section>;
+  if (carregando && !conta) return <section className="ajustes-bloco"><CuboCarregando texto="Carregando a sua assinatura…" /></section>;
   if (!conta) return <section className="ajustes-bloco"><p>{erro || 'Entre na sua conta para ver a assinatura.'}</p></section>;
 
   const s = situacao(conta);

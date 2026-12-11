@@ -12,6 +12,7 @@ import { useAcompanharTeclado } from '../../chat/teclado';
 import type { Mensagem, PagamentoNoChat } from '../../chat/api';
 import { adminApi, type Assinatura, type Usuario } from './api';
 import '../../chat/chat.css';
+import { CuboCarregando } from '../../components/CuboCarregando';
 
 export interface ConversaResumo {
   usuarioId: number; nome: string; email: string; ultimaEm: number; previa: string; ultimaDe: string;
@@ -164,7 +165,7 @@ export function Mensagens({ usuario, abrir, fechar, verCliente, aoMudarNaoLidas 
           </button>
         )}
         <div className="adm-chat-itens">
-          {lista === null ? <div className="adm-carregando">Carregando…</div>
+          {lista === null ? <CuboCarregando texto="Carregando…" />
             : lista.length === 0 ? (
               <div className="adm-chat-vazio">
                 <strong>{busca ? 'Nenhuma conversa encontrada' : 'Nenhuma mensagem ainda'}</strong>
@@ -286,7 +287,7 @@ function NovaConversa({ aoFechar, aoEscolher }: { aoFechar: () => void; aoEscolh
         <h3>Nova conversa</h3>
         <input type="search" autoFocus placeholder="Nome ou e-mail do cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <div className="adm-chat-modal-lista">
-          {lista === null ? <div className="adm-carregando">Carregando…</div>
+          {lista === null ? <CuboCarregando texto="Carregando…" />
             : mostrados.length === 0 ? <div className="adm-chat-vazio"><span>Nenhum cliente encontrado.</span></div>
               : mostrados.map((u) => (
                 <button key={u.id} type="button" className="adm-chat-item" onClick={() => aoEscolher(u.id)}>

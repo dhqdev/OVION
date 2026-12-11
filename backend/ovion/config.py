@@ -74,6 +74,9 @@ class Config:
     # Watchtower: http://watchtower:8080/v1/update). Vazio: o painel mostra como atualizar à mão.
     webhook_atualizar: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_ATUALIZAR", "").strip())
     webhook_token: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_TOKEN", "").strip())
+    # Pasta que o serviço ovion-atualizador (deploy/portainer-stack.yml) vigia: sem webhook, o botão
+    # deixa um pedido aqui e ele baixa a imagem nova e reinicia o app.
+    pasta_atualizador: str = field(default_factory=lambda: os.getenv("OVION_PASTA_ATUALIZADOR", "/data/atualizador").strip())
     cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
     # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
     dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))

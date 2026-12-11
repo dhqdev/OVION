@@ -2091,3 +2091,14 @@
 }
 .mini-fora svg { width: 17px; height: 17px; }
 .mini-fora::before { content: ''; position: absolute; inset: -6px; }
+
+/* Topo do player um pouco maior (pedido do david, Dez 2026): nome do filme e
+   seta de voltar. Fica no fim para valer sobre as regras de cima. */
+.controls-top .movie-title-bar h2 { font-size: clamp(1.3rem, 2vw, 1.65rem); }
+.controls-top .back-btn { width: 52px; height: 52px; flex-shrink: 0; }
+.controls-top .back-btn svg { width: 30px; height: 30px; }
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .controls-top .movie-title-bar h2 { font-size: 1.18rem; }
+  .controls-top .back-btn { width: 46px; height: 46px; }
+  .controls-top .back-btn svg { width: 28px; height: 28px; }
+}

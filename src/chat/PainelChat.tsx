@@ -10,6 +10,7 @@ import { fecharChat, useChat, zerarNaoLidas } from './estado';
 import { useConversa } from './useConversa';
 import { useAcompanharTeclado } from './teclado';
 import './chat.css';
+import { CuboCarregando } from '../components/CuboCarregando';
 
 const PagarComPix = lazy(() => import('../ovion/PagarComPix').then((m) => ({ default: m.PagarComPix })));
 
@@ -95,7 +96,7 @@ export default function PainelChat() {
                 <strong>Pagar com Pix</strong>
                 <button type="button" onClick={() => setPix(false)} aria-label="Fechar">{IC.fechar}</button>
               </div>
-              <Suspense fallback={<p className="ch-folha-carregando">Carregando…</p>}>
+              <Suspense fallback={<CuboCarregando texto="Carregando…" />}>
                 <PagarComPix semContato aoEnviar={() => setTimeout(() => setPix(false), 1200)} />
               </Suspense>
             </div>

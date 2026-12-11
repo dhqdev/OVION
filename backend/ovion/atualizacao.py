@@ -5,8 +5,12 @@ OVION_COMMIT (e no rótulo org.opencontainers.image.revision). O servidor lê o 
 publicada (ghcr.io/dhqdev/ovion:latest, sem senha) e, se o commit for outro e mais novo, o painel
 mostra "Nova atualização disponível". Só avisa quando a imagem já está pronta para baixar.
 
-Aplicar: com OVION_WEBHOOK_ATUALIZAR (webhook do serviço no Portainer, Watchtower...) o painel
-dispara a atualização; sem ele, mostra como atualizar à mão.
+Aplicar ("Atualizar agora"), o primeiro que existir:
+- OVION_WEBHOOK_ATUALIZAR (webhook do serviço no Portainer, Watchtower...): o painel chama o webhook;
+- serviço ovion-atualizador da stack (deploy/portainer-stack.yml): o painel deixa um arquivo
+  `pedido` em OVION_PASTA_ATUALIZADOR (/data/atualizador) e ele roda `docker service update`.
+  Ele escreve `vivo` (hora) a cada poucos segundos: é assim que se sabe que está rodando.
+Sem nenhum dos dois, o painel mostra o que falta e como atualizar à mão.
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ import os
 import re
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -34,6 +39,36 @@ ACEITA = ", ".join([
 ])
 
 _cache: dict[str, Any] = {"em": 0.0, "dados": None}
+VIVO_S = 90  # o atualizador marca a cada ~5 s; durante uma atualização pode ficar um tempo sem marcar
+
+
+def _pasta() -> Path:
+    return Path(cfg.config.pasta_atualizador)
+
+
+def atualizador() -> dict[str, Any]:
+    """Situação do serviço ovion-atualizador: está rodando? o que fez por último?"""
+    pasta = _pasta()
+    vivo = False
+    try:
+        vivo = time.time() - float((pasta / "vivo").read_text().strip() or 0) < VIVO_S
+    except (OSError, ValueError):
+        pass
+    ultimo = None
+    try:
+        fase, quando, msg = ((pasta / "estado").read_text().strip().split(" ", 2) + ["", ""])[:3]
+        ultimo = {"fase": fase, "em": int(float(quando) * 1000), "mensagem": msg}
+    except (OSError, ValueError):
+        pass
+    return {"vivo": vivo, "pedidoPendente": (pasta / "pedido").exists(), "ultimo": ultimo}
+
+
+def modo_aplicar() -> str | None:
+    if cfg.config.webhook_atualizar:
+        return "webhook"
+    if atualizador()["vivo"]:
+        return "atualizador"
+    return None
 
 
 def _quando(texto: str | None) -> float | None:
@@ -135,15 +170,27 @@ async def verificar(forcar: bool = False) -> dict[str, Any]:
         "ultima": ultima,
         "nova": _comparar(ultima) if ultima else None,
         "imagem": c.imagem_atualizacao,
-        "podeAplicar": bool(c.webhook_atualizar),
+        "podeAplicar": modo_aplicar() is not None,
+        "modo": modo_aplicar(),
+        "atualizador": atualizador(),
         "erro": dados["erro"],
         "conferidoEm": dados["conferidoEm"],
     }
 
 
 async def aplicar() -> None:
-    """Dispara o webhook que baixa a imagem nova e reinicia o container (este servidor cai junto)."""
+    """Pede para baixar a imagem nova e reiniciar o container (este servidor cai junto)."""
     c = cfg.config
+    modo = modo_aplicar()
+    if modo is None:
+        raise RuntimeError("nenhum jeito de atualizar configurado")
+    if modo == "atualizador":
+        pedido = _pasta() / "pedido"
+        tmp = pedido.with_suffix(".tmp")
+        tmp.write_text(str(int(time.time())))
+        tmp.replace(pedido)
+        _cache.update(em=0.0, dados=None)
+        return
     cab = {"authorization": f"Bearer {c.webhook_token}"} if c.webhook_token else {}
     async with httpx.AsyncClient(timeout=httpx.Timeout(30.0), follow_redirects=True) as cli:
         r = await cli.post(c.webhook_atualizar, headers=cab)

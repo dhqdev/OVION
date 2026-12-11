@@ -112,6 +112,7 @@ import { CapaDoTitulo } from './CartaoTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import { ehCelularAgora } from '../plataforma/celular';
 import './VodCatalog.css';
+import { CuboCarregando } from './CuboCarregando';
 
 
 export type Secao = 'filmes' | 'series' | 'animes' | 'doramas' | 'novelas' | 'kids' | 'novelinhas' | 'extra';
@@ -2755,7 +2756,7 @@ export function VodCatalog({
                     </div>
                   )}
 
-                  {modalCarregando && <p className="vod-aviso">Carregando opções…</p>}
+                  {modalCarregando && <CuboCarregando tamanho="mini" texto="Carregando opções…" />}
                   {erroModal && <p className="vod-erro">{erroModal}</p>}
                 </div>
               </>

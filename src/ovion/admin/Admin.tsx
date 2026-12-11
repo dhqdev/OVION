@@ -19,6 +19,9 @@ import {
 } from './api';
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
+import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
+import { CuboCarregando } from '../../components/CuboCarregando';
+import { CalendarioRecebimentos } from './Calendario';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
@@ -273,7 +276,7 @@ function Vazio({ texto }: { texto: string }) {
 type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
 
 function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
-  if (!r) return <div className="adm-carregando">Carregando…</div>;
+  if (!r) return <CuboCarregando texto="Carregando…" />;
   const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
     ...(r.chatNaoLidas ? [{ rotulo: 'Mensagens não lidas', valor: r.chatNaoLidas, ir: { aba: 'mensagens' as Aba }, alerta: true, dica: 'clientes esperando resposta' }] : []),
     ...(r.pagamentosPendentes ? [{ rotulo: 'Comprovantes para aprovar', valor: r.pagamentosPendentes, ir: { aba: 'pagamentos' as Aba },
@@ -361,7 +364,7 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
         </div>
         <button className="adm-primario" onClick={() => setNovo(true)}>+ Novo usuário</button>
       </div>
-      {!lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
+      {!lista ? <CuboCarregando texto="Carregando…" /> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
         <div className="adm-rolagem">
           <table className="adm-tabela clicavel">
             <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th><th title="Dados que passaram pelo servidor nos últimos 30 dias">Uso 30 dias</th><th /></tr></thead>
@@ -497,7 +500,7 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
   useEffect(carregar, [carregar]);
 
   const voltar = <button className="adm-voltar" onClick={aoVoltar}>{Icone.voltar}<span>Usuários</span></button>;
-  if (!d) return <>{voltar}{erro ? <Vazio texto="Não consegui abrir este usuário." /> : <div className="adm-carregando">Carregando…</div>}</>;
+  if (!d) return <>{voltar}{erro ? <Vazio texto="Não consegui abrir este usuário." /> : <CuboCarregando texto="Carregando…" />}</>;
 
   const u = d.usuario;
   const cliente = u.papel === 'usuario';
@@ -1002,16 +1005,22 @@ const TIPOS_CHAVE: [AjustesPix['pixTipo'], string][] = [
   ['telefone', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória'],
 ];
 
-function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void }) {
-  const [status, setStatus] = useState<'enviado' | 'aprovado' | 'recusado' | 'config'>(
-    inicial === 'aprovado' || inicial === 'recusado' || inicial === 'config' ? inicial : 'enviado');
+type AbaPagamentos = 'enviado' | 'calendario' | 'aprovado' | 'recusado' | 'config';
+
+function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
+  inicial: string; aoMudar: () => void; abrirCliente: (id: number) => void; aoTrocar: (aba: AbaPagamentos) => void;
+}) {
+  const [status, setStatusLocal] = useState<AbaPagamentos>(
+    inicial === 'aprovado' || inicial === 'recusado' || inicial === 'config' || inicial === 'calendario' ? inicial : 'enviado');
+  // A aba fica no endereço (#pagamentos?f=calendario): voltar de um cliente cai no mesmo lugar.
+  const setStatus = (v: AbaPagamentos) => { setStatusLocal(v); aoTrocar(v); };
   const [lista, setLista] = useState<Pagamento[] | null>(null);
   const [vendo, setVendo] = useState<Pagamento | null>(null);
   const [recusando, setRecusando] = useState<Pagamento | null>(null);
   const [ajustes, setAjustes] = useState<AjustesPix | null>(null);
 
   const carregar = useCallback(() => {
-    if (status === 'config') return;
+    if (status === 'config' || status === 'calendario') return;
     void tentar(() => adminApi.pagamentos(status)).then((r) => setLista(r?.pagamentos ?? []));
   }, [status]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -1035,14 +1044,14 @@ function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void
         </div>
       )}
       <div className="adm-barra"><div className="adm-filtros">
-        {([['enviado', 'Para aprovar'], ['aprovado', 'Aprovados'], ['recusado', 'Recusados'], ['config', 'Configurar Pix']] as const).map(([v, n]) => (
+        {([['enviado', 'Para aprovar'], ['calendario', 'Calendário'], ['aprovado', 'Aprovados'], ['recusado', 'Recusados'], ['config', 'Configurar Pix']] as const).map(([v, n]) => (
           <button key={v} className={status === v ? 'ativo' : ''} onClick={() => { if (v !== status) setLista(null); setStatus(v); }}>{n}</button>
         ))}
-      </div>{status !== 'config' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
+      </div>{status !== 'config' && status !== 'calendario' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
 
-      {status === 'config' ? (
-        ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <div className="adm-carregando">Carregando…</div>
-      ) : !lista ? <div className="adm-carregando">Carregando…</div> : lista.length === 0 ? (
+      {status === 'calendario' ? <CalendarioRecebimentos abrirCliente={abrirCliente} /> : status === 'config' ? (
+        ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <CuboCarregando texto="Carregando…" />
+      ) : !lista ? <CuboCarregando texto="Carregando…" /> : lista.length === 0 ? (
         <Vazio texto={status === 'enviado' ? 'Nenhum comprovante esperando. Quando um cliente mandar, ele aparece aqui.' : 'Nada por aqui.'} />
       ) : (
         <div className="adm-pagamentos">
@@ -1101,14 +1110,14 @@ function Comprovante({ p }: { p: Pagamento }) {
   }, [p.id]);
   const falhou = useCallback(() => setPdfFalhou(true), []);
   if (erro) return <Vazio texto={erro} />;
-  if (!url || !arquivo) return <div className="adm-carregando">Abrindo…</div>;
+  if (!url || !arquivo) return <CuboCarregando texto="Abrindo…" />;
   const pdf = p.comprovanteTipo === 'application/pdf' || arquivo.type === 'application/pdf';
   return (
     <div className="adm-comprovante">
       {pdf
         ? (pdfFalhou
           ? <Vazio texto="Não consegui mostrar este PDF aqui. Use “Abrir em outra aba”." />
-          : <Suspense fallback={<div className="adm-carregando">Abrindo o PDF…</div>}><VerPdf arquivo={arquivo} aoFalhar={falhou} /></Suspense>)
+          : <Suspense fallback={<CuboCarregando texto="Abrindo o PDF…" />}><VerPdf arquivo={arquivo} aoFalhar={falhou} /></Suspense>)
         : <a href={url} target="_blank" rel="noreferrer" className="adm-comprovante-img"><img src={url} alt="Comprovante do Pix" /></a>}
       <div className="adm-comprovante-rodape">
         <small className="adm-fraco">Confira no app do banco se o valor de {reais(p.valorCentavos)} caiu. Identificador do Pix: {p.txid}</small>
@@ -1231,7 +1240,7 @@ function WhatsAppAdmin() {
   };
   const alternar = (campo: 'avisarComprovante' | 'avisarCadastro' | 'avisarChat', v: boolean) => void agir(() => adminApi.salvarWhatsapp({ [campo]: v }));
 
-  if (!zap || !cfg) return <div className="adm-carregando">Carregando…</div>;
+  if (!zap || !cfg) return <CuboCarregando texto="Carregando…" />;
   const conectado = zap.estado === 'conectado';
   return (
     <div className="adm-duas">
@@ -1253,7 +1262,7 @@ function WhatsAppAdmin() {
             </ol>
           </div>
         )}
-        {(zap.estado === 'conectando' || zap.estado === 'iniciando') && <div className="adm-carregando">Gerando o QR code…</div>}
+        {(zap.estado === 'conectando' || zap.estado === 'iniciando') && <CuboCarregando texto="Gerando o QR code…" />}
         <div className="adm-acoes">
           {conectado ? <>
             <button className="adm-secundario perigo" disabled={ocupado} onClick={() => void desconectar()}>Desconectar</button>
@@ -1370,8 +1379,8 @@ function Acessos({ inicial }: { inicial: string }) {
         ))}
       </div><button className="adm-secundario" onClick={carregar}>Atualizar</button></div>
       {aba === 'sessoes'
-        ? (!sessoes ? <div className="adm-carregando">Carregando…</div> : <TabelaSessoes lista={sessoes} aoMudar={carregar} comEmail />)
-        : (!acessos ? <div className="adm-carregando">Carregando…</div> : acessos.length === 0 ? <Vazio texto="Nada registrado." /> : <TabelaAcessos lista={acessos} />)}
+        ? (!sessoes ? <CuboCarregando texto="Carregando…" /> : <TabelaSessoes lista={sessoes} aoMudar={carregar} comEmail />)
+        : (!acessos ? <CuboCarregando texto="Carregando…" /> : acessos.length === 0 ? <Vazio texto="Nada registrado." /> : <TabelaAcessos lista={acessos} />)}
     </>
   );
 }
@@ -1427,7 +1436,7 @@ function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
         </div>
         <button className="adm-secundario" onClick={carregar}>Atualizar</button>
       </div>
-      {!r ? <div className="adm-carregando">Carregando…</div> : vista === 'recentes' ? (
+      {!r ? <CuboCarregando texto="Carregando…" /> : vista === 'recentes' ? (
         recentes.length === 0 ? <Vazio texto={r.total ? 'Nada com esse filtro.' : 'Nenhum cliente avaliou um título ainda.'} /> : (
           <div className="adm-rolagem">
             <table className="adm-tabela clicavel">
@@ -1564,6 +1573,26 @@ function UsoDoCliente({ uso, telas, nome }: { uso: UsoCliente; telas: number | n
 
 const curto = (sha: string | undefined) => (sha ? sha.slice(0, 7) : '—');
 
+/** O bloco do serviço ovion-atualizador, tirado do próprio arquivo da stack (para copiar e colar no Portainer). */
+const BLOCO_ATUALIZADOR = (() => {
+  const ini = stackPortainer.indexOf('  # Botão "Atualizar agora" do painel');
+  const fim = stackPortainer.indexOf('  # Limpa as sobras do Docker');
+  return ini >= 0 && fim > ini ? stackPortainer.slice(ini, fim).trimEnd() + '\n' : '';
+})();
+
+function CopiarBloco() {
+  const [copiado, setCopiado] = useState(false);
+  if (!BLOCO_ATUALIZADOR) return null;
+  return (
+    <div className="adm-bloco-copiar">
+      <pre>{BLOCO_ATUALIZADOR}</pre>
+      <button className="adm-secundario pequeno" onClick={async () => {
+        try { await navigator.clipboard.writeText(BLOCO_ATUALIZADOR); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch { /* sem permissão */ }
+      }}>{copiado ? 'Copiado ✓' : 'Copiar bloco'}</button>
+    </div>
+  );
+}
+
 function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; aoFechar: () => void; aoVerificar: () => Promise<void> }) {
   const [estado, setEstado] = useState<'parado' | 'conferindo' | 'aplicando' | 'demorou'>('parado');
   const alvo = info.ultima?.commit;
@@ -1602,19 +1631,25 @@ function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; 
         {info.nova !== false && (info.podeAplicar ? (
           <>
             {estado === 'aplicando' && <p className="adm-fraco">Atualizando… o painel recarrega sozinho quando o servidor voltar.</p>}
-            {estado === 'demorou' && <p className="adm-erro-texto">O servidor ainda não voltou com a versão nova. Confira o Portainer e recarregue a página.</p>}
+            {estado === 'demorou' && <p className="adm-erro-texto">O servidor ainda não voltou com a versão nova. Confira o Portainer (logs do ovion-atualizador) e recarregue a página.</p>}
+            {estado !== 'aplicando' && info.atualizador?.ultimo?.fase === 'erro' && (
+              <p className="adm-erro-texto">Última tentativa ({dataHora(info.atualizador.ultimo.em)}): {info.atualizador.ultimo.mensagem}</p>
+            )}
             <button className="adm-primario" disabled={estado === 'aplicando' || !info.nova} onClick={() => void aplicar()}>
               {estado === 'aplicando' ? 'Atualizando…' : 'Atualizar agora'}
             </button>
           </>
         ) : (
           <div className="adm-como">
-            <strong>Como atualizar</strong>
-            <ul>
-              <li><b>Portainer:</b> Stacks › ovion › <i>Update the stack</i> com <i>Re-pull image</i> ligado.</li>
-              <li><b>Docker Compose / install.sh:</b> <code>sudo bash install.sh atualizar</code> (ou <code>docker compose pull &amp;&amp; docker compose up -d</code>).</li>
-            </ul>
-            <small className="adm-fraco">Para atualizar com um clique daqui, crie o webhook do serviço no Portainer e coloque o endereço em <code>OVION_WEBHOOK_ATUALIZAR</code>.</small>
+            <strong>Falta 1 passo para atualizar com um clique</strong>
+            <span>Este servidor ainda não tem o serviço <code>ovion-atualizador</code>. Ele é quem baixa a versão nova e reinicia o Ovion quando você clica em Atualizar.</span>
+            <ol>
+              <li>No Portainer, abra <i>Stacks › ovion › Editor</i>.</li>
+              <li>Copie o bloco abaixo e cole dentro de <code>services:</code>, logo acima da linha do <code>ovion-limpeza:</code> (o recuo de 2 espaços já vem certo).</li>
+              <li>Clique em <i>Update the stack</i> com <i>Re-pull image</i> ligado.</li>
+            </ol>
+            <CopiarBloco />
+            <small className="adm-fraco">Depois disso o botão <b>Atualizar agora</b> aparece aqui (pode levar uns segundos). Docker Compose: <code>sudo bash install.sh atualizar</code>.</small>
           </div>
         ))}
 
@@ -1787,7 +1822,9 @@ export default function Admin() {
           {rota.aba === 'usuarios' && (rota.usuario
             ? <DetalheUsuario key={rota.usuario} id={rota.usuario} planos={planos} aoVoltar={voltarDoUsuario} />
             : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
-          {rota.aba === 'pagamentos' && <Pagamentos inicial={rota.filtro} aoMudar={() => void tentar(adminApi.resumo).then((x) => x && setResumo(x))} />}
+          {rota.aba === 'pagamentos' && <Pagamentos inicial={rota.filtro} aoMudar={() => void tentar(adminApi.resumo).then((x) => x && setResumo(x))}
+            abrirCliente={(id) => irPara({ aba: 'usuarios', usuario: id })}
+            aoTrocar={(f) => history.replaceState(null, '', hashDa({ aba: 'pagamentos', filtro: f === 'enviado' ? '' : f }))} />}
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}

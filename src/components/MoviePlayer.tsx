@@ -35,7 +35,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { CHAVE_UPSCALING, EVENTO_UPSCALING, type ModoUpscaling } from '../plataforma/reproducao';
 import { audioInteligenteService } from '../services/audioInteligente';
 import { IconeMaterial } from './IconeMaterial';
-import { LogoCarregando } from './LogoCarregando';
+import { CuboCarregando } from './CuboCarregando';
 
 interface MoviePlayerProps {
   movie: Movie | null;
@@ -1924,9 +1924,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       {/* Loading overlay */}
       {isLoading && (
         <div className="player-overlay loading" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <LogoCarregando src={movie?.logo} nome={movie?.name} />
           {/* A troca de fonte é automática (relógio acima): sem botão manual aqui. */}
-          <span style={{ marginTop: '14px' }}>Carregando...</span>
+          <CuboCarregando tamanho="tela" className="cubo-no-player" />
         </div>
       )}
 
