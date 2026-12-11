@@ -14,14 +14,14 @@ import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type AjustesPix, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos';
+type Aba = 'painel' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'whatsapp';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -34,6 +34,7 @@ const Icone = {
   planos: <svg {...IC}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>,
   curtidas: <svg {...IC}><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3m0 11V11m0 11h10.3a2 2 0 0 0 2-1.7l1.4-9A2 2 0 0 0 18.7 9H14V5a3 3 0 0 0-3-3l-4 9" /></svg>,
   acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
+  whatsapp: <svg {...IC}><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" /><path d="M9 9.2c0 3 2.6 5.8 5.8 5.8l1.2-1.4-2-1-1 .8a4.5 4.5 0 0 1-2.4-2.4l.8-1-1-2z" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
   sair: <svg {...IC}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
@@ -48,6 +49,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
   { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
+  { id: 'whatsapp', nome: 'WhatsApp', descricao: 'Avisos e liberar pelo celular', grupo: 'Integrações', icone: Icone.whatsapp },
 ];
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
 /** Celular: só as seções do dia a dia vão na barra de baixo; o resto fica no "Mais". */
@@ -1183,6 +1185,104 @@ function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: A
   );
 }
 
+/* ───────────── WhatsApp (Baileys) ───────────── */
+
+const NOME_ESTADO_ZAP: Record<WhatsApp['estado'], string> = {
+  indisponivel: 'Indisponível neste servidor', iniciando: 'Iniciando…', desligado: 'Desconectado', conectando: 'Conectando…',
+  qr: 'Esperando você ler o QR code', conectado: 'Conectado', substituido: 'Aberto em outro lugar (tentando de novo)',
+};
+
+function WhatsAppAdmin() {
+  const [zap, setZap] = useState<WhatsApp | null>(null);
+  const [cfg, setCfg] = useState<ConfigWhatsApp | null>(null);
+  const [destino, setDestino] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const aplicar = useCallback((r: { whatsapp: WhatsApp; config: ConfigWhatsApp } | undefined, comDestino = false) => {
+    if (!r) return;
+    setZap(r.whatsapp); setCfg(r.config);
+    if (comDestino) setDestino(r.config.destino);
+  }, []);
+  useEffect(() => { void tentar(adminApi.whatsapp).then((r) => aplicar(r, true)); }, [aplicar]);
+  // Enquanto espera o QR ou a conexão, confere a cada 3 s (o QR do WhatsApp troca sozinho a cada ~20 s).
+  const esperando = zap ? ['iniciando', 'conectando', 'qr', 'substituido'].includes(zap.estado) : false;
+  useEffect(() => {
+    if (!esperando) return;
+    const t = setInterval(() => { void adminApi.whatsapp().then((r) => aplicar(r)).catch(() => {}); }, 3000);
+    return () => clearInterval(t);
+  }, [esperando, aplicar]);
+
+  const agir = async (f: () => Promise<{ whatsapp: WhatsApp; config: ConfigWhatsApp }>, ok?: string) => {
+    setOcupado(true);
+    aplicar(await tentar(f, ok));
+    setOcupado(false);
+  };
+  const desconectar = async () => {
+    if (!(await confirmar('Desconectar o WhatsApp?', 'Os avisos param até você ler um QR code de novo.', { ok: 'Desconectar', perigo: true }))) return;
+    await agir(adminApi.desconectarWhatsapp, 'WhatsApp desconectado');
+  };
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    await agir(() => adminApi.salvarWhatsapp({ destino }), 'Número salvo');
+  };
+  const alternar = (campo: 'avisarComprovante' | 'avisarCadastro', v: boolean) => void agir(() => adminApi.salvarWhatsapp({ [campo]: v }));
+
+  if (!zap || !cfg) return <div className="adm-carregando">Carregando…</div>;
+  const conectado = zap.estado === 'conectado';
+  return (
+    <div className="adm-duas">
+      <section className="adm-bloco adm-zap">
+        <h3>Conexão</h3>
+        <p className={`adm-zap-estado ${zap.estado}`}><i aria-hidden="true" />{NOME_ESTADO_ZAP[zap.estado] ?? zap.estado}
+          {conectado && zap.numero ? <> · <strong>+{zap.numero}</strong>{zap.nome ? ` (${zap.nome})` : ''}</> : null}</p>
+        {zap.erro && <p className="adm-fraco">{zap.erro}</p>}
+        {zap.estado === 'indisponivel' && (
+          <p className="adm-fraco">Este servidor está sem a ponte do WhatsApp. Atualize para a versão mais nova da imagem (ela já vem com tudo).</p>
+        )}
+        {zap.estado === 'qr' && zap.qrSvg && (
+          <div className="adm-zap-qr-caixa">
+            <div className="adm-zap-qr" dangerouslySetInnerHTML={{ __html: zap.qrSvg }} />
+            <ol className="adm-fraco">
+              <li>Abra o WhatsApp no celular que vai mandar os avisos.</li>
+              <li>Toque em <strong>Mais opções</strong> (⋮) ou <strong>Configurações</strong> › <strong>Aparelhos conectados</strong>.</li>
+              <li>Toque em <strong>Conectar um aparelho</strong> e aponte para este QR code.</li>
+            </ol>
+          </div>
+        )}
+        {(zap.estado === 'conectando' || zap.estado === 'iniciando') && <div className="adm-carregando">Gerando o QR code…</div>}
+        <div className="adm-acoes">
+          {conectado ? <>
+            <button className="adm-secundario perigo" disabled={ocupado} onClick={() => void desconectar()}>Desconectar</button>
+            <button className="adm-primario" disabled={ocupado} onClick={() => void tentar(adminApi.testarWhatsapp, 'Mensagem de teste enviada')}>Mandar teste</button>
+          </> : zap.estado === 'desligado' && (
+            <button className="adm-primario" disabled={ocupado} onClick={() => void agir(adminApi.conectarWhatsapp)}>Gerar QR code</button>
+          )}
+          {(zap.estado === 'qr' || zap.estado === 'substituido') && (
+            <button className="adm-secundario" disabled={ocupado} onClick={() => void agir(adminApi.desconectarWhatsapp)}>Cancelar</button>
+          )}
+        </div>
+      </section>
+      <section className="adm-bloco">
+        <h3>Avisos</h3>
+        <form className="adm-form" onSubmit={salvar}>
+          <Campo rotulo="Quem recebe os avisos (WhatsApp com DDD)">
+            <input inputMode="tel" value={destino} placeholder="Vazio = o próprio número conectado" onChange={(e) => setDestino(e.target.value)} />
+          </Campo>
+          <small className="adm-fraco">Vazio: os avisos chegam no chat “Mensagem para mim” do número conectado. Pode pôr mais de um, separados por vírgula. Só esses números podem liberar acesso pelo WhatsApp.</small>
+          <div className="adm-acoes"><button className="adm-primario" disabled={ocupado || destino === cfg.destino}>Salvar número</button></div>
+        </form>
+        <label className="adm-check"><input type="checkbox" checked={cfg.avisarComprovante} disabled={ocupado} onChange={(e) => alternar('avisarComprovante', e.target.checked)} /> Avisar quando um cliente mandar comprovante (com a imagem)</label>
+        <label className="adm-check"><input type="checkbox" checked={cfg.avisarCadastro} disabled={ocupado} onChange={(e) => alternar('avisarCadastro', e.target.checked)} /> Avisar quando alguém criar conta</label>
+        <h3 className="adm-zap-sub">Liberar pelo WhatsApp</h3>
+        <ul className="adm-fraco adm-zap-comandos">
+          <li>Responda o aviso do comprovante com <strong>ok</strong>: libera os dias do plano.</li>
+          <li><strong>liberar 12</strong> aprova o comprovante nº 12; <strong>liberar 12 30</strong> soma 30 dias.</li>
+          <li><strong>recusar 12 motivo</strong> recusa; <strong>pendentes</strong> lista o que falta aprovar.</li>
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 /* ───────────── acessos e sessões ───────────── */
 
 function aparelhoCurto(agente: string, aparelho: string): string {
@@ -1665,6 +1765,7 @@ export default function Admin() {
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
+          {rota.aba === 'whatsapp' && <WhatsAppAdmin />}
         </div>
       </main>
 

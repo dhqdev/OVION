@@ -20,6 +20,7 @@ def cliente(tmp_path):
         "OVION_CADASTRO_ABERTO": "1",
         "OVION_DIAS_DE_TESTE": "0",
         "OVION_DEV": "1",
+        "OVION_WHATSAPP": "0",
     })
     from ovion import config
     config.recarregar()
@@ -733,3 +734,43 @@ def test_limpeza_de_usuarios_apagados_antes(cliente):
     sobrou = {a.email for a in s.query(Acesso).all()}
     s.close()
     assert "velho@ex.com" not in sobrou and "estranho@ex.com" in sobrou
+
+
+def test_whatsapp_comandos_e_painel(cliente):
+    import base64
+
+    from ovion import db as banco
+    from ovion import whatsapp
+    t = entrar(cliente, *ADMIN)
+    # Sem a ponte rodando (testes), o painel mostra indisponível e não quebra o resto.
+    r = cliente.get("/api/admin/whatsapp", headers=h(t))
+    assert r.status_code == 200 and r.json()["whatsapp"]["estado"] == "indisponivel"
+    assert r.json()["config"] == {"destino": "", "avisarComprovante": True, "avisarCadastro": True}
+    assert cliente.put("/api/admin/whatsapp", headers=h(t), json={"destino": "123"}).status_code == 400
+    r = cliente.put("/api/admin/whatsapp", headers=h(t), json={"destino": "(19) 99537-8302", "avisarCadastro": False})
+    assert r.json()["config"] == {"destino": "5519995378302", "avisarComprovante": True, "avisarCadastro": False}
+    tk = cliente.post("/v1/senha/cadastrar", json={"email": "zap@ex.com", "senha": "SenhaBoa123", "nome": "Zé"}).json()["token"]
+    assert cliente.get("/api/admin/whatsapp", headers=h(tk)).status_code == 403
+    # A volta da ponte exige o token da subida.
+    assert cliente.post("/api/whatsapp/interno/mensagem", json={"texto": "pendentes", "chatProprio": True}).status_code == 401
+    pid = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+
+    s = banco.sessao()
+    try:
+        # Quem não é o super admin fica sem resposta.
+        assert whatsapp.tratar_comando(s, "5511988887777", False, f"liberar {pid}", "") is None
+        # O número cadastrado, com ou sem o 9, pode mandar comando.
+        assert "nº " + str(pid) in whatsapp.tratar_comando(s, "551995378302", False, "pendentes", "")
+        assert whatsapp.tratar_comando(s, "", True, "ok", "") is None  # "ok" solto não é comando
+        from ovion.modelos import Pagamento
+        p = s.get(Pagamento, pid)
+        p.zap_msg_id = "ABC123,DEF456"
+        s.commit()
+        assert "Zé" in whatsapp.texto_comprovante(p) and "liberar " + str(pid) in whatsapp.texto_comprovante(p)
+        # Responder o aviso com "ok" libera os dias do plano.
+        resp = whatsapp.tratar_comando(s, "", True, "ok", "DEF456")
+        assert resp.startswith("✔️ Liberado") and "+30 dias" in resp
+        assert "já foi aprovado" in whatsapp.tratar_comando(s, "", True, f"liberar {pid}", "")
+    finally:
+        s.close()
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 30

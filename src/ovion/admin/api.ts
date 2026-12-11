@@ -91,6 +91,14 @@ export interface AjustesPix {
   whatsapp: string; diasDeTeste: number; pixPronto: boolean; exemplo: string;
 }
 
+/** WhatsApp do super admin (Baileys): conexão pelo QR code e avisos. */
+export interface WhatsApp {
+  estado: 'indisponivel' | 'iniciando' | 'desligado' | 'conectando' | 'qr' | 'conectado' | 'substituido';
+  qrSvg: string; erro: string; numero: string; nome: string;
+}
+export interface ConfigWhatsApp { destino: string; avisarComprovante: boolean; avisarCadastro: boolean }
+type RespWhatsApp = { whatsapp: WhatsApp; config: ConfigWhatsApp };
+
 /** O arquivo do comprovante (precisa do token: não dá para abrir por um link simples). */
 export async function baixarComprovante(id: number): Promise<Blob> {
   const r = await fetch(`${CONTA_API}/api/admin/pagamentos/${id}/comprovante`, {
@@ -137,6 +145,11 @@ export const adminApi = {
   pagamentos: (status = '', usuarioId?: number) => chamarConta<{ pagamentos: Pagamento[] }>('GET', `/api/admin/pagamentos${q({ status, usuarioId })}`),
   aprovarPagamento: (id: number) => chamarConta<{ pagamento: Pagamento; assinatura: Assinatura }>('POST', `/api/admin/pagamentos/${id}/aprovar`),
   recusarPagamento: (id: number, motivo: string) => chamarConta<{ pagamento: Pagamento }>('POST', `/api/admin/pagamentos/${id}/recusar`, { motivo }),
+  whatsapp: () => chamarConta<RespWhatsApp>('GET', '/api/admin/whatsapp'),
+  salvarWhatsapp: (d: Partial<ConfigWhatsApp>) => chamarConta<RespWhatsApp>('PUT', '/api/admin/whatsapp', d),
+  conectarWhatsapp: () => chamarConta<RespWhatsApp>('POST', '/api/admin/whatsapp/conectar'),
+  desconectarWhatsapp: () => chamarConta<RespWhatsApp>('POST', '/api/admin/whatsapp/desconectar'),
+  testarWhatsapp: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/whatsapp/teste'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
 

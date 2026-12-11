@@ -14,10 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, atualizacao, db, uso
+from . import __version__, atualizacao, db, uso, whatsapp
 from . import config as cfg
 from .protecao import Protecao
 from .rotas import admin, conta, proxy, tmdb
+from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
 
@@ -43,8 +44,10 @@ async def ciclo(_: FastAPI):
     preparar_banco()
     log.info("Ovion %s no ar%s", __version__, f" (commit {atualizacao.COMMIT[:7]})" if atualizacao.COMMIT else "")
     gravando = asyncio.create_task(uso.laco_de_gravacao())
+    whatsapp.iniciar()
     yield
     gravando.cancel()
+    await whatsapp.parar()
     uso.gravar_agora(db.sessao)  # o tráfego somado em memória não se perde ao reiniciar
     await proxy.fechar_cliente()
     await tmdb.fechar_cliente()
@@ -100,6 +103,7 @@ def criar_app() -> FastAPI:
     app.include_router(admin.rotas)
     app.include_router(proxy.rotas)
     app.include_router(tmdb.rotas)
+    app.include_router(rotas_whatsapp.rotas)
 
     from pathlib import Path
     if c.static_dir and Path(c.static_dir).exists():

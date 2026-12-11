@@ -22,7 +22,7 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import pix
+from .. import pix, whatsapp
 from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
@@ -121,6 +121,7 @@ async def cadastrar(req: Request, db: Session = Depends(obter_db)) -> JSONRespon
     u = Usuario(email=email, nome=str(j.get("nome", ""))[:120], senha_hash=hash_senha(senha))
     db.add(u)
     db.commit()
+    whatsapp.avisar_cadastro(u.id)
     # O teste grátis começa no _entrar (o mesmo de quem o admin cadastrou e entra pela primeira vez).
     return _entrar(req, db, u, "cadastro", aparelho)
 
@@ -273,6 +274,7 @@ async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db
     pend.criado_em = agora_ms()
     db.commit()
     log.info("Comprovante de Pix recebido: %s (%s)", u.email, p.nome)
+    whatsapp.avisar_comprovante(pend.id)
     return {"pagamento": pagamento_json(pend)}
 
 
@@ -485,6 +487,7 @@ def _usuario_do_codigo(req: Request, db: Session, j: dict, metodo: str) -> Usuar
         u = Usuario(email=email)
         db.add(u)
         db.commit()
+        whatsapp.avisar_cadastro(u.id)
     if not u.ativo:
         raise _recusar(req, db, email, u, metodo, "bloqueada", aparelho, "Esta conta está suspensa. Fale com o administrador.", 403)
     return u

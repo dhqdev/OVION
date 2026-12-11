@@ -25,6 +25,10 @@ PADROES = {
     "pix_cidade": "",
     "whatsapp": WHATSAPP_PADRAO,
     "dias_de_teste": "",  # vazio = OVION_DIAS_DE_TESTE
+    # WhatsApp do super admin (Baileys): para quem vão os avisos (vazio = o próprio número conectado)
+    "zap_destino": "",
+    "zap_comprovante": "1",  # avisa quando chega comprovante
+    "zap_cadastro": "1",  # avisa quando alguém cria conta
 }
 
 

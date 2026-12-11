@@ -1,0 +1,16 @@
+{
+  "name": "ovion-whatsapp",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Ponte do Ovion com o WhatsApp (Baileys): o servidor Python sobe este processo e fala com ele por HTTP local.",
+  "main": "index.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.2.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

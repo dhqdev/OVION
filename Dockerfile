@@ -11,7 +11,14 @@ COPY public ./public
 COPY src ./src
 RUN npx tsc -b && npx vite build
 
-# ---------- 2) servidor ----------
+# ---------- 2) ponte do WhatsApp (Baileys, Node) ----------
+FROM node:24-slim AS zap
+WORKDIR /zap
+COPY whatsapp/package.json whatsapp/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY whatsapp/index.mjs ./
+
+# ---------- 3) servidor ----------
 FROM python:3.12-slim AS final
 # Commit e data deste build: o painel compara com a última imagem publicada (aviso de atualização).
 ARG OVION_COMMIT=""
@@ -25,10 +32,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_URL=sqlite:////data/ovion.db \
     FORWARDED_ALLOW_IPS=127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
 WORKDIR /app
+# Node só para a ponte do WhatsApp (o servidor Python sobe ela sozinho; ver backend/ovion/whatsapp.py).
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
+COPY --from=zap /usr/local/bin/node /usr/local/bin/node
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 COPY backend/ovion ./ovion
 COPY --from=front /src/dist ./dist
+COPY --from=zap /zap ./whatsapp
 # Nada de mapa de código (.map) na imagem, mesmo que algum build gere.
 RUN find /app/dist -name "*.map" -delete
 # Pré-compacta o front (.gz ao lado de cada arquivo): o servidor manda a versão menor.

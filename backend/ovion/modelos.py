@@ -205,6 +205,8 @@ class Pagamento(Base):
     mensagem: Mapped[str] = mapped_column(Text, default="")
     motivo: Mapped[str] = mapped_column(Text, default="")
     assinatura_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Id(s) do aviso no WhatsApp do super admin: responder "ok" nele libera este comprovante.
+    zap_msg_id: Mapped[str] = mapped_column(String(200), default="")
     decidido_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
 
