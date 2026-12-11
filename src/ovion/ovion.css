@@ -126,7 +126,7 @@
   color: #1a1203; background: #fbbf24;
 }
 .ovion-vendo-como button:disabled { opacity: 0.6; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .ovion-vendo-como { bottom: calc(82px + env(safe-area-inset-bottom)); font-size: 13px; }
 }
 .ovion-dica-email { text-align: left; line-height: 1.4; margin: -2px 0 4px; }

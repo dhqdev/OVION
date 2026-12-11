@@ -31,6 +31,7 @@ import { iniciarElastico } from './plataforma/elastico'
 import { iniciarVibracao } from './plataforma/vibrar'
 import { iniciarTravas } from './plataforma/travas'
 import { iniciarFaixaTopo } from './plataforma/faixaTopo'
+import { iniciarAlturaDaTela } from './plataforma/alturaDaTela'
 
 // Sem zoom de pinça, sem seleção de texto e atalhos do DevTools bloqueados.
 // (Também trava o zoom automático do iPhone ao girar e ao tocar num campo.)
@@ -57,6 +58,8 @@ try {
   try { iniciarElastico() } catch { /* nunca impede o app de abrir */ }
   try { iniciarVibracao() } catch { /* sem vibração */ }
   try { iniciarFaixaTopo() } catch { /* idem */ }
+  // iPhone: ao voltar de um filme deitado ou de outro app, a tela não fica com a medida antiga.
+  try { iniciarAlturaDaTela() } catch { /* idem */ }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ProtecaoDeFalha>

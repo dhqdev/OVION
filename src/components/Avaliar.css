@@ -133,7 +133,7 @@
   .vod-acao-icone.ativo .vod-acao-icone-bola svg { animation: none; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-ficha-icones { justify-content: space-around; gap: 6px; margin-top: 4px; }
   .vod-acao-icone { min-width: 76px; }
   .vod-acao-icone-bola { width: 44px; height: 44px; background: transparent; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }

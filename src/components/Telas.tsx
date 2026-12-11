@@ -92,6 +92,10 @@ export function HeroiCartaz({ item, logo, linha, acoes, aoAbrir }: {
         ) : item.fundo ? (
           <img key={item.fundo} className="heroi-cartaz-img" src={tmdbNoTamanho(item.fundo, 'w780')} alt="" fetchPriority="high" referrerPolicy="no-referrer" />
         ) : null}
+        {/* Celular deitado: a imagem larga no lugar do cartaz em pé (só baixa se aparecer). */}
+        {capa && item.fundo && (
+          <img key={`l${item.fundo}`} className="heroi-cartaz-img heroi-cartaz-img-larga" src={tmdbNoTamanho(item.fundo, 'w1280')} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        )}
         <div className="heroi-cartaz-veu" />
         <div className="heroi-cartaz-texto">
           {logo

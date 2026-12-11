@@ -83,7 +83,7 @@
 }
 
 /* A barra larga é só do celular: no notebook a busca fica no topo. */
-@media (min-width: 769px) { .busca-universal-lugar.bu-tela { display: none; } }
+@media (min-width: 769px) and (min-height: 521px), (min-width: 769px) and (pointer: fine) { .busca-universal-lugar.bu-tela { display: none; } }
 
 /* Aberta no topo do Início (celular): a barra sobe para a primeira linha; título e perfil saem. */
 .inicio-topo.buscando .inicio-topo-linha { display: none; }
@@ -118,7 +118,7 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
 .busca-miolo { max-width: 860px; }
 .modo-tv .busca-miolo { padding-left: 7%; max-width: 1000px; }
 .busca-dica { color: rgba(255, 255, 255, 0.5); font-size: 0.92rem; margin: 0.6rem 0 1rem; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .busca-painel { background: var(--saimo-fundo); }
   .busca-painel .tela-miolo { padding-left: 16px; padding-right: 16px; }
 }
@@ -135,7 +135,7 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
 @media (prefers-reduced-motion: reduce) { .busca-campo-universal { animation: none; } }
 
 /* Tela de Busca no celular: título compacto e o campo logo no alto. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .busca-campo-universal { margin-top: 0.2rem; }
   .tela-miolo:has(> .busca-campo-universal) > .tela-titulo { margin: 0.6rem 0 0.6rem; font-size: 1.5rem; }
 }

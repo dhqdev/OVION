@@ -1570,7 +1570,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 
 /* ── Responsividade ───────────────────────────────────────────────────────── */
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-catalog {
     padding-top: 60px;
   }
@@ -1765,7 +1765,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 .vod-sub-pill:not(.ativa) { background: rgba(255, 255, 255, 0.05); }
 .vod-sub-pill.ativa { box-shadow: none; }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-sub-barra { position: relative; top: 0; margin: 0.6rem 12px 1rem; width: calc(100% - 24px); }
 }
 
@@ -1934,7 +1934,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 }
 
 /* Celular: a ficha é uma folha que sobe de baixo e ocupa quase a tela toda. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-modal-backdrop {
     padding: 0;
     align-items: end;
@@ -2244,7 +2244,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
 }
 
-@media (min-width: 769px) and (max-height: 920px) {
+@media (min-width: 769px) and (max-height: 920px) and (min-height: 521px), (min-width: 769px) and (max-height: 920px) and (pointer: fine) {
   .vod-modal-backdrop { padding-top: 2.5vh; padding-bottom: 2.5vh; }
   .vod-modal-janela { max-height: 95vh; }
   .vod-ficha-hero {
@@ -2265,7 +2265,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-ep-thumb { width: 248px; height: 140px; }
 }
 
-@media (min-width: 769px) and (max-height: 720px) {
+@media (min-width: 769px) and (max-height: 720px) and (min-height: 521px), (min-width: 769px) and (max-height: 720px) and (pointer: fine) {
   .vod-ficha-hero { padding: 1.5rem 2rem 1.2rem; }
   .vod-ficha-hero-capa { width: 140px; height: 210px; }
   .vod-ficha-sinopse { -webkit-line-clamp: 3; }
@@ -2283,7 +2283,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 
 /* Celular: a barra do topo não existe, então a busca de Filmes sobe para
    logo abaixo da área do relógio (antes ficava 60px mais para baixo). */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-catalog { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); }
   .vod-sub-barra { margin-top: 0.4rem; }
 }
@@ -2321,7 +2321,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 .vod-ficha-titulo { text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55); }
 
 /* Celular: o banner em cima, de ponta a ponta. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-ficha-hero.com-fundo .vod-ficha-banner {
     display: block; width: calc(100% + 2.2rem); aspect-ratio: 16 / 10; margin: 0 -1.1rem;
   }
@@ -2383,7 +2383,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-ficha-corpo { padding-top: 0.6rem; }
   .vod-btn-assistir { border-radius: 12px; padding: 13px 30px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35); }
 }
-@media (min-width: 769px) and (max-height: 720px) {
+@media (min-width: 769px) and (max-height: 720px) and (min-height: 521px), (min-width: 769px) and (max-height: 720px) and (pointer: fine) {
   .vod-ficha-hero.com-fundo { --banner-alt: clamp(260px, 50vh, 360px); }
 }
 

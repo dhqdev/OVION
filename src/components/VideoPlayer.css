@@ -1058,7 +1058,7 @@
 }
 
 /* Responsive - Mobile */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .video-player-container {
     min-height: 0;
     flex: 1;
@@ -1583,7 +1583,7 @@
 }
 
 /* ── Responsividade de Controles de Vídeo em Telas Menores e Celular ──── */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .video-floating-stack {
     padding: 0 8px 8px !important;
     padding-left: 8px !important;
@@ -1658,7 +1658,7 @@
 
 /* Celular: a barra de controles rola de lado sem espremer os selos
    (antes "Fonte" e "AO VIVO" encavalavam um no outro). */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .video-glass-controlbar > * { flex-shrink: 0; }
   .video-glass-controlbar .controlbar-spacer { flex: 1 0 0; min-width: 0; }
   .video-glass-controlbar .source-badge-mac,
