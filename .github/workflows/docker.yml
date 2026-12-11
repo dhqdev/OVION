@@ -21,7 +21,7 @@ jobs:
   imagem:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Nome da imagem em minúsculas
         id: nome
@@ -36,17 +36,17 @@ jobs:
           titulo=$(printf '%s' "$MENSAGEM" | head -n1 | tr -d '\r' | cut -c1-200)
           echo "mensagem=${titulo:-$(git log -1 --format=%s | cut -c1-200)}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.nome.outputs.imagem }}
           tags: |
@@ -61,7 +61,7 @@ jobs:
             org.opencontainers.image.created=${{ steps.build.outputs.quando }}
             ovion.mensagem=${{ steps.build.outputs.mensagem }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64

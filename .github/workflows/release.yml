@@ -1,10 +1,21 @@
 name: Release
 
-# Ao criar uma tag vX.Y.Z: compila, empacota e publica a release no GitHub.
-#   git tag v1.0.1 && git push origin v1.0.1
+# Compila, empacota e publica a release de uma versão vX.Y.Z.
+# Normalmente é chamado pelo versao-automatica.yml a cada push na main (ele cria a tag sozinho).
+# Também roda ao empurrar uma tag na mão: git tag v1.0.1 && git push origin v1.0.1
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag da versão (ex.: v1.0.1). Se não existir, é criada no commit sha."
+        required: true
+        type: string
+      sha:
+        description: "Commit da versão."
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -18,9 +29,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ inputs.sha || inputs.tag || github.ref }}
           fetch-depth: 0
 
       - name: Versão
@@ -30,14 +41,14 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "versao=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Testes do backend
         working-directory: backend
         run: pip install -r requirements-dev.txt && python -m pytest -q
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -60,7 +71,7 @@ jobs:
 
       - name: Notas da release
         run: |
-          ANTERIOR="$(git describe --tags --abbrev=0 "${{ steps.v.outputs.tag }}^" 2>/dev/null || true)"
+          ANTERIOR="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || true)"
           {
             echo "## Ovion ${{ steps.v.outputs.tag }}"
             echo
@@ -73,15 +84,19 @@ jobs:
             echo
             echo "### Mudanças"
             if [ -n "$ANTERIOR" ]; then
-              git log --pretty='- %s' "$ANTERIOR..${{ steps.v.outputs.tag }}" | grep -v -i '^- chore' | head -60
+              git log --pretty='- %s' "$ANTERIOR..HEAD" | grep -v -i '^- chore' | head -60 || true
+              echo
+              echo "**Comparar:** https://github.com/${GITHUB_REPOSITORY}/compare/$ANTERIOR...${{ steps.v.outputs.tag }}"
             else
               echo "- Primeira release do Ovion."
             fi
           } > NOTAS.md
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ inputs.sha || github.sha }}
+          make_latest: true
           name: Ovion ${{ steps.v.outputs.tag }}
           body_path: NOTAS.md
           files: |

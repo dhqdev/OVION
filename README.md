@@ -313,7 +313,7 @@ OVION/
 │
 ├── deploy/                  portainer-stack.yml (Swarm + Traefik + Postgres)
 ├── docs/                    documentação longa: guias/, tecnico/, historico/ (índice em docs/README.md)
-├── .github/workflows/       ci.yml, docker.yml, release.yml
+├── .github/workflows/       ci.yml, docker.yml, release.yml, versao-automatica.yml
 │
 ├── install.sh               instalador em um comando (fica na raiz: o curl aponta para ele)
 ├── Dockerfile               imagem única (front + back)
@@ -399,9 +399,21 @@ O plano completo está em [`docs/guias/plano-tizen-webos.md`](docs/guias/plano-t
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | push e pull request | testes do backend, build do front, checagem do `install.sh` |
 | [`docker.yml`](.github/workflows/docker.yml) | push na `main` e tags `v*` | builda a imagem (amd64 + arm64) e publica em `ghcr.io/dhqdev/ovion` (`latest`, `sha-xxxxxxx` e a versão) |
-| [`release.yml`](.github/workflows/release.yml) | tags `v*` | testa, compila, gera `ovion-X.Y.Z.tar.gz`/`.zip` e publica a release |
+| [`versao-automatica.yml`](.github/workflows/versao-automatica.yml) | push na `main` | calcula a próxima versão, cria a tag `vX.Y.Z`, chama o `release.yml` e marca a imagem Docker com a versão |
+| [`release.yml`](.github/workflows/release.yml) | chamado pelo de cima, ou tag `v*` empurrada na mão | testa, compila, gera `ovion-X.Y.Z.tar.gz`/`.zip` e publica a release |
 
-Para lançar uma versão nova:
+Cada push na `main` vira uma versão nova sozinho, contando a partir da última tag:
+
+| No commit | Versão |
+|---|---|
+| nada de especial | sobe o patch (`v1.1.0` → `v1.1.1`) |
+| `[minor]` na mensagem | sobe o minor (`v1.1.3` → `v1.2.0`) |
+| `[major]` ou `BREAKING` na mensagem | sobe o major (`v1.4.2` → `v2.0.0`) |
+| `version` do `package.json` maior que a última tag | usa a do `package.json` |
+| `[sem release]` na mensagem | não gera versão nesse push |
+
+Se a release falhar (teste ou build quebrado), a tag não é criada e o próximo push tenta de novo com o mesmo número.
+Ainda dá para lançar uma versão na mão:
 
 ```bash
 git tag v1.0.1
