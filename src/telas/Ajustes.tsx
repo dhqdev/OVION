@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { aoMudarVibracao, ligarVibracao, vibracaoLigada } from '../plataforma/vibrar';
-import { aoMudarSomEntrada, ligarSomEntrada, somEntradaLigado } from '../plataforma/somEntrada';
 import { BarraTopo } from '../components/BarraTopo';
 import { FormListas } from '../components/FormListas';
 import { AddonsModal } from '../components/AddonsModal';
@@ -390,7 +389,6 @@ function AjustesConteudo() {
                 </a>
               )}
               <ChaveVibracao />
-              <ChaveSomEntrada />
             </nav>
           )}
           {g.id === 'parental' && <ControleParental />}
@@ -398,19 +396,6 @@ function AjustesConteudo() {
         </>)}
       </div>
     </div>
-  );
-}
-
-/** Liga/desliga a vinheta ao entrar num perfil (plataforma/somEntrada.ts). */
-function ChaveSomEntrada() {
-  const ligado = useSyncExternalStore(aoMudarSomEntrada, somEntradaLigado, () => true);
-  return (
-    <button type="button" className="ajc-cartao" role="switch" aria-checked={ligado}
-      onClick={() => ligarSomEntrada(!ligado)}>
-      <span className="ajc-icone"><IconeMaterial nome={ligado ? 'volumeUp' : 'volumeOff'} /></span>
-      <span className="ajc-texto"><strong>Som ao entrar no perfil</strong><span>{ligado ? 'Ligado' : 'Desligado'}</span></span>
-      <span className={`ajc-chave ${ligado ? 'on' : ''}`} aria-hidden="true"><i /></span>
-    </button>
   );
 }
 

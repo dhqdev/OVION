@@ -23,8 +23,7 @@ import { useTemMinhasListas } from './hooks/useTemMinhasListas';
 import { useTemVodDeListas } from './services/minhasListas';
 import { RaizDoSite, raizAbreOApp } from './landing/RaizDoSite';
 import { EscolhaPerfil } from './perfis/EscolhaPerfil';
-import { ChegadaPerfil } from './perfis/ChegadaPerfil';
-import { abriuTrocandoDePerfil } from './perfis/chegada';
+import { abriuTrocandoDePerfil } from './perfis/perfis';
 import { BoasVindas } from './conta/BoasVindas';
 import { sincronizarSeVelho } from './conta/conta';
 import { PortaOnboarding } from './onboarding/Porta';
@@ -679,7 +678,7 @@ function AberturaAoAbrir({ caminho }: { caminho: string }) {
   // Liga na primeira tela do app e fica ligada: a Abertura some sozinha ao terminar
   // e não volta ao trocar de tela (o layout não é desmontado).
   const [tocar, setTocar] = useState(false);
-  // Depois de trocar de perfil, a página recarrega: aí quem toca é a chegada no perfil.
+  // Trocar de perfil recarrega a página: aí entra direto, sem a logo de novo.
   if (!tocar && ehTelaDoApp(caminho) && !abriuTrocandoDePerfil) setTocar(true);
   return tocar ? <Abertura /> : null;
 }
@@ -788,7 +787,6 @@ function AppLayout() {
     </Routes>
     {/* Perfis: só nas telas do app, nunca na apresentação nem nas páginas legais. */}
     {ehTelaDoApp(location.pathname) && <EscolhaPerfil />}
-    {ehTelaDoApp(location.pathname) && <ChegadaPerfil />}
     {ehTelaDoApp(location.pathname) && <BoasVindas />}
     {ehTelaDoApp(location.pathname) && <PortaOnboarding />}
     {/* A página /apoie é só o conteúdo: sem a barra do celular e sem o botão flutuante. */}
