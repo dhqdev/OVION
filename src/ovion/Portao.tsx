@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
-  cadastrar, definirSenha, entrarComSenha, ErroConta, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
+  cadastrar, definirSenha, entrarComSenha, ErroConta, EVENTO_CONTA_MUDOU, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
   type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
@@ -85,7 +85,14 @@ export function Portao({ children }: { children: ReactNode }) {
     const t = setInterval(() => void conferir(), liberado ? 5 * 60_000 : 30_000);
     const aoVoltar = () => { if (document.visibilityState === 'visible') void conferir(); };
     document.addEventListener('visibilitychange', aoVoltar);
-    return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', aoVoltar); };
+    // Aviso ao vivo do servidor (pagamento aprovado, assinatura mudou): confere na hora.
+    const aoMudarNoServidor = () => void conferir();
+    window.addEventListener(EVENTO_CONTA_MUDOU, aoMudarNoServidor);
+    return () => {
+      clearTimeout(t0); clearInterval(t);
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener(EVENTO_CONTA_MUDOU, aoMudarNoServidor);
+    };
   }, [conferir, tentativa, liberado]);
 
   if (!sessao.token) return <TelaEntrada />;

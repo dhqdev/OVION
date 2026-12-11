@@ -214,6 +214,61 @@ def test_sincronizar_dados_junta_aparelhos(cliente):
     assert cliente.get("/v1/dados", headers=h(tok)).json()["dados"]["favCanais"]
 
 
+def test_onde_parou_nao_acumula_e_perfil_editado_nao_apaga(cliente):
+    """Cada ponto novo do mesmo título substitui o anterior (antes virava um item a mais)."""
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "rui@exemplo.com", "senha": "senha-boa-6"}).json()["token"]
+
+    def pacote(pos: int, em: int, perfil_em: int = 1, nome: str = "Rui") -> dict:
+        return {"t": "dados", "perfis": [{"id": "principal", "nome": nome, "em": perfil_em, "progresso": [
+            {"tipo": "f", "titulo": "Cara de Barro", "ano": "2025", "pos": pos, "dur": 6_000_000, "em": em}],
+            "favTitulos": [{"tipo": "f", "titulo": "Cara de Barro", "ano": "2025", "em": 1}]}]}
+
+    for i in range(1, 6):
+        cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote(i * 60_000, 1000 + i)})
+    prog = cliente.get("/v1/dados", headers=h(tok)).json()["dados"]["perfis"][0]["progresso"]
+    assert len(prog) == 1 and prog[0]["pos"] == 300_000 and prog[0]["titulo"] == "Cara de Barro"
+    # Aparelho atrasado manda um ponto velho: fica o mais novo.
+    cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote(60_000, 1001)})
+    assert cliente.get("/v1/dados", headers=h(tok)).json()["dados"]["perfis"][0]["progresso"][0]["pos"] == 300_000
+    # Outro aparelho renomeou o perfil (em maior); este manda um ponto novo com o perfil antigo: nada se perde.
+    cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote(300_000, 1005, perfil_em=50, nome="Rui TV")})
+    junto = cliente.put("/v1/dados", headers=h(tok), json={"dados": pacote(900_000, 2000)}).json()["dados"]
+    perfil = junto["perfis"][0]
+    assert perfil["nome"] == "Rui TV" and perfil["progresso"][0]["pos"] == 900_000
+
+
+def test_dados_desde_versao_e_aviso_ao_vivo(cliente):
+    import asyncio
+
+    from ovion import avisos
+
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "lia@exemplo.com", "senha": "senha-boa-6"}).json()["token"]
+    v1 = cliente.put("/v1/dados", headers=h(tok), json={"dados": {"t": "dados", "favCanais": ["globo"]}}).json()["atualizadoEm"]
+    r = cliente.get(f"/v1/dados?desde={v1}", headers=h(tok)).json()
+    assert r["dados"] is None and r["igual"] is True and r["atualizadoEm"] == v1
+    v2 = cliente.put("/v1/dados", headers=h(tok), json={"dados": {"t": "dados", "favCanais": ["sbt"]}}).json()["atualizadoEm"]
+    assert v2 > v1
+    assert set(cliente.get(f"/v1/dados?desde={v1}", headers=h(tok)).json()["dados"]["favCanais"]) == {"globo", "sbt"}
+    # O pedido ao vivo confere a sessão antes de abrir (o TestClient não lida com pedido que não termina).
+    from ovion.rotas.conta import _quem_ouve
+    assert _quem_ouve(None) is None and _quem_ouve("token-errado") is None
+    assert _quem_ouve(tok) == (cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["id"], v2)
+
+    async def ouvir_e_avisar() -> list[bytes]:
+        gen = avisos.ouvir(7, {"t": "dados", "versao": 1})
+        recebidos = [await gen.__anext__()]
+        proximo = asyncio.ensure_future(gen.__anext__())
+        await asyncio.sleep(0)
+        avisos.avisar(7, {"t": "dados", "versao": 2})
+        recebidos.append(await asyncio.wait_for(proximo, 2))
+        await gen.aclose()
+        return recebidos
+
+    primeiro, segundo = asyncio.run(ouvir_e_avisar())
+    assert b'"versao": 1' in primeiro and b'"versao": 2' in segundo
+    assert avisos.abertos(7) == 0
+
+
 def test_generos_favoritos_desmarcar_vale_entre_aparelhos():
     """Gêneros favoritos viajam como [{id, on, em}]: fica a escolha mais nova, então desmarcar não volta."""
     from ovion.juntar import juntar

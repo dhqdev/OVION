@@ -7,6 +7,7 @@ import { classeDoModo, gravarModoTela } from '../utils/modoTela';
 import { useRef, useEffect, useState, useCallback, memo, useMemo } from 'react';
 import { rota } from '../utils/rotas';
 import { useMediaSession } from '../hooks/useMediaSession';
+import { enviarAgora } from '../conta/conta';
 import { registrar as registrarAndamento, posicao as posicaoDoAndamento } from '../services/continuar';
 import { marcarAssistido, somarTempo } from '../services/assistidos';
 import { aoMudarEstiloDeLegenda, linhaDaLegenda, posicionarFalas } from '../plataforma/legendaEstilo';
@@ -405,9 +406,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
     const carregarProgresso = () => {
       if (!atual()) return;
-      // Sem o ponto deste vídeo: o que veio de outro aparelho (Conta Ovion), pelo título.
-      const salvo = parseFloat(localStorage.getItem(`movie-progress-${movie.id}`) || '')
-        || posicaoDoAndamento(movie.origem, movie.seasonNumber, movie.episodeNumber);
+      // Primeiro o "onde parou" pelo título, que a Conta Ovion traz de outro aparelho
+      // (assistiu mais na TV, o celular continua dali); sem ele, o ponto deste vídeo.
+      const salvo = posicaoDoAndamento(movie.origem, movie.seasonNumber, movie.episodeNumber)
+        || parseFloat(localStorage.getItem(`movie-progress-${movie.id}`) || '');
       if (Number.isFinite(salvo) && salvo > 0 && Number.isFinite(video.duration) && salvo < video.duration - 5) {
         posicionar(video, salvo);
       }
@@ -694,6 +696,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       abortador.abort();
       telemetria.parou();
       salvarProgresso();
+      // Fechou o player: o ponto vai já para a conta (o outro aparelho continua dali).
+      enviarAgora();
       if (localStorage.getItem('current-movie-id') === movie.id) {
         localStorage.removeItem('current-movie-id');
       }
@@ -834,14 +838,15 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     // No celular e no tablet o app vai para o fundo (ou é fechado da lista de
     // apps) sem "beforeunload": guarda ao pausar, ao sair da frente e ao fechar.
     const guardar = () => guardarPonto(video, movie);
+    const pausou = () => { guardar(); enviarAgora(); };
     const aoEsconder = () => { if (document.visibilityState === 'hidden') guardar(); };
-    video.addEventListener('pause', guardar);
+    video.addEventListener('pause', pausou);
     video.addEventListener('seeked', guardar);
     document.addEventListener('visibilitychange', aoEsconder);
     window.addEventListener('pagehide', guardar);
     return () => {
       window.clearInterval(id);
-      video.removeEventListener('pause', guardar);
+      video.removeEventListener('pause', pausou);
       video.removeEventListener('seeked', guardar);
       document.removeEventListener('visibilitychange', aoEsconder);
       window.removeEventListener('pagehide', guardar);

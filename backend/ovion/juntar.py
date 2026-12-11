@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-_CHAVES_ID = ("id", "url", "chave", "key", "slug", "nome")
+_CHAVES_ID = ("id", "url", "chave", "key", "slug", "nome", "link", "titulo")
 _CHAVES_TEMPO = ("em", "atualizadoEm", "updatedAt", "ts", "t", "quando", "data", "removidoEm")
 
 
@@ -20,8 +20,11 @@ def _id(item: Any) -> str:
         for k in _CHAVES_ID:
             if item.get(k) is not None and not isinstance(item.get(k), (dict, list)):
                 partes.append(f"{k}={item[k]}")
-                # Episódio: a mesma série em temporadas/episódios diferentes.
-                for extra in ("temporada", "episodio", "season", "episode", "perfil"):
+                # Título: o ano separa filmes de mesmo nome. Episódio: a mesma série em
+                # temporadas/episódios diferentes. Sem o título na chave, cada ponto novo
+                # de "onde parou" virava um item a mais e o pacote só crescia.
+                extras = ("ano", "temporada", "episodio") if k == "titulo" else ("temporada", "episodio", "season", "episode", "perfil")
+                for extra in extras:
                     if item.get(extra) is not None:
                         partes.append(f"{extra}={item[extra]}")
                 return "|".join(partes)
@@ -51,16 +54,23 @@ def _juntar_listas(antiga: list, nova: list, profundidade: int) -> list:
         k = _id(x)
         if k not in por_id:
             ordem.append(k)
-        por_id[k] = x
+            por_id[k] = x
+        elif _tempo(x) >= _tempo(por_id[k]):
+            por_id[k] = x
     for x in antiga:
         k = _id(x)
         if k not in por_id:
             ordem.append(k)
             por_id[k] = x
-        elif _tempo(x) > _tempo(por_id[k]):
+            continue
+        y = por_id[k]
+        if isinstance(x, dict) and isinstance(y, dict) and profundidade < 4:
+            # O mesmo item dos dois lados: os campos do mais novo valem e as listas de dentro
+            # se juntam. Antes, um perfil editado em outro aparelho (`em` maior) apagava o
+            # "onde parou" e os favoritos que este aparelho acabou de mandar.
+            por_id[k] = juntar(y, x, profundidade + 1) if _tempo(x) > _tempo(y) else juntar(x, y, profundidade + 1)
+        elif _tempo(x) > _tempo(y):
             por_id[k] = x
-        elif isinstance(x, dict) and isinstance(por_id[k], dict) and profundidade < 4:
-            por_id[k] = juntar(x, por_id[k], profundidade + 1)
     return [por_id[k] for k in ordem]
 
 

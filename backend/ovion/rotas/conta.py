@@ -14,15 +14,16 @@ from email.message import EmailMessage
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import config as cfg
-from ..db import agora_ms, obter_db
+from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import pix, whatsapp
+from .. import avisos, pix, whatsapp
 from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
@@ -322,8 +323,11 @@ def parou(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) ->
 
 
 @rotas.get("/dados")
-def baixar_dados(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+def baixar_dados(desde: int = 0, u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+    """`desde`: a versão que o aparelho já tem. Sem mudança, volta só a versão (conferência barata)."""
     d = db.get(DadosDaConta, u.id)
+    if d and desde and d.atualizado_em <= desde:
+        return {"dados": None, "atualizadoEm": d.atualizado_em, "igual": True}
     return {"dados": json.loads(d.dados) if d else None, "atualizadoEm": d.atualizado_em if d else 0}
 
 
@@ -346,12 +350,44 @@ async def mandar_dados(req: Request, u: Usuario = Depends(usuario_atual), db: Se
     texto = json.dumps(junto, ensure_ascii=False, separators=(",", ":"))
     if len(texto) > MAX_DADOS:
         raise Erro(413, "A conta passou do limite de dados", "tamanho")
+    # A versão sempre sobe (dois envios no mesmo milissegundo não ficam com a mesma).
+    versao = max(agora_ms(), (d.atualizado_em + 1) if d else 0)
     if d is None:
-        db.add(DadosDaConta(usuario_id=u.id, dados=texto, atualizado_em=agora_ms()))
+        db.add(DadosDaConta(usuario_id=u.id, dados=texto, atualizado_em=versao))
     else:
-        d.dados, d.atualizado_em = texto, agora_ms()
+        d.dados, d.atualizado_em = texto, versao
     db.commit()
-    return {"dados": junto, "atualizadoEm": agora_ms()}
+    # Os outros aparelhos abertos baixam na hora (o que mandou já tem esta versão).
+    avisos.avisar(u.id, {"t": "dados", "versao": versao})
+    return {"dados": junto, "atualizadoEm": versao}
+
+
+def _quem_ouve(token: str | None) -> tuple[int, int] | None:
+    """Confere a sessão e solta o banco na hora (o pedido fica aberto por minutos)."""
+    db = abrir_sessao()
+    try:
+        s = sessao_do_token(db, token)
+        if s is None:
+            return None
+        d = db.get(DadosDaConta, s.usuario_id)
+        return s.usuario_id, (d.atualizado_em if d else 0)
+    finally:
+        db.close()
+
+
+@rotas.get("/dados/aovivo")
+async def dados_ao_vivo(req: Request) -> StreamingResponse:
+    """Tempo real: o app deixa este pedido aberto e recebe a versão nova a cada envio de outro aparelho."""
+    quem = await run_in_threadpool(_quem_ouve, token_do_pedido(req))
+    if quem is None:
+        raise Erro(401, "Entre na sua conta", "sessao")
+    uid, versao = quem
+    return StreamingResponse(
+        avisos.ouvir(uid, {"t": "dados", "versao": versao}),
+        media_type="text/event-stream",
+        # Sem guardar nem juntar pedaços no caminho (nginx, Cloudflare): cada aviso sai na hora.
+        headers={"cache-control": "no-cache, no-transform", "x-accel-buffering": "no"},
+    )
 
 
 # ───────────── TV entra pelo celular ─────────────

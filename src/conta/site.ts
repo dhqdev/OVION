@@ -15,7 +15,7 @@
  *   depois de cada gravação) e viaja no pacote, para a união não trazer de volta.
  */
 import type { Adaptador, DadosDoPerfil } from './conta';
-import { gravarNoPerfil, idAtivo, lerDoPerfil } from '../perfis/perfis';
+import { gravarNoPerfil, idAtivo, lerDoPerfil, PRINCIPAL } from '../perfis/perfis';
 import type { Andamento } from '../services/continuar';
 import type { ItemDestaque } from '../services/vodService';
 import { idDoCanal, nomeDoCanal } from '../services/catalogService';
@@ -35,6 +35,90 @@ type Obj = Record<string, any>;
 const C_CONTINUAR = 'saimo-continuar';
 const C_FAV_TITULOS = 'saimo-vod-favoritos';
 const C_FAV_CANAIS = 'tv-favorites';
+
+/**
+ * Dados de perfil que viajam inteiros, valendo a versão mais nova (com o aviso ao
+ * vivo, cada aparelho já tem a do outro antes de mexer): o que já assistiu, rádios,
+ * buscas recentes e onde parou nas novelinhas. Viajam como `soltos: [{chave, v, em}]`.
+ */
+const SOLTOS_DO_PERFIL = ['saimo-assistidos', 'saimo-radios-favoritas', 'saimo-radios-recentes', 'saimo-buscas-recentes', 'saimo-novelinhas-progresso'];
+/**
+ * Ajustes da conta (iguais em todos os aparelhos): senha do conteúdo adulto, estilo
+ * da legenda, o que fazer ao abrir, áudio nivelado, quanto avança/volta e o som de
+ * entrada. Volume, qualidade e brilho ficam de cada aparelho. Viajam em `ajustes`.
+ */
+const AJUSTES_DA_CONTA = ['saimo-parental-senha', 'saimo-legenda-estilo', 'saimo-ao-iniciar', 'saimo-audio-inteligente', 'movie-skip-time', 'ovion-som-entrada'];
+/** Evento de cada um, para a tela aberta se atualizar quando chega de outro aparelho. */
+const EVENTOS_SOLTOS: Record<string, string> = {
+  'saimo-assistidos': 'saimo-assistidos-mudou',
+  'saimo-radios-favoritas': 'saimo-radios-favoritas-mudou',
+  'saimo-legenda-estilo': 'saimo-legenda-estilo-mudou',
+  'saimo-audio-inteligente': 'saimo-audio-inteligente-mudou',
+  'ovion-som-entrada': 'ovion-som-entrada',
+};
+/** Quando cada um mudou aqui (`chave` para a conta, `chave@perfil` para o perfil). Do aparelho. */
+const C_SOLTOS_EM = 'ovion-sinc-em';
+/** Gravando o que chegou de outro aparelho: não conta como mudança daqui. */
+let aplicandoRemoto = false;
+
+function lerEm(): Record<string, number> {
+  try { const v = JSON.parse(lerDoPerfil(C_SOLTOS_EM, PRINCIPAL) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+function marcarEm(k: string, em: number): void {
+  const m = lerEm();
+  m[k] = em;
+  gravarNoPerfil(C_SOLTOS_EM, PRINCIPAL, JSON.stringify(m));
+}
+const chaveEm = (chave: string, id: string | null) => (id ? `${chave}@${id}` : chave);
+
+/** Os soltos de um perfil (id) ou os ajustes da conta (id null) para o pacote. */
+function soltosDe(chaves: string[], id: string | null): Obj[] {
+  const em = lerEm();
+  const out: Obj[] = [];
+  for (const chave of chaves) {
+    const v = lerDoPerfil(chave, id ?? PRINCIPAL);
+    const quando = num(em[chaveEm(chave, id)]);
+    // Nunca mexido aqui e sem valor: não manda nada. Valor antigo sem data: vale 1 (perde para qualquer mudança real).
+    if (v === null && !quando) continue;
+    if (v !== null && v.length > 200_000) continue;
+    out.push({ chave, v, em: quando || 1 });
+  }
+  return out;
+}
+
+/** Grava o que chegou e for mais novo que o daqui. Devolve as chaves que mudaram. */
+function aplicarSoltos(chaves: string[], id: string | null, chegou: unknown): string[] {
+  if (!Array.isArray(chegou)) return [];
+  const em = lerEm();
+  const mudou: string[] = [];
+  for (const x of chegou) {
+    const chave = txt(x?.chave);
+    if (!chaves.includes(chave)) continue;
+    const quando = num(x.em);
+    if (!(quando > num(em[chaveEm(chave, id)]))) continue;
+    const v = typeof x.v === 'string' ? x.v : null;
+    const alvo = id ?? PRINCIPAL;
+    if (v === null) {
+      // Apagar só o do perfil ativo (os outros perfis guardam pelo acesso cru, sem apagar).
+      if (id && id !== idAtivo()) continue;
+      aplicandoRemoto = true;
+      try { localStorage.removeItem(chave); } finally { aplicandoRemoto = false; }
+    } else if (lerDoPerfil(chave, alvo) !== v) {
+      gravarNoPerfil(chave, alvo, v);
+    }
+    marcarEm(chaveEm(chave, id), quando);
+    if (!id || id === idAtivo()) mudou.push(chave);
+  }
+  return mudou;
+}
+
+function avisarSoltos(chaves: string[]): void {
+  for (const chave of chaves) {
+    try { window.dispatchEvent(new StorageEvent('storage', { key: chave, newValue: localStorage.getItem(chave) })); } catch { /* navegador antigo */ }
+    const ev = EVENTOS_SOLTOS[chave];
+    if (ev) window.dispatchEvent(new Event(ev));
+  }
+}
 
 function lerLista<T>(chave: string, id: string): T[] {
   try {
@@ -96,7 +180,7 @@ export function dadosDoPerfil(id: string): DadosDoPerfil {
   const gostos = lerGostos(id);
   return {
     progresso, favTitulos, favCanais,
-    extras: { ...camposDoPacote(reg), ...(curtidas.length ? { curtidas } : {}), ...(gostos.length ? { gostos } : {}) },
+    extras: { ...camposDoPacote(reg), ...(curtidas.length ? { curtidas } : {}), ...(gostos.length ? { gostos } : {}), soltos: soltosDe(SOLTOS_DO_PERFIL, id) },
   };
 }
 
@@ -188,6 +272,9 @@ export function juntarNoPerfil(id: string, chegou: Partial<DadosDoPerfil> & Obj)
 
   // Gêneros favoritos: por gênero, vale a escolha mais recente (desmarcar também viaja).
   juntarGostos(id, chegou.gostos);
+
+  // Assistidos, rádios, buscas, novelinhas: vale o mais novo.
+  avisarSoltos(aplicarSoltos(SOLTOS_DO_PERFIL, id, chegou.soltos));
 
   // Canais favoritos: união pelos ids do site.
   if (Array.isArray(chegou.favCanais) && chegou.favCanais.length) {
@@ -312,13 +399,20 @@ function anotarMudanca(chave: string, antes: string | null, depois: string | nul
 
 /** Mudanças daqui que vão para a conta. */
 function aoMudarLocal(f: () => void): void {
-  const chaves = new Set([C_FAV_CANAIS, C_FAV_TITULOS, C_CONTINUAR, CHAVE_CURTIDAS, CHAVE_GOSTOS, 'saimo-perfis', 'saimo-perfis-removidos']);
+  const chaves = new Set([C_FAV_CANAIS, C_FAV_TITULOS, C_CONTINUAR, CHAVE_CURTIDAS, CHAVE_GOSTOS, 'saimo-perfis', 'saimo-perfis-removidos',
+    ...SOLTOS_DO_PERFIL, ...AJUSTES_DA_CONTA]);
   const anotadas = new Set([C_FAV_CANAIS, C_FAV_TITULOS, C_CONTINUAR]);
   // O site grava direto no localStorage; olhar o setItem pega tudo, de qualquer tela.
   // (A sincronia grava pelo acesso cru de perfis.ts e não passa por aqui.)
   const proto = Storage.prototype;
   const set = proto.setItem, del = proto.removeItem;
   const gravar = (alvo: Storage, k: string, escrever: () => void) => {
+    if (aplicandoRemoto) { escrever(); return; }
+    const base0 = String(k).split('@')[0];
+    if (alvo === window.localStorage) {
+      if (SOLTOS_DO_PERFIL.includes(base0)) marcarEm(chaveEm(base0, idAtivo()), Date.now());
+      else if (AJUSTES_DA_CONTA.includes(base0)) marcarEm(base0, Date.now());
+    }
     const anota = alvo === window.localStorage && anotadas.has(k);
     const antes = anota ? lerDoPerfil(k, idAtivo()) : null;
     escrever();
@@ -340,6 +434,8 @@ export const adaptadorDoSite: Adaptador = {
   nomeDoAparelho,
   dadosDoPerfil,
   juntarNoPerfil,
+  extrasDaConta: () => ({ ajustes: soltosDe(AJUSTES_DA_CONTA, null) }),
+  aplicarExtrasDaConta: (p) => { avisarSoltos(aplicarSoltos(AJUSTES_DA_CONTA, null, p.ajustes)); },
   listas,
   aplicarListas,
   addons: () => exportConnectDadosPayload() as Obj,

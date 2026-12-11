@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import atualizacao, pix, uso
+from .. import atualizacao, avisos, pix, uso
 from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
@@ -415,6 +415,7 @@ def editar_usuario(uid: int, d: EditarUsuario, quem: Usuario = Depends(admin_atu
         u.senha_hash = hash_senha(d.senha)
         db.execute(delete(Sessao).where(Sessao.usuario_id == u.id))
     db.commit()
+    avisos.avisar(u.id, {"t": "conta"})
     return {"usuario": _usuario_json(db, u, agora_ms())}
 
 
@@ -446,6 +447,7 @@ def encerrar_sessoes(uid: int, quem: Usuario = Depends(admin_atual), db: Session
     _pode_mexer(quem, u)
     n = db.execute(delete(Sessao).where(Sessao.usuario_id == uid)).rowcount
     db.commit()
+    avisos.avisar(uid, {"t": "conta"})
     return {"ok": True, "encerradas": n}
 
 
@@ -557,6 +559,7 @@ def criar_assinatura(d: NovaAssinatura, _: Usuario = Depends(admin_atual), db: S
                    valor_centavos=valor, telas_extras=d.telasExtras, perfis_extras=d.perfisExtras, observacao=d.observacao)
     db.add(a)
     db.commit()
+    avisos.avisar(u.id, {"t": "conta"})
     return {"assinatura": assinatura_json(a)}
 
 
@@ -595,6 +598,7 @@ def editar_assinatura(aid: int, d: EditarAssinatura, _: Usuario = Depends(admin_
         raise Erro(400, "O vencimento precisa ser depois do início", "datas")
     a.atualizado_em = agora_ms()
     db.commit()
+    avisos.avisar(a.usuario_id, {"t": "conta"})
     return {"assinatura": assinatura_json(a)}
 
 
@@ -612,6 +616,7 @@ def renovar_assinatura(aid: int, d: Renovar, _: Usuario = Depends(admin_atual), 
     a.status = "ativa"
     a.atualizado_em = agora
     db.commit()
+    avisos.avisar(a.usuario_id, {"t": "conta"})
     return {"assinatura": assinatura_json(a)}
 
 
@@ -620,8 +625,10 @@ def apagar_assinatura(aid: int, _: Usuario = Depends(admin_atual), db: Session =
     a = db.get(Assinatura, aid)
     if a is None:
         raise Erro(404, "Assinatura não encontrada", "assinatura")
+    uid = a.usuario_id
     db.delete(a)
     db.commit()
+    avisos.avisar(uid, {"t": "conta"})
     return {"ok": True}
 
 
@@ -791,6 +798,7 @@ def _pendente(db: Session, pid: int) -> Pagamento:
 def aprovar(pid: int, _: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
     p = _pendente(db, pid)
     a = aprovar_pagamento(db, p)
+    avisos.avisar(p.usuario_id, {"t": "conta"})
     return {"pagamento": _pagamento_adm(p), "assinatura": assinatura_json(a)}
 
 
@@ -799,4 +807,5 @@ def recusar(pid: int, d: Recusar, _: Usuario = Depends(super_admin_atual), db: S
     p = _pendente(db, pid)
     p.status, p.motivo, p.decidido_em = "recusado", d.motivo.strip(), agora_ms()
     db.commit()
+    avisos.avisar(p.usuario_id, {"t": "conta"})
     return {"pagamento": _pagamento_adm(p)}

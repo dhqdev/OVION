@@ -24,6 +24,7 @@ import { useTemVodDeListas } from './services/minhasListas';
 import { RaizDoSite, raizAbreOApp } from './landing/RaizDoSite';
 import { EscolhaPerfil } from './perfis/EscolhaPerfil';
 import { BoasVindas } from './conta/BoasVindas';
+import { sincronizarSeVelho } from './conta/conta';
 import { PortaOnboarding } from './onboarding/Porta';
 import { ehKids } from './perfis/kids';
 import { Landing } from './landing/Landing';
@@ -707,6 +708,8 @@ function AppLayout() {
   // Tela nova desenhada: a animação de troca de aba pode seguir.
   // A rolagem volta ao topo antes, para a foto da tela nova já sair no topo.
   useLayoutEffect(() => { window.scrollTo(0, 0); telaTrocou(); }, [location.pathname]);
+  // Abriu outra tela: traz o que mudou na conta em outro aparelho (a tela se atualiza quando chega).
+  useEffect(() => { void sincronizarSeVelho(5000); }, [location.pathname]);
 
   // Atualiza título + canonical de SEO em cada rota
   useEffect(() => {

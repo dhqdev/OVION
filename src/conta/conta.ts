@@ -22,8 +22,15 @@ const DA_PAGINA = typeof location !== 'undefined' && /^https?:$/.test(location.p
 export const CONTA_API = (DO_BUILD || DA_PAGINA || 'http://localhost:8000').replace(/\/$/, '');
 
 const CHAVE = 'saimo-conta-v1';
-/** Conferência periódica com a página aberta (abrir e voltar à aba já sincronizam na hora). */
-const PERIODICO = 15 * 60 * 1000;
+/**
+ * Tempo real: com o app aberto, um pedido fica ligado em /v1/dados/aovivo e o
+ * servidor avisa na hora quando outro aparelho manda dados. Sem essa ligação
+ * (rede ruim, TV antiga sem leitura em pedaços), confere a cada 15 s; com ela,
+ * a conferência é só uma rede de segurança. A conferência é barata: o pacote só
+ * desce se a conta mudou.
+ */
+const PERIODICO = 15 * 1000;
+const PERIODICO_AO_VIVO = 5 * 60 * 1000;
 
 type Obj = Record<string, any>;
 
@@ -44,6 +51,9 @@ export interface Adaptador {
   aplicarListas?(l: Obj): Promise<void>;
   addons?(): { addons?: Obj[]; addonsRemovidos?: Obj[]; debrid?: Obj };
   aplicarAddons?(pacote: Obj): void;
+  /** Dados da conta que não são de perfil (ajustes iguais em todos os aparelhos). */
+  extrasDaConta?(): Obj;
+  aplicarExtrasDaConta?(p: Obj): void;
   /** Avisa as telas que os dados mudaram (o site recarrega o que mostra). */
   avisarTelas?(): void;
   /** Chama `f` quando algo muda aqui (para mandar em alguns segundos). */
@@ -160,6 +170,7 @@ export async function trocarSenha(senhaAtual: string, senhaNova: string): Promis
 
 function entrou(token: string, email: string | null): void {
   ultimoEnviado = '';
+  versaoRemota = 0;
   mudar({ token, email, erro: null });
   gravarSessao();
   void sincronizar(true);
@@ -167,7 +178,7 @@ function entrou(token: string, email: string | null): void {
 
 export async function sair(): Promise<void> {
   try { await api('POST', '/v1/sair'); } catch { /* sai daqui de qualquer jeito */ }
-  ultimoEnviado = '';
+  ultimoEnviado = ''; versaoRemota = 0;
   mudar({ token: null, email: null, sincronizadaEm: 0, erro: null });
   gravarSessao();
 }
@@ -175,7 +186,7 @@ export async function sair(): Promise<void> {
 /** Apaga a conta e o que ela guarda no servidor (os dados daqui continuam). */
 export async function apagarConta(): Promise<void> {
   await api('DELETE', '/v1/conta');
-  ultimoEnviado = '';
+  ultimoEnviado = ''; versaoRemota = 0;
   mudar({ token: null, email: null, sincronizadaEm: 0, erro: null });
   gravarSessao();
 }
@@ -240,6 +251,7 @@ export function montarPacote(a: Adaptador): Obj {
     ...(Array.isArray(extras.addons) ? { addons: extras.addons } : {}),
     ...(Array.isArray(extras.addonsRemovidos) ? { addonsRemovidos: extras.addonsRemovidos } : {}),
     ...(extras.debrid ? { debrid: extras.debrid } : {}),
+    ...(a.extrasDaConta?.() ?? {}),
   };
 }
 
@@ -262,6 +274,7 @@ export function aplicarPacote(a: Adaptador, p: Obj): void {
   // Listas novas são baixadas em segundo plano: uma lista lenta ou fora do ar não segura o resto.
   if (p.listas && a.aplicarListas) void a.aplicarListas(p.listas).catch(() => { /* lista fora do ar: segue */ });
   if ((Array.isArray(p.addons) || Array.isArray(p.addonsRemovidos) || p.debrid) && a.aplicarAddons) { try { a.aplicarAddons(p); } catch { /* mantém os daqui */ } }
+  try { a.aplicarExtrasDaConta?.(p); } catch { /* mantém os daqui */ }
   a.avisarTelas?.();
 }
 
@@ -269,6 +282,8 @@ export function aplicarPacote(a: Adaptador, p: Obj): void {
 
 let ultimoEnviado = '';
 let emCurso: Promise<void> | null = null;
+/** Versão do pacote no servidor que este aparelho já tem (0 = baixar tudo). */
+let versaoRemota = 0;
 
 /**
  * Com mudança aqui: manda (PUT) e o servidor devolve tudo já juntado, que é
@@ -285,8 +300,10 @@ export function sincronizar(forcar = false): Promise<void> {
       const texto = JSON.stringify(pacote);
       const remoto = forcar || texto !== ultimoEnviado
         ? await api('PUT', '/v1/dados', { dados: pacote })
-        : await api('GET', '/v1/dados');
+        // Sem mudança aqui: o servidor só manda o pacote se a conta mudou desde a última vez.
+        : await api('GET', `/v1/dados${versaoRemota ? `?desde=${versaoRemota}` : ''}`);
       if (remoto?.dados) aplicarPacote(a, remoto.dados);
+      if (Number(remoto?.atualizadoEm) > 0) versaoRemota = Number(remoto.atualizadoEm);
       // O servidor já tem tudo o que ficou aqui depois de juntar: só manda de novo se mudar.
       ultimoEnviado = JSON.stringify(montarPacote(a));
       mudar({ sincronizadaEm: Date.now(), erro: null });
@@ -305,7 +322,7 @@ export function sincronizar(forcar = false): Promise<void> {
  * Entre um envio e outro, no mínimo isso (assistindo, o ponto muda a cada 20 s).
  * Ao esconder ou fechar a aba, o que falta vai na hora (enviarAoSair).
  */
-const INTERVALO_MINIMO = 300_000;
+const INTERVALO_MINIMO = 2_000;
 
 /** Fechou ou escondeu a aba com mudança ainda não enviada: manda já (keepalive sobrevive ao fechar). */
 function enviarAoSair(): void {
@@ -324,7 +341,7 @@ function enviarAoSair(): void {
       method: 'PUT', keepalive: true,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${estado.token}` },
       body: corpoEnvio,
-    }).catch(() => { ultimoEnviado = ''; });
+    }).then((r) => { if (!r.ok) ultimoEnviado = ''; }).catch(() => { ultimoEnviado = ''; });
   } catch { /* segue */ }
 }
 
@@ -334,7 +351,7 @@ let agendado: ReturnType<typeof setTimeout> | null = null;
  * no máximo um envio a cada 2 min. Se o pacote não mudou desde o último envio
  * (eco das telas depois de juntar), não vai à rede.
  */
-export function agendar(ms = 15000): void {
+export function agendar(ms = 800): void {
   if (!estado.token) return;
   if (agendado) clearTimeout(agendado);
   const espera = Math.max(ms, INTERVALO_MINIMO - (Date.now() - estado.sincronizadaEm));
@@ -346,20 +363,140 @@ export function agendar(ms = 15000): void {
   }, espera);
 }
 
+/**
+ * Traz o que mudou na conta se a última conferência passou de `ms` (ao abrir uma
+ * tela, voltar ao app, abrir um título). Mudança daqui pendente vai junto.
+ */
+export function sincronizarSeVelho(ms = 5000): Promise<void> {
+  if (!estado.token || Date.now() - estado.sincronizadaEm < ms) return emCurso ?? Promise.resolve();
+  return sincronizar();
+}
+
+/** Manda já o que mudou aqui (ex.: fechou o player: o outro aparelho continua do ponto). */
+export function enviarAgora(): void {
+  if (!estado.token) return;
+  if (agendado) { clearTimeout(agendado); agendado = null; }
+  if (emCurso) { agendar(1000); return; }
+  void sincronizar();
+}
+
+/* ───────────── ao vivo ───────────── */
+
+let aoVivo: AbortController | null = null;
+let aoVivoConectado = false;
+let tokenAoVivo: string | null = null;
+let esperaReconectar = 2000;
+let reconectar: ReturnType<typeof setTimeout> | null = null;
+/** Avisos da conta que não são dados (assinatura aprovada, sessão encerrada): o Portão confere na hora. */
+export const EVENTO_CONTA_MUDOU = 'ovion-conta-mudou';
+
+function receberAviso(texto: string): void {
+  let ev: Obj;
+  try { ev = JSON.parse(texto); } catch { return; }
+  if (ev?.t === 'dados') {
+    const v = Number(ev.versao) || 0;
+    const puxar = () => { if (v > versaoRemota) void sincronizar(); };
+    // Chegou no meio de uma sincronia que começou antes: confere de novo quando ela acabar.
+    if (emCurso) void emCurso.then(puxar); else puxar();
+  } else if (ev?.t === 'conta') {
+    window.dispatchEvent(new Event(EVENTO_CONTA_MUDOU));
+  }
+}
+
+function desligarAoVivo(): void {
+  if (reconectar) { clearTimeout(reconectar); reconectar = null; }
+  aoVivo?.abort();
+  aoVivo = null;
+  aoVivoConectado = false;
+  tokenAoVivo = null;
+}
+
+function ligarAoVivo(): void {
+  if (estado.token !== tokenAoVivo) desligarAoVivo();
+  if (aoVivo || reconectar || !estado.token || !adaptador || document.visibilityState === 'hidden') return;
+  // Sem leitura em pedaços (aparelho antigo): fica só a conferência periódica.
+  if (typeof ReadableStream === 'undefined' || typeof TextDecoder === 'undefined' || typeof AbortController === 'undefined') return;
+  const ctl = new AbortController();
+  const token = estado.token;
+  aoVivo = ctl;
+  tokenAoVivo = token;
+  void (async () => {
+    let durou = 0;
+    try {
+      const r = await fetch(CONTA_API + '/v1/dados/aovivo', {
+        headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' }, signal: ctl.signal, cache: 'no-store',
+      });
+      // Sessão encerrada: a chamada comum confirma e tira a conta daqui.
+      if (r.status === 401) { await api('GET', '/v1/eu').catch(() => { /* já saiu */ }); return; }
+      if (!r.ok || !r.body) return;
+      aoVivoConectado = true;
+      const desde = Date.now();
+      const leitor = r.body.getReader();
+      const dec = new TextDecoder();
+      let resto = '';
+      for (;;) {
+        const { value, done } = await leitor.read();
+        if (done) break;
+        resto += dec.decode(value, { stream: true }).replace(/\r/g, '');
+        let i: number;
+        while ((i = resto.indexOf('\n\n')) >= 0) {
+          const bloco = resto.slice(0, i);
+          resto = resto.slice(i + 2);
+          const dados = bloco.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('\n');
+          if (dados) receberAviso(dados);
+        }
+      }
+      durou = Date.now() - desde;
+    } catch { /* caiu a rede ou foi desligado */ } finally {
+      aoVivoConectado = false;
+      if (aoVivo === ctl) aoVivo = null;
+      if (!ctl.signal.aborted && estado.token === token) {
+        // Ligação que durou (o servidor renova de tempos em tempos) volta logo; falha seguida espera mais.
+        esperaReconectar = durou > 60_000 ? 1000 : Math.min(esperaReconectar * 2, 60_000);
+        reconectar = setTimeout(() => {
+          reconectar = null;
+          ligarAoVivo();
+          // Pode ter mudado algo enquanto estava desligado.
+          void sincronizarSeVelho(3000);
+        }, esperaReconectar);
+      }
+    }
+  })();
+}
+
+/** Ligado ao servidor em tempo real agora? (Ajustes > Conta pode mostrar.) */
+export function aoVivoLigado(): boolean { return aoVivoConectado; }
+
 let iniciada = false;
-/** Na abertura: liga a sincronia (abrir, voltar para a aba, mudanças, a cada 10 min). */
+/** Na abertura: liga a sincronia (abrir, voltar para o app, trocar de tela, mudanças e o aviso ao vivo). */
 export function iniciarConta(a: Adaptador): void {
   adaptador = a;
   if (iniciada) return;
   iniciada = true;
   a.aoMudarLocal?.(() => agendar());
+  const voltou = () => {
+    if (document.visibilityState === 'hidden') return;
+    esperaReconectar = 2000;
+    ligarAoVivo();
+    void sincronizarSeVelho(3000);
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - estado.sincronizadaEm > 60_000) void sincronizar();
-    else if (document.visibilityState === 'hidden') enviarAoSair();
+    // Escondido: manda o que falta e solta a ligação (volta ao aparecer).
+    if (document.visibilityState === 'hidden') { enviarAoSair(); desligarAoVivo(); }
+    else voltou();
   });
+  // TVs e apps: a janela volta ao foco sem a aba ter ficado escondida.
+  window.addEventListener('focus', voltou);
+  window.addEventListener('online', voltou);
   window.addEventListener('pagehide', enviarAoSair);
-  setInterval(() => { if (document.visibilityState !== 'hidden') void sincronizar(); }, PERIODICO);
-  if (estado.token) setTimeout(() => void sincronizar(), 3000);
+  setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
+    void sincronizarSeVelho(aoVivoConectado ? PERIODICO_AO_VIVO : PERIODICO - 1000);
+  }, PERIODICO);
+  // Entrou ou saiu da conta: liga ou desliga o aviso ao vivo.
+  ouvintes.add((e) => { if (e.token) ligarAoVivo(); else if (tokenAoVivo) desligarAoVivo(); });
+  // Abriu o app: confere a conta na hora (as telas se atualizam quando chega).
+  if (estado.token) { void sincronizar(); ligarAoVivo(); }
 }
 
 /* ───────────── Ovion: assinatura e painel ───────────── */
@@ -469,6 +606,7 @@ export async function infoDoServidor(): Promise<InfoDoServidor> {
  */
 export function trocarParaSessao(token: string, email: string): void {
   ultimoEnviado = '';
+  versaoRemota = 0;
   mudar({ token, email, sincronizadaEm: 0, erro: null });
   gravarSessao();
 }
