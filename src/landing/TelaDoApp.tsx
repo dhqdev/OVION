@@ -43,7 +43,7 @@ function Barra({ aba, escolher }: { aba: Aba; escolher: (a: Aba) => void }) {
   const itens: [string, Aba | null][] = [['Buscar', null], ['Início', 'inicio'], ['Ao vivo', 'aovivo'], ['Eventos', null], ['On Demand', 'ondemand'], ['Favoritos', null], ['Rádios', null]];
   return (
     <div className="ta-barra">
-      <span className="ta-marca">S</span>
+      <span className="ta-marca">O</span>
       {itens.map(([t, a]) => (
         a
           ? <button key={t} type="button" tabIndex={-1} className={aba === a ? 'on' : ''} onClick={() => escolher(a)}>{t}</button>
