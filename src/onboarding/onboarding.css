@@ -402,3 +402,35 @@
   .onb-rodape, .onb-genero.on, .onb-cartao h2, .onb-pronto-perfis li, .onb-pulsa { animation: none; }
 }
 .onb-rodape .onb-botao:disabled { opacity: 1; background: #24273d; color: rgba(255, 255, 255, 0.55); }
+
+/* ── assinatura: como pagar e liberar mais dias ── */
+.onb-etapas { list-style: none; display: grid; gap: 10px; margin: 22px 0 0; padding: 0; position: relative; }
+.onb-etapas li {
+  position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+  animation: onb-surge 0.45s calc(0.1s + var(--k) * 90ms) cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.onb-etapa-icone {
+  display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; font-size: 24px;
+  color: #04121a; background: linear-gradient(135deg, var(--ciano), var(--roxo));
+  box-shadow: 0 8px 22px rgba(91, 140, 255, 0.3);
+}
+.onb-etapa-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.onb-etapa-texto strong { font-size: 17px; line-height: 1.25; }
+.onb-etapa-texto span { font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, 0.66); }
+.onb-renovar {
+  display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 0; padding: 12px 14px; border-radius: 14px;
+  background: rgba(79, 227, 208, 0.08); border: 1px solid rgba(79, 227, 208, 0.22);
+  color: rgba(255, 255, 255, 0.8); font-size: 14px; line-height: 1.45;
+}
+.onb-renovar > svg { flex: none; margin-top: 2px; font-size: 18px; color: var(--ciano); }
+.onb-renovar strong { color: #fff; }
+@media (max-width: 560px) {
+  .onb-etapas li { padding: 12px; gap: 12px; }
+  .onb-etapa-icone { width: 40px; height: 40px; font-size: 21px; border-radius: 12px; }
+  .onb-etapa-texto strong { font-size: 16px; }
+  .onb-etapa-texto span { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onb-etapas li { animation: none; }
+}

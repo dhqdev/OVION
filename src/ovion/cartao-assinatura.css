@@ -6,7 +6,7 @@
   margin: 1rem 0 0.4rem;
 }
 
-.ca-perfil, .ca-assinatura, .ca-detalhe {
+.ca-perfil, .ca-assinatura {
   position: relative;
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -66,29 +66,10 @@
 .ca-barra i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4fe3d0, #8b5cf6); }
 .amarelo .ca-barra i { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
 
-/* Página Assinatura */
-.ca-detalhe { display: flex; flex-direction: column; gap: 16px; margin: 1rem 0; padding: 20px; }
-.ca-detalhe-titulo { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.ca-detalhe-titulo small { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.55); }
-.ca-detalhe-titulo strong { font-size: 1.5rem; line-height: 1.2; }
-.ca-tempo { display: flex; flex-direction: column; gap: 8px; font-size: 0.86rem; color: rgba(255, 255, 255, 0.75); }
-.ca-tempo .ca-barra { height: 8px; }
-.ca-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
-.ca-grade div { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); }
-.ca-grade dt { font-size: 0.75rem; color: rgba(255, 255, 255, 0.55); }
-.ca-grade dd { margin: 4px 0 0; font-size: 1.05rem; font-weight: 700; }
-.ca-grade dd small { font-size: 0.78rem; font-weight: 500; color: rgba(255, 255, 255, 0.6); }
-.ca-texto { margin: 0; font-size: 0.9rem; color: rgba(255, 255, 255, 0.7); }
-.ca-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
-.ca-telas { display: flex; gap: 14px; align-items: flex-start; }
-.ca-telas h2 { margin: 2px 0 0; }
-
 @media (max-width: 720px) {
   .ca-heroi { grid-template-columns: 1fr; }
   .ca-perfil { padding: 14px; }
   .ca-perfil .perfil-avatar { width: 56px !important; height: 56px !important; }
-  .ca-detalhe { padding: 16px; }
-  .ca-grade dd { font-size: 0.98rem; }
 }
 
 /* Na TV: foco bem visível */
@@ -96,7 +77,161 @@
 .ca-assinatura-topo .ca-selo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ca-sair { padding: 9px 11px; }
 
-.ca-pix { display: flex; flex-direction: column; gap: 10px; }
-.ca-pix h2 { margin: 0; }
-.ca-pix > p { margin: 0; color: rgba(255, 255, 255, 0.7); }
-.ca-pix .px { max-width: 420px; }
+/* ═══════════ Ajustes > Assinatura ═══════════ */
+.asn {
+  --asn-cor-a: #4fe3d0;
+  --asn-cor-b: #8b5cf6;
+  display: flex; flex-direction: column; gap: 14px; margin: 1rem 0 2rem; color: #fff;
+}
+.asn h2 { margin: 0; }
+.asn p { margin: 0; }
+.ca-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Situação: o anel dos dias, o plano, a frase e as datas. */
+.asn-heroi {
+  --asn-brilho: rgba(79, 227, 208, 0.16);
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 22px;
+  padding: 22px 24px; border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(90% 120% at 0% 0%, var(--asn-brilho), transparent 60%),
+    radial-gradient(90% 120% at 100% 100%, rgba(139, 92, 246, 0.18), transparent 60%),
+    rgba(14, 16, 30, 0.78);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.asn-heroi.amarelo { --asn-cor-a: #fde047; --asn-cor-b: #f59e0b; --asn-brilho: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.3); }
+.asn-heroi.vermelho { --asn-cor-a: #fca5a5; --asn-cor-b: #ef4444; --asn-brilho: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.3); }
+.asn-heroi.azul { --asn-brilho: rgba(147, 197, 253, 0.16); }
+
+.asn-anel { position: relative; width: 148px; height: 148px; flex: none; }
+.asn-anel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.asn-anel circle { fill: none; stroke-width: 10; }
+.asn-anel-fundo { stroke: rgba(255, 255, 255, 0.08); }
+.asn-anel-cheio { stroke-linecap: round; transition: stroke-dashoffset 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.asn-anel-texto { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.asn-anel-texto strong { font-size: 2.6rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.asn-anel-texto span { margin-top: 4px; font-size: 0.72rem; font-weight: 600; color: rgba(255, 255, 255, 0.6); max-width: 90px; line-height: 1.2; }
+
+.asn-heroi-icone {
+  display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; font-size: 42px;
+  color: #4fe3d0; background: rgba(79, 227, 208, 0.12); border: 1px solid rgba(79, 227, 208, 0.25);
+}
+.asn-heroi-texto { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.asn-heroi-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.asn-heroi-topo small { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.55); }
+.asn-heroi h2 { font-size: 1.7rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+.asn-heroi-texto > p { font-size: 0.95rem; line-height: 1.5; color: rgba(255, 255, 255, 0.78); }
+.asn-datas { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.86rem; color: rgba(255, 255, 255, 0.65); }
+.asn-datas span { display: inline-flex; align-items: center; gap: 6px; }
+.asn-datas svg { color: var(--asn-cor-a); }
+.asn-datas strong { color: #fff; font-weight: 700; }
+.asn-heroi .ca-acoes { margin-top: 6px; }
+
+/* Dados do plano em blocos com ícone. */
+.asn-dados { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.asn-dado {
+  display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; min-width: 0;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.asn-dado > div { min-width: 0; }
+.asn-dado-icone {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; font-size: 20px;
+  color: #4fe3d0; background: rgba(79, 227, 208, 0.1);
+}
+.asn-dado dt { font-size: 0.74rem; color: rgba(255, 255, 255, 0.55); }
+.asn-dado dd { margin: 2px 0 0; font-size: 1.02rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.asn-dado dd small { font-size: 0.76rem; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
+
+/* Blocos de baixo (renovar, pagamentos, telas). */
+.asn-bloco {
+  display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 20px;
+  background: rgba(12, 14, 26, 0.55); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.asn-bloco-topo { display: flex; align-items: center; gap: 12px; }
+.asn-bloco-topo h2 { font-size: 1.1rem; font-weight: 800; }
+.asn-bloco-topo p { font-size: 0.86rem; color: rgba(255, 255, 255, 0.6); line-height: 1.4; margin-top: 2px; }
+.asn-bloco-icone {
+  display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; font-size: 22px;
+  color: #fff; background: linear-gradient(135deg, #4fe3d0, #8b5cf6);
+}
+
+.asn-passos { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; counter-reset: none; }
+.asn-passos li {
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.asn-passos i {
+  display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 4px; border-radius: 50%;
+  font-style: normal; font-size: 0.8rem; font-weight: 800; color: #071018; background: linear-gradient(135deg, #4fe3d0, #8b5cf6);
+}
+.asn-passos strong { font-size: 0.95rem; }
+.asn-passos span { font-size: 0.8rem; line-height: 1.4; color: rgba(255, 255, 255, 0.6); }
+
+.asn-regra {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(79, 227, 208, 0.07); border: 1px solid rgba(79, 227, 208, 0.22);
+}
+.asn-regra > svg { flex: none; margin-top: 2px; font-size: 18px; color: #4fe3d0; }
+.asn-regra p { font-size: 0.88rem; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+.asn-regra strong { color: #fff; }
+
+/* Envio ainda fechado: quando abre e quanto falta. */
+.asn-trava {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; align-items: center;
+  padding: 16px; border-radius: 16px; background: rgba(251, 191, 36, 0.07); border: 1px dashed rgba(251, 191, 36, 0.45);
+}
+.asn-trava-icone {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 22px;
+  color: #fbbf24; background: rgba(251, 191, 36, 0.14);
+}
+.asn-trava-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.asn-trava-texto strong { font-size: 1rem; color: #fde68a; }
+.asn-trava-texto span { font-size: 0.85rem; line-height: 1.45; color: rgba(255, 255, 255, 0.7); }
+.asn-trava-barra { height: 6px; margin-top: 6px; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.asn-trava-barra i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #fde047, #f59e0b); }
+.asn-botao-travado {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.45); font: inherit; font-weight: 700; cursor: not-allowed;
+}
+
+.asn-pix { display: flex; justify-content: center; padding-top: 4px; }
+.asn-pix .px { max-width: 440px; }
+/* Os 3 passos já aparecem logo acima, no bloco de renovar. */
+.asn-pix .px-passos { display: none; }
+.asn-nota { font-size: 0.88rem; line-height: 1.45; color: rgba(255, 255, 255, 0.7); }
+
+.asn-historico { list-style: none; display: flex; flex-direction: column; margin: 0; padding: 0; }
+.asn-historico li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; }
+.asn-historico li + li { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.asn-historico li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.asn-historico strong { font-size: 0.92rem; }
+.asn-historico small { font-size: 0.78rem; color: rgba(255, 255, 255, 0.55); overflow: hidden; text-overflow: ellipsis; }
+
+.asn-telas-botao { align-self: flex-start; }
+
+@media (max-width: 720px) {
+  .asn-heroi { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 20px 16px; gap: 16px; }
+  .asn-anel { width: 132px; height: 132px; }
+  .asn-heroi-texto { align-items: center; width: 100%; }
+  .asn-heroi-topo { flex-direction: column; gap: 6px; }
+  .asn-heroi h2 { font-size: 1.45rem; }
+  .asn-datas { justify-content: center; }
+  .asn-heroi .ca-acoes { justify-content: center; }
+  .asn-dados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asn-dado { padding: 12px; gap: 10px; }
+  .asn-dado-icone { width: 32px; height: 32px; font-size: 17px; border-radius: 10px; }
+  .asn-dado dd { font-size: 0.95rem; }
+  .asn-passos { grid-template-columns: 1fr; }
+  .asn-passos li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .asn-passos i { grid-row: span 2; margin: 0; }
+  .asn-bloco { padding: 16px; }
+}
+
+/* Na TV: foco bem visível */
+.modo-tv .asn .ca-botao:focus { outline: 3px solid #4fe3d0; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .asn-anel-cheio { transition: none; }
+}

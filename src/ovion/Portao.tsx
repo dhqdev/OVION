@@ -260,7 +260,7 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
             <span className="ovion-recurso-icone"><IconeMaterial nome="estrela" /></span>
             <span>
               <strong>{dias} {dias === 1 ? 'dia grátis' : 'dias grátis'} para testar</strong>
-              <small>Depois, assine com Pix pelo app.</small>
+              <small>Depois, pague o Pix e anexe o comprovante pelo app.</small>
             </span>
           </div>
         </div>
