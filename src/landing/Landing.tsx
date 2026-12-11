@@ -2,7 +2,7 @@
  * Página de apresentação do Ovion, minimalista: um herói com parede de capas
  * em movimento, o app de verdade numa TV que "se levanta" ao rolar, poucos
  * recursos em texto, os aparelhos, os preços e um convite final.
- * Capas e títulos são inventados (o Ovion vem vazio). Quem pede menos
+ * Os cartazes são desenhos próprios com títulos inventados (o Ovion vem vazio). Quem pede menos
  * movimento (prefers-reduced-motion) recebe tudo parado.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -26,15 +26,10 @@ const RECURSOS = [
 
 const APARELHOS = ['TV Box', 'Smart TV Samsung', 'Smart TV LG', 'Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'];
 
-/** Capas inventadas: [cor clara, cor escura, título]. */
-const CAPAS: [string, string, string][] = [
-  ['#7c5cff', '#160f3d', 'Noite Fria'], ['#4fe3d0', '#062f37', 'A Travessia'], ['#ff8a5b', '#4a1606', 'Último Verão'],
-  ['#5b8cff', '#0e1d52', 'Horizonte'], ['#c779ff', '#2c0d4d', 'Ecos'], ['#38d996', '#073c28', 'Raízes'],
-  ['#ffb454', '#4d2608', 'Duna Azul'], ['#4fc3ff', '#0a2f4c', 'Maré Alta'], ['#ff5c8a', '#4a0a20', 'Vermelho'],
-  ['#e8e3d3', '#2b2a26', 'O Silêncio'], ['#9ad14b', '#1f3608', 'Selva'], ['#ff6b4a', '#3d0b05', 'Brasa'],
-  ['#8a7dff', '#1a1446', 'Órbita'], ['#ffd36b', '#47330a', 'Ouro Velho'], ['#5ee0ff', '#07303d', 'Gelo'],
-  ['#f08cff', '#3d0b45', 'Neon'], ['#6bffb8', '#08392a', 'Lagoa'], ['#ff9f6b', '#47200b', 'Poeira'],
-  ['#a0b4ff', '#151f47', 'Cidade Alta'], ['#ff7a7a', '#450f0f', 'Fuga'], ['#7dffe0', '#06352f', 'Ilha'],
+/** Cartazes desenhados para o Ovion (public/img/capas): títulos inventados, sem obra de terceiros. */
+const CAPAS = [
+  'noite-fria', 'a-travessia', 'ultimo-verao', 'horizonte', 'ecos', 'raizes', 'mare-alta', 'vermelho',
+  'orbita', 'neon', 'gelo', 'cidade-alta', 'duna-azul', 'fuga', 'ouro-velho', 'ilha',
 ];
 
 function semMovimento(): boolean {
@@ -42,10 +37,9 @@ function semMovimento(): boolean {
 }
 
 function Capa({ i }: { i: number }) {
-  const [a, b, t] = CAPAS[i % CAPAS.length];
   return (
-    <span className="lm-capa" style={{ background: `radial-gradient(120% 80% at 30% 10%, ${a}, ${b} 70%)` }}>
-      <b>{t}</b>
+    <span className="lm-capa">
+      <img src={`/img/capas/${CAPAS[i % CAPAS.length]}.webp`} alt="" loading="lazy" decoding="async" draggable={false} />
     </span>
   );
 }

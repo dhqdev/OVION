@@ -90,11 +90,11 @@
 @keyframes lm-desce { from { transform: translateY(-50%); } to { transform: translateY(0); } }
 @keyframes lm-sobe { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 .lm-capa {
-  position: relative; display: flex; align-items: flex-end; aspect-ratio: 2 / 3; border-radius: 14px; padding: 14px; overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: #15151c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 20px 40px rgba(0, 0, 0, 0.45);
 }
-.lm-capa::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.55)); }
-.lm-capa b { position: relative; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.92); text-align: left; line-height: 1.1; }
+.lm-capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.lm-capa::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
 
 .lm-rolar { position: absolute; left: 50%; bottom: 28px; z-index: 2; width: 24px; height: 40px; margin-left: -12px; border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, 0.25); }
 .lm-rolar span { position: absolute; left: 50%; top: 8px; width: 3px; height: 8px; margin-left: -1.5px; border-radius: 2px; background: #fff; animation: lm-rolar 1.8s ease-in-out infinite; }
@@ -193,8 +193,7 @@
   .lm-heroi .lm-acoes { margin-top: 4px; }
   .lm-parede-plano { width: 980px; gap: 12px; transform: translate(-50%, -50%) rotateX(20deg) rotateZ(-8deg) scale(1); }
   .lm-coluna { gap: 12px; }
-  .lm-capa { border-radius: 10px; padding: 10px; }
-  .lm-capa b { font-size: 12px; }
+  .lm-capa { border-radius: 10px; }
   .lm-recursos { grid-template-columns: minmax(0, 1fr); }
   .lm-recursos > li, .lm-recursos > li:nth-child(2n) { padding: 26px 0 28px; border-left: 0; }
   .lm-recursos h3 { margin-top: 10px; }
