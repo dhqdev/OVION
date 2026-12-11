@@ -26,6 +26,7 @@ import { GradeGeneros } from './GradeGeneros';
 import { definirGostos, gostosDe } from '../perfis/gostos';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
 import './onboarding.css';
+import { CuboCarregando } from '../components/CuboCarregando';
 
 type Passo = 'boas' | 'perfil' | 'familia' | 'gostos' | 'assinatura' | 'pronto';
 const PASSOS: Passo[] = ['boas', 'perfil', 'familia', 'gostos', 'assinatura', 'pronto'];
@@ -45,7 +46,7 @@ export function Onboarding() {
   // No <body>: fora de qualquer camada da página que desloque o position: fixed.
   return createPortal(pronto
     ? <Fluxo nomeInicial={pendente.nome} />
-    : <div className="onb onb-esperando" aria-busy="true" aria-label="Carregando"><MarcaOvion tamanho={72} className="onb-pulsa" /></div>,
+    : <div className="onb onb-esperando" aria-busy="true" aria-label="Carregando"><CuboCarregando tamanho="tela" /></div>,
   document.body);
 }
 

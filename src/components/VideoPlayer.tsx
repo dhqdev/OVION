@@ -23,7 +23,7 @@ import { BotaoModoTela } from './BotaoModoTela';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo } from '../utils/modoTela';
 import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, soltarOrientacao } from '../utils/telaCheia';
-import { LogoCarregando } from './LogoCarregando';
+import { CuboCarregando } from './CuboCarregando';
 
 interface VideoPlayerProps {
   channel: Channel | null;
@@ -1168,8 +1168,7 @@ export const VideoPlayer = memo(function VideoPlayer({
 
           {isLoading && (
             <div className="loading-overlay">
-              <LogoCarregando src={channel.logo} nome={channel.name} />
-              <p>Carregando {channel.name}...</p>
+              <CuboCarregando tamanho="tela" texto={`Carregando ${channel.name}…`} className="cubo-no-player" />
               {tentativaAtualDns1111 && (
                 <span className="loading-dns-hint">
                   Este canal requer o DNS <strong>1.1.1.1 (Somente DNS, sem WARP)</strong> ativo para abrir no site

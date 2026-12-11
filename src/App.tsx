@@ -44,6 +44,7 @@ import { RaizChat } from './chat/RaizChat';
 import { FaixaVendoComo } from './ovion/VendoComo';
 import { AvisoServicos } from './components/AvisoServicos';
 import { Abertura } from './components/Abertura';
+import { CuboCarregando } from './components/CuboCarregando';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -68,23 +69,10 @@ const AppDownload = lazy(() => import('./components/AppDownload').then(m => ({ d
 const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
 const Novidades = lazy(() => import('./components/Novidades').then(m => ({ default: m.Novidades })));
 
-// Loading fallback
+// Carregamento entre telas: o cubo 3D do Ovion na tela inteira.
 const LoadingFallback = () => (
-  <div style={{ 
-    display: 'flex', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    height: '100vh',
-    background: 'var(--bg-primary, #0a0a0a)',
-    color: 'var(--text-primary, #fff)'
-  }}>
-    <div style={{ textAlign: 'center' }}>
-      <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ marginBottom: '1rem', opacity: 0.7 }} aria-hidden="true">
-        <rect x="2" y="7" width="20" height="14" rx="2" />
-        <path d="M17 2l-5 5-5-5" />
-      </svg>
-      <div>Carregando...</div>
-    </div>
+  <div className="carregando-tela-cheia">
+    <CuboCarregando tamanho="tela" texto="Carregando…" />
   </div>
 );
 
