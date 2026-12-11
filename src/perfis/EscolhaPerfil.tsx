@@ -7,7 +7,7 @@
  * código de 4 dígitos. Qualquer perfil com PIN pede o PIN para entrar, editar e
  * apagar. Kids escolhe a faixa etária (Livre, 10, 12, 14, 16).
  */
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AVATARES, MAX_NOME, PRINCIPAL, limitePerfis, apagar, assinar, ativo, avatarUrl, criar, deveEscolherAoAbrir, editar, ehDono,
   entrar, idAtivo, marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
@@ -17,6 +17,7 @@ import { estadoConta } from '../conta/conta';
 import { MarcaOvion } from '../ovion/Logo';
 import { onboardingPendente } from '../onboarding/estado';
 import { MIDIA_CARTAZ, cartazGrande, prepararProximaVitrine, useDestaque, useVitrine } from './vitrine';
+import { tocarSomEntrada } from '../plataforma/somEntrada';
 import './perfis.css';
 
 export function Avatar({ perfil, tamanho = 96 }: { perfil: Pick<Perfil, 'nome' | 'avatar'>; tamanho?: number }) {
@@ -50,6 +51,18 @@ export function EscolhaPerfil() {
   const lista = perfis();
   const atual = idAtivo();
   const perfilAtual = ativo();
+  const vitrineRef = useRef<HTMLDivElement | null>(null);
+
+  // A luz da entrada nasce do avatar escolhido, onde quer que ele esteja na tela.
+  useLayoutEffect(() => {
+    const raiz = vitrineRef.current;
+    if (!saindo || !raiz) return;
+    const alvo = raiz.querySelector('.perfis-item.escolhido .perfis-moldura');
+    if (!alvo) return;
+    const r = alvo.getBoundingClientRect();
+    raiz.style.setProperty('--luz-x', `${Math.round(r.left + r.width / 2)}px`);
+    raiz.style.setProperty('--luz-y', `${Math.round(r.top + r.height / 2)}px`);
+  }, [saindo]);
 
   /** Roda `acao` direto, ou depois do código do perfil `p` (Kids) ou do PIN (`qualquer`: perfil comum também). */
   const comCodigo = useCallback((p: Perfil, motivo: string, acao: () => void, voltar: Modo, qualquer = false) => {
@@ -110,13 +123,15 @@ export function EscolhaPerfil() {
     const ir = () => {
       setModo('escolher');
       setSaindo(p.id);
+      // O som de entrada do Ovion (original, feito na hora: plataforma/somEntrada.ts).
+      tocarSomEntrada();
       const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       window.setTimeout(() => {
         setObrigatoria(false);
         marcarEscolhido();
         if (p.id === atual) { setAberto(false); setSaindo(null); }
         entrar(p.id);
-      }, reduzido ? 0 : 520);
+      }, reduzido ? 0 : 1050);
     };
     // Sair do Kids pede o código dele; entrar em perfil com PIN pede o PIN.
     const entrarNo = () => comCodigo(p, `Para entrar no perfil ${p.nome}, digite o PIN.`, ir, 'escolher', true);
@@ -141,8 +156,9 @@ export function EscolhaPerfil() {
 
   if (modo === 'escolher') {
     return (
-      <div className={`perfis-fundo perfis-vitrine ${saindo ? 'saindo' : ''}`} role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
+      <div ref={vitrineRef} className={`perfis-fundo perfis-vitrine ${saindo ? 'saindo' : ''}`} role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
         <FundoVitrine comInfo />
+        {saindo && <div className="perfis-luz" aria-hidden="true" />}
         <div className="perfis-topo-marca"><MarcaOvion tamanho={34} /><span>OVION</span></div>
         <div className="perfis-folha">
           <h1 id="perfis-titulo">Quem está assistindo?</h1>

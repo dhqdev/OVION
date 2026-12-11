@@ -374,3 +374,41 @@
    continua grande. */
 .cartao-capa-remover { min-width: 0 !important; min-height: 0 !important; width: 28px; height: 28px; }
 .cartao-capa-remover::before { content: ''; position: absolute; inset: -8px; }
+
+/* Favoritos separados por tipo */
+.fav-pilulas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
+.fav-pilula {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  font-size: 0.88rem; font-weight: 600; color: #fff;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.fav-pilula small { font-size: 0.75rem; font-weight: 700; color: rgba(255, 255, 255, 0.55); }
+.fav-pilula:hover, .fav-pilula:focus-visible { background: rgba(163, 92, 240, 0.22); border-color: rgba(163, 92, 240, 0.55); }
+.fav-pilula:active { transform: scale(0.96); }
+.fav-secao { margin-top: 28px; scroll-margin-top: 96px; }
+.fav-secao-topo { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.fav-secao-topo h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
+.fav-secao-topo small { font-size: 0.8rem; font-weight: 700; color: rgba(255, 255, 255, 0.45); }
+.fav-canais { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
+.fav-canal { position: relative; }
+.fav-canal-botao {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px 14px;
+  border-radius: 18px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: transform 0.18s, border-color 0.18s, background 0.18s;
+}
+.fav-canal-botao strong { font-size: 0.84rem; font-weight: 600; text-align: center; line-height: 1.25; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fav-canal-botao:hover, .fav-canal-botao:focus-visible { transform: translateY(-3px); border-color: rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); }
+.fav-canal:hover .grade-tirar { opacity: 1; }
+.fav-radios { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+@media (hover: none) { .fav-canal .grade-tirar { opacity: 1; } }
+@media (max-width: 768px) {
+  .fav-pilulas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 4px; padding: 0 16px; }
+  .fav-pilulas::-webkit-scrollbar { display: none; }
+  .fav-pilula { flex: 0 0 auto; }
+  .fav-secao { margin-top: 22px; scroll-margin-top: 16px; }
+  .fav-canais { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .fav-radios { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+}
+.fav-secao .grade { margin: 0; }

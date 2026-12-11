@@ -149,3 +149,43 @@ export function ouviu(nome: string): void {
   const nova = [nome, ...recentes().filter((n) => n !== nome)].slice(0, 12);
   localStorage.setItem(RECENTES, JSON.stringify(nova));
 }
+
+/*
+ * Rádios favoritas (de cada perfil). Guarda a rádio inteira, para a tela de
+ * Favoritos mostrar e tocar sem esperar a lista baixar.
+ */
+const FAVORITAS = 'saimo-radios-favoritas';
+const EVENTO_FAVORITAS = 'saimo-radios-favoritas-mudou';
+
+export function favoritas(): Radio[] {
+  try {
+    const lista = JSON.parse(localStorage.getItem(FAVORITAS) || '[]');
+    return Array.isArray(lista) ? lista.filter((r) => r && typeof r.nome === 'string' && typeof r.url === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function ehFavorita(radio: Pick<Radio, 'nome'>): boolean {
+  return favoritas().some((r) => r.nome === radio.nome);
+}
+
+/** Põe ou tira a rádio dos favoritos (a mais nova primeiro). */
+export function alternarFavorita(radio: Radio): void {
+  const atual = favoritas();
+  const nova = atual.some((r) => r.nome === radio.nome)
+    ? atual.filter((r) => r.nome !== radio.nome)
+    : [{ nome: radio.nome, url: radio.url, logo: radio.logo, pais: radio.pais }, ...atual];
+  try { localStorage.setItem(FAVORITAS, JSON.stringify(nova)); } catch { /* disco cheio */ }
+  window.dispatchEvent(new CustomEvent(EVENTO_FAVORITAS));
+}
+
+export function aoMudarFavoritas(fn: () => void): () => void {
+  window.addEventListener(EVENTO_FAVORITAS, fn);
+  const deOutraAba = (e: StorageEvent) => { if (e.key?.startsWith(FAVORITAS)) fn(); };
+  window.addEventListener('storage', deOutraAba);
+  return () => {
+    window.removeEventListener(EVENTO_FAVORITAS, fn);
+    window.removeEventListener('storage', deOutraAba);
+  };
+}

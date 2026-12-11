@@ -92,12 +92,11 @@ import {
   type Perfil,
   type EpisodioTmdb,
 } from '../services/tmdbService';
-import { useVoltarFecha } from '../hooks/useVoltarFecha';
+import { recuarUmaTela, useVoltarFecha } from '../hooks/useVoltarFecha';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { httpsFirst } from '../utils/sourceOrder';
 import {
-  andamentoDe, aoMudarAndamento, lista as listaAndamento, remover as removerAndamento,
-  rotuloDoAndamento, tipoDoAndamento, TIPOS_ANDAMENTO,
+  andamentoDe, aoMudarAndamento,
 } from '../services/continuar';
 import {
   alternar as alternarFavorito,
@@ -420,6 +419,10 @@ export function VodCatalog({
   const janelaRef = useRef<HTMLElement | null>(null);
   const subBarraPillsRef = useRef<HTMLDivElement | null>(null);
   const aberturaRef = useRef(0);
+  /** A ficha veio de outra tela (state.abrir): ao fechar, volta para ela em vez de cair no catálogo. */
+  const voltaParaOrigemRef = useRef(false);
+  const novelinhaDeForaRef = useRef(false);
+  const pedidoTratadoRef = useRef<string | null>(null);
 
   // Rolagem suave da pílula ativa na barra de categorias do catálogo
   useEffect(() => {
@@ -1099,39 +1102,6 @@ export function VodCatalog({
     return out;
   }, [colecoes, generos, secao, todosFilmes, todasSeries, detalhes]);
 
-  // Itens em andamento ("Continue assistindo")
-  const itensAndamento = useMemo(() => {
-    const lista = listaAndamento();
-    if (!lista.length) return [];
-    return lista
-      .filter((a) => {
-        if (!secao) return true;
-        if (secao === 'filmes') return a.origem.tipo === 'f';
-        if (secao === 'series') return a.origem.tipo === 's';
-        if (secao === 'animes') return a.origem.tipo === 'a' || (a.origem.tipo === 's' && temCategoria(categoriasMapa, a.origem.titulo, true, 'anime'));
-        if (secao === 'doramas') return a.origem.tipo === 'd' || (a.origem.tipo === 's' && temCategoria(categoriasMapa, a.origem.titulo, true, 'dorama'));
-        if (secao === 'novelas') return temCategoria(categoriasMapa, a.origem.titulo, a.origem.tipo !== 'f', 'novela');
-        if (secao === 'kids') return temCategoria(categoriasMapa, a.origem.titulo, a.origem.tipo !== 'f', 'kids');
-        if (secao === 'novelinhas') return false;
-        return true;
-      })
-      .map((a) => ({
-        ...a.origem,
-        capa: a.origem.capa || (generos ? capaDaFicha(generos, a.origem.titulo, a.origem.tipo !== 'f') ?? '' : ''),
-        progresso: a.fracao,
-        subtitulo: rotuloDoAndamento(a),
-        secaoAndamento: tipoDoAndamento(a),
-      }));
-  }, [secao, generos, versaoAndamento, categoriasMapa]);
-
-  /** Uma fileira por tipo (Filmes, Séries, Animes, Doramas); dentro de uma seção, uma só. */
-  const fileirasAndamento = useMemo(() => {
-    if (secao) return itensAndamento.length ? [{ chave: 'tudo', titulo: 'Continue assistindo', itens: itensAndamento }] : [];
-    return TIPOS_ANDAMENTO
-      .map((t) => ({ chave: t.tipo, titulo: `Continue assistindo · ${t.titulo}`, itens: itensAndamento.filter((i) => i.secaoAndamento === t.tipo) }))
-      .filter((f) => f.itens.length > 0);
-  }, [itensAndamento, secao]);
-
   const continuarItem = useCallback((item: ItemDestaque) => {
     pedidoTocarRef.current = { titulo: item.titulo, ate: Date.now() + 25000 };
     void abrirItemDestaque(item);
@@ -1169,16 +1139,26 @@ export function VodCatalog({
   useEffect(() => {
     const st = local.state as { abrir?: ItemDestaque; tocar?: boolean; aba?: Secao; secao?: Secao; novelinha?: string } | null;
     if (!st || (!st.abrir && !st.aba && !st.secao)) return;
+    // O mesmo pedido não vale duas vezes: o efeito podia rodar de novo antes de o
+    // roteador limpar o estado, e a segunda vez abria a ficha de novo e trocava a
+    // entrada da ficha no histórico (fechar caía no catálogo, e o voltar se perdia).
+    if (pedidoTratadoRef.current === local.key) return;
     const id = window.setTimeout(() => {
+      pedidoTratadoRef.current = local.key;
       if (st.secao) setSecao(st.secao);
       else if (st.aba) setSecao(st.aba);
-      if (st.novelinha) setNovelinhaPedida(st.novelinha);
+      if (st.novelinha) {
+        setNovelinhaPedida(st.novelinha);
+        novelinhaDeForaRef.current = (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0);
+      }
+      // Veio de outra tela do app (Início, Favoritos, Busca…): fechar a ficha volta para lá.
+      if (st.abrir) voltaParaOrigemRef.current = (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0);
       if (st.abrir && st.tocar) continuarItem(st.abrir);
       else if (st.abrir) void abrirItemDestaque(st.abrir);
       navegar(local.pathname, { replace: true, state: null });
     }, 0);
     return () => window.clearTimeout(id);
-  }, [local.state, local.pathname, navegar, abrirItemDestaque, continuarItem]);
+  }, [local.state, local.key, local.pathname, navegar, abrirItemDestaque, continuarItem]);
 
   // Observer do sentinela da grade
   useEffect(() => {
@@ -1294,7 +1274,13 @@ export function VodCatalog({
 
   const fecharModal = useCallback(() => {
     aberturaRef.current += 1;
-    setSoFicha(false);
+    if (voltaParaOrigemRef.current) {
+      // A ficha foi aberta de outra tela: volta para ela (sem montar o catálogo no caminho).
+      voltaParaOrigemRef.current = false;
+      recuarUmaTela();
+    } else {
+      setSoFicha(false);
+    }
     setAberto(null);
     setEpisodiosAbertos(null);
     setFontesAbertas(null);
@@ -1828,7 +1814,12 @@ export function VodCatalog({
       </nav>
 
       {/* ── Novelinhas: grade em pé e player vertical próprios ── */}
-      {secao === 'novelinhas' && <NovelinhasTela abrirId={novelinhaPedida} />}
+      {secao === 'novelinhas' && (
+        <NovelinhasTela
+          abrirId={novelinhaPedida}
+          aoFecharPedida={() => { if (novelinhaDeForaRef.current) { novelinhaDeForaRef.current = false; navegar(-1); } }}
+        />
+      )}
 
       {/* ── Exibição: FILEIRAS (Modo Principal) ── */}
       {!soFicha && modo === 'fileiras' && secao !== 'novelinhas' && (
@@ -2033,21 +2024,6 @@ export function VodCatalog({
               </div>
             </section>
           )}
-
-          {/* Continue assistindo: uma fileira por tipo; o toque já toca de onde parou */}
-          {fileirasAndamento.map((f) => (
-            <CarrosselFileira
-              key={`continuar-${f.chave}`}
-              titulo={f.titulo}
-              itens={f.itens}
-              aoAbrir={continuarItem}
-              aoPassar={passarItem}
-              aoRemover={(item) => {
-                removerAndamento(item.titulo);
-                setVersaoAndamento((v) => v + 1);
-              }}
-            />
-          ))}
 
           {/* Destaques do catálogo (Filtrados por seção ou todos) */}
           {filasDestaque.map((fila, idx) => {
@@ -2374,21 +2350,33 @@ export function VodCatalog({
                   // A capa borrada só quando já se sabe que não há banner (antes ela
                   // aparecia por um instante e depois virava outra imagem).
                   const semBanner = chaveFicha ? fichaAchada?.chave === chaveFicha : !modalCarregando;
+                  // Enquanto o banner não chega, o lugar dele já fica na tela (com a capa
+                  // borrada e um brilho correndo): a ficha não muda de forma quando ele entra.
+                  const comBanner = !!fundoFicha || !semBanner;
                   return (
-                <div className={`vod-ficha-hero${fundoFicha ? ' com-fundo' : ''}`}>
-                  {fundoFicha ? (
-                    <img
-                      key={fundoFicha}
-                      className="vod-ficha-hero-fundo"
-                      src={fundoFicha}
-                      srcSet={srcsetFundo(fundoFicha)}
-                      sizes={TAMANHOS_FUNDO_FICHA}
-                      alt=""
-                      decoding="async"
-                      fetchPriority="high"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : capaFicha && semBanner ? (
+                <div className={`vod-ficha-hero${comBanner ? ' com-fundo' : ''}`}>
+                  {comBanner ? (
+                    <div className={`vod-ficha-banner${fundoFicha ? '' : ' esperando'}`}>
+                      {capaFicha && (
+                        <img className="vod-ficha-banner-reserva" src={tmdbNoTamanho(capaFicha, 'w342')} alt="" referrerPolicy="no-referrer" />
+                      )}
+                      {fundoFicha && (
+                        <img
+                          key={fundoFicha}
+                          className="vod-ficha-banner-img"
+                          src={fundoFicha}
+                          srcSet={srcsetFundo(fundoFicha)}
+                          sizes={TAMANHOS_FUNDO_FICHA}
+                          alt=""
+                          decoding="async"
+                          fetchPriority="high"
+                          referrerPolicy="no-referrer"
+                          ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('carregou', 'ja'); }}
+                          onLoad={(e) => e.currentTarget.classList.add('carregou')}
+                        />
+                      )}
+                    </div>
+                  ) : capaFicha ? (
                     <img className="vod-ficha-hero-fundo borrado" src={tmdbNoTamanho(capaFicha, 'w342')} alt="" referrerPolicy="no-referrer" />
                   ) : null}
                   <div className="vod-ficha-hero-veu" />

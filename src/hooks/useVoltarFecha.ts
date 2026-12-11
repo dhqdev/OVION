@@ -26,6 +26,14 @@ function recuarDepois() {
   }, 0);
 }
 
+/**
+ * Volta mais uma entrada do histórico junto com o fechamento da camada (a ficha
+ * aberta do Início volta para o Início). Entra no mesmo history.go das camadas.
+ */
+export function recuarUmaTela(): void {
+  recuarDepois();
+}
+
 let proximaMarca = 1;
 
 export function useVoltarFecha(aberta: boolean, fechar: () => void): void {

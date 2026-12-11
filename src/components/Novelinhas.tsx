@@ -12,7 +12,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   carregarNovelinhas,
-  emAndamento,
   guardarParada,
   paradaDe,
   urlEpisodio,
@@ -22,8 +21,10 @@ import './Novelinhas.css';
 
 type Audio = 'todas' | 'dub' | 'leg';
 
-export function NovelinhasTela({ aoContar, abrirId }: {
+export function NovelinhasTela({ aoContar, abrirId, aoFecharPedida }: {
   aoContar?: (total: number) => void;
+  /** Fechou a novelinha que veio pedida de outra tela (o Início): volta para lá. */
+  aoFecharPedida?: () => void;
   /** Abre esta novelinha no player assim que a lista chegar (veio do "Continue assistindo"). */
   abrirId?: string;
 }) {
@@ -34,7 +35,6 @@ export function NovelinhasTela({ aoContar, abrirId }: {
   const [genero, setGenero] = useState('');
   const [termo, setTermo] = useState('');
   const [aberta, setAberta] = useState<Novelinha | null>(null);
-  const [versao, setVersao] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -50,10 +50,11 @@ export function NovelinhasTela({ aoContar, abrirId }: {
 
   // Pedido do "Continue assistindo" do Início: abre uma vez, quando a lista chegar.
   const [pedidaFeita, setPedidaFeita] = useState<string | undefined>();
+  const [abertaPedida, setAbertaPedida] = useState<string | null>(null);
   if (abrirId && abrirId !== pedidaFeita && lista.length) {
     setPedidaFeita(abrirId);
     const n = lista.find((x) => x.id === abrirId);
-    if (n) setAberta(n);
+    if (n) { setAberta(n); setAbertaPedida(n.id); }
   }
 
   const generos = useMemo(() => {
@@ -70,30 +71,18 @@ export function NovelinhasTela({ aoContar, abrirId }: {
       && (!t || n.titulo.toLowerCase().includes(t)));
   }, [lista, audio, genero, termo]);
 
-  const continuar = useMemo(() => {
-    void versao;
-    const porId = new Map(lista.map((n) => [n.id, n]));
-    return emAndamento().map((a) => porId.get(a.id)).filter((n): n is Novelinha => !!n).slice(0, 20);
-  }, [lista, versao]);
-
-  const fechar = useCallback(() => { setAberta(null); setVersao((v) => v + 1); }, []);
+  const fechar = useCallback(() => {
+    const pedida = abertaPedida && aberta?.id === abertaPedida;
+    setAberta(null);
+    setAbertaPedida(null);
+    if (pedida) aoFecharPedida?.();
+  }, [abertaPedida, aberta, aoFecharPedida]);
 
   if (carregando) return <div className="novelinhas-aviso">Carregando novelinhas…</div>;
   if (!lista.length) return <div className="novelinhas-aviso">Nenhuma novelinha disponível agora.</div>;
 
   return (
     <div className="novelinhas">
-      {continuar.length > 0 && (
-        <section className="novelinhas-secao">
-          <h2>Continue assistindo</h2>
-          <div className="novelinhas-trilho">
-            {continuar.map((n) => (
-              <Cartao key={n.id} n={n} aoAbrir={setAberta} />
-            ))}
-          </div>
-        </section>
-      )}
-
       <div className="novelinhas-filtros">
         <input
           type="search"

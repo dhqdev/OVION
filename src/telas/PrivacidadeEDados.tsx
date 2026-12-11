@@ -17,7 +17,7 @@ const LIMPAR: { id: string; rotulo: string; sobre: string; chaves: string[]; fei
   { id: 'continuar', rotulo: 'Continue assistindo', sobre: 'Onde você parou em filmes e séries', chaves: ['saimo-continuar'], feito: 'Continue assistindo limpo' },
   { id: 'buscas', rotulo: 'Buscas recentes', sobre: 'O que você procurou na busca', chaves: ['saimo-buscas-recentes'], feito: 'Buscas recentes apagadas' },
   { id: 'radios', rotulo: 'Rádios ouvidas', sobre: 'As rádios tocadas por último', chaves: ['saimo-radios-recentes'], feito: 'Rádios ouvidas apagadas' },
-  { id: 'favoritos', rotulo: 'Favoritos', sobre: 'Canais, filmes e séries marcados', chaves: ['tv-favorites', 'saimo-vod-favoritos'], feito: 'Favoritos apagados' },
+  { id: 'favoritos', rotulo: 'Favoritos', sobre: 'Canais, rádios, filmes e séries marcados', chaves: ['tv-favorites', 'saimo-vod-favoritos', 'saimo-radios-favoritas'], feito: 'Favoritos apagados' },
 ];
 
 /** Cópias guardadas só para abrir mais rápido: apagar não perde nada. */

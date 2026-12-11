@@ -2,8 +2,8 @@
  * Início: os filmes e as séries mais famosos do momento.
  *
  * No alto, o destaque (no celular, um cartaz grande com os botões embaixo; no
- * computador, a imagem larga ocupando a primeira tela inteira). Depois: Continue
- * assistindo, Top 10 do dia, "Porque você curte ..." (os gêneros
+ * computador, a imagem larga ocupando a primeira tela inteira). Depois: Continuar
+ * assistindo (uma fileira só, com tudo), Top 10 do dia, "Porque você curte ..." (os gêneros
  * favoritos do perfil, perfis/gostos.ts), em alta, populares, aclamados e
  * "Porque você curtiu". Com gêneros escolhidos, o destaque também prefere um
  * título deles. Canais ao vivo e rádios ficam nas abas deles.
@@ -22,7 +22,7 @@ import { assinaturaVodListas, useTemVodDeListas } from '../services/minhasListas
 import { useTemAddons } from '../services/addons';
 import {
   aoMudarAndamento, lista as listaAndamento, remover as removerAndamento,
-  rotuloDoAndamento, tipoDoAndamento, TIPOS_ANDAMENTO,
+  rotuloDoAndamento, tipoDoAndamento,
 } from '../services/continuar';
 import { carregarNovelinhas, emAndamento as novelinhasEmAndamento, type Novelinha } from '../services/novelinhas';
 import { destaques, type FilaDestaque, type ItemDestaque } from '../services/vodService';
@@ -199,13 +199,8 @@ export function Inicio() {
   const [parecidosAchados, setParecidos] = useState<{ de: string; itens: ItemPopular[] } | null>(null);
   useEffect(() => aoMudarAndamento(() => setAndamento(listaAndamento())), []);
 
-  /** Uma fileira por tipo: Filmes, Séries, Animes, Doramas. */
-  const fileirasAndamento = useMemo(() => TIPOS_ANDAMENTO
-    .map((t) => ({ ...t, itens: andamento.filter((a) => tipoDoAndamento(a) === t.tipo) }))
-    .filter((f) => f.itens.length > 0), [andamento]);
-
   // Novelinhas guardam o próprio ponto (episódio e segundo).
-  const [novelinhas, setNovelinhas] = useState<{ n: Novelinha; ep: number }[]>([]);
+  const [novelinhas, setNovelinhas] = useState<{ n: Novelinha; ep: number; quando: number }[]>([]);
   useEffect(() => {
     const paradas = novelinhasEmAndamento();
     if (!paradas.length || !temVod) return;
@@ -213,19 +208,11 @@ export function Inicio() {
     void carregarNovelinhas().then(({ lista }) => {
       if (!vivo) return;
       const porId = new Map(lista.map((n) => [n.id, n]));
-      setNovelinhas(paradas.map((p) => ({ n: porId.get(p.id), ep: p.parada.ep }))
-        .filter((x): x is { n: Novelinha; ep: number } => !!x.n).slice(0, 20));
+      setNovelinhas(paradas.map((p) => ({ n: porId.get(p.id), ep: p.parada.ep, quando: p.parada.quando || 0 }))
+        .filter((x): x is { n: Novelinha; ep: number; quando: number } => !!x.n).slice(0, 20));
     });
     return () => { vivo = false; };
   }, [temVod]);
-
-  // A tela da ficha (catálogo) já vem baixada quando a pessoa tocar numa capa.
-  useEffect(() => {
-    const ocioso = (window as Window & { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback;
-    const pedir = () => { void import('../components/VodCatalog'); };
-    const id = ocioso ? ocioso(pedir) : window.setTimeout(pedir, 1500);
-    return () => { if (!ocioso) window.clearTimeout(id); };
-  }, []);
 
   // Os mais famosos (TMDB casado com o acervo).
   useEffect(() => {
@@ -434,6 +421,15 @@ export function Inicio() {
     );
   };
 
+  /**
+   * Uma fileira só de "Continuar assistindo": filmes, séries, animes, doramas e
+   * novelinhas juntos, do que foi visto por último para o mais antigo.
+   */
+  const continuar = useMemo(() => [
+    ...andamento.map((a) => ({ chave: `v|${a.origem.tipo}|${a.origem.titulo}`, quando: a.quando || 0, a, nov: null })),
+    ...novelinhas.map((nov) => ({ chave: `n|${nov.n.id}`, quando: nov.quando, a: null, nov })),
+  ].sort((x, y) => y.quando - x.quando), [andamento, novelinhas]);
+
   const famosas = populares ?? [];
   // Top 10 de filmes logo depois do Continue assistindo; o resto na ordem da lista.
   const [primeiraFamosa, ...outrasFamosas] = famosas;
@@ -449,13 +445,13 @@ export function Inicio() {
 
       {semNada && <SemLista tipo="filmes" />}
 
-      {fileirasAndamento.map((f) => (
-        <Fileira key={f.tipo} titulo={`Continuar assistindo · ${f.titulo}`} className="fileira-continuar">
-          {f.itens.map((a) => (
+      {continuar.length > 0 && (
+        <Fileira titulo="Continuar assistindo" className="fileira-continuar">
+          {continuar.map(({ chave, a, nov }) => (a ? (
             <CartaoTitulo
-              key={a.origem.titulo}
+              key={chave}
               item={a.origem}
-              rotulo={rotuloDoAndamento(a)}
+              rotulo={a.temporada && a.episodio ? rotuloDoAndamento(a) : `${ROTULO_TIPO[tipoDoAndamento(a)] ?? 'Série'} · ${rotuloDoAndamento(a)}`}
               progresso={a.fracao}
               // Toca direto de onde parou (série: o episódio em que parou).
               aoAbrir={() => assistir(a.origem)}
@@ -465,22 +461,16 @@ export function Inicio() {
               }}
               extra={<span className="cartao-capa-play" aria-hidden="true"><IconePlay /></span>}
             />
-          ))}
-        </Fileira>
-      ))}
-
-      {novelinhas.length > 0 && (
-        <Fileira titulo="Continuar assistindo · Novelinhas" className="fileira-continuar">
-          {novelinhas.map(({ n, ep }) => (
+          ) : nov && (
             <CartaoCapa
-              key={n.id}
-              titulo={n.titulo}
-              capa={n.capa}
-              rotulo={`Ep. ${ep} de ${n.episodios}`}
-              progresso={Math.min(1, ep / n.episodios)}
-              aoAbrir={() => navigate('/movies', { state: { secao: 'novelinhas', novelinha: n.id } })}
+              key={chave}
+              titulo={nov.n.titulo}
+              capa={nov.n.capa}
+              rotulo={`Novelinha · Ep. ${nov.ep} de ${nov.n.episodios}`}
+              progresso={Math.min(1, nov.ep / nov.n.episodios)}
+              aoAbrir={() => navigate('/movies', { state: { secao: 'novelinhas', novelinha: nov.n.id } })}
             />
-          ))}
+          )))}
         </Fileira>
       )}
 

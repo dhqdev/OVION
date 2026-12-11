@@ -9,7 +9,9 @@ import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CampoBusca, Fileira, SemLista } from '../components/Telas';
 import { useListas } from '../services/listas';
-import { baixar, chave, locais, nomeDoPais, recentes, type Radio } from '../services/radios';
+import {
+  alternarFavorita, aoMudarFavoritas, baixar, chave, ehFavorita, locais, nomeDoPais, recentes, type Radio,
+} from '../services/radios';
 import { assinar, atual as atualRadio, parar, tocar } from '../services/radioPlayer';
 import './Radios.css';
 
@@ -45,21 +47,43 @@ export function Bandeira({ pais, className = '' }: { pais: string; className?: s
   );
 }
 
-function CartaoRadio({ radio, tocando, aoTocar, naGrade }: { radio: Radio; tocando: boolean; aoTocar: () => void; naGrade?: boolean }) {
+const IconeCoracao = ({ cheio }: { cheio: boolean }) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill={cheio ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+    <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2Z" />
+  </svg>
+);
+
+/** O coração de favoritar uma rádio (fica igual em todas as telas). */
+export function BotaoFavoritarRadio({ radio, className = '' }: { radio: Radio; className?: string }) {
+  const fav = useSyncExternalStore(aoMudarFavoritas, () => ehFavorita(radio));
+  return (
+    <button type="button" className={`radio-fav ${fav ? 'ativo' : ''} ${className}`} aria-pressed={fav}
+      aria-label={fav ? `Tirar ${radio.nome} dos favoritos` : `Favoritar ${radio.nome}`}
+      title={fav ? 'Tirar dos favoritos' : 'Favoritar'}
+      onClick={(e) => { e.stopPropagation(); alternarFavorita(radio); }}>
+      <IconeCoracao cheio={fav} />
+    </button>
+  );
+}
+
+export function CartaoRadio({ radio, tocando, aoTocar, naGrade }: { radio: Radio; tocando: boolean; aoTocar: () => void; naGrade?: boolean }) {
   // Logo que não abre (endereço fora do ar): a inicial no lugar do ícone quebrado.
   const [semLogo, setSemLogo] = useState(false);
   return (
-    <button className={`cartao-radio ${naGrade ? 'na-grade' : ''} ${tocando ? 'tocando' : ''}`} onClick={aoTocar} title={radio.nome}>
-      <div className="cartao-radio-logo">
-        {radio.logo && !semLogo
-          ? <img src={radio.logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setSemLogo(true)} />
-          : <span>{radio.nome.charAt(0)}</span>}
-        <Bandeira pais={radio.pais} className="cartao-radio-bandeira" />
-        {tocando && <Equalizador />}
-      </div>
-      <strong>{radio.nome}</strong>
-      <small>{nomeDoPais(radio.pais)}</small>
-    </button>
+    <div className={`cartao-radio-caixa ${naGrade ? 'na-grade' : ''}`}>
+      <button className={`cartao-radio ${naGrade ? 'na-grade' : ''} ${tocando ? 'tocando' : ''}`} onClick={aoTocar} title={radio.nome}>
+        <div className="cartao-radio-logo">
+          {radio.logo && !semLogo
+            ? <img src={radio.logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setSemLogo(true)} />
+            : <span>{radio.nome.charAt(0)}</span>}
+          <Bandeira pais={radio.pais} className="cartao-radio-bandeira" />
+          {tocando && <Equalizador />}
+        </div>
+        <strong>{radio.nome}</strong>
+        <small>{nomeDoPais(radio.pais)}</small>
+      </button>
+      <BotaoFavoritarRadio radio={radio} className="no-cartao" />
+    </div>
   );
 }
 
@@ -146,6 +170,7 @@ export function Radios() {
                   <h1>{atual.nome}</h1>
                   <p><Bandeira pais={atual.pais} className="radio-agora-bandeira" /> {nomeDoPais(atual.pais)} · ao vivo</p>
                 </div>
+                <BotaoFavoritarRadio radio={atual} className="no-palco" />
                 <button className="radio-parar" onClick={parar}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
                   Parar
