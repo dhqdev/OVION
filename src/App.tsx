@@ -555,22 +555,16 @@ function MoviesPage() {
   const podeVerVod = Boolean(filmes) || temAddons || temVodListas;
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [seriesInfo, setSeriesInfo] = useState<SeriesEpisodeInfo | null>(null);
-  const [toast, setToast] = useState<ToastState | null>(null);
   /** Filme reduzido ao quadradinho flutuante: o catálogo volta a ser usável por trás. */
   const [minimizado, setMinimizado] = useState(false);
   const mini = useArrastavel(minimizado);
-
-  const showToast = useCallback((message: string, type: ToastState['type'] = 'info') => {
-    setToast({ message, type, id: Date.now() });
-    setTimeout(() => setToast(null), 3000);
-  }, []);
 
   const handleSelectMovie = useCallback((movie: Movie, info?: SeriesEpisodeInfo | null) => {
     setMinimizado(false);
     setSelectedMovie(movie);
     setSeriesInfo(info ?? null);
-    showToast(`Assistindo: ${movie.name}`, 'info');
-  }, [showToast]);
+    // Sem aviso "Assistindo: …": o nome já está no topo do player (david).
+  }, []);
 
   const handleEpisodeChange = useCallback((episode: Movie) => {
     setSelectedMovie(episode);
@@ -643,10 +637,6 @@ function MoviesPage() {
             </div>
           </Suspense>
         </div>
-      )}
-
-      {toast && (
-        <Toast key={toast.id} message={toast.message} type={toast.type} onClose={() => setToast(null)} />
       )}
     </div>
   );

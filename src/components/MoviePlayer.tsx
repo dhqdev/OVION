@@ -1925,7 +1925,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       {isLoading && (
         <div className="player-overlay loading" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           {/* A troca de fonte é automática (relógio acima): sem botão manual aqui. */}
-          <CuboCarregando tamanho="tela" texto={movie?.name ? `Carregando ${movie.name}…` : 'Carregando…'} className="cubo-no-player" />
+          <CuboCarregando tamanho="tela" className="cubo-no-player" />
         </div>
       )}
 
