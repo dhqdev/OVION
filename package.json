@@ -16,6 +16,7 @@
     "@tauri-apps/plugin-updater": "^2.11.0",
     "hls.js": "^1.7.3",
     "mpegts.js": "^1.8.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router-dom": "^7.18.4",

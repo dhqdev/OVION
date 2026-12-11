@@ -132,6 +132,8 @@ def _tipo(arquivo: Path) -> str:
     tipo = mimetypes.guess_type(arquivo.name)[0] or "application/octet-stream"
     if arquivo.suffix == ".webmanifest":
         tipo = "application/manifest+json"
+    if arquivo.suffix == ".mjs":  # worker do leitor de PDF do admin: precisa ser servido como JavaScript
+        tipo = "text/javascript"
     if tipo.startswith("text/") or tipo in ("application/javascript", "application/json"):
         tipo += "; charset=utf-8"
     return tipo

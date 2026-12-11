@@ -1,62 +1,114 @@
 /**
- * Página de apresentação do Ovion: o que é, como é por dentro, onde roda,
- * quanto custa e os caminhos para entrar ou criar a conta.
+ * Página de apresentação do Ovion, minimalista: um herói com parede de capas
+ * em movimento, o app de verdade numa TV que "se levanta" ao rolar, poucos
+ * recursos em texto, os aparelhos, os preços e um convite final.
+ * Capas e títulos são inventados (o Ovion vem vazio). Quem pede menos
+ * movimento (prefers-reduced-motion) recebe tudo parado.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Cabecalho, Rodape } from './Moldura';
 import { abrirApp, SITE } from './config';
-import { Aurora, BotaoEstrela, CartaoHolofote, Contador, Esteira, Inclinar, Revelar, TextoBrilhante, TituloPalavras } from './Efeitos';
+import { Revelar } from './Efeitos';
 import { Precos } from './Precos';
 import { TelaDoApp } from './TelaDoApp';
 import './landing.css';
-import './landing-simples.css';
+import './landing-min.css';
 
 const RECURSOS = [
-  {
-    titulo: 'Tudo num lugar só',
-    texto: 'TV ao vivo, filmes, séries, animes, doramas e rádios.',
-    cor: 'rgba(79, 227, 208, 0.16)',
-    icone: <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm4 15h8" />,
-  },
-  {
-    titulo: 'Continue de onde parou',
-    texto: 'Começou na TV? Termine no celular, no mesmo minuto.',
-    cor: 'rgba(124, 92, 255, 0.2)',
-    icone: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
-  },
-  {
-    titulo: 'Busca inteligente',
-    texto: 'Ache qualquer título digitando só parte do nome.',
-    cor: 'rgba(103, 168, 255, 0.18)',
-    icone: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
-  },
-  {
-    titulo: 'Perfis e Kids',
-    texto: 'Um perfil para cada pessoa, com área infantil protegida.',
-    cor: 'rgba(255, 180, 84, 0.16)',
-    icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.2A5 5 0 0 1 21.5 19" /></>,
-  },
-  {
-    titulo: 'Programação ao vivo',
-    texto: 'Veja o que passa agora e o que vem depois em cada canal.',
-    cor: 'rgba(255, 99, 132, 0.16)',
-    icone: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M8 4v5M16 4v5" /></>,
-  },
-  {
-    titulo: 'Leve e rápido',
-    texto: 'Abre num instante, até em TV Box simples e internet fraca.',
-    cor: 'rgba(56, 217, 150, 0.16)',
-    icone: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
-  },
+  { titulo: 'Tudo num lugar só', texto: 'TV ao vivo, filmes, séries, animes, doramas e rádios.' },
+  { titulo: 'Continue de onde parou', texto: 'Começou na TV? Termine no celular, no mesmo minuto.' },
+  { titulo: 'Busca que entende', texto: 'Ache qualquer título digitando só parte do nome.' },
+  { titulo: 'Um perfil para cada um', texto: 'Cada pessoa com a sua lista, e uma área Kids protegida.' },
+  { titulo: 'Programação ao vivo', texto: 'O que passa agora e o que vem depois, em cada canal.' },
+  { titulo: 'Leve de verdade', texto: 'Abre num instante, até em TV Box simples e internet fraca.' },
 ];
 
-const APARELHOS = ['TV Box', 'Smart TV Samsung', 'Smart TV LG', 'Roku', 'Android', 'iPhone (navegador)', 'iPad e tablets', 'Windows', 'Mac', 'Linux'];
+const APARELHOS = ['TV Box', 'Smart TV Samsung', 'Smart TV LG', 'Roku', 'Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'];
 
-function Icone({ children }: { children: React.ReactNode }) {
+/** Capas inventadas: [cor clara, cor escura, título]. */
+const CAPAS: [string, string, string][] = [
+  ['#7c5cff', '#160f3d', 'Noite Fria'], ['#4fe3d0', '#062f37', 'A Travessia'], ['#ff8a5b', '#4a1606', 'Último Verão'],
+  ['#5b8cff', '#0e1d52', 'Horizonte'], ['#c779ff', '#2c0d4d', 'Ecos'], ['#38d996', '#073c28', 'Raízes'],
+  ['#ffb454', '#4d2608', 'Duna Azul'], ['#4fc3ff', '#0a2f4c', 'Maré Alta'], ['#ff5c8a', '#4a0a20', 'Vermelho'],
+  ['#e8e3d3', '#2b2a26', 'O Silêncio'], ['#9ad14b', '#1f3608', 'Selva'], ['#ff6b4a', '#3d0b05', 'Brasa'],
+  ['#8a7dff', '#1a1446', 'Órbita'], ['#ffd36b', '#47330a', 'Ouro Velho'], ['#5ee0ff', '#07303d', 'Gelo'],
+  ['#f08cff', '#3d0b45', 'Neon'], ['#6bffb8', '#08392a', 'Lagoa'], ['#ff9f6b', '#47200b', 'Poeira'],
+  ['#a0b4ff', '#151f47', 'Cidade Alta'], ['#ff7a7a', '#450f0f', 'Fuga'], ['#7dffe0', '#06352f', 'Ilha'],
+];
+
+function semMovimento(): boolean {
+  try { return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
+function Capa({ i }: { i: number }) {
+  const [a, b, t] = CAPAS[i % CAPAS.length];
   return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+    <span className="lm-capa" style={{ background: `radial-gradient(120% 80% at 30% 10%, ${a}, ${b} 70%)` }}>
+      <b>{t}</b>
+    </span>
+  );
+}
+
+/** Parede de capas que corre em colunas, para cima e para baixo. */
+function ParedeDeCapas() {
+  const colunas = 7;
+  return (
+    <div className="lm-parede" aria-hidden="true">
+      <div className="lm-parede-plano">
+        {Array.from({ length: colunas }, (_, c) => {
+          const capas = Array.from({ length: 6 }, (_, k) => (c * 5 + k * 3) % CAPAS.length);
+          return (
+            <div key={c} className={`lm-coluna ${c % 2 ? 'sobe' : 'desce'}`} style={{ animationDuration: `${46 + (c % 3) * 9}s` }}>
+              {[...capas, ...capas].map((i, k) => <Capa key={k} i={i} />)}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Progresso (0 a 1) do elemento passando pela tela, para efeitos ao rolar. */
+function useProgressoAoRolar<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (semMovimento()) { el.style.setProperty('--p', '1'); return; }
+    let quadro = 0;
+    const medir = () => {
+      quadro = 0;
+      const r = el.getBoundingClientRect();
+      const h = window.innerHeight || 1;
+      const p = Math.min(1, Math.max(0, (h - r.top) / (h * 0.85)));
+      el.style.setProperty('--p', p.toFixed(3));
+    };
+    const pedir = () => { if (!quadro) quadro = requestAnimationFrame(medir); };
+    medir();
+    window.addEventListener('scroll', pedir, { passive: true });
+    window.addEventListener('resize', pedir);
+    return () => {
+      window.removeEventListener('scroll', pedir);
+      window.removeEventListener('resize', pedir);
+      cancelAnimationFrame(quadro);
+    };
+  }, []);
+  return ref;
+}
+
+/** Palavra que troca sozinha, de baixo para cima. */
+function PalavraGiratoria({ palavras }: { palavras: string[] }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (semMovimento()) return;
+    const t = window.setInterval(() => setI((n) => (n + 1) % palavras.length), 1900);
+    return () => window.clearInterval(t);
+  }, [palavras.length]);
+  return (
+    <span className="lm-giro" aria-live="off">
+      <span key={i} className="lm-giro-palavra">{palavras[i]}</span>
+    </span>
   );
 }
 
@@ -64,6 +116,7 @@ export function Landing() {
   const navegar = useNavigate();
   const entrar = () => abrirApp(navegar, 'entrar');
   const cadastrar = () => abrirApp(navegar, 'criar');
+  const vitrine = useProgressoAoRolar<HTMLElement>();
 
   useEffect(() => {
     const tituloAnterior = document.title;
@@ -78,61 +131,72 @@ export function Landing() {
   }, []);
 
   return (
-    <div className="landing ls">
+    <div className="landing lm">
       <Cabecalho ancoras />
       <main>
-        <section className="ls-heroi">
-          <Aurora />
-          <Revelar><a href="#precos" className="ls-pilula"><i aria-hidden="true" /><TextoBrilhante>Novo: conheça os planos e preços</TextoBrilhante><span aria-hidden="true">→</span></a></Revelar>
-          <TituloPalavras como="h1" texto="Filmes, séries e TV em todas as telas." className="ls-h1" />
-          <Revelar atraso={250}><p>Simples, rápido e bonito. Assista onde quiser, do jeito que quiser.</p></Revelar>
-          <Revelar atraso={400} className="ls-acoes">
-            <button type="button" className="botao botao-principal" onClick={cadastrar}>Criar conta</button>
-            <BotaoEstrela onClick={entrar}>Já tenho conta · Entrar</BotaoEstrela>
-          </Revelar>
-          <Revelar atraso={500}><Link to="/app" className="ls-baixar">Ou baixe o app para TV, celular e computador →</Link></Revelar>
-          <Revelar atraso={550} className="ls-vitrine">
-            <Inclinar forca={6}><TelaDoApp /></Inclinar>
-          </Revelar>
+        <section className="lm-heroi">
+          <ParedeDeCapas />
+          <div className="lm-heroi-miolo">
+            <span className="lm-etiqueta lm-entra" style={{ animationDelay: '0.05s' }}><i aria-hidden="true" />TV ao vivo, filmes e séries</span>
+            <h1 className="lm-h1">
+              <span className="lm-entra" style={{ animationDelay: '0.15s' }}>Tudo o que você assiste.</span>
+              <span className="lm-entra lm-h1-fraco" style={{ animationDelay: '0.3s' }}>Em qualquer tela.</span>
+            </h1>
+            <p className="lm-entra lm-sub" style={{ animationDelay: '0.45s' }}>Simples, rápido e bonito. Comece na TV e termine no celular.</p>
+            <div className="lm-acoes lm-entra" style={{ animationDelay: '0.6s' }}>
+              <button type="button" className="lm-botao lm-botao-claro" onClick={cadastrar}>Criar conta</button>
+              <button type="button" className="lm-botao lm-botao-linha" onClick={entrar}>Entrar</button>
+            </div>
+            <Link to="/app" className="lm-baixar lm-entra" style={{ animationDelay: '0.75s' }}>Baixar para TV, celular e computador <span aria-hidden="true">→</span></Link>
+          </div>
+          <a href="#vitrine" className="lm-rolar" aria-label="Ver mais"><span /></a>
         </section>
 
-        <section className="ls-numeros" aria-label="Em números">
-          <Revelar><b><Contador ate={10} sufixo="+" /></b><span>tipos de aparelho</span></Revelar>
-          <Revelar atraso={80}><b><Contador ate={24} sufixo=" h" /></b><span>de TV ao vivo</span></Revelar>
-          <Revelar atraso={160}><b><Contador ate={4} /></b><span>mundos: TV, filmes, séries e rádios</span></Revelar>
-        </section>
-
-        <section className="ls-secao" id="recursos" aria-label="Recursos">
-          <TituloPalavras texto="Feito para assistir sem complicação." className="ls-titulo" />
-          <div className="ls-grade">
-            {RECURSOS.map((r, i) => (
-              <Revelar key={r.titulo} atraso={(i % 3) * 90}>
-                <CartaoHolofote className="ls-cartao" cor={r.cor}>
-                  <span className="ls-icone"><Icone>{r.icone}</Icone></span>
-                  <h2>{r.titulo}</h2>
-                  <p>{r.texto}</p>
-                </CartaoHolofote>
-              </Revelar>
-            ))}
+        <section className="lm-vitrine" id="vitrine" ref={vitrine} aria-label="O app por dentro">
+          <div className="lm-vitrine-texto">
+            <Revelar><p className="lm-rotulo">Por dentro</p></Revelar>
+            <Revelar atraso={80}><h2 className="lm-titulo">Feito para a sala.<br /><span>Pronto para o bolso.</span></h2></Revelar>
+          </div>
+          <div className="lm-vitrine-palco">
+            <div className="lm-vitrine-tv"><TelaDoApp /></div>
           </div>
         </section>
 
-        <section className="ls-secao ls-aparelhos-secao" id="aparelhos">
-          <TituloPalavras texto="Funciona em" className="ls-titulo" />
-          <Esteira itens={APARELHOS.map((a) => <span className="ls-chip">{a}</span>)} />
-          <Esteira reverso itens={[...APARELHOS].reverse().map((a) => <span className="ls-chip ls-chip-b">{a}</span>)} />
+        <section className="lm-secao" id="recursos" aria-labelledby="lm-recursos-titulo">
+          <Revelar><p className="lm-rotulo">Recursos</p></Revelar>
+          <Revelar atraso={80}><h2 className="lm-titulo" id="lm-recursos-titulo">Sem complicação.<br /><span>Só o que importa.</span></h2></Revelar>
+          <ol className="lm-recursos">
+            {RECURSOS.map((r, i) => (
+              <Revelar key={r.titulo} como="li" atraso={(i % 3) * 90}>
+                <span className="lm-num">{String(i + 1).padStart(2, '0')}</span>
+                <h3>{r.titulo}</h3>
+                <p>{r.texto}</p>
+              </Revelar>
+            ))}
+          </ol>
         </section>
 
-        <Precos />
+        <section className="lm-secao lm-aparelhos" id="aparelhos" aria-label="Aparelhos">
+          <Revelar>
+            <h2 className="lm-gigante">
+              <span className="lm-gigante-fixo">Funciona na sua</span>
+              <PalavraGiratoria palavras={APARELHOS} />
+            </h2>
+          </Revelar>
+          <Revelar atraso={120}>
+            <ul className="lm-lista-aparelhos">{APARELHOS.map((a) => <li key={a}>{a}</li>)}</ul>
+          </Revelar>
+        </section>
 
-        <section className="ls-secao ls-final">
-          <Revelar className="ls-final-caixa">
-            <Aurora />
-            <h2 className="ls-titulo">Pronto para assistir?</h2>
-            <p>Crie sua conta em menos de um minuto.</p>
-            <div className="ls-acoes">
-              <button type="button" className="botao botao-principal" onClick={cadastrar}>Cadastrar</button>
-              <button type="button" className="botao botao-vidro" onClick={entrar}>Entrar</button>
+        <div className="lm-precos"><Precos /></div>
+
+        <section className="lm-final">
+          <Revelar>
+            <h2 className="lm-gigante">Pronto para<br /><span>dar o play?</span></h2>
+            <p className="lm-sub">Crie sua conta em menos de um minuto.</p>
+            <div className="lm-acoes">
+              <button type="button" className="lm-botao lm-botao-claro" onClick={cadastrar}>Criar conta</button>
+              <button type="button" className="lm-botao lm-botao-linha" onClick={entrar}>Já tenho conta</button>
             </div>
           </Revelar>
         </section>
