@@ -357,7 +357,7 @@
 }
 
 /* Dica de mouse e teclado: não serve no toque (e ficava atrás da barra de baixo). */
-@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse), (hover: none) and (pointer: coarse) {
   .painel-rodape { display: none; }
 }
 
@@ -568,7 +568,7 @@
 }
 
 /* ── Gaveta flutuante de canais no celular (quando em fullscreen/deitado) ── */
-@media (max-width: 768px), (max-height: 500px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse), (max-height: 500px) {
   .painel-de-canais-container:not(.mobile-inline) {
     top: 8px;
     bottom: 8px;

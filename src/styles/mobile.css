@@ -21,7 +21,7 @@ html {
    vira um vidro na cor do app, para o conteúdo que passa por baixo não
    embaralhar com o relógio e a bateria. Altura zero fora do iPhone (e com o
    celular deitado, quando a margem de cima é zero). */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   body::before {
     content: '';
     position: fixed;
@@ -53,7 +53,7 @@ html {
 /* ═════════ Setas das fileiras: só com mouse ═════════
    No toque a fileira já corre com o dedo, e as setas (que acendiam com o
    :hover "grudado" do primeiro toque) cobriam os cartões das pontas. */
-@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse), (hover: none) and (pointer: coarse) {
   .fileira-seta,
   .vod-fileira-seta {
     display: none !important;
@@ -63,7 +63,7 @@ html {
 /* ═════════ Topo das sub-abas (Ajustes > Reprodução etc.) ═════════
    Voltar e título compactos, na mesma linha e no mesmo recuo do resto da
    tela, presos no alto ao rolar. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .tela-miolo.ajustes > .ajustes-grupo-topo {
     position: sticky;
     top: env(safe-area-inset-top);
@@ -131,7 +131,7 @@ body:has(.movie-player-overlay) {
 }
 
 /* Em pé: controles longe da ilha e da barra de gestos. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .movie-player .controls-top {
     padding-top: max(12px, env(safe-area-inset-top));
   }
@@ -185,6 +185,15 @@ body:has(.movie-player-overlay) {
     height: 34px;
     min-width: 34px;
     min-height: 34px;
+  }
+}
+
+/* Celular deitado: a câmera fica num dos lados. As telas recuam dela (o que
+   é fixo, como a barra de baixo e o player, já se ajusta sozinho). */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 }
 

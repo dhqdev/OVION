@@ -152,7 +152,7 @@
 }
 
 /* Celular tem a navegação própria, embaixo. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .barra-topo { display: none; }
 }
 

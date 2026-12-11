@@ -155,7 +155,7 @@
 .pilulas button:hover { background: rgba(255, 255, 255, 0.13); }
 .pilulas button.on { background: linear-gradient(135deg, rgba(79, 243, 224, 0.3), rgba(163, 92, 240, 0.35)); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .heroi { margin-top: 0; height: 260px; }
   .tela-com-barra { padding-top: env(safe-area-inset-top); }
 }
@@ -220,7 +220,7 @@
 .heroi-so-capa .heroi-texto { max-width: min(760px, calc(100% - 260px - 6vw)); }
 .heroi-texto h1 { overflow-wrap: anywhere; }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .heroi { height: clamp(300px, 56vh, 440px); }
   .heroi-fundo { object-position: center 20%; }
   .heroi-vinheta {
@@ -308,6 +308,41 @@
 .heroi-cartaz-acoes .heroi-btn { height: 46px; padding: 0 10px; font-size: 0.98rem; border-radius: 999px; min-width: 0; }
 .heroi-cartaz-acoes .heroi-btn-vidro { background: rgba(110, 114, 140, 0.42); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
+.heroi-cartaz-img-larga { display: none; }
+
+/* Celular deitado: o cartaz vira uma faixa larga, baixa o bastante para a
+   primeira fileira aparecer embaixo; título e botões à esquerda. Sem imagem
+   larga, o cartaz em pé fica à direita sobre o fundo. */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .heroi-cartaz { padding: 4px 16px 6px; margin-bottom: 1.1rem; }
+  .heroi-cartaz-aura { height: 100%; top: -60px; }
+  .heroi-cartaz-moldura {
+    aspect-ratio: auto; width: 100%; max-height: none;
+    height: clamp(180px, calc(100vh - 190px), 300px);
+    border-radius: 14px;
+  }
+  .heroi-cartaz-moldura:has(.heroi-cartaz-img-larga) .heroi-cartaz-img:not(.heroi-cartaz-img-larga) { display: none; }
+  .heroi-cartaz-img-larga { display: block; object-position: 50% 25%; }
+  .heroi-cartaz-moldura:not(:has(.heroi-cartaz-img-larga)) .heroi-cartaz-img {
+    left: auto; width: auto; aspect-ratio: 2 / 3;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%); mask-image: linear-gradient(90deg, transparent 0%, #000 22%);
+  }
+  .heroi-cartaz-veu {
+    background:
+      linear-gradient(90deg, rgba(6, 7, 14, 0.94) 0%, rgba(6, 7, 14, 0.7) 34%, rgba(6, 7, 14, 0.1) 62%, transparent 75%),
+      linear-gradient(0deg, rgba(6, 7, 14, 0.7) 0%, transparent 45%);
+  }
+  .heroi-cartaz-texto {
+    right: auto; width: min(440px, 55%);
+    padding: 0 22px 20px; align-items: flex-start; text-align: left; gap: 8px;
+  }
+  .heroi-cartaz-logo { max-width: 100%; max-height: 84px; object-position: left bottom; }
+  .heroi-cartaz-texto h1 { font-size: clamp(1.5rem, 4vw, 2.1rem); }
+  .heroi-cartaz-linha { justify-content: flex-start; }
+  .heroi-cartaz-acoes { grid-template-columns: auto auto; width: auto; }
+  .heroi-cartaz-acoes .heroi-btn { height: 40px; padding: 0 18px; font-size: 0.92rem; }
+}
+
 /* ═════════ Top 10 ═════════ */
 .cartao-ranking {
   position: relative; flex: 0 0 auto; display: flex; align-items: flex-end; width: 214px; padding: 0;
@@ -359,7 +394,7 @@
   margin: 0.4rem 0 2rem;
 }
 .tela-favoritos .grade .cartao-capa { width: 100%; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .tela-favoritos .tela-titulo { margin-top: 0.4rem; }
   .tela-favoritos .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
   /* No toque não há "passar por cima": o coração fica sempre à vista. */
@@ -403,7 +438,7 @@
 .fav-canal:hover .grade-tirar { opacity: 1; }
 .fav-radios { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 @media (hover: none) { .fav-canal .grade-tirar { opacity: 1; } }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .fav-pilulas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 4px; padding: 0 16px; }
   .fav-pilulas::-webkit-scrollbar { display: none; }
   .fav-pilula { flex: 0 0 auto; }

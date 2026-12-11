@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { ehCelularAgora } from '../plataforma/celular';
 
 /*
  * O quadradinho do filme (mini-player): fica num canto, dá para arrastar com o
@@ -36,7 +37,7 @@ function tamanho(): { w: number; h: number } {
 }
 
 function rodape(): number {
-  return window.innerWidth <= 768 ? BARRA_CELULAR : MARGEM;
+  return ehCelularAgora() ? BARRA_CELULAR : MARGEM;
 }
 
 function limitar(p: Ponto, w: number, h: number): Ponto {

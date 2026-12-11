@@ -321,7 +321,7 @@
 /* ========================================
    RESPONSIVE - Mobile
    ======================================== */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   /* A TV ao vivo não rola a página: o vídeo fica fixo no alto e só a lista
      de canais rola, no espaço entre o topo e a barra de baixo. */
   body:has(.tv-page) {

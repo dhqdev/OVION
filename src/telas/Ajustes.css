@@ -181,7 +181,7 @@
   .legenda-previa { aspect-ratio: auto; height: 118px; padding: 14px 12px; font-size: 13px; }
   .legenda-previa.pos-alto { padding-bottom: 34px; }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .legendas-opcoes { padding: 16px; }
 }
 

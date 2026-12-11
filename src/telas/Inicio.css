@@ -1,7 +1,7 @@
 /* Início: topo do celular, pílulas e as fileiras no tamanho do celular. */
 .inicio-topo { display: none; }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   /* O topo rola junto com a página (e acompanha o puxar para atualizar). */
   .tela-inicio { padding-top: 0; position: relative; overflow-x: clip; }
   .inicio-topo {
@@ -45,6 +45,15 @@
   .tela-inicio .inicio-esqueleto h2 i { width: 140px; }
 }
 
+/* Celular deitado: capas pelo tamanho da altura (umas 6 por tela), não 3 gigantes. */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .tela-inicio .cartao-capa, .tela-inicio .cartao-capa-wrap, .tela-inicio .esqueleto-capa { width: clamp(104px, calc((100vw - 80px) / 6.6), 150px); }
+  .tela-inicio .cartao-ranking { width: clamp(150px, calc((100vw - 32px) / 4.6), 210px); }
+  .tela-inicio .cartao-ranking .cartao-capa-img { width: clamp(104px, calc((100vw - 80px) / 6.6), 150px); }
+  .tela-inicio .cartao-ranking:nth-child(10) { width: clamp(170px, calc((100vw - 32px) / 4.2), 230px); }
+  .tela-inicio .cartao-ranking-num { font-size: 6rem; }
+}
+
 /* Fileiras fora da tela não são desenhadas (o navegador pula o layout e a pintura delas). */
 .tela-inicio .fileira { content-visibility: auto; contain-intrinsic-size: auto 300px; }
 
@@ -52,7 +61,7 @@
    A imagem larga (original do TMDB em telas grandes) cobre a janela toda; o
    título, o resumo e os botões ficam embaixo à esquerda, e a primeira fileira
    sobe por cima do degradê, avisando que há mais para baixo. */
-@media (min-width: 769px) {
+@media (min-width: 769px) and (min-height: 521px), (min-width: 769px) and (pointer: fine) {
   .tela-inicio .heroi {
     height: 100vh;
     height: 100svh;
@@ -93,12 +102,12 @@
   .tela-inicio .fileira > header, .tela-inicio .fileira-trilho { padding-left: clamp(1.5rem, 4vw, 4rem); padding-right: clamp(1.5rem, 4vw, 4rem); }
   .tela-inicio .fileira-trilho { scroll-padding-inline: clamp(1.5rem, 4vw, 4rem); }
 }
-@media (min-width: 769px) and (prefers-reduced-motion: reduce) {
+@media (min-width: 769px) and (min-height: 521px) and (prefers-reduced-motion: reduce), (min-width: 769px) and (pointer: fine) and (prefers-reduced-motion: reduce) {
   .tela-inicio .heroi-fundo { animation: none; }
 }
 
 /* Busca universal no topo do Início (celular), no lugar da lupa. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .inicio-topo .busca-universal-lugar.bu-tela { margin: 10px 0 0; }
   .inicio-topo .busca-universal.bu-tela { height: 44px; background: rgba(255, 255, 255, 0.09); }
 }
@@ -120,6 +129,6 @@
   flex: none; padding: 9px 16px; border-radius: 99px; font-size: 0.86rem; font-weight: 700; color: #0b0a12;
   background: linear-gradient(90deg, #4fe3d0, #8b5cf6);
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .inicio-convite-gostos { width: calc(100% - 32px); margin: 0 16px 1.25rem; padding: 14px 16px; flex-direction: column; align-items: flex-start; gap: 10px; }
 }

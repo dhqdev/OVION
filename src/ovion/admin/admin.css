@@ -813,7 +813,7 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 .adm-heroi-acoes { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .adm-heroi-acoes > button { white-space: nowrap; }
 .adm-heroi-acoes .adm-secundario, .adm-heroi-acoes .adm-perigo { padding: 10px 16px; border-radius: 12px; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .adm-heroi-acoes { width: 100%; flex-direction: row; flex-wrap: wrap; }
   .adm-heroi-acoes > button { flex: 1 1 auto; }
   .adm-heroi-acoes .adm-entrar { flex-basis: 100%; }

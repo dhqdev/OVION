@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { CONSULTA_CELULAR } from '../plataforma/celular';
 
-/** Tela de celular (a mesma régua do CSS: até 768px), acompanhando a rotação e o redimensionamento. */
+/** Tela de celular (a mesma régua do CSS: até 768px, ou celular deitado), acompanhando a rotação e o redimensionamento. */
 export function useEhCelular(): boolean {
-  const consulta = '(max-width: 768px)';
-  const [sim, setSim] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(consulta).matches);
+  const [sim, setSim] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(CONSULTA_CELULAR).matches);
   useEffect(() => {
-    const mq = window.matchMedia?.(consulta);
+    const mq = window.matchMedia?.(CONSULTA_CELULAR);
     if (!mq) return;
     const mudou = () => setSim(mq.matches);
     mq.addEventListener?.('change', mudou);

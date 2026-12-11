@@ -110,6 +110,7 @@ import { carregarNovelinhas } from '../services/novelinhas';
 import { animarAbertura } from '../plataforma/aberturaTitulo';
 import { CapaDoTitulo } from './CartaoTitulo';
 import { BotaoAvaliar } from './Avaliar';
+import { ehCelularAgora } from '../plataforma/celular';
 import './VodCatalog.css';
 
 
@@ -1298,7 +1299,7 @@ export function VodCatalog({
   const arrasto = useRef<{ y: number; x: number; dy: number; ativo: boolean } | null>(null);
   const aoTocarFicha = useCallback((e: React.TouchEvent) => {
     const el = janelaRef.current;
-    if (!el || el.scrollTop > 2 || (window.innerWidth > 768 && !ehTabletDeToque())) { arrasto.current = null; return; }
+    if (!el || el.scrollTop > 2 || (!ehCelularAgora() && !ehTabletDeToque())) { arrasto.current = null; return; }
     const t = e.touches[0];
     arrasto.current = { y: t.clientY, x: t.clientX, dy: 0, ativo: false };
   }, []);

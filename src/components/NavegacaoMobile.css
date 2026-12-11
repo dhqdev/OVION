@@ -3,7 +3,7 @@
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .navegacao-mobile {
     position: fixed;
     left: 0;
@@ -82,7 +82,7 @@
    Sem backdrop-filter: o desfoque de fundo era refeito a cada quadro da
    rolagem por baixo da barra e pesava nos celulares mais simples. O fundo
    quase opaco dá o mesmo efeito, de graça. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   :root {
     /* Altura da barra + o vão até a borda: as telas usam para não ficar nada por baixo. */
     --nav-mobile-folga: max(14px, calc(env(safe-area-inset-bottom) + 6px));
@@ -157,7 +157,7 @@
    status) no celular: o app desenha até a borda (viewport-fit=cover), e o que
    rola por baixo some atrás da faixa. */
 .ilha-ovion { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .ilha-ovion {
     display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 1040;
     height: env(safe-area-inset-top, 0px);

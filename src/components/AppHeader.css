@@ -567,7 +567,7 @@
 
 /* Celular: as seções moram na barra de baixo (NavegacaoMobile). O topo fica
    só com o logo e o título — sem fileira de ícones sem nome. */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .header-nav,
   .header-download-btn,
   .header-link-btn,

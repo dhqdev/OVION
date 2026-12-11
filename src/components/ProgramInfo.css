@@ -343,7 +343,7 @@
 }
 
 /* Responsivo - Mobile */
-@media (max-width: 768px) {
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .program-content {
     flex-direction: column;
     gap: 12px;
