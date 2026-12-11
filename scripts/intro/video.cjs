@@ -15,7 +15,7 @@ const path = require('path');
   await p.goto(`http://localhost:5199/scripts/intro/ver.html?quadro&epoca=${epoca}${process.env.TV ? '&tv=1' : ''}`);
   await p.waitForFunction(() => typeof window.__ir === 'function');
   await p.waitForTimeout(300);
-  const total = Math.round((4.7 + +extra) * +fps);
+  const total = Math.round((3.42 + +extra) * +fps);
   for (let q = 0; q <= total; q++) {
     await p.evaluate((t) => window.__ir(t), q / +fps);
     await p.screenshot({ path: `${dir}/${String(q).padStart(4, '0')}.png` });

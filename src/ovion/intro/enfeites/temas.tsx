@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { Epoca } from '../epocas';
+import type { TipoNasLetras } from './NasLetras';
 import {
   Abobora, ArvoreDeNatal, Blocos, Buque, CataVento, CestaDeOvos, Coelho, Fogueira, Milho, Pandeiro, Plumas,
   PresenteGravata, Presentes, Trofeu,
@@ -12,6 +13,8 @@ import {
 
 export type TipoVaral = 'lampadas' | 'bandeirinhas' | 'flamulas' | 'coracoes' | 'estrelas' | 'flores';
 export type TipoPendente = 'bolas' | 'estrelas' | 'globo' | 'mascaras' | 'lanternas' | 'morcegos' | 'aranhas' | 'ovos' | 'coracoes' | 'serpentinas' | 'flores';
+export type TipoChao = 'neve' | 'cidade' | 'confete' | 'nevoa' | 'jardim';
+export type TipoPassante = 'treno' | 'bruxa' | 'fantasmas' | 'borboletas' | 'pipa' | 'aviao' | 'balao-junino' | 'cartas' | 'estrela-cadente' | 'canhao-confete' | 'foguetes';
 export type TipoParticula = 'neve' | 'confete' | 'petalas' | 'coracoes' | 'brasas' | 'bolhas' | 'brilhos' | 'vagalumes' | 'poeira' | 'ouro';
 
 export type Tema = {
@@ -36,6 +39,16 @@ export type Tema = {
   estrelas?: string[];
   /** Luzes grandes e desfocadas flutuando ao fundo (cores). */
   bokeh?: string[];
+  /** Faixa com a mensagem, quando o Mochi vira o pingo ({ano} vira o ano novo). Cores: claro, meio, escuro. */
+  faixa?: { texto: string; cores: [string, string, string] };
+  /** Enfeite em cima das letras (neve, gosma, flores...). */
+  letras?: { tipo: TipoNasLetras; cores?: string[] };
+  /** O chão, embaixo de tudo. */
+  chaoDe?: TipoChao;
+  /** O que passa pela tela durante a intro. */
+  passantes?: TipoPassante[];
+  /** Flocos de neve desenhados no meio da neve. */
+  flocos?: boolean;
 };
 
 const CEU = 'linear-gradient(170deg, #15103b, #08061c 70%)';
@@ -48,6 +61,7 @@ export const TEMAS: Record<Epoca, Tema> = {
     particulas: { tipo: 'poeira' },
     orbitas: true,
     estrelas: ['#ede9fe', '#c4b5fd', '#fff6d0'],
+    passantes: ['estrela-cadente'],
     bokeh: ['rgba(167, 139, 250, 0.55)', 'rgba(124, 58, 237, 0.5)', 'rgba(221, 214, 254, 0.35)'],
   },
   natal: {
@@ -59,6 +73,11 @@ export const TEMAS: Record<Epoca, Tema> = {
     pendentes: { tipo: 'bolas', cores: ['vermelho', 'dourado', 'violeta', 'verde', 'azul'], mistura: 'estrelas' },
     cantos: [<ArvoreDeNatal key="a" />, <Presentes key="p" />],
     particulas: { tipo: 'neve' },
+    flocos: true,
+    faixa: { texto: 'Feliz Natal!', cores: ['#ff8fa3', '#e11d48', '#7f1d1d'] },
+    letras: { tipo: 'neve' },
+    chaoDe: 'neve',
+    passantes: ['treno'],
   },
   'ano-novo': {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(124, 58, 237, 0.22), transparent 72%),
@@ -68,6 +87,10 @@ export const TEMAS: Record<Epoca, Tema> = {
     pendentes: { tipo: 'estrelas', cores: ['dourado', 'prata'], mistura: 'globo' },
     particulas: { tipo: 'ouro' },
     fogos: true,
+    faixa: { texto: 'Feliz {ano}!', cores: ['#fff1b8', '#e8b422', '#8a5a00'] },
+    letras: { tipo: 'ouro' },
+    chaoDe: 'cidade',
+    passantes: ['foguetes'],
   },
   carnaval: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(168, 85, 247, 0.28), transparent 72%),
@@ -77,6 +100,10 @@ export const TEMAS: Record<Epoca, Tema> = {
     pendentes: { tipo: 'mascaras', cores: ['rosa', 'dourado', 'turquesa', 'violeta'], mistura: 'serpentinas' },
     cantos: [<Pandeiro key="p" />, <Plumas key="l" />],
     particulas: { tipo: 'confete', cores: ['#ec4899', '#facc15', '#2dd4bf', '#a855f7', '#f97316', '#22c55e'] },
+    faixa: { texto: 'Bom Carnaval!', cores: ['#f9a8d4', '#db2777', '#701a75'] },
+    letras: { tipo: 'confete' },
+    chaoDe: 'confete',
+    passantes: ['canhao-confete'],
   },
   pascoa: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(167, 139, 250, 0.28), transparent 72%),
@@ -87,6 +114,9 @@ export const TEMAS: Record<Epoca, Tema> = {
     cantos: [<CestaDeOvos key="c" />, <Coelho key="o" />],
     grama: true,
     particulas: { tipo: 'petalas', cores: ['#fbcfe8', '#fde68a', '#bae6fd', '#ddd6fe'] },
+    faixa: { texto: 'Feliz Páscoa!', cores: ['#e9d5ff', '#a78bfa', '#5b21b6'] },
+    letras: { tipo: 'flores', cores: ['#fbcfe8', '#fde68a', '#bae6fd', '#ddd6fe'] },
+    passantes: ['borboletas'],
   },
   maes: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(236, 72, 153, 0.2), transparent 72%),
@@ -95,6 +125,10 @@ export const TEMAS: Record<Epoca, Tema> = {
     pendentes: { tipo: 'coracoes', cores: ['rosa', 'vermelho', 'pessego'], mistura: 'flores' },
     cantos: [<Buque key="a" />, <Buque key="b" paleta={['lilas', 'pessego', 'rosa', 'vermelho']} />],
     particulas: { tipo: 'petalas', cores: ['#f9a8d4', '#fda4af', '#fbcfe8', '#f0abfc'] },
+    faixa: { texto: 'Feliz Dia das Mães!', cores: ['#fbcfe8', '#ec4899', '#9d174d'] },
+    letras: { tipo: 'flores', cores: ['#f472b6', '#fb7185', '#f9a8d4', '#e879f9'] },
+    chaoDe: 'jardim',
+    passantes: ['borboletas'],
   },
   namorados: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(239, 35, 60, 0.18), transparent 72%),
@@ -102,6 +136,9 @@ export const TEMAS: Record<Epoca, Tema> = {
     varal: { tipo: 'coracoes', cores: ['vermelho', 'rosa', 'pessego'] },
     baloes: { cores: ['vermelho', 'rosa', 'pessego', 'vermelho'], coracao: true },
     particulas: { tipo: 'coracoes', cores: ['#ef233c', '#ec4899', '#fda4af'] },
+    faixa: { texto: 'Feliz Dia dos Namorados!', cores: ['#fda4af', '#e11d48', '#881337'] },
+    letras: { tipo: 'coracoes' },
+    passantes: ['cartas'],
   },
   junina: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(124, 58, 237, 0.2), transparent 72%),
@@ -112,6 +149,9 @@ export const TEMAS: Record<Epoca, Tema> = {
     pendentes: { tipo: 'lanternas', cores: ['vermelho', 'amarelo', 'laranja', 'verde'] },
     cantos: [<Fogueira key="f" />, <Milho key="m" />],
     particulas: { tipo: 'brasas' },
+    faixa: { texto: 'Arraiá do Ovion!', cores: ['#fde68a', '#ea580c', '#7c2d12'] },
+    letras: { tipo: 'remendos' },
+    passantes: ['balao-junino'],
   },
   pais: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(59, 91, 219, 0.24), transparent 72%),
@@ -120,6 +160,9 @@ export const TEMAS: Record<Epoca, Tema> = {
     pendentes: { tipo: 'estrelas', cores: ['dourado', 'azul', 'prata'] },
     cantos: [<PresenteGravata key="g" />, <Trofeu key="t" />],
     particulas: { tipo: 'brilhos', cores: ['#fde68a', '#bfdbfe'] },
+    faixa: { texto: 'Feliz Dia dos Pais!', cores: ['#bfdbfe', '#3b5bdb', '#1e2a78'] },
+    letras: { tipo: 'estrelas' },
+    passantes: ['aviao'],
   },
   criancas: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(124, 58, 237, 0.26), transparent 72%),
@@ -129,6 +172,10 @@ export const TEMAS: Record<Epoca, Tema> = {
     baloes: { cores: ['vermelho', 'amarelo', 'azul', 'verde', 'laranja', 'rosa'] },
     cantos: [<Blocos key="b" />, <CataVento key="c" />],
     particulas: { tipo: 'bolhas' },
+    faixa: { texto: 'Feliz Dia das Crianças!', cores: ['#a5f3fc', '#0ea5e9', '#1e3a8a'] },
+    letras: { tipo: 'confete' },
+    chaoDe: 'confete',
+    passantes: ['pipa', 'aviao', 'canhao-confete'],
   },
   halloween: {
     fundo: `radial-gradient(55% 45% at 50% 60%, rgba(124, 58, 237, 0.26), transparent 72%),
@@ -142,5 +189,9 @@ export const TEMAS: Record<Epoca, Tema> = {
     lua: true,
     teias: true,
     morcegosVoando: true,
+    faixa: { texto: 'Feliz Halloween!', cores: ['#fed7aa', '#f97316', '#7c2d12'] },
+    letras: { tipo: 'gosma' },
+    chaoDe: 'nevoa',
+    passantes: ['bruxa', 'fantasmas'],
   },
 };

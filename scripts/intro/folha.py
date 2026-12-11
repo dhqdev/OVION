@@ -1,8 +1,17 @@
 # Folha de quadros da intro: python3 scripts/intro/folha.py <pasta de quadros do video.cjs a 60 fps> saida.png
 import sys, glob
 from PIL import Image, ImageDraw, ImageFont, ImageChops
+
+# Ritmo da intro ([tempo de roteiro, tempo real]), igual a RITMO em src/ovion/intro/roteiro.ts.
+RITMO = [(0, 0), (1.44, 1.08), (2.5, 1.76), (3.64, 2.72), (4.7, 3.42)]
+def real(t):
+    for (r0, t0), (r1, t1) in zip(RITMO, RITMO[1:]):
+        if t <= r1 or (r1, t1) == RITMO[-1]:
+            return t0 + (t - r0) * (t1 - t0) / (r1 - r0)
+    return t
 d = sys.argv[1]
 saida = sys.argv[2]
+# (tempo de roteiro, o que acontece); a folha mostra o tempo real.
 QUADROS = [
  (0.0,'A palavra está lá; o "i" sem pingo'),
  (0.2,'O Mochi entra pulando, feliz (^ ^)'),
@@ -45,12 +54,13 @@ altura = TOPO + linhas * (CH + LEG + GAP) + 80 + 2 * (PAINEL_H + 70) + MARGEM
 folha = Image.new('RGB', (largura, altura), (11, 9, 26))
 dw = ImageDraw.Draw(folha)
 dw.text((MARGEM, 56), 'Intro do Ovion · quadros-chave', font=fonte('Bold', 54), fill=(245, 243, 255))
-dw.text((MARGEM, 128), 'Ao entrar no perfil · 4,7 s a 60 quadros por segundo · o Mochi, de chapéu OVION, pula nas letras, amassa o "i" e vira o pingo dele',
+dw.text((MARGEM, 128), 'Ao entrar no perfil · 3,4 s a 60 quadros por segundo · o Mochi, de chapéu OVION, pula nas letras, amassa o "i" e vira o pingo dele',
         font=fonte('Regular', 26), fill=(196, 181, 253))
 def quadro(t):
     q = round(t * 60)
     return Image.open(f'{d}/{q:04d}.png').convert('RGB')
-for k, (t, nome) in enumerate(QUADROS):
+for k, (t_roteiro, nome) in enumerate(QUADROS):
+    t = real(t_roteiro)
     c, l = k % COLS, k // COLS
     x = MARGEM + c * (CW + GAP)
     y = TOPO + l * (CH + LEG + GAP)
@@ -71,7 +81,7 @@ def trilha(a, b, passo):
     return base
 pw = (largura - 2 * MARGEM - GAP) // 2
 alto_max = 0
-for n_, (titulo, a, b) in enumerate([('Caminho dos pulos (0 a 3,0 s, um Mochi a cada 3 quadros)', 0.0, 3.0), ('Pancada, impulso e o pingo no lugar (3,0 a 4,7 s)', 3.0, 4.7)]):
+for n_, (titulo, a, b) in enumerate([('Caminho dos pulos (0 a 2,2 s, um Mochi a cada 3 quadros)', 0.0, 2.19), ('Pancada, impulso e o pingo no lugar (2,2 a 3,4 s)', 2.19, 3.42)]):
     x = MARGEM + n_ * (pw + GAP)
     dw.text((x, y), titulo, font=fonte('SemiBold', 26), fill=(245, 243, 255))
     im = trilha(a, b, 3).crop((160, 0, 1760, 720))

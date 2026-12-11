@@ -6,12 +6,13 @@
  */
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { Epoca } from '../epocas';
-import { anoDoReveillon } from '../epocas';
+import { MOMENTO_DO_PINGO } from '../roteiro';
 import { TEMAS, type Tema, type TipoPendente, type TipoVaral } from './temas';
 import {
   Aranha, Balao, Bandeirinha, Bola, Brilho, Coracao, Estrela, Flamula, Flor, Globo, Grama, Lampada, Lanterna, Lua,
   Mascara, Morcego, Orbita, Ovo, Serpentina, Teia,
 } from './arte';
+import { AviaoDePapel, BalaoJunino, Borboleta, Bruxa, Carta, Cidade, ConfeteNoChao, Fantasma, Floco, MonteDeNeve, Pipa, Treno } from './mais';
 import './enfeites.css';
 
 export type Aparelho = 'celular' | 'tablet' | 'computador' | 'tv';
@@ -160,6 +161,34 @@ export function Enfeites({ epoca, largura: w, altura: h, aparelho, cena, parado 
       }
     }
 
+    /* ── o chão ── */
+    if (tema.chaoDe) {
+      const ch = tema.chaoDe;
+      if (ch === 'neve') {
+        const alto = Math.round(emPe ? h * 0.075 : h * 0.12);
+        pecas.push(<div key="chao" className="en-chao" style={{ height: alto }}><MonteDeNeve largura={Math.round(w)} altura={alto} /></div>);
+      } else if (ch === 'cidade') {
+        const alto = Math.round(emPe ? h * 0.13 : h * 0.22);
+        pecas.push(<div key="chao" className="en-chao en-chao-cidade" style={{ height: alto }}><Cidade largura={Math.round(w)} altura={alto} /></div>);
+      } else if (ch === 'confete') {
+        const alto = Math.round(h * 0.07);
+        pecas.push(<div key="chao" className="en-chao" style={{ height: alto }}><ConfeteNoChao largura={Math.round(w)} altura={alto} cores={tema.particulas?.cores ?? ['#ec4899', '#facc15', '#2dd4bf', '#a855f7', '#f97316', '#22c55e']} /></div>);
+      } else if (ch === 'nevoa') {
+        for (let k = 0; k < 3; k++) {
+          pecas.push(<div key={`nv${k}`} className="en-nevoa" style={{ left: w * (k * 0.35 - 0.2), width: w * 0.75, height: h * (0.2 + k * 0.04), animationDuration: `${5 + k * 1.5}s`, animationDelay: `${-k * 1.7}s` }} />);
+        }
+      } else if (ch === 'jardim') {
+        const alto = u * 0.7;
+        pecas.push(<div key="grama" className="en-grama" style={{ height: alto }}><Grama largura={Math.round(w / 2)} /></div>);
+        const n = pouco ? 7 : 12;
+        const paleta = ['rosa', 'vermelho', 'lilas', 'pessego'];
+        for (let k = 0; k < n; k++) {
+          const tam = u * (0.35 + r() * 0.2);
+          pecas.push(<div key={`fl${k}`} className="en-flor-chao" style={{ left: ((k + 0.2 + r() * 0.6) / n) * w - tam / 2, bottom: alto * (0.2 + r() * 0.5), width: tam, height: tam, animationDelay: `${0.2 + r() * 0.6}s` }}><Flor cor={paleta[k % paleta.length]} /></div>);
+        }
+      }
+    }
+
     /* ── cantos de baixo ── */
     if (tema.cantos) {
       const tam = emPe ? Math.min(w * 0.42, (h - cena.base) * 0.95) : Math.min(h * (aparelho === 'tv' ? 0.3 : 0.34), Math.max(cena.esq * 1.15, w * 0.16));
@@ -234,6 +263,10 @@ export function Enfeites({ epoca, largura: w, altura: h, aparelho, cena, parado 
       centros.forEach(([fx, fy], k) => {
         const raio = u * (emPe ? 1.4 : 1.9);
         const faiscas = pouco ? 12 : 18;
+        // O foguete sobe e estoura no centro do fogo.
+        if (tema.passantes?.includes('foguetes')) {
+          pecas.push(<div key={`fg${k}`} className="en-foguete" style={{ left: fx * w - 1.5, top: fy * h, height: h - fy * h, animationDelay: `${0.5 + k * 0.9 - 0.55}s` }} />);
+        }
         pecas.push(
           <div key={`f${k}`} className="en-fogo" style={{ left: fx * w, top: fy * h, '--raio': `${raio}px`, animationDelay: `${0.5 + k * 0.9}s` } as CSSProperties}>
             {Array.from({ length: faiscas }, (_, i) => (
@@ -242,9 +275,109 @@ export function Enfeites({ epoca, largura: w, altura: h, aparelho, cena, parado 
           </div>,
         );
       });
-      // O ano novo aparece embaixo da palavra quando o Mochi vira o pingo do "i".
-      const tamAno = u * (emPe ? 1.2 : 1);
-      pecas.push(<div key="ano" className="en-ano" style={{ fontSize: tamAno, top: cena.base + Math.max(u * 0.2, (h - cena.base - tamAno) * 0.42) }}>{anoDoReveillon()}</div>);
+    }
+
+    /* ── o que passa pela tela ── */
+    const passa = new Set(tema.passantes ?? []);
+    /** Faixa de altura livre no alto (abaixo do varal), para o que cruza a tela. */
+    const ceu = emPe ? Math.max(u * 1.6, cena.topo * 0.5) : Math.max(h * 0.17, u * 1.7);
+    if (passa.has('treno')) {
+      const larg = u * (emPe ? 2.6 : 3.4);
+      pecas.push(
+        <div key="treno" className="en-cruza en-cruza-dir" style={{ top: ceu, width: larg, height: larg * 0.3, '--de': `${-larg * 1.1}px`, '--ate': `${w + larg * 0.2}px`, animationDuration: '3.6s', animationDelay: '0.05s' } as CSSProperties}>
+          <div className="en-arco">
+            <Treno />
+            {Array.from({ length: 6 }, (_, k) => (
+              <i key={k} className="en-rastro" style={{ left: -k * larg * 0.07, top: larg * (0.17 + (k % 2) * 0.06), width: u * 0.16, height: u * 0.16, animationDelay: `${k * 0.12}s` }}><Brilho cor="#fff3b0" /></i>
+            ))}
+          </div>
+        </div>,
+      );
+    }
+    if (passa.has('bruxa')) {
+      // Atravessa da esquerda para a direita e passa na frente da lua perto do fim.
+      const larg = u * (emPe ? 1.9 : 2.4);
+      const luaTam = emPe ? w * 0.42 : h * 0.4;
+      const luaY = (emPe ? u * 1.2 : h * 0.02) + luaTam * 0.45;
+      pecas.push(
+        <div key="bruxa" className="en-cruza en-vira" style={{ top: luaY - larg * 0.3, width: larg, height: larg * 0.53, '--de': `${-larg}px`, '--ate': `${w + 20}px`, animationDuration: '3.8s', animationDelay: '0s' } as CSSProperties}>
+          <div className="en-arco"><Bruxa /></div>
+        </div>,
+      );
+    }
+    if (passa.has('fantasmas')) {
+      const lugares = emPe
+        ? [[w * 0.14, cena.topo - u * 1.5], [w * 0.86, cena.topo - u * 2.2]]
+        : [[cena.esq * 0.42, h * 0.5], [w - cena.esq * 0.42, h * 0.44]];
+      lugares.forEach(([x, y], k) => {
+        const tam = u * (emPe ? 1.1 : 1.5);
+        pecas.push(<div key={`fa${k}`} className="en-fantasma" style={{ left: x - tam / 2, top: y - tam / 2, width: tam, height: tam * 1.2, animationDelay: `${0.3 + k * 0.5}s, ${-k * 1.1}s` }}><Fantasma /></div>);
+      });
+    }
+    if (passa.has('borboletas')) {
+      const cores = [['#f9a8d4', '#c084fc'], ['#fde68a', '#fb923c'], ['#93c5fd', '#a78bfa']];
+      for (let k = 0; k < 3; k++) {
+        const tam = u * (0.55 + r() * 0.25);
+        const y = emPe ? cena.topo - u * (0.6 + k * 0.7) : h * (0.18 + k * 0.17);
+        const vaiDir = k % 2 === 0;
+        pecas.push(
+          <div key={`bo${k}`} className={`en-cruza ${vaiDir ? 'en-cruza-dir' : 'en-cruza-esq'}`} style={{ top: y, width: tam, height: tam * 0.83, '--de': vaiDir ? `${-tam}px` : `${w}px`, '--ate': vaiDir ? `${w}px` : `${-tam}px`, animationDuration: `${3.3 + r() * 1.2}s`, animationDelay: `${k * 0.25}s` } as CSSProperties}>
+            <div className="en-ondula" style={{ animationDelay: `${-r()}s` }}><div className="en-bate" style={{ animationDelay: `${-r() * 0.3}s` }}><Borboleta cores={cores[k]} /></div></div>
+          </div>,
+        );
+      }
+    }
+    if (passa.has('pipa')) {
+      const tam = u * (emPe ? 1.1 : 1.4);
+      pecas.push(<div key="pipa" className="en-pipa" style={{ left: emPe ? w * 0.08 : Math.max(w * 0.04, cena.esq * 0.25), top: ceu * 0.9, width: tam, height: tam * 2.5 }}><Pipa /></div>);
+    }
+    if (passa.has('aviao')) {
+      const tam = u * (emPe ? 0.8 : 1);
+      pecas.push(
+        <div key="aviao" className="en-cruza en-cruza-dir" style={{ top: ceu + u * 0.5, width: tam, height: tam * 0.5, '--de': `${-tam}px`, '--ate': `${w + tam}px`, animationDuration: '3.2s', animationDelay: '0.3s' } as CSSProperties}>
+          <div className="en-ondula"><AviaoDePapel /></div>
+        </div>,
+      );
+    }
+    if (passa.has('balao-junino')) {
+      // Sobem dos lados, por cima dos desenhos dos cantos.
+      [[0.1, 0], [0.9, 0.35], [0.24, 0.9], [0.78, 1.3]].forEach(([fx, atraso], k) => {
+        const tam = u * (emPe ? 0.75 : 0.95) * (k < 2 ? 1 : 0.75);
+        const x = emPe ? fx * w : fx < 0.5 ? Math.min(fx * w, cena.esq * (0.3 + k * 0.15)) : Math.max(fx * w, w - cena.esq * (0.3 + k * 0.12));
+        pecas.push(<div key={`bj${k}`} className="en-balao-junino" style={{ left: x - tam / 2, top: h * 0.62, width: tam, height: tam * 1.52, animationDelay: `${atraso}s` }}><BalaoJunino /></div>);
+      });
+    }
+    if (passa.has('cartas')) {
+      for (let k = 0; k < 3; k++) {
+        const tam = u * (0.6 + r() * 0.2);
+        const y = emPe ? cena.topo - u * (0.7 + k * 0.8) : h * (0.2 + k * 0.16);
+        pecas.push(
+          <div key={`ca${k}`} className="en-cruza en-cruza-dir" style={{ top: y, width: tam, height: tam * 0.7, '--de': `${-tam}px`, '--ate': `${w}px`, animationDuration: `${3 + k * 0.5}s`, animationDelay: `${k * 0.35}s` } as CSSProperties}>
+            <div className="en-ondula"><div className="en-gira-leve"><Carta /></div></div>
+          </div>,
+        );
+      }
+    }
+    if (passa.has('estrela-cadente')) {
+      pecas.push(<div key="cad" className="en-cadente" style={{ left: w * 0.78, top: h * 0.08, width: u * 2.6 }} />);
+    }
+    if (passa.has('canhao-confete')) {
+      const cores = tema.particulas?.cores ?? ['#ec4899', '#facc15', '#2dd4bf', '#a855f7', '#f97316', '#22c55e', '#60a5fa'];
+      const n = pouco ? 16 : 26;
+      [0, 1].forEach((lado) => {
+        for (let k = 0; k < n; k++) {
+          const ang = (lado ? 180 - (55 + r() * 30) : 55 + r() * 30) * (Math.PI / 180);
+          const dist = h * (0.45 + r() * 0.4);
+          const tam = u * (0.1 + r() * 0.08);
+          pecas.push(
+            <i key={`cc${lado}-${k}`} className="en-canhao" style={{
+              left: lado ? w * 0.98 : w * 0.02, bottom: 0, width: tam, height: tam * 0.45, background: cores[k % cores.length],
+              '--dx': `${(Math.cos(ang) * dist * 0.7).toFixed(0)}px`, '--dy': `${(-Math.sin(ang) * dist).toFixed(0)}px`, '--gira': `${Math.round(r() * 720 - 360)}deg`,
+              animationDelay: `${(MOMENTO_DO_PINGO - 0.05 + r() * 0.08).toFixed(2)}s`,
+            } as CSSProperties} />,
+          );
+        }
+      });
     }
 
     /* ── partículas ── */
@@ -255,14 +388,15 @@ export function Enfeites({ epoca, largura: w, altura: h, aparelho, cena, parado 
       for (let k = 0; k < n; k++) {
         // Brasas saem da fogueira (canto esquerdo); o resto se espalha pela tela.
         const x = p.tipo === 'brasas' ? (k % 2 ? w * 0.04 + r() * w * 0.2 : w * 0.76 + r() * w * 0.2) : r() * w;
-        const tam = u * (p.tipo === 'neve' ? 0.08 + r() * 0.14 : p.tipo === 'poeira' || p.tipo === 'vagalumes' ? 0.05 + r() * 0.07 : p.tipo === 'brasas' ? 0.05 + r() * 0.06 : 0.14 + r() * 0.16);
+        const floco = p.tipo === 'neve' && tema.flocos && k % 4 === 0;
+        const tam = u * (floco ? 0.22 + r() * 0.14 : p.tipo === 'neve' ? 0.08 + r() * 0.14 : p.tipo === 'poeira' || p.tipo === 'vagalumes' ? 0.05 + r() * 0.07 : p.tipo === 'brasas' ? 0.05 + r() * 0.06 : 0.14 + r() * 0.16);
         const cor = p.cores ? p.cores[k % p.cores.length] : undefined;
         const dur = (sobe ? 5 : 6) + r() * 6;
         pecas.push(
-          <div key={`q${k}`} className={`en-part en-part-${p.tipo} ${sobe ? 'en-sobe' : 'en-cai'}`}
+          <div key={`q${k}`} className={`en-part en-part-${p.tipo} ${floco ? 'en-part-floco' : ''} ${sobe ? 'en-sobe' : 'en-cai'}`}
             style={{ left: x, width: tam, height: tam, animationDuration: `${dur}s`, animationDelay: `${-r() * dur}s`, '--balanco': `${(r() * 2 - 1) * u * 0.6}px`, '--cor': cor } as CSSProperties}>
             <i style={{ animationDuration: `${1.4 + r() * 2.2}s`, animationDelay: `${-r() * 2}s` }}>
-              {p.tipo === 'brilhos' || p.tipo === 'ouro' ? <Brilho cor={cor ?? (k % 3 ? '#f4c542' : '#fff8d6')} /> : p.tipo === 'coracoes' ? <Coracao cor={['vermelho', 'rosa', 'pessego'][k % 3]} /> : null}
+              {floco ? <Floco /> : p.tipo === 'brilhos' || p.tipo === 'ouro' ? <Brilho cor={cor ?? (k % 3 ? '#f4c542' : '#fff8d6')} /> : p.tipo === 'coracoes' ? <Coracao cor={['vermelho', 'rosa', 'pessego'][k % 3]} /> : null}
             </i>
           </div>,
         );

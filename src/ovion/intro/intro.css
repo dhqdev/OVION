@@ -195,10 +195,21 @@
 .intro-faisca svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #fff6d0; filter: drop-shadow(0 0 4px rgba(255, 226, 140, 0.8)); }
 .intro-faisca.par svg { fill: #e4dcff; filter: drop-shadow(0 0 4px rgba(196, 181, 253, 0.9)); }
 
+/* A faixa da época: entra quando o Mochi vira o pingo do "i". */
+.intro-faixa { position: absolute; z-index: 3; transform-origin: 50% 60%; animation: intro-faixa 0.7s cubic-bezier(0.3, 1.55, 0.5, 1) both; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+.intro-faixa svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@keyframes intro-faixa { from { transform: translateY(35%) scale(0.25) rotate(-4deg); opacity: 0; } 40% { opacity: 1; } }
+.en-faixa-luz { animation: en-faixa-luz 1.1s ease-in-out both; }
+@keyframes en-faixa-luz { from { transform: translateX(0); } to { transform: translateX(900px); } }
+.en-faixa-estrela { transform-box: fill-box; transform-origin: 50% 50%; animation: en-faixa-estrela 0.9s ease-out both; }
+@keyframes en-faixa-estrela { 0% { transform: scale(0) rotate(0deg); } 60% { transform: scale(1.3) rotate(60deg); } 100% { transform: scale(1) rotate(90deg); } }
+.intro-tv .intro-faixa { filter: none; }
+
 /* A palavra fica em cima dos enfeites. */
 .intro-ovion > .en { z-index: 0; }
 .intro-palco { z-index: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .mochi-gira, .mochi-helice { animation: none; }
+  .intro-faixa, .en-faixa-luz, .en-faixa-estrela { animation: none; }
 }

@@ -11,12 +11,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from 'react-dom';
 import {
   ALTURA, ALTURA_CHAPEU, BASE, DURACAO, ESCALA_MOCHI, FAISCAS_POR_GRUPO, LARGURA_NOME, LETRAS, MEIA_LARGURA, PERNA_I,
-  PINGO_Y, R, RAIO_O, TOPO, TRACO, Y_MAIS_ALTO, poseEm, type Pose,
+  MOMENTO_DO_PINGO, PINGO_Y, R, RAIO_O, TOPO, TRACO, Y_MAIS_ALTO, poseEm, type Pose,
 } from './roteiro';
 import { Mochi } from './Mochi';
 import { Enfeites, type Aparelho, type Area } from './enfeites/Enfeites';
 import { TEMAS } from './enfeites/temas';
-import { epocaAtual, type Epoca } from './epocas';
+import { NasLetras, type FormaDaLetra } from './enfeites/NasLetras';
+import { Faixa } from './enfeites/mais';
+import { anoDoReveillon, epocaAtual, type Epoca } from './epocas';
 import { tocarSomDaIntro } from './som';
 import { ehTv } from '../../plataforma/tv';
 import { ehCelularAgora } from '../../plataforma/celular';
@@ -161,8 +163,11 @@ function Tintas({ id, x0, largura }: { id: string; x0: number; largura: number }
 }
 
 /** Uma letra em SVG, na caixa dela, com a origem do transform no pé (linha de base). */
-function Letra({ nome, x0, x1, pe, prefixo, d, simples }: { nome: string; x0: number; x1: number; pe: number; prefixo: string; d: string; simples?: boolean }) {
+function Letra({ nome, x0, x1, pe, prefixo, d, simples, forma, epoca, semente }: {
+  nome: string; x0: number; x1: number; pe: number; prefixo: string; d: string; simples?: boolean; forma: FormaDaLetra; epoca: Epoca; semente: number;
+}) {
   const id = `${prefixo}-${nome}`;
+  const enfeite = TEMAS[epoca].letras;
   const topo = TOPO - 22;
   const alto = BASE - topo + 30;
   const largura = x1 - x0;
@@ -179,6 +184,7 @@ function Letra({ nome, x0, x1, pe, prefixo, d, simples }: { nome: string; x0: nu
           <path d={d} stroke={`url(#${id}-reflexo)`} strokeWidth={9} transform="translate(-3 -6)" />
           <path d={d} stroke="#2a0f63" strokeOpacity={0.18} strokeWidth={6} transform="translate(2 10)" />
         </g>
+        {enfeite && <NasLetras tipo={enfeite.tipo} cores={enfeite.cores} forma={forma} semente={semente} id={`${id}-enf`} />}
       </svg>
     </div>
   );
@@ -208,11 +214,15 @@ function Cena({ prefixo, epoca, simples }: { prefixo: string; epoca: Epoca; simp
   return (
     <>
       <div className="intro-luz" data-p="luz" />
-      <Letra nome="o1" prefixo={prefixo} simples={simples} x0={LETRAS.o1 - 100} x1={LETRAS.o1 + 100} pe={LETRAS.o1} d={anel(LETRAS.o1, meio, RAIO_O)} />
-      <Letra nome="v" prefixo={prefixo} simples={simples} x0={v.esq - 30} x1={v.dir + 30} pe={v.meio} d={`M${v.esq} ${alto} L${v.meio} ${baixo} L${v.dir} ${alto}`} />
-      <Letra nome="o2" prefixo={prefixo} simples={simples} x0={LETRAS.o2 - 100} x1={LETRAS.o2 + 100} pe={LETRAS.o2} d={anel(LETRAS.o2, meio, RAIO_O)} />
-      <Letra nome="n" prefixo={prefixo} simples={simples} x0={n.perna - 30} x1={n.perna + 2 * n.raio + 30} pe={n.perna + n.raio}
-        d={`M${n.perna} ${alto} V${baixo} M${n.perna} ${baixo} V${alto + n.raio} A${n.raio} ${n.raio} 0 0 1 ${n.perna + 2 * n.raio} ${alto + n.raio} V${baixo}`} />
+      <Letra nome="o1" prefixo={prefixo} simples={simples} epoca={epoca} semente={2} x0={LETRAS.o1 - 100} x1={LETRAS.o1 + 100} pe={LETRAS.o1}
+        d={anel(LETRAS.o1, meio, RAIO_O)} forma={{ tipo: 'anel', cx: LETRAS.o1, cy: meio, r: RAIO_O }} />
+      <Letra nome="v" prefixo={prefixo} simples={simples} epoca={epoca} semente={5} x0={v.esq - 30} x1={v.dir + 30} pe={v.meio}
+        d={`M${v.esq} ${alto} L${v.meio} ${baixo} L${v.dir} ${alto}`} forma={{ tipo: 'v', esq: v.esq, meio: v.meio, dir: v.dir, alto, baixo }} />
+      <Letra nome="o2" prefixo={prefixo} simples={simples} epoca={epoca} semente={8} x0={LETRAS.o2 - 100} x1={LETRAS.o2 + 100} pe={LETRAS.o2}
+        d={anel(LETRAS.o2, meio, RAIO_O)} forma={{ tipo: 'anel', cx: LETRAS.o2, cy: meio, r: RAIO_O }} />
+      <Letra nome="n" prefixo={prefixo} simples={simples} epoca={epoca} semente={11} x0={n.perna - 30} x1={n.perna + 2 * n.raio + 30} pe={n.perna + n.raio}
+        d={`M${n.perna} ${alto} V${baixo} M${n.perna} ${baixo} V${alto + n.raio} A${n.raio} ${n.raio} 0 0 1 ${n.perna + 2 * n.raio} ${alto + n.raio} V${baixo}`}
+        forma={{ tipo: 'n', perna: n.perna, raio: n.raio, alto, baixo }} />
       <div className="intro-i" data-p="i" style={{ transformOrigin: `${LETRAS.i}px ${BASE}px` }}>
         {FUNDO.map(([dx, dy]) => <PecasDoI key={dy} classe="intro-i-lado" estilo={{ transform: `translate(${dx}px, ${dy}px)` }} />)}
         <PecasDoI classe={`intro-i-face ${simples ? 'simples' : ''}`} />
@@ -303,6 +313,15 @@ export function IntroOvion({ aoAcabar, epoca: epocaPedida, segurarNoFim, quadro 
 
 
   const tema = TEMAS[epoca];
+  const faixa = tema.faixa && (() => {
+    const { largura: w, altura: h, cena } = palco;
+    const longo = tema.faixa!.texto.length > 16;
+    const larg = Math.min(w * 0.92, Math.max(300, (cena.dir - cena.esq) * (longo ? 0.86 : 0.7)));
+    const alto = (larg * 130) / 600;
+    const embaixo = h - cena.base;
+    const top = embaixo >= alto * 1.1 ? cena.base + (embaixo - alto) * 0.42 : h - alto - 6;
+    return { left: w / 2 - larg / 2, top, width: larg, height: alto, animationDelay: `${MOMENTO_DO_PINGO}s` };
+  })();
   const estiloRaiz = { background: tema.fundo, '--chao': tema.chao ?? 'rgba(139, 92, 246, 0.22)' } as CSSProperties;
   const estiloPalco = { transform: `translate(${palco.x}px, ${palco.y}px) scale(${palco.k})` };
   return createPortal(
@@ -318,6 +337,11 @@ export function IntroOvion({ aoAcabar, epoca: epocaPedida, segurarNoFim, quadro 
         )}
         <Cena prefixo="ct" epoca={epoca} simples={palco.aparelho === 'tv'} />
       </div>
+      {tema.faixa && faixa && (
+        <div className="intro-faixa" style={faixa}>
+          <Faixa texto={tema.faixa.texto.replace('{ano}', String(anoDoReveillon()))} cores={tema.faixa.cores} atraso={MOMENTO_DO_PINGO} />
+        </div>
+      )}
     </div>,
     document.body,
   );

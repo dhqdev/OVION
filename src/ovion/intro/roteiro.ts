@@ -47,8 +47,37 @@ export const LARGURA_NOME = LETRAS.n.perna + 2 * LETRAS.n.raio + TRACO / 2 - (LE
 /** Ponto mais alto do mortal (centro do Mochi). */
 export const Y_MAIS_ALTO = TOPO - R - 250 - ALTURA_CHAPEU;
 
-/** A animação acaba aqui; depois a tela some em fade. */
-export const DURACAO = 4.7;
+/**
+ * Ritmo: o roteiro foi escrito em "tempo de roteiro" (4,7 s) e toca mais rápido,
+ * apertando mais as pausas (olhar para baixo, o "!", o aceno) que a ação (o salto,
+ * a pancada). Cada par é [tempo de roteiro, tempo real]; entre eles, reta.
+ * O som (scripts/intro/som/compor.py) usa a mesma tabela.
+ */
+export const RITMO: [number, number][] = [[0, 0], [1.44, 1.08], [2.5, 1.76], [3.64, 2.72], [4.7, 3.42]];
+
+/** Tempo de roteiro para um instante real (segundos). */
+export function tempoDoRoteiro(real: number): number {
+  for (let k = 1; k < RITMO.length; k++) {
+    const [r0, t0] = [RITMO[k - 1][0], RITMO[k - 1][1]];
+    const [r1, t1] = [RITMO[k][0], RITMO[k][1]];
+    if (real <= t1 || k === RITMO.length - 1) return r0 + ((real - t0) * (r1 - r0)) / (t1 - t0);
+  }
+  return real;
+}
+/** Instante real de um tempo de roteiro. */
+export function tempoReal(roteiro: number): number {
+  for (let k = 1; k < RITMO.length; k++) {
+    const [r0, t0] = RITMO[k - 1];
+    const [r1, t1] = RITMO[k];
+    if (roteiro <= r1 || k === RITMO.length - 1) return t0 + ((roteiro - r0) * (t1 - t0)) / (r1 - r0);
+  }
+  return roteiro;
+}
+
+/** A animação acaba aqui (tempo real); depois a tela some em fade. */
+export const DURACAO = RITMO[RITMO.length - 1][1];
+/** Quando o Mochi trava no lugar do pingo (tempo real): a faixa da época aparece aqui. */
+export const MOMENTO_DO_PINGO = tempoReal(3.43);
 
 /* ───────────── curvas ───────────── */
 
@@ -286,8 +315,12 @@ function centro(fs: Fase[], t: number): { x: number; y: number; fase: Fase } {
   return { x: LETRAS.i, y: yLivre(t), fase: f };
 }
 
-/** Pose completa no tempo t (segundos). */
-export function poseEm(t: number, xEntrada = 1100): Pose {
+/** Pose completa no instante real `real` (segundos). */
+export function poseEm(real: number, xEntrada = 1100): Pose {
+  return poseNoRoteiro(tempoDoRoteiro(real), xEntrada);
+}
+
+function poseNoRoteiro(t: number, xEntrada: number): Pose {
   const fs = fases(xEntrada);
   const c = centro(fs, t);
   let ion: Pose['ion'];
@@ -330,7 +363,7 @@ export function poseEm(t: number, xEntrada = 1100): Pose {
   };
 }
 
-/** Quadros-chave, com o que acontece em cada um (para a folha de quadros). */
+/** Quadros-chave, com o que acontece em cada um (tempo de roteiro; para a folha de quadros, use tempoReal). */
 export const QUADROS_CHAVE: { t: number; nome: string }[] = [
   { t: 0.0, nome: 'A palavra está lá; o "i" sem pingo' },
   { t: 0.2, nome: 'O Mochi entra pulando, feliz (^ ^)' },

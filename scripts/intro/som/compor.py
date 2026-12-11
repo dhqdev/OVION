@@ -26,11 +26,28 @@ import mido
 import numpy as np
 
 TAXA = 44100
-DURACAO = 5.4
+DURACAO = 4.4
 BANCO = os.environ.get('SF2', '/usr/share/sounds/sf2/FluidR3_GM.sf2')
 SAIDA = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'public', 'sons', 'intro')
 
-# Momentos da animação (segundos), iguais aos de roteiro.ts.
+# Ritmo da animação: [tempo de roteiro, tempo real], igual a RITMO em roteiro.ts. Os momentos
+# abaixo estão em tempo de roteiro; real() converte para o instante em que tocam.
+RITMO = [(0, 0), (1.44, 1.08), (2.5, 1.76), (3.64, 2.72), (4.7, 3.42)]
+
+
+def real(t):
+    for (r0, t0), (r1, t1) in zip(RITMO, RITMO[1:]):
+        if t <= r1 or (r1, t1) == RITMO[-1]:
+            return t0 + (t - r0) * (t1 - t0) / (r1 - r0)
+    return t
+
+
+def entre(a, b):
+    """Duração real entre dois tempos de roteiro."""
+    return real(b) - real(a)
+
+
+# Momentos da animação (tempo de roteiro), iguais aos de roteiro.ts.
 POUSOS = [0.46, 0.94, 1.44]
 OLHA_BAIXO = 1.56
 EXCLAMA = 1.82
@@ -92,14 +109,15 @@ def grau(cfg, g, oitava=0):
 
 class Partitura:
     def __init__(self):
-        self.eventos = []  # (tempo, canal, nota, força, duração)
+        self.eventos = []  # (tempo, canal, nota, força, duração, já em tempo real?)
         self.programas = {}
 
     def instrumento(self, canal, programa):
         self.programas[canal] = programa
 
-    def nota(self, t, canal, nota, forca=90, dur=0.3):
-        self.eventos.append((t, canal, int(nota), int(max(1, min(127, forca))), dur))
+    def nota(self, t, canal, nota, forca=90, dur=0.3, ja_real=False):
+        """Uma nota em tempo de roteiro (ou já em tempo real, para os ritmos do fim não mudarem de andamento)."""
+        self.eventos.append((t, canal, int(nota), int(max(1, min(127, forca))), dur, ja_real))
 
     def acorde(self, t, canal, notas, forca=90, dur=0.5, arpejo=0.0):
         for k, n in enumerate(notas):
@@ -114,7 +132,8 @@ class Partitura:
         for canal, prog in self.programas.items():
             msgs.append((0, 0, mido.Message('program_change', channel=canal, program=prog)))
             msgs.append((0, 0, mido.Message('control_change', channel=canal, control=91, value=70)))  # reverberação
-        for t, canal, nota, forca, dur in self.eventos:
+        for t, canal, nota, forca, dur, ja_real in self.eventos:
+            t = t if ja_real else real(t)
             msgs.append((t, 1, mido.Message('note_on', channel=canal, note=nota, velocity=forca)))
             msgs.append((t + dur, 0, mido.Message('note_off', channel=canal, note=nota, velocity=0)))
         msgs.sort(key=lambda m: (m[0], m[1]))
@@ -177,55 +196,56 @@ def compor(nome, cfg):
         p.nota(t, FECHO, g(n, 1), 98 if n == 7 else 88, 0.9 if n == 7 else 0.16)
     p.acorde(ACENO[2], PAD, [g(0, 0), g(4, 0), g(6, 0), g(8, 0)], 70, 1.1)
 
-    # ── percussão da época ──
+    # ── percussão da época ── (depois do pingo, em tempo real: o ritmo não pode mudar de andamento)
+    P = real(PINGO)
+    fim = lambda t, nota, forca, dur=0.1: p.nota(P + t, BAT, nota, forca, dur, ja_real=True)
     if cfg.get('guizos'):
-        for k in range(10):
-            p.nota(PINGO + k * 0.125, BAT, GUIZO, 92 if k % 2 == 0 else 62, 0.1)
+        for k in range(12):
+            fim(k * 0.11, GUIZO, 92 if k % 2 == 0 else 62)
         for t in POUSOS:
             p.nota(t, BAT, GUIZO, 70, 0.1)
-        p.nota(PINGO, BAT, SPLASH, 70, 0.6)
+        fim(0, SPLASH, 70, 0.6)
     if cfg.get('samba'):
         p.nota(EXCLAMA, BAT, CUICA_ABERTA, 110, 0.3)
-        p.nota(PINGO, BAT, APITO_CURTO, 100, 0.12)
-        p.nota(PINGO + 0.14, BAT, APITO_CURTO, 100, 0.12)
-        for k in range(12):
-            t = PINGO + 0.05 + k * 0.1
-            p.nota(t, BAT, AGOGO_AGUDO if k % 4 in (0, 3) else CHOCALHO, 96 if k % 4 == 0 else 70, 0.08)
-        for t in [PINGO, PINGO + 0.4, PINGO + 0.6, PINGO + 1.0]:
-            p.nota(t, BAT, SURDO, 118, 0.3)
+        fim(0, APITO_CURTO, 100, 0.12)
+        fim(0.13, APITO_CURTO, 100, 0.12)
+        for k in range(14):
+            fim(0.04 + k * 0.09, AGOGO_AGUDO if k % 4 in (0, 3) else CHOCALHO, 96 if k % 4 == 0 else 70, 0.08)
+        for t in [0, 0.36, 0.54, 0.9, 1.26]:
+            fim(t, SURDO, 118, 0.3)
         p.nota(PANCADA, BAT, SURDO, 127, 0.3)
-        p.nota(PINGO, BAT, PRATO, 80, 0.8)
+        fim(0, PRATO, 80, 0.8)
     if cfg.get('baiao'):
         # Baião: zabumba (pontuado) e triângulo nos oito tempos.
-        for k in range(12):
-            t = PINGO + k * 0.1
-            p.nota(t, BAT, TRIANGULO if k % 2 else TRIANGULO_ABAFADO, 80 if k % 2 else 60, 0.08)
-        for t in [PINGO, PINGO + 0.3, PINGO + 0.8]:
-            p.nota(t, BAT, BUMBO, 116, 0.2)
+        for k in range(14):
+            fim(k * 0.09, TRIANGULO if k % 2 else TRIANGULO_ABAFADO, 80 if k % 2 else 60, 0.08)
+        for t in [0, 0.27, 0.72, 0.99]:
+            fim(t, BUMBO, 116, 0.2)
         for t in POUSOS:
             p.nota(t, BAT, TRIANGULO, 70, 0.1)
         # Sanfona fazendo o acorde no ritmo.
-        for t in [PINGO + 0.4, PINGO + 0.6]:
-            p.acorde(t, PAD, [g(0, 0), g(2, 0), g(4, 0)], 70, 0.12)
+        for t in [0.36, 0.54, 0.9]:
+            for n in [g(0, 0), g(2, 0), g(4, 0)]:
+                p.nota(P + t, PAD, n, 70, 0.12, ja_real=True)
     if cfg.get('blocos'):
         for t in POUSOS + [PULINHO[1]]:
             p.nota(t, BAT, BLOCO_AGUDO, 90, 0.08)
-        p.nota(PINGO, BAT, SPLASH, 60, 0.5)
+        fim(0, SPLASH, 60, 0.5)
     if cfg.get('coracao'):
         # Batida de coração: tum-tum depois do pingo.
-        for t in [PINGO + 0.02, PINGO + 0.2, PINGO + 0.72, PINGO + 0.9]:
-            p.nota(t, BAT, BUMBO2, 104, 0.2)
+        for t in [0.02, 0.2, 0.68, 0.86]:
+            fim(t, BUMBO2, 104, 0.2)
     if cfg.get('relogio'):
         for k in range(4):
             p.nota(AGACHA[0] - 0.24 + k * 0.12, BAT, CLAVES, 70 + k * 10, 0.06)
-        p.nota(PINGO, BAT, PRATO, 96, 1.2)
-        p.nota(PINGO, BAT, BUMBO, 120, 0.3)
+        fim(0, PRATO, 96, 1.2)
+        fim(0, BUMBO, 120, 0.3)
     if cfg.get('assombrado'):
         p.nota(PANCADA, BAT, BUMBO, 120, 0.3)
-        p.nota(PINGO, BAT, SPLASH, 50, 0.6)
+        fim(0, SPLASH, 50, 0.6)
     if not any(cfg.get(k) for k in ('samba', 'baiao', 'relogio', 'assombrado', 'coracao')):
         p.nota(PANCADA, BAT, BUMBO, 110, 0.3)
-        p.nota(PINGO, BAT, SPLASH, 64, 0.6)
+        fim(0, SPLASH, 64, 0.6)
     return p
 
 
@@ -346,35 +366,35 @@ def fantasma(dur=1.3):
 
 
 def efeitos(nome, cfg):
-    """Os efeitos da época: (tempo, som, pan) para mixar por cima da música."""
+    """Os efeitos da época: (tempo real, som, pan) para mixar por cima da música."""
     lista = []
     s = cfg['sfx']
     if 'vento' in s:
-        lista.append((0.0, vento(0.42, 500, 2200, 1) * 0.35, 0.6))
-        lista.append((SALTO - 0.04, vento(0.5, 400, 3200, 2) * 0.55, 0.0))
+        lista.append((real(0.0), vento(entre(0, 0.42), 500, 2200, 1) * 0.35, 0.6))
+        lista.append((real(SALTO - 0.04), vento(entre(SALTO - 0.04, SALTO + 0.46), 400, 3200, 2) * 0.55, 0.0))
     if 'apito_sobe' in s:
-        lista.append((0.02, apito(0.4, 700, 1300), 0.5))
-        lista.append((SALTO - 0.02, apito(0.46, 600, 2000), 0.0))
-        lista.append((PANCADA - 0.2, apito(0.18, 1800, 700), 0.0))
+        lista.append((real(0.02), apito(entre(0.02, 0.42), 700, 1300), 0.5))
+        lista.append((real(SALTO - 0.02), apito(entre(SALTO - 0.02, SALTO + 0.44), 600, 2000), 0.0))
+        lista.append((real(PANCADA - 0.2), apito(entre(PANCADA - 0.2, PANCADA - 0.02), 1800, 700), 0.0))
     if 'boing' in s:
         for t in POUSOS:
-            lista.append((t, boing(0.22, 300, 520) * 0.4, 0.0))
-        lista.append((PULINHO[0], boing(0.2, 360, 600) * 0.45, 0.0))
-        lista.append((MOLA, boing(0.4, 220, 760, vibrato=14) * 0.7, 0.0))
+            lista.append((real(t), boing(0.2, 300, 520) * 0.4, 0.0))
+        lista.append((real(PULINHO[0]), boing(0.17, 360, 600) * 0.45, 0.0))
+        lista.append((real(MOLA), boing(0.34, 220, 760, vibrato=14) * 0.7, 0.0))
     if 'baque' in s:
-        lista.append((PANCADA, baque(), 0.0))
+        lista.append((real(PANCADA), baque(), 0.0))
     if 'faiscas' in s:
-        lista.append((PINGO, faiscas(3), 0.0))
-        lista.append((PANCADA + 0.02, faiscas(9, quantas=5, dur=0.4) * 0.7, 0.0))
+        lista.append((real(PINGO), faiscas(3, dur=0.6), 0.0))
+        lista.append((real(PANCADA + 0.02), faiscas(9, quantas=5, dur=0.35) * 0.7, 0.0))
     if 'fogos' in s:
-        lista.append((PINGO + 0.05, fogos(7) * 0.8, -0.4))
-        lista.append((PINGO + 0.55, fogos(13, dur=1.2) * 0.55, 0.5))
+        lista.append((real(PINGO + 0.05), fogos(7, dur=1.4) * 0.8, -0.4))
+        lista.append((real(PINGO + 0.55), fogos(13, dur=1.0) * 0.55, 0.5))
     if 'rolha' in s:
-        lista.append((MOLA, rolha(), 0.0))
+        lista.append((real(MOLA), rolha(), 0.0))
     if 'corneta' in s:
-        lista.append((PINGO + 0.05, corneta(), 0.3))
+        lista.append((real(PINGO + 0.05), corneta(), 0.3))
     if 'fantasma' in s:
-        lista.append((PINGO + 0.25, fantasma(), -0.2))
+        lista.append((real(PINGO + 0.2), fantasma(1.1), -0.2))
     return lista
 
 
