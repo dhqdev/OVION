@@ -14,6 +14,8 @@ import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { abrirEscolha, assinar, ativo, sairDoPerfil, versaoAtual } from '../perfis/perfis';
 import { PagarComPix } from './PagarComPix';
+import { ehTv } from '../plataforma/tv';
+import { abrirChat } from '../chat/estado';
 import './cartao-assinatura.css';
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -272,6 +274,8 @@ export function PainelAssinatura() {
   const a = conta.assinatura;
   const envio = envioDoComprovante(a, agora);
   const p = progresso(a, agora);
+  // Suporte pelo chat do app (na TV não tem chat). OVION_CONTATO, se configurado, continua valendo como link.
+  const chat = !ehTv();
   const contato = linkDoContato(info?.contato);
   const extra = a?.plano?.valorTelaExtraCentavos ?? 0;
   const diasDoPlano = a?.plano?.duracaoDias || 30;
@@ -306,7 +310,9 @@ export function PainelAssinatura() {
             </div>
           )}
           <div className="ca-acoes">
-            {contato && (
+            {chat ? (
+              <button type="button" className="ca-botao" onClick={abrirChat}>Falar com o suporte</button>
+            ) : contato && (
               <a className="ca-botao" href={contato} target="_blank" rel="noreferrer noopener">Falar com o suporte</a>
             )}
             <button type="button" className="ca-botao" onClick={atualizar} disabled={carregando}>{carregando ? 'Conferindo…' : 'Conferir de novo'}</button>
@@ -378,12 +384,12 @@ export function PainelAssinatura() {
           )}
           {envio.tipo === 'livre' && (podePix ? (
             <div className="asn-pix">
-              <PagarComPix whatsapp={info?.whatsapp} aoEnviar={atualizar} />
+              <PagarComPix aoEnviar={atualizar} />
             </div>
           ) : conta.peloAdmin ? (
             <p className="asn-nota">Entrando como o cliente: o comprovante só pode ser mandado por ele.</p>
           ) : (
-            <p className="asn-nota">O pagamento por Pix ainda não foi configurado. {contato ? 'Fale com o suporte para renovar.' : 'Fale com o administrador para renovar.'}</p>
+            <p className="asn-nota">O pagamento por Pix ainda não foi configurado. Fale com o suporte para renovar.</p>
           ))}
           {envio.tipo === 'sem-vencimento' && <p className="asn-nota">Sua assinatura não vence, então não precisa mandar comprovante.</p>}
           {envio.tipo === 'indisponivel' && <p className="asn-nota">{envio.texto}</p>}
@@ -432,7 +438,8 @@ export function PainelAssinatura() {
               </p>
             </div>
           </div>
-          {contato && <a className="ca-botao asn-telas-botao" href={contato} target="_blank" rel="noreferrer noopener">Pedir mais telas</a>}
+          {chat ? <button type="button" className="ca-botao asn-telas-botao" onClick={abrirChat}>Pedir mais telas</button>
+            : contato && <a className="ca-botao asn-telas-botao" href={contato} target="_blank" rel="noreferrer noopener">Pedir mais telas</a>}
         </section>
       )}
     </div>

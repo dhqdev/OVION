@@ -14,7 +14,7 @@ from email.message import EmailMessage
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -23,7 +23,7 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import avisos, pix, whatsapp
+from .. import avisos, chat, pix, whatsapp
 from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
@@ -81,10 +81,9 @@ def info(db: Session = Depends(obter_db)) -> dict:
     """O que este servidor oferece (a tela de entrada mostra ou esconde opções)."""
     c = cfg.config
     aj = pix.ler_ajustes(db)
-    zap = pix.whatsapp(db)
+    # Sem telefone do administrador à mostra: o cliente fala com o suporte pelo chat do app.
     return {"nome": "Ovion", "cadastroAberto": c.cadastro_aberto, "codigoPorEmail": c.tem_smtp or c.dev,
-            "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato or pix.link_whatsapp(zap),
-            "whatsapp": zap, "pix": pix.pix_configurado(aj)}
+            "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato, "chat": True, "pix": pix.pix_configurado(aj)}
 
 
 @rotas.post("/senha/entrar")
@@ -237,6 +236,16 @@ def meus_pagamentos(u: Usuario = Depends(usuario_atual), db: Session = Depends(o
     return {"pagamentos": [pagamento_json(p) for p in lista]}
 
 
+@rotas.get("/pagamentos/{pid}/comprovante")
+def meu_comprovante(pid: int, u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> Response:
+    p = db.get(Pagamento, pid)
+    if p is None or p.usuario_id != u.id or not p.comprovante:
+        raise Erro(404, "Comprovante não encontrado", "pagamento")
+    return Response(p.comprovante, media_type=p.comprovante_tipo or "application/octet-stream",
+                    headers={"cache-control": "private, no-store", "content-disposition": "inline",
+                             "content-security-policy": "sandbox; default-src 'none'"})
+
+
 @rotas.post("/pagamentos")
 async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
     """O cliente pagou o Pix e manda o comprovante; o super admin aprova ou recusa no painel."""
@@ -279,6 +288,7 @@ async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db
     db.commit()
     log.info("Comprovante de Pix recebido: %s (%s)", u.email, p.nome)
     whatsapp.avisar_comprovante(pend.id)
+    chat.comprovante_enviado(db, pend, pend.mensagem)
     return {"pagamento": pagamento_json(pend)}
 
 

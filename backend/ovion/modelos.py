@@ -212,3 +212,59 @@ class Pagamento(Base):
 
     usuario: Mapped[Usuario] = relationship()
     plano: Mapped[Plano | None] = relationship()
+
+
+# ───────────── chat entre o cliente e o super admin ─────────────
+
+class Conversa(Base):
+    """Uma conversa por cliente com o suporte (o super admin). Guarda até onde cada lado leu."""
+    __tablename__ = "chat_conversas"
+
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True)
+    ultima_em: Mapped[int] = mapped_column(BigInteger, default=0, index=True)
+    # Id da última mensagem que cada lado já viu.
+    lida_cliente_ate: Mapped[int] = mapped_column(Integer, default=0)
+    lida_admin_ate: Mapped[int] = mapped_column(Integer, default=0)
+    # Último aviso de mensagem nova mandado ao WhatsApp do super admin (para não repetir a cada mensagem).
+    zap_avisado_em: Mapped[int] = mapped_column(BigInteger, default=0)
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+
+    usuario: Mapped[Usuario] = relationship()
+
+
+class AnexoChat(Base):
+    """Arquivo mandado no chat (foto, áudio, vídeo curto, PDF, qualquer documento)."""
+    __tablename__ = "chat_anexos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    dados: Mapped[bytes] = mapped_column(LargeBinary, default=b"")
+    tipo: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    nome: Mapped[str] = mapped_column(String(160), default="")
+    tamanho: Mapped[int] = mapped_column(Integer, default=0)
+    duracao_ms: Mapped[int] = mapped_column(Integer, default=0)
+    largura: Mapped[int] = mapped_column(Integer, default=0)
+    altura: Mapped[int] = mapped_column(Integer, default=0)
+    enviado_por: Mapped[str] = mapped_column(String(10), default="cliente")
+    # Subiu mas não foi mandado em nenhuma mensagem: some depois de um dia.
+    usado: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
+
+
+class MensagemChat(Base):
+    __tablename__ = "chat_mensagens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    # "cliente", "admin" ou "sistema" (pagamento aprovado/recusado).
+    de: Mapped[str] = mapped_column(String(10), default="cliente")
+    autor_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    texto: Mapped[str] = mapped_column(Text, default="")
+    anexo_id: Mapped[int | None] = mapped_column(ForeignKey("chat_anexos.id", ondelete="SET NULL"), nullable=True)
+    pagamento_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Id que o aparelho deu antes de mandar (a bolha otimista vira a de verdade sem piscar).
+    id_local: Mapped[str] = mapped_column(String(40), default="")
+    apagada: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
+
+    anexo: Mapped[AnexoChat | None] = relationship()

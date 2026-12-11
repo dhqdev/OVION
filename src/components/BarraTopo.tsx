@@ -19,6 +19,7 @@ import { conferirSenha } from '../perfis/parental';
 import { ehKids } from '../perfis/kids';
 import { trocarTela } from '../plataforma/transicaoTela';
 import { BuscaUniversal } from './BuscaUniversal';
+import { BotaoChat } from '../chat/BotaoChat';
 import { MarcaOvion } from '../ovion/Logo';
 import { ehTv } from '../plataforma/tv';
 import './MenuLateralTv.css';
@@ -335,6 +336,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
             </div>
           )}
           {pathname !== '/busca' && !pathname.startsWith('/movies') && <BuscaUniversal variante="topo" />}
+          <BotaoChat />
           <button
             className="barra-perfil"
             onClick={(e) => {

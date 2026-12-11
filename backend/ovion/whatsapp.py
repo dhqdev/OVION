@@ -185,7 +185,7 @@ def destinos(aj: dict[str, str]) -> list[str]:
 
 def config_json(aj: dict[str, str]) -> dict:
     return {"destino": aj.get("zap_destino", ""), "avisarComprovante": aj.get("zap_comprovante", "1") == "1",
-            "avisarCadastro": aj.get("zap_cadastro", "1") == "1"}
+            "avisarCadastro": aj.get("zap_cadastro", "1") == "1", "avisarChat": aj.get("zap_chat", "1") == "1"}
 
 
 # ───────────── avisos ─────────────
@@ -310,6 +310,31 @@ def avisar_cadastro(uid: int) -> None:
         disparar(_avisar_cadastro(uid))
 
 
+async def _avisar_chat(uid: int, texto: str) -> None:
+    def carregar():
+        s = banco.sessao()
+        try:
+            aj = pix.ler_ajustes(s)
+            u = s.get(Usuario, uid)
+            if u is None or aj.get("zap_chat", "1") != "1":
+                return None
+            return (f"💬 *Mensagem nova no chat do Ovion*\n\n👤 *{u.nome or u.email}*\n“{texto[:300]}”\n\n"
+                    "Responda pelo painel, aba Mensagens."), aj
+        finally:
+            s.close()
+    dados = await asyncio.to_thread(carregar)
+    if dados:
+        await _mandar_para_todos(*dados)
+
+
+def avisar_chat(uid: int, texto: str) -> bool:
+    """Mensagem nova de cliente com o painel fechado. True se o aviso saiu para a fila."""
+    if not _token:
+        return False
+    disparar(_avisar_chat(uid, texto))
+    return True
+
+
 # ───────────── comandos que chegam pelo WhatsApp ─────────────
 
 AJUDA = ("🤖 *Comandos do Ovion*\n\n"
@@ -385,6 +410,9 @@ def tratar_comando(s, de: str, chat_proprio: bool, texto: str, citada: str) -> s
         from .db import agora_ms
         p.status, p.motivo, p.decidido_em = "recusado", " ".join(resto)[:300], agora_ms()
         s.commit()
+        from . import avisos, chat
+        avisos.avisar(p.usuario_id, {"t": "conta"})
+        chat.pagamento_decidido(s, p)
         return f"❌ Recusado o comprovante nº {pid} de {nome}." + (f"\nMotivo: {p.motivo}" if p.motivo else "")
 
     if resto and resto[0].isdigit():
@@ -392,5 +420,8 @@ def tratar_comando(s, de: str, chat_proprio: bool, texto: str, citada: str) -> s
     if dias_extra is not None and 1 <= dias_extra <= 3650:
         p.dias = dias_extra
     a = aprovar_pagamento(s, p)
+    from . import avisos, chat
+    avisos.avisar(p.usuario_id, {"t": "conta"})
+    chat.pagamento_decidido(s, p, a.expira_em)
     ate = datetime.fromtimestamp(a.expira_em / 1000).strftime("%d/%m/%Y") if a.expira_em else "sem vencimento"
     return f"✔️ Liberado! {nome} ganhou +{p.dias} dias.\nAcesso válido até {ate}."

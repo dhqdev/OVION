@@ -3,9 +3,9 @@
  * servidor se a assinatura está ativa. Admins passam sempre. As páginas
  * institucionais (apresentação, termos, privacidade...) não passam por aqui.
  */
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
-  cadastrar, definirSenha, entrarComSenha, ErroConta, EVENTO_CONTA_MUDOU, infoDoServidor, linkWhatsapp, minhaConta, pedirCodigo, sair, telefoneBr,
+  cadastrar, definirSenha, entrarComSenha, ErroConta, EVENTO_CONTA_MUDOU, infoDoServidor, minhaConta, pedirCodigo, sair,
   type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
@@ -14,6 +14,8 @@ import { EntrarComQrOuEmail } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { PagarComPix } from './PagarComPix';
+import { abrirChat } from '../chat/estado';
+import { buildQrSvg } from '../utils/qrCode';
 import { useAlturaDoTeclado, useCelular } from '../plataforma/teclado';
 import { createPortal } from 'react-dom';
 import './ovion.css';
@@ -114,22 +116,18 @@ export function Portao({ children }: { children: ReactNode }) {
   return <TelaAssinatura conta={conta} aoConferir={deNovo} />;
 }
 
-/** Contato do administrador quando o servidor não informa outro. */
-const WHATSAPP_ADMIN = '19995378302';
-
 function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: () => void }) {
   const a = conta.assinatura;
   const [info, setInfo] = useState<InfoDoServidor | null>(null);
   useEffect(() => { void infoDoServidor().then(setInfo); }, []);
-  const zap = info?.whatsapp || WHATSAPP_ADMIN;
   let titulo = 'Seu acesso está bloqueado';
-  let texto = 'Pague com Pix e anexe o comprovante para liberar, ou fale com o administrador.';
+  let texto = 'Pague com Pix e anexe o comprovante para liberar, ou fale com o suporte pelo chat.';
   let podePagar = conta.ativo;
-  if (!conta.ativo) { titulo = 'Conta suspensa'; texto = 'Esta conta foi suspensa pelo administrador. Fale com ele para reativar.'; }
+  if (!conta.ativo) { titulo = 'Conta suspensa'; texto = 'Esta conta foi suspensa pelo administrador. Fale com o suporte pelo chat para reativar.'; }
   else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu dia grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para continuar assistindo.`; }
   else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para renovar.`; }
-  else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o administrador para reativar.'; podePagar = false; }
-  else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = 'Pague com Pix para assinar de novo ou fale com o administrador.'; }
+  else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o suporte pelo chat para reativar.'; podePagar = false; }
+  else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = 'Pague com Pix para assinar de novo ou fale com o suporte.'; }
   else if (a?.situacao === 'agendada') { titulo = 'Assinatura agendada'; texto = `Seu acesso começa em ${dataBr(a.inicioEm)}.`; podePagar = false; }
   const comPix = podePagar && !!info?.pix && !conta.peloAdmin;
   return (
@@ -141,15 +139,15 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
           <p className="ovion-sub">{texto}</p>
         </div>
         {comPix ? (
-          <PagarComPix whatsapp={zap} />
+          <PagarComPix />
         ) : (
-          info && conta.ativo && (ehTv() ? (
-            // Na TV o link do WhatsApp não abre nada: mostra o número.
-            <p className="ovion-botao ovion-botao-link">WhatsApp do administrador: {telefoneBr(zap)}</p>
+          info && (ehTv() ? (
+            // Na TV não tem chat: o QR abre a conversa no celular (mesma conta).
+            <ChatPeloCelular />
           ) : (
-            <a className="ovion-botao ovion-botao-link" href={linkWhatsapp(zap, 'Olá! Quero liberar meu acesso ao Ovion.')} target="_blank" rel="noreferrer noopener">
-              Falar com o administrador
-            </a>
+            <button type="button" className="ovion-botao ovion-botao-link" onClick={abrirChat}>
+              Falar com o suporte
+            </button>
           ))
         )}
         <div className="ovion-assin-rodape">
@@ -158,6 +156,16 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
           <button className="ovion-link" onClick={() => void sair()}>Sair e entrar com outra conta</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ChatPeloCelular() {
+  const qr = useMemo(() => buildQrSvg(`${location.origin}/mensagens`, 200), []);
+  return (
+    <div className="ovion-chat-tv">
+      <div className="ovion-chat-tv-qr" aria-label="QR Code para falar com o suporte no celular" dangerouslySetInnerHTML={{ __html: qr }} />
+      <p>Fale com o suporte pelo celular: leia o QR com a câmera e entre com esta mesma conta.</p>
     </div>
   );
 }

@@ -14,8 +14,8 @@ from . import config as cfg
 from .modelos import Ajuste
 
 TIPOS_DE_CHAVE = ("cpf", "cnpj", "telefone", "email", "aleatoria")
-# Contato do super admin para o cliente (WhatsApp). Pode ser trocado no painel.
-WHATSAPP_PADRAO = "19995378302"
+# Contato do super admin por WhatsApp: desde o chat no app, nenhum número fica à mostra (vazio).
+WHATSAPP_PADRAO = ""
 
 # chave -> valor padrão (texto). Os de fora do banco usam o padrão.
 PADROES = {
@@ -29,6 +29,7 @@ PADROES = {
     "zap_destino": "",
     "zap_comprovante": "1",  # avisa quando chega comprovante
     "zap_cadastro": "1",  # avisa quando alguém cria conta
+    "zap_chat": "1",  # avisa quando chega mensagem no chat e o painel está fechado
 }
 
 
@@ -62,7 +63,7 @@ def whatsapp(db: Session) -> str:
 
 
 def link_whatsapp(numero: str, texto: str = "") -> str:
-    """19995378302 -> https://wa.me/5519995378302 (DDD + número; o 55 do Brasil entra sozinho)."""
+    """19912345678 -> https://wa.me/5519912345678 (DDD + número; o 55 do Brasil entra sozinho)."""
     n = re.sub(r"\D", "", numero)
     if not n:
         return ""

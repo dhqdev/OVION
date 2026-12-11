@@ -77,6 +77,8 @@ export interface Resumo {
   uso30Dias?: { bytes: number; segundos: number };
   /** Comprovantes de Pix esperando aprovação. */
   pagamentosPendentes?: number;
+  /** Mensagens de clientes que o suporte ainda não leu. */
+  chatNaoLidas?: number;
 }
 
 export interface Pagamento {
@@ -96,7 +98,7 @@ export interface WhatsApp {
   estado: 'indisponivel' | 'iniciando' | 'desligado' | 'conectando' | 'qr' | 'conectado' | 'substituido';
   qrSvg: string; erro: string; numero: string; nome: string;
 }
-export interface ConfigWhatsApp { destino: string; avisarComprovante: boolean; avisarCadastro: boolean }
+export interface ConfigWhatsApp { destino: string; avisarComprovante: boolean; avisarCadastro: boolean; avisarChat?: boolean }
 type RespWhatsApp = { whatsapp: WhatsApp; config: ConfigWhatsApp };
 
 /** O arquivo do comprovante (precisa do token: não dá para abrir por um link simples). */

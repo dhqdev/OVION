@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__, atualizacao, db, uso, whatsapp
 from . import config as cfg
 from .protecao import Protecao
-from .rotas import admin, conta, proxy, tmdb
+from .rotas import admin, chat, conta, proxy, tmdb
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -101,6 +101,7 @@ def criar_app() -> FastAPI:
 
     app.include_router(conta.rotas)
     app.include_router(admin.rotas)
+    app.include_router(chat.rotas)
     app.include_router(proxy.rotas)
     app.include_router(tmdb.rotas)
     app.include_router(rotas_whatsapp.rotas)

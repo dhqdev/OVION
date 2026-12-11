@@ -17,6 +17,7 @@ class ConfigZap(BaseModel):
     destino: str | None = Field(default=None, max_length=200)
     avisarComprovante: bool | None = None
     avisarCadastro: bool | None = None
+    avisarChat: bool | None = None
 
 
 async def _tudo(db: Session) -> dict:
@@ -47,6 +48,8 @@ async def salvar(d: ConfigZap, _: Usuario = Depends(super_admin_atual), db: Sess
         novos["zap_comprovante"] = "1" if d.avisarComprovante else "0"
     if d.avisarCadastro is not None:
         novos["zap_cadastro"] = "1" if d.avisarCadastro else "0"
+    if d.avisarChat is not None:
+        novos["zap_chat"] = "1" if d.avisarChat else "0"
     pix.gravar_ajustes(db, novos)
     return await _tudo(db)
 

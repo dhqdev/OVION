@@ -39,6 +39,7 @@ import { useControleTv } from './hooks/useControleTv';
 import './App.css';
 import { IconeMaterial } from './components/IconeMaterial';
 import { Portao } from './ovion/Portao';
+import { RaizChat } from './chat/RaizChat';
 import { FaixaVendoComo } from './ovion/VendoComo';
 import { AvisoServicos } from './components/AvisoServicos';
 import { Abertura } from './components/Abertura';
@@ -662,7 +663,7 @@ function MoviesPage() {
   );
 }
 
-const TELAS_DO_APP = ['/home', '/tv', '/movies', '/busca', '/eventos', '/favoritos', '/radios', '/ajustes'];
+const TELAS_DO_APP = ['/home', '/tv', '/movies', '/busca', '/eventos', '/favoritos', '/radios', '/ajustes', '/mensagens'];
 function ehTelaDoApp(caminho: string): boolean {
   if (caminho === '/') return raizAbreOApp();
   return TELAS_DO_APP.some((t) => caminho === t || caminho.startsWith(`${t}/`));
@@ -748,6 +749,8 @@ function AppLayout() {
       <Route path="/formato" element={<Formato />} />
       <Route path="/busca" element={<Busca key={chave} />} />
       <Route path="/eventos" element={<Navigate to="/home" replace />} />
+      {/* Link direto para a conversa com o suporte (QR da TV, avisos): abre por cima do Início. */}
+      <Route path="/mensagens" element={<Navigate to="/home" replace />} />
       <Route path="/favoritos" element={<Favoritos key={chave} />} />
       <Route path="/radios" element={<Radios key={chave} />} />
       <Route path="/ajustes" element={<Ajustes />} />
@@ -789,7 +792,9 @@ function AppLayout() {
     {!semMoldura && <TravaDeTela />}
     </>
   );
-  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><AberturaAoAbrir caminho={location.pathname} /></>;
+  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><AberturaAoAbrir caminho={location.pathname} />
+    {/* Chat com o suporte: por cima de tudo (também na tela de bloqueio, para pedir ajuda ou mandar o comprovante). */}
+    {!semMoldura && protegido && <RaizChat />}</>;
 }
 
 // Provedor de contexto adulto

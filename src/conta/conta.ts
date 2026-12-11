@@ -400,8 +400,14 @@ function receberAviso(texto: string): void {
     if (emCurso) void emCurso.then(puxar); else puxar();
   } else if (ev?.t === 'conta') {
     window.dispatchEvent(new Event(EVENTO_CONTA_MUDOU));
+  } else if (typeof ev?.t === 'string' && ev.t.startsWith('chat')) {
+    // Chat com o suporte (src/chat): mensagem nova, lida, digitando.
+    window.dispatchEvent(new CustomEvent(EVENTO_CHAT, { detail: ev }));
   }
 }
+
+/** Avisos do chat que chegam pelo mesmo canal ao vivo. `{t: 'religou'}` quando a ligação volta (buscar o que perdeu). */
+export const EVENTO_CHAT = 'ovion-chat';
 
 function desligarAoVivo(): void {
   if (reconectar) { clearTimeout(reconectar); reconectar = null; }
@@ -430,6 +436,7 @@ function ligarAoVivo(): void {
       if (r.status === 401) { await api('GET', '/v1/eu').catch(() => { /* já saiu */ }); return; }
       if (!r.ok || !r.body) return;
       aoVivoConectado = true;
+      window.dispatchEvent(new CustomEvent(EVENTO_CHAT, { detail: { t: 'religou' } }));
       const desde = Date.now();
       const leitor = r.body.getReader();
       const dec = new TextDecoder();
@@ -528,8 +535,8 @@ export interface ContaOvion {
 }
 export interface InfoDoServidor {
   cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number; contato?: string;
-  /** WhatsApp do administrador (só números, com DDD) e se o pagamento por Pix está configurado. */
-  whatsapp?: string; pix?: boolean;
+  /** Chat com o suporte no app (no lugar do WhatsApp do administrador) e se o pagamento por Pix está configurado. */
+  chat?: boolean; pix?: boolean;
 }
 
 /* ───────────── pagamento por Pix ───────────── */
@@ -565,21 +572,6 @@ export async function meusPagamentos(): Promise<PagamentoOvion[]> {
 export async function mandarComprovante(d: { planoId?: number; arquivo: string; tipo: string; nome: string; mensagem?: string }): Promise<PagamentoOvion> {
   const j = await api('POST', '/v1/pagamentos', d);
   return j.pagamento as PagamentoOvion;
-}
-
-/** Link do WhatsApp (19995378302 -> https://wa.me/5519995378302). */
-export function linkWhatsapp(numero: string | undefined, texto = ''): string {
-  let n = (numero || '').replace(/\D/g, '');
-  if (!n) return '';
-  if (n.length === 10 || n.length === 11) n = '55' + n;
-  return `https://wa.me/${n}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
-}
-/** 19995378302 -> (19) 99537-8302 */
-export function telefoneBr(numero: string | undefined): string {
-  const n = (numero || '').replace(/\D/g, '');
-  if (n.length === 11) return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
-  if (n.length === 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
-  return n;
 }
 
 /** Quem está logado e se a assinatura libera o app (null sem sessão). */

@@ -5,7 +5,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { buildQrSvg } from '../../utils/qrCode';
-import { minhaConta, sair, type ContaOvion } from '../../conta/conta';
+import { EVENTO_CHAT, minhaConta, sair, type ContaOvion } from '../../conta/conta';
+import { Mensagens } from './Mensagens';
 import { useConta } from '../../conta/ContaSaimo';
 import { MarcaOvion } from '../Logo';
 import { TelaEntrada } from '../Portao';
@@ -21,7 +22,7 @@ import './admin.css';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'whatsapp';
+type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'whatsapp';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -29,6 +30,7 @@ const IC = {
 };
 const Icone = {
   painel: <svg {...IC}><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg>,
+  mensagens: <svg {...IC}><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.3 9.3 0 0 1-3.9-.8L3 20.5l1.4-4.3A8 8 0 0 1 3 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z" /></svg>,
   usuarios: <svg {...IC}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>,
   pagamentos: <svg {...IC}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>,
   planos: <svg {...IC}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>,
@@ -44,6 +46,7 @@ const Icone = {
 
 const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: ReactNode }[] = [
   { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
+  { id: 'mensagens', nome: 'Mensagens', descricao: 'Chat com os clientes', grupo: 'Clientes', icone: Icone.mensagens },
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
   { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Pix e comprovantes', grupo: 'Clientes', icone: Icone.pagamentos },
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
@@ -53,7 +56,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
 ];
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
 /** Celular: só as seções do dia a dia vão na barra de baixo; o resto fica no "Mais". */
-const ABAS_BARRA = ABAS.filter((a) => a.id === 'painel' || a.id === 'usuarios' || a.id === 'pagamentos' || a.id === 'planos');
+const ABAS_BARRA = ABAS.filter((a) => a.id === 'painel' || a.id === 'mensagens' || a.id === 'usuarios' || a.id === 'pagamentos');
 const ABAS_MAIS = ABAS.filter((a) => !ABAS_BARRA.includes(a));
 
 /** Onde o painel está: `#usuarios/12` abre o usuário 12; `#usuarios?f=vencendo` filtra a lista. */
@@ -272,6 +275,7 @@ type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
 function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
   if (!r) return <div className="adm-carregando">Carregando…</div>;
   const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
+    ...(r.chatNaoLidas ? [{ rotulo: 'Mensagens não lidas', valor: r.chatNaoLidas, ir: { aba: 'mensagens' as Aba }, alerta: true, dica: 'clientes esperando resposta' }] : []),
     ...(r.pagamentosPendentes ? [{ rotulo: 'Comprovantes para aprovar', valor: r.pagamentosPendentes, ir: { aba: 'pagamentos' as Aba },
       alerta: true, dica: 'Pix enviados pelos clientes' }] : []),
     { rotulo: 'Assinaturas ativas', valor: r.assinaturasAtivas, ir: { aba: 'usuarios', filtro: 'ativos' }, destaque: true, dica: `de ${r.usuarios} clientes` },
@@ -526,6 +530,7 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
         </div>
         {cliente && (
           <div className="adm-heroi-acoes">
+            <a className="adm-secundario adm-link-botao" href={`#mensagens/${u.id}`}>Mensagem</a>
             <button className="adm-entrar" onClick={() => void entrarNoCliente(u, eu.email ?? '')} title="Abre o app na conta dele; seus dados daqui voltam quando você sair">
               Entrar como {u.nome?.split(' ')[0] || 'cliente'}
             </button>
@@ -1138,7 +1143,8 @@ function RecusarPagamento({ p, aoFechar, aoRecusar }: { p: Pagamento; aoFechar: 
 function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: AjustesPix) => void }) {
   const [f, setF] = useState({
     pixTipo: (ajustes.pixTipo || 'telefone') as AjustesPix['pixTipo'], pixChave: ajustes.pixChave, pixNome: ajustes.pixNome, pixCidade: ajustes.pixCidade,
-    whatsapp: ajustes.whatsapp, diasDeTeste: String(ajustes.diasDeTeste),
+    // O número do WhatsApp não aparece mais para o cliente (o contato é o chat do app): salvar apaga o antigo.
+    whatsapp: '', diasDeTeste: String(ajustes.diasDeTeste),
   });
   const qr = useMemo(() => (ajustes.exemplo ? buildQrSvg(ajustes.exemplo, 180) : ''), [ajustes.exemplo]);
   const enviar = async (e: FormEvent) => {
@@ -1165,7 +1171,6 @@ function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: A
             <Campo rotulo="Cidade"><input maxLength={40} value={f.pixCidade} placeholder="Ex.: Campinas" onChange={(e) => setF({ ...f, pixCidade: e.target.value })} /></Campo>
           </div>
           <div className="adm-linha">
-            <Campo rotulo="Seu WhatsApp (o cliente vê)"><input inputMode="tel" value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} /></Campo>
             <Campo rotulo="Dias grátis no cadastro (0 = nenhum)"><input type="number" min={0} max={30} value={f.diasDeTeste} onChange={(e) => setF({ ...f, diasDeTeste: e.target.value })} /></Campo>
           </div>
           <div className="adm-acoes"><button className="adm-primario">Salvar</button></div>
@@ -1224,7 +1229,7 @@ function WhatsAppAdmin() {
     e.preventDefault();
     await agir(() => adminApi.salvarWhatsapp({ destino }), 'Número salvo');
   };
-  const alternar = (campo: 'avisarComprovante' | 'avisarCadastro', v: boolean) => void agir(() => adminApi.salvarWhatsapp({ [campo]: v }));
+  const alternar = (campo: 'avisarComprovante' | 'avisarCadastro' | 'avisarChat', v: boolean) => void agir(() => adminApi.salvarWhatsapp({ [campo]: v }));
 
   if (!zap || !cfg) return <div className="adm-carregando">Carregando…</div>;
   const conectado = zap.estado === 'conectado';
@@ -1272,6 +1277,7 @@ function WhatsAppAdmin() {
         </form>
         <label className="adm-check"><input type="checkbox" checked={cfg.avisarComprovante} disabled={ocupado} onChange={(e) => alternar('avisarComprovante', e.target.checked)} /> Avisar quando um cliente mandar comprovante (com a imagem)</label>
         <label className="adm-check"><input type="checkbox" checked={cfg.avisarCadastro} disabled={ocupado} onChange={(e) => alternar('avisarCadastro', e.target.checked)} /> Avisar quando alguém criar conta</label>
+        <label className="adm-check"><input type="checkbox" checked={cfg.avisarChat ?? true} disabled={ocupado} onChange={(e) => alternar('avisarChat', e.target.checked)} /> Avisar mensagem nova no chat (com o painel fechado)</label>
         <h3 className="adm-zap-sub">Liberar pelo WhatsApp</h3>
         <ul className="adm-fraco adm-zap-comandos">
           <li>Responda o aviso do comprovante com <strong>ok</strong>: libera os dias do plano.</li>
@@ -1634,9 +1640,22 @@ export default function Admin() {
   const [mais, setMais] = useState(false);
   const [atualizacao, setAtualizacao] = useState<Atualizacao | null>(null);
   const [verAtualizacao, setVerAtualizacao] = useState(false);
+  const [chatNaoLidas, setChatNaoLidas] = useState(0);
   const abriuAqui = useRef(false);
 
-  useEffect(() => { document.title = 'Painel · Ovion'; }, []);
+  // Mensagens não lidas no título da aba (dá para ver de outra aba do navegador).
+  useEffect(() => { document.title = chatNaoLidas ? `(${chatNaoLidas}) Painel · Ovion` : 'Painel · Ovion'; }, [chatNaoLidas]);
+  useEffect(() => { if (resumo?.chatNaoLidas !== undefined) setChatNaoLidas(resumo.chatNaoLidas); }, [resumo]);
+  // Fora da aba Mensagens o contador também anda na hora.
+  useEffect(() => {
+    if (rota.aba === 'mensagens') return;
+    const f = (e: Event) => {
+      const ev = (e as CustomEvent<{ t: string; m?: { de: string; apagada: boolean } }>).detail;
+      if (ev?.t === 'chat-adm' && ev.m?.de === 'cliente' && !ev.m.apagada) setChatNaoLidas((n) => n + 1);
+    };
+    window.addEventListener(EVENTO_CHAT, f);
+    return () => window.removeEventListener(EVENTO_CHAT, f);
+  }, [rota.aba]);
   useEffect(() => {
     const mudou = () => setRota(lerRota());
     window.addEventListener('hashchange', mudou);
@@ -1679,7 +1698,7 @@ export default function Admin() {
     if (abriuAqui.current) { abriuAqui.current = false; history.back(); } else irPara({ aba: 'usuarios' });
   }, [irPara]);
 
-  const titulo = useMemo(() => rota.usuario ? 'Usuário' : ABAS.find((a) => a.id === rota.aba)?.nome ?? '', [rota]);
+  const titulo = useMemo(() => rota.usuario && rota.aba === 'usuarios' ? 'Usuário' : ABAS.find((a) => a.id === rota.aba)?.nome ?? '', [rota]);
 
   if (!sessao.token) return <TelaEntrada titulo="Painel do super admin" />;
   if (eu === undefined) return <div className="ovion-tela"><MarcaOvion tamanho={72} className="ovion-pulsa" /></div>;
@@ -1695,6 +1714,7 @@ export default function Admin() {
   }
 
   const contador: Partial<Record<Aba, ReactNode>> = resumo ? {
+    mensagens: chatNaoLidas ? <b className="adm-nav-alerta">{chatNaoLidas}</b> : undefined,
     usuarios: resumo.usuarios,
     pagamentos: resumo.pagamentosPendentes ? <b className="adm-nav-alerta">{resumo.pagamentosPendentes}</b> : undefined,
     planos: resumo.assinaturasAtivas ? `${resumo.assinaturasAtivas} ativas` : undefined,
@@ -1758,6 +1778,12 @@ export default function Admin() {
         </header>
         <div className="adm-conteudo">
           {rota.aba === 'painel' && <Painel r={resumo} irPara={irPara} />}
+          {rota.aba === 'mensagens' && (
+            <Mensagens usuario={rota.usuario} aoMudarNaoLidas={setChatNaoLidas}
+              abrir={(id) => irPara({ aba: 'mensagens', usuario: id })}
+              fechar={() => { if (abriuAqui.current) { abriuAqui.current = false; history.back(); } else irPara({ aba: 'mensagens' }); }}
+              verCliente={(id) => irPara({ aba: 'usuarios', usuario: id })} />
+          )}
           {rota.aba === 'usuarios' && (rota.usuario
             ? <DetalheUsuario key={rota.usuario} id={rota.usuario} planos={planos} aoVoltar={voltarDoUsuario} />
             : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
@@ -1779,6 +1805,7 @@ export default function Admin() {
             <button key={a.id} className={ativa ? 'ativa' : ''} aria-current={ativa ? 'page' : undefined}
               onClick={() => (ativa && !rota.usuario ? window.scrollTo({ top: 0, behavior: 'smooth' }) : irPara({ aba: a.id }))}>
               {a.icone}<span>{a.nome}</span>
+              {a.id === 'mensagens' && chatNaoLidas > 0 && <b className="adm-nav-baixo-selo">{chatNaoLidas > 9 ? '9+' : chatNaoLidas}</b>}
             </button>
           );
         })}

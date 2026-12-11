@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import atualizacao, avisos, pix, uso
+from .. import atualizacao, avisos, chat, pix, uso
 from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
@@ -262,6 +262,7 @@ def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -
         "ultimosAcessos": [_acesso_json(x) for x in ultimos],
         "uso30Dias": uso.trafego_total(db, 30),
         "pagamentosPendentes": db.scalar(select(func.count()).select_from(Pagamento).where(Pagamento.status == "enviado")) or 0,
+        "chatNaoLidas": chat.nao_lidas_admin_total(db),
     }
 
 
@@ -799,6 +800,7 @@ def aprovar(pid: int, _: Usuario = Depends(super_admin_atual), db: Session = Dep
     p = _pendente(db, pid)
     a = aprovar_pagamento(db, p)
     avisos.avisar(p.usuario_id, {"t": "conta"})
+    chat.pagamento_decidido(db, p, a.expira_em)
     return {"pagamento": _pagamento_adm(p), "assinatura": assinatura_json(a)}
 
 
@@ -808,4 +810,5 @@ def recusar(pid: int, d: Recusar, _: Usuario = Depends(super_admin_atual), db: S
     p.status, p.motivo, p.decidido_em = "recusado", d.motivo.strip(), agora_ms()
     db.commit()
     avisos.avisar(p.usuario_id, {"t": "conta"})
+    chat.pagamento_decidido(db, p)
     return {"pagamento": _pagamento_adm(p)}

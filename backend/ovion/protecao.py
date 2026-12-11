@@ -16,6 +16,12 @@ App = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 # Maior corpo aceito (os dados da conta vão até 4 MB; folga para o JSON).
 MAX_CORPO = 6 * 1024 * 1024
+# Anexos do chat (vídeo curto, PDF grande) vêm crus no corpo: até 15 MB (a rota confere de novo).
+MAX_ANEXO_CHAT = 15 * 1024 * 1024 + 1024
+
+
+def _eh_anexo_do_chat(caminho: str) -> bool:
+    return caminho.endswith("/anexos") and (caminho == "/v1/chat/anexos" or caminho.startswith("/api/admin/chat/"))
 
 # CSP que não quebra o player (listas, imagens e vídeos de muitos endereços),
 # mas impede: a página dentro de iframe de outro site (clickjacking), troca do
@@ -26,7 +32,7 @@ CABECALHOS: list[tuple[bytes, bytes]] = [
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"SAMEORIGIN"),
     (b"referrer-policy", b"strict-origin-when-cross-origin"),
-    (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"),
+    (b"permissions-policy", b"camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()"),
     (b"cross-origin-resource-policy", b"cross-origin"),
     (b"x-permitted-cross-domain-policies", b"none"),
 ]
@@ -96,7 +102,7 @@ class Protecao:
                     tamanho = int(valor)
                 except ValueError:
                     tamanho = 0
-                if tamanho > MAX_CORPO:
+                if tamanho > (MAX_ANEXO_CHAT if _eh_anexo_do_chat(scope.get("path", "")) else MAX_CORPO):
                     await send({"type": "http.response.start", "status": 413,
                                 "headers": [(b"content-type", b"application/json")] + CABECALHOS})
                     await send({"type": "http.response.body",
