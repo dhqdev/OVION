@@ -151,10 +151,14 @@ Cada push na `main` gera uma imagem nova em `ghcr.io/dhqdev/ovion:latest` com o 
 O servidor compara a imagem que está rodando com a última publicada e, quando há uma mais nova
 **e já pronta para baixar**, o painel mostra **"Nova atualização disponível"**.
 
+- **Portainer (stack de `deploy/portainer-stack.yml`)**: o serviço `ovion-atualizador` faz o botão
+  **"Atualizar agora"** funcionar sem configurar nada. O app deixa um pedido em `/data/atualizador/pedido`
+  (volume `ovion_dados`) e ele roda `docker service update --force` com a imagem nova. Não abre porta.
+  Stack antiga sem esse serviço: o painel mostra o bloco para colar no editor da stack.
 - **Com `OVION_WEBHOOK_ATUALIZAR`** (webhook do serviço no Portainer, ou o do Watchtower), o botão
   **"Atualizar agora"** chama o webhook, que baixa a imagem nova e reinicia o container.
   Se o webhook pedir token, ponha em `OVION_WEBHOOK_TOKEN` (Bearer).
-- **Sem webhook**, atualize à mão:
+- **Sem nenhum dos dois**, atualize à mão:
   - instalado pelo script: `curl -fsSL .../install.sh | sudo bash -s atualizar`;
   - Docker Compose: `docker compose pull && docker compose up -d`;
   - Portainer: **Update the stack** com **Re-pull image**.

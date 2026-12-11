@@ -41,6 +41,9 @@ export interface Atualizacao {
   /** true = tem versão nova; false = em dia; null = não dá para saber. */
   nova: boolean | null;
   imagem: string; podeAplicar: boolean; erro: string | null; conferidoEm: number;
+  /** Como o botão atualiza: webhook, serviço ovion-atualizador da stack, ou nenhum (falta configurar). */
+  modo?: 'webhook' | 'atualizador' | null;
+  atualizador?: { vivo: boolean; pedidoPendente: boolean; ultimo: { fase: string; em: number; mensagem: string } | null };
 }
 
 /** Um perfil (sub-usuário) que o cliente criou no app, com o que está assistindo. */

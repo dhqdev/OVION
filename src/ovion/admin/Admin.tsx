@@ -19,6 +19,7 @@ import {
 } from './api';
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
+import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
 import { CuboCarregando } from '../../components/CuboCarregando';
 
 const VerPdf = lazy(() => import('./VerPdf'));
@@ -1565,6 +1566,26 @@ function UsoDoCliente({ uso, telas, nome }: { uso: UsoCliente; telas: number | n
 
 const curto = (sha: string | undefined) => (sha ? sha.slice(0, 7) : '—');
 
+/** O bloco do serviço ovion-atualizador, tirado do próprio arquivo da stack (para copiar e colar no Portainer). */
+const BLOCO_ATUALIZADOR = (() => {
+  const ini = stackPortainer.indexOf('  # Botão "Atualizar agora" do painel');
+  const fim = stackPortainer.indexOf('  # Limpa as sobras do Docker');
+  return ini >= 0 && fim > ini ? stackPortainer.slice(ini, fim).trimEnd() + '\n' : '';
+})();
+
+function CopiarBloco() {
+  const [copiado, setCopiado] = useState(false);
+  if (!BLOCO_ATUALIZADOR) return null;
+  return (
+    <div className="adm-bloco-copiar">
+      <pre>{BLOCO_ATUALIZADOR}</pre>
+      <button className="adm-secundario pequeno" onClick={async () => {
+        try { await navigator.clipboard.writeText(BLOCO_ATUALIZADOR); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch { /* sem permissão */ }
+      }}>{copiado ? 'Copiado ✓' : 'Copiar bloco'}</button>
+    </div>
+  );
+}
+
 function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; aoFechar: () => void; aoVerificar: () => Promise<void> }) {
   const [estado, setEstado] = useState<'parado' | 'conferindo' | 'aplicando' | 'demorou'>('parado');
   const alvo = info.ultima?.commit;
@@ -1603,19 +1624,25 @@ function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; 
         {info.nova !== false && (info.podeAplicar ? (
           <>
             {estado === 'aplicando' && <p className="adm-fraco">Atualizando… o painel recarrega sozinho quando o servidor voltar.</p>}
-            {estado === 'demorou' && <p className="adm-erro-texto">O servidor ainda não voltou com a versão nova. Confira o Portainer e recarregue a página.</p>}
+            {estado === 'demorou' && <p className="adm-erro-texto">O servidor ainda não voltou com a versão nova. Confira o Portainer (logs do ovion-atualizador) e recarregue a página.</p>}
+            {estado !== 'aplicando' && info.atualizador?.ultimo?.fase === 'erro' && (
+              <p className="adm-erro-texto">Última tentativa ({dataHora(info.atualizador.ultimo.em)}): {info.atualizador.ultimo.mensagem}</p>
+            )}
             <button className="adm-primario" disabled={estado === 'aplicando' || !info.nova} onClick={() => void aplicar()}>
               {estado === 'aplicando' ? 'Atualizando…' : 'Atualizar agora'}
             </button>
           </>
         ) : (
           <div className="adm-como">
-            <strong>Como atualizar</strong>
-            <ul>
-              <li><b>Portainer:</b> Stacks › ovion › <i>Update the stack</i> com <i>Re-pull image</i> ligado.</li>
-              <li><b>Docker Compose / install.sh:</b> <code>sudo bash install.sh atualizar</code> (ou <code>docker compose pull &amp;&amp; docker compose up -d</code>).</li>
-            </ul>
-            <small className="adm-fraco">Para atualizar com um clique daqui, crie o webhook do serviço no Portainer e coloque o endereço em <code>OVION_WEBHOOK_ATUALIZAR</code>.</small>
+            <strong>Falta 1 passo para atualizar com um clique</strong>
+            <span>Este servidor ainda não tem o serviço <code>ovion-atualizador</code>. Ele é quem baixa a versão nova e reinicia o Ovion quando você clica em Atualizar.</span>
+            <ol>
+              <li>No Portainer, abra <i>Stacks › ovion › Editor</i>.</li>
+              <li>Copie o bloco abaixo e cole dentro de <code>services:</code>, logo acima da linha do <code>ovion-limpeza:</code> (o recuo de 2 espaços já vem certo).</li>
+              <li>Clique em <i>Update the stack</i> com <i>Re-pull image</i> ligado.</li>
+            </ol>
+            <CopiarBloco />
+            <small className="adm-fraco">Depois disso o botão <b>Atualizar agora</b> aparece aqui (pode levar uns segundos). Docker Compose: <code>sudo bash install.sh atualizar</code>.</small>
           </div>
         ))}
 
