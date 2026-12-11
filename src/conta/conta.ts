@@ -406,6 +406,11 @@ export interface PagamentoOvion {
   status: 'enviado' | 'aprovado' | 'recusado'; motivo: string; mensagem: string; criadoEm: number; decididoEm: number | null;
   comprovanteTipo: string; comprovanteNome: string;
 }
+/**
+ * Renovação: o comprovante só entra quando faltam 2 dias ou menos para a assinatura paga vencer.
+ * O servidor confere o mesmo número (DIAS_PARA_RENOVAR em backend/ovion/servicos.py).
+ */
+export const DIAS_PARA_RENOVAR = 2;
 export interface PlanoPublico { id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number }
 
 export async function planosPublicos(): Promise<PlanoPublico[]> {

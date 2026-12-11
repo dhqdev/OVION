@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -669,16 +670,28 @@ def test_pix_comprovante_aprovar_e_recusar(cliente):
     conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
     assert conta["liberado"] and conta["assinatura"]["id"] == a["id"]
     assert cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).status_code == 409
-    # Segundo mês: soma mais 30 dias na mesma assinatura; um recusado não muda nada.
-    p2 = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    # Com 30 dias pela frente ainda não dá para renovar: o envio abre quando faltam 2 dias ou menos.
+    comprovante = {"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}
+    cedo = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante)
+    assert cedo.status_code == 409 and cedo.json()["erro"] == "cedo"
+    perto = int(time.time() * 1000) + 2 * 86_400_000 - 60_000
+    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 2
+    # Segundo mês: soma mais 30 dias ao vencimento (não perde os 2 que faltavam); um recusado não muda nada.
+    p2 = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).json()["pagamento"]["id"]
     cliente.post(f"/api/admin/pagamentos/{p2}/aprovar", headers=h(t))
-    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 60
-    p3 = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 32
+    assert cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).status_code == 409
+    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
+    p3 = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).json()["pagamento"]["id"]
     r = cliente.post(f"/api/admin/pagamentos/{p3}/recusar", headers=h(t), json={"motivo": "Não caiu na conta"})
     assert r.json()["pagamento"]["status"] == "recusado"
     meus = cliente.get("/v1/pagamentos", headers=h(tk)).json()["pagamentos"]
     assert [m["status"] for m in meus] == ["recusado", "aprovado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
-    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 60
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 2
+    # Assinatura sem vencimento não precisa de comprovante.
+    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"vitalicia": True})
+    assert cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).status_code == 409
 
 
 def test_apagar_super_admin_criado(cliente):

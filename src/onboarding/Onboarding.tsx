@@ -1,15 +1,18 @@
 /**
  * Onboarding de quem acabou de criar a conta: boas-vindas, o perfil principal
  * (nome e avatar), quem mais assiste (perfis da família, todos ligados ao
- * e-mail da conta), do que a pessoa gosta e "tudo pronto".
+ * e-mail da conta), do que a pessoa gosta, como a assinatura funciona (Pix +
+ * comprovante pelo app, liberado por mais 30 dias) e "tudo pronto".
  *
  * Abre só depois do cadastro (marcado em conta.ts) e no lugar da escolha de
- * perfil. Pular em qualquer passo conclui o onboarding com o que já foi feito.
+ * perfil. Pular leva direto ao passo da assinatura (que ninguém deixa de ver)
+ * e depois conclui o onboarding com o que já foi feito.
  */
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useConta } from '../conta/ContaSaimo';
-import { agendar } from '../conta/conta';
+import { agendar, DIAS_PARA_RENOVAR, infoDoServidor, planosPublicos } from '../conta/conta';
+import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MarcaOvion } from '../ovion/Logo';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import {
@@ -24,8 +27,10 @@ import { definirGostos, gostosDe } from '../perfis/gostos';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
 import './onboarding.css';
 
-type Passo = 'boas' | 'perfil' | 'familia' | 'gostos' | 'pronto';
-const PASSOS: Passo[] = ['boas', 'perfil', 'familia', 'gostos', 'pronto'];
+type Passo = 'boas' | 'perfil' | 'familia' | 'gostos' | 'assinatura' | 'pronto';
+const PASSOS: Passo[] = ['boas', 'perfil', 'familia', 'gostos', 'assinatura', 'pronto'];
+/** Passos numerados nos pontinhos do topo (perfil, família, gostos e assinatura). */
+const NUMERADOS = PASSOS.length - 2;
 
 export function Onboarding() {
   const conta = useConta();
@@ -127,12 +132,12 @@ function Fluxo({ nomeInicial }: { nomeInicial: string }) {
           ? <button type="button" className="onb-voltar" onClick={voltar} aria-label="Voltar" data-focusable="true"><IconeVoltar /></button>
           : <span className="onb-marca"><MarcaOvion tamanho={30} /><span>OVION</span></span>}
         {passo !== 'boas' && passo !== 'pronto' && (
-          <ol className="onb-pontos" aria-label={`Passo ${i} de 3`}>
-            {[1, 2, 3].map((n) => <li key={n} className={n < i ? 'feito' : n === i ? 'atual' : ''} />)}
+          <ol className="onb-pontos" aria-label={`Passo ${i} de ${NUMERADOS}`}>
+            {Array.from({ length: NUMERADOS }, (_, k) => k + 1).map((n) => <li key={n} className={n < i ? 'feito' : n === i ? 'atual' : ''} />)}
           </ol>
         )}
-        {passo !== 'pronto' && (
-          <button type="button" className="onb-pular" onClick={() => ir('pronto')} data-focusable="true">Pular</button>
+        {passo !== 'pronto' && passo !== 'assinatura' && (
+          <button type="button" className="onb-pular" onClick={() => ir('assinatura')} data-focusable="true">Pular</button>
         )}
       </header>
       <main key={passo} className={`onb-palco ${direcao > 0 ? 'vai' : 'volta'}`}>
@@ -140,6 +145,7 @@ function Fluxo({ nomeInicial }: { nomeInicial: string }) {
         {passo === 'perfil' && <PassoPerfil nomeInicial={nomeInicial} aoSeguir={proximo} aoVoltar={voltar} />}
         {passo === 'familia' && <PassoFamilia aoSeguir={proximo} aoVoltar={voltar} />}
         {passo === 'gostos' && <PassoGostos aoSeguir={proximo} aoVoltar={voltar} />}
+        {passo === 'assinatura' && <PassoAssinatura aoSeguir={proximo} aoVoltar={voltar} />}
         {passo === 'pronto' && <PassoPronto aoTerminar={terminar} />}
       </main>
     </div>
@@ -317,6 +323,61 @@ function PassoGostos({ aoSeguir, aoVoltar }: { aoSeguir: () => void; aoVoltar: (
         <button type="button" className="onb-botao" disabled={faltam > 0} onClick={salvar} data-focusable="true">
           {faltam > 0 ? `Escolha mais ${faltam}` : 'Continuar'}
         </button>
+      </Rodape>
+    </section>
+  );
+}
+
+/** Dias de teste e de cada pagamento (o plano mais barato), com o que o servidor informar. */
+function useDiasDaAssinatura(): { teste: number; plano: number } {
+  const [dias, setDias] = useState({ teste: 0, plano: 30 });
+  useEffect(() => {
+    let vivo = true;
+    void infoDoServidor().then((i) => { if (vivo) setDias((d) => ({ ...d, teste: i.diasDeTeste })); });
+    planosPublicos()
+      .then((l) => {
+        const pagos = l.filter((p) => p.precoCentavos > 0 && p.duracaoDias > 0).sort((a, b) => a.precoCentavos - b.precoCentavos);
+        if (vivo && pagos[0]) setDias((d) => ({ ...d, plano: pagos[0].duracaoDias }));
+      })
+      .catch(() => { /* fica com 30 */ });
+    return () => { vivo = false; };
+  }, []);
+  return dias;
+}
+
+/** Como a assinatura funciona: Pix e comprovante pelo app, e o administrador libera mais 30 dias. */
+function PassoAssinatura({ aoSeguir, aoVoltar }: { aoSeguir: () => void; aoVoltar: () => void }) {
+  const dias = useDiasDaAssinatura();
+  const botao = useRef<HTMLButtonElement>(null);
+  useEffect(() => { botao.current?.focus({ preventScroll: true }); }, []);
+  const etapas: { icone: NomeIcone; titulo: string; texto: string }[] = [
+    ...(dias.teste > 0 ? [{
+      icone: 'estrela' as const,
+      titulo: `${dias.teste} ${dias.teste === 1 ? 'dia grátis' : 'dias grátis'} para testar`,
+      texto: 'Seu teste já começou. Aproveite à vontade.',
+    }] : []),
+    { icone: 'dinheiro', titulo: 'Pague o Pix pelo app', texto: 'Em Ajustes › Assinatura tem o QR Code e o código copia e cola.' },
+    { icone: 'enviar', titulo: 'Anexe o comprovante no app', texto: 'Mande a foto ou o PDF do comprovante ali mesmo, sem sair do app.' },
+    { icone: 'certo', titulo: `Liberado por mais ${dias.plano} dias`, texto: `O administrador confere o pagamento e libera mais ${dias.plano} dias de acesso.` },
+  ];
+  return (
+    <section className="onb-cartao onb-assinatura">
+      <h2>Como funciona a <span className="onb-grad">assinatura</span></h2>
+      <p className="onb-sub">Tudo é feito por aqui, pelo app.</p>
+      <ol className="onb-etapas">
+        {etapas.map((e, k) => (
+          <li key={e.titulo} style={{ '--k': k } as CSSProperties}>
+            <span className="onb-etapa-icone"><IconeMaterial nome={e.icone} /></span>
+            <span className="onb-etapa-texto"><strong>{e.titulo}</strong><span>{e.texto}</span></span>
+          </li>
+        ))}
+      </ol>
+      <p className="onb-renovar">
+        <IconeMaterial nome="relogio" />
+        <span>Para renovar, o envio do comprovante abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer. Os dias novos entram depois do vencimento: você não perde nenhum.</span>
+      </p>
+      <Rodape aoVoltar={aoVoltar}>
+        <button ref={botao} type="button" className="onb-botao" onClick={aoSeguir} data-focusable="true">Entendi</button>
       </Rodape>
     </section>
   );

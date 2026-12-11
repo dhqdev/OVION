@@ -1,11 +1,16 @@
 /**
  * Perfil e assinatura do cliente em Ajustes: o cartão do topo (perfil em uso,
- * selo da conta e se está online) e a página "Assinatura" com os detalhes.
+ * selo da conta e se está online) e a página "Assinatura": a situação com os dias
+ * que faltam, os dados do plano, como renovar (o comprovante só entra nos últimos
+ * 2 dias) e os pagamentos já mandados.
  */
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { infoDoServidor, minhaConta, type AssinaturaOvion, type ContaOvion, type InfoDoServidor } from '../conta/conta';
+import { useCallback, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  DIAS_PARA_RENOVAR, infoDoServidor, meusPagamentos, minhaConta,
+  type AssinaturaOvion, type ContaOvion, type InfoDoServidor, type PagamentoOvion,
+} from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
-import { IconeMaterial } from '../components/IconeMaterial';
+import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { abrirEscolha, assinar, ativo, sairDoPerfil, versaoAtual } from '../perfis/perfis';
 import { PagarComPix } from './PagarComPix';
@@ -33,6 +38,21 @@ function useMinhaConta(): Estado & { recarregar: () => void } {
   return { ...e, recarregar };
 }
 
+/** "Vence hoje", "Vence amanhã" ou "Vence em N dias", pelo dia do calendário. */
+function quandoVence(expiraEm: number | null, dias: number): string {
+  if (expiraEm) {
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const fim = new Date(expiraEm);
+    fim.setHours(0, 0, 0, 0);
+    const diferenca = Math.round((fim.getTime() - hoje.getTime()) / 86_400_000);
+    if (diferenca <= 0) return 'Vence hoje';
+    if (diferenca === 1) return 'Vence amanhã';
+    return `Vence em ${diferenca} dias`;
+  }
+  return dias <= 1 ? 'Vence hoje' : `Vence em ${dias} dias`;
+}
+
 interface Situacao { rotulo: string; cor: 'verde' | 'amarelo' | 'vermelho' | 'cinza' | 'azul' }
 
 function situacao(conta: ContaOvion | null): Situacao {
@@ -43,7 +63,7 @@ function situacao(conta: ContaOvion | null): Situacao {
   if (!a) return { rotulo: 'Sem assinatura', cor: 'cinza' };
   if (a.situacao === 'ativa') {
     if (a.diasRestantes !== null && a.diasRestantes <= 7) {
-      return { rotulo: a.diasRestantes <= 1 ? 'Vence hoje' : `Vence em ${a.diasRestantes} dias`, cor: 'amarelo' };
+      return { rotulo: quandoVence(a.expiraEm, a.diasRestantes), cor: 'amarelo' };
     }
     return { rotulo: 'Ativa', cor: 'verde' };
   }
@@ -141,79 +161,280 @@ export function CartaoPerfil() {
   );
 }
 
-/** Ajustes > Assinatura: os detalhes, telas extras e como renovar. */
+/* ───────────── Ajustes > Assinatura ───────────── */
+
+const DIA = 86_400_000;
+
+const horaBr = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dataHoraBr = (ms: number) => `${dataBr(ms)} às ${horaBr(ms)}`;
+const diasAte = (ms: number, agora: number) => Math.max(0, Math.ceil((ms - agora) / DIA));
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Se o cliente já pode mandar o comprovante (o teste grátis e quem venceu mandam quando quiserem). */
+type Envio =
+  | { tipo: 'livre' }
+  | { tipo: 'espera'; liberaEm: number }
+  | { tipo: 'sem-vencimento' }
+  | { tipo: 'indisponivel'; texto: string };
+
+function envioDoComprovante(a: AssinaturaOvion | null | undefined, agora: number): Envio {
+  if (a?.situacao === 'suspensa') return { tipo: 'indisponivel', texto: 'Sua assinatura está suspensa. Fale com o administrador para reativar.' };
+  if (a?.situacao === 'agendada') return { tipo: 'indisponivel', texto: `Sua assinatura começa em ${dataBr(a.inicioEm)}. Não precisa pagar agora.` };
+  if (!a || a.teste || !a.vigente) return { tipo: 'livre' };
+  if (a.expiraEm === null) return { tipo: 'sem-vencimento' };
+  const liberaEm = a.expiraEm - DIAS_PARA_RENOVAR * DIA;
+  return agora >= liberaEm ? { tipo: 'livre' } : { tipo: 'espera', liberaEm };
+}
+
+/** A frase do alto: o que está acontecendo com a assinatura, em palavras simples. */
+function resumoDaSituacao(conta: ContaOvion, envio: Envio): string {
+  if (conta.papel !== 'usuario') return 'Administradores usam o app sem assinatura e sem limite de telas.';
+  if (!conta.ativo) return 'Sua conta está bloqueada. Fale com o administrador.';
+  const a = conta.assinatura;
+  if (!a) return 'Você ainda não tem uma assinatura. Pague o Pix e anexe o comprovante aqui para liberar o acesso.';
+  if (envio.tipo === 'indisponivel') return envio.texto;
+  if (a.teste && a.vigente) {
+    return `Você está no teste grátis${a.expiraEm ? ` até ${dataHoraBr(a.expiraEm)}` : ''}. Para continuar depois, pague o Pix e anexe o comprovante aqui.`;
+  }
+  if (a.situacao === 'vencida') return `Sua assinatura venceu em ${dataBr(a.expiraEm)}. Pague o Pix e anexe o comprovante para voltar a assistir.`;
+  if (a.situacao === 'cancelada') return 'Sua assinatura foi cancelada. Pague o Pix e anexe o comprovante para assinar de novo.';
+  if (envio.tipo === 'sem-vencimento') return 'Sua assinatura não tem vencimento. Aproveite!';
+  if (envio.tipo === 'livre') return 'Sua assinatura está acabando. O envio do comprovante já está liberado: renove para não perder o acesso.';
+  return 'Tudo certo! Sua assinatura está em dia.';
+}
+
+const STATUS_PAGAMENTO: Record<PagamentoOvion['status'], Situacao> = {
+  enviado: { rotulo: 'Em análise', cor: 'amarelo' },
+  aprovado: { rotulo: 'Aprovado', cor: 'verde' },
+  recusado: { rotulo: 'Recusado', cor: 'vermelho' },
+};
+
+/** Os comprovantes que o cliente já mandou (o mais novo primeiro). */
+function useMeusPagamentos(ligado: boolean, vez: number): PagamentoOvion[] {
+  const [lista, setLista] = useState<PagamentoOvion[]>([]);
+  useEffect(() => {
+    if (!ligado) return;
+    let vivo = true;
+    meusPagamentos().then((l) => { if (vivo) setLista(l); }).catch(() => { /* sem lista: some o bloco */ });
+    return () => { vivo = false; };
+  }, [ligado, vez]);
+  return lista;
+}
+
+/** O anel dos dias que faltam (cheio no começo, esvazia até o vencimento). */
+function AnelDosDias({ fracao, children }: { fracao: number; children: ReactNode }) {
+  const id = useId();
+  const r = 52;
+  const volta = 2 * Math.PI * r;
+  return (
+    <div className="asn-anel">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--asn-cor-a)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--asn-cor-b)' }} />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r={r} className="asn-anel-fundo" />
+        <circle cx="60" cy="60" r={r} className="asn-anel-cheio" stroke={`url(#${id})`}
+          strokeDasharray={volta} strokeDashoffset={volta * (1 - Math.min(1, Math.max(0, fracao)))} />
+      </svg>
+      <div className="asn-anel-texto">{children}</div>
+    </div>
+  );
+}
+
+function Dado({ icone, rotulo, children, extra }: { icone: NomeIcone; rotulo: string; children: ReactNode; extra?: ReactNode }) {
+  return (
+    <div className="asn-dado">
+      <span className="asn-dado-icone"><IconeMaterial nome={icone} /></span>
+      <div>
+        <dt>{rotulo}</dt>
+        <dd>{children}{extra ? <small> {extra}</small> : null}</dd>
+      </div>
+    </div>
+  );
+}
+
+/** Ajustes > Assinatura: a situação, os dados do plano, como renovar (com a regra dos 2 dias) e os pagamentos. */
 export function PainelAssinatura() {
   const { conta, info, carregando, erro, recarregar } = useMinhaConta();
-  const [agora] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  const [vez, setVez] = useState(0);
+  const cliente = conta?.papel === 'usuario';
+  const pagamentos = useMeusPagamentos(cliente, vez);
+  const atualizar = useCallback(() => { setAgora(Date.now()); recarregar(); setVez((n) => n + 1); }, [recarregar]);
+
   if (carregando && !conta) return <section className="ajustes-bloco"><p>Carregando a sua assinatura…</p></section>;
   if (!conta) return <section className="ajustes-bloco"><p>{erro || 'Entre na sua conta para ver a assinatura.'}</p></section>;
+
   const s = situacao(conta);
   const a = conta.assinatura;
+  const envio = envioDoComprovante(a, agora);
   const p = progresso(a, agora);
   const contato = linkDoContato(info?.contato);
   const extra = a?.plano?.valorTelaExtraCentavos ?? 0;
+  const diasDoPlano = a?.plano?.duracaoDias || 30;
+  const diasRestantes = a?.vigente ? a.diasRestantes : 0;
+  const nomeDoPlano = !cliente ? 'Administrador' : a?.teste ? 'Teste grátis' : a?.plano?.nome ?? (a ? 'Personalizada' : 'Sem assinatura');
+  const podePix = cliente && conta.ativo && !!info?.pix && !conta.peloAdmin;
+  const renovacao = !!a && a.vigente && !a.teste;
 
   return (
-    <>
-      <section className={`ca-detalhe ${s.cor}`}>
-        <div className="ca-assinatura-topo">
-          <span className="ca-icone grande"><IconeMaterial nome="cartao" /></span>
-          <div className="ca-detalhe-titulo">
-            <small>Seu plano</small>
-            <strong>{conta.papel !== 'usuario' ? 'Administrador' : a?.plano?.nome ?? (a ? 'Personalizada' : 'Sem assinatura')}</strong>
-          </div>
-          <Selo s={s} />
-        </div>
-        {a && conta.papel === 'usuario' && (
-          <>
-            {p !== null && a.vigente && (
-              <div className="ca-tempo">
-                <div className="ca-barra"><i style={{ width: `${Math.round((1 - p) * 100)}%` }} /></div>
-                <span>{a.diasRestantes} {a.diasRestantes === 1 ? 'dia restante' : 'dias restantes'} · vence em {dataBr(a.expiraEm)}</span>
-              </div>
-            )}
-            <dl className="ca-grade">
-              <div><dt>Telas ao mesmo tempo</dt><dd>{textoTelas(a)}{a.telasExtras ? <small> ({a.telasExtras} extra{a.telasExtras > 1 ? 's' : ''})</small> : null}</dd></div>
-              <div><dt>Valor</dt><dd>{reais(a.valorCentavos)}{a.plano?.duracaoDias ? <small> / {a.plano.duracaoDias} dias</small> : null}</dd></div>
-              <div><dt>Começou em</dt><dd>{dataBr(a.inicioEm)}</dd></div>
-              <div><dt>Vencimento</dt><dd>{a.expiraEm ? dataBr(a.expiraEm) : 'Sem vencimento'}</dd></div>
-            </dl>
-          </>
+    <div className="asn">
+      {/* ── situação ── */}
+      <section className={`asn-heroi ${s.cor}`}>
+        {cliente && a && a.expiraEm !== null ? (
+          <AnelDosDias fracao={a.vigente && p !== null ? 1 - p : 0}>
+            <strong>{diasRestantes ?? 0}</strong>
+            <span>{diasRestantes === 1 ? 'dia restante' : 'dias restantes'}</span>
+          </AnelDosDias>
+        ) : (
+          <span className="asn-heroi-icone"><IconeMaterial nome={cliente ? 'cartao' : 'escudo'} /></span>
         )}
-        {conta.papel === 'usuario' && !a && <p className="ca-texto">Você ainda não tem uma assinatura. Fale com o administrador para liberar o acesso.</p>}
-        {conta.papel !== 'usuario' && <p className="ca-texto">Administradores usam o app sem assinatura e sem limite de telas.</p>}
-        <div className="ca-acoes">
-          {contato && (
-            <a className="ca-botao principal" href={contato} target="_blank" rel="noreferrer noopener">
-              {a?.situacao === 'ativa' ? 'Falar com o suporte' : 'Renovar a assinatura'}
-            </a>
+        <div className="asn-heroi-texto">
+          <div className="asn-heroi-topo">
+            <small>Seu plano</small>
+            <Selo s={s} />
+          </div>
+          <h2>{nomeDoPlano}</h2>
+          <p>{resumoDaSituacao(conta, envio)}</p>
+          {cliente && a && a.expiraEm !== null && (
+            <div className="asn-datas">
+              <span><IconeMaterial nome="calendario" /> Começou em <strong>{dataBr(a.inicioEm)}</strong></span>
+              <span><IconeMaterial nome="relogio" /> {a.vigente ? 'Vence em' : 'Venceu em'} <strong>{dataHoraBr(a.expiraEm)}</strong></span>
+            </div>
           )}
-          <button type="button" className="ca-botao" onClick={recarregar} disabled={carregando}>{carregando ? 'Conferindo…' : 'Conferir de novo'}</button>
+          <div className="ca-acoes">
+            {contato && (
+              <a className="ca-botao" href={contato} target="_blank" rel="noreferrer noopener">Falar com o suporte</a>
+            )}
+            <button type="button" className="ca-botao" onClick={atualizar} disabled={carregando}>{carregando ? 'Conferindo…' : 'Conferir de novo'}</button>
+          </div>
         </div>
       </section>
 
-      {conta.papel === 'usuario' && conta.ativo && info?.pix && !conta.peloAdmin && (
-        <section className="ajustes-bloco ca-pix">
-          <h2>{a?.teste ? 'Assinar com Pix' : 'Renovar com Pix'}</h2>
-          <p>Pague o Pix e anexe o comprovante. Quando o administrador aprovar, os dias entram na sua assinatura.</p>
-          <PagarComPix whatsapp={info.whatsapp} aoEnviar={recarregar} />
+      {/* ── dados do plano ── */}
+      {cliente && a && (
+        <dl className="asn-dados">
+          <Dado icone="estrela" rotulo="Plano">{a.teste ? 'Teste grátis' : a.plano?.nome ?? 'Personalizada'}</Dado>
+          <Dado icone="dinheiro" rotulo="Valor" extra={!a.teste && a.plano?.duracaoDias ? `a cada ${a.plano.duracaoDias} dias` : undefined}>
+            {a.teste || !a.valorCentavos ? 'Grátis' : reais(a.valorCentavos)}
+          </Dado>
+          <Dado icone="telas" rotulo="Telas ao mesmo tempo" extra={a.telasExtras ? `(${a.telasExtras} extra${a.telasExtras > 1 ? 's' : ''})` : undefined}>
+            {textoTelas(a)}
+          </Dado>
+          {a.perfis !== undefined && (
+            <Dado icone="grupo" rotulo="Perfis">{a.perfis === null ? 'Sem limite' : plural(a.perfis, 'perfil', 'perfis')}</Dado>
+          )}
+          <Dado icone="calendario" rotulo="Começou em">{dataBr(a.inicioEm)}</Dado>
+          <Dado icone="relogio" rotulo="Vencimento">{a.expiraEm ? dataBr(a.expiraEm) : 'Sem vencimento'}</Dado>
+        </dl>
+      )}
+
+      {/* ── renovar: Pix + comprovante, liberado só nos últimos 2 dias ── */}
+      {cliente && conta.ativo && (
+        <section className="asn-bloco asn-renovar">
+          <div className="asn-bloco-topo">
+            <span className="asn-bloco-icone"><IconeMaterial nome="dinheiro" /></span>
+            <div>
+              <h2>{renovacao ? 'Renovar a assinatura' : 'Assinar com Pix'}</h2>
+              <p>Tudo pelo app, em 3 passos.</p>
+            </div>
+          </div>
+          <ol className="asn-passos">
+            <li><i>1</i><strong>Pague o Pix</strong><span>Pelo QR Code ou pelo copia e cola, no app do seu banco.</span></li>
+            <li><i>2</i><strong>Anexe o comprovante</strong><span>A foto ou o PDF do comprovante, aqui nesta tela.</span></li>
+            <li><i>3</i><strong>+{diasDoPlano} dias liberados</strong><span>O administrador confere o pagamento e libera o acesso.</span></li>
+          </ol>
+          <div className={`asn-regra ${envio.tipo === 'espera' ? 'travada' : ''}`}>
+            <IconeMaterial nome="dica" />
+            <p>
+              {renovacao
+                ? <>O envio do comprovante abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer. Os dias novos entram depois do vencimento atual: você não perde nenhum dia.</>
+                : <>Agora você já pode mandar. Nas próximas renovações, o envio abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer.</>}
+            </p>
+          </div>
+
+          {envio.tipo === 'espera' && (
+            <div className="asn-trava" role="status">
+              <span className="asn-trava-icone"><IconeMaterial nome="cadeado" /></span>
+              <div className="asn-trava-texto">
+                <strong>Envio liberado em {dataHoraBr(envio.liberaEm)}</strong>
+                <span>
+                  {diasAte(envio.liberaEm, agora) <= 1 ? 'Abre em menos de 1 dia.' : `Faltam ${plural(diasAte(envio.liberaEm, agora), 'dia', 'dias')} para abrir.`}
+                  {' '}Volte aqui nessa data para pagar e anexar o comprovante.
+                </span>
+                {a && (
+                  <div className="asn-trava-barra" aria-hidden="true">
+                    <i style={{ width: `${Math.round(Math.min(1, Math.max(0, (agora - a.inicioEm) / Math.max(1, envio.liberaEm - a.inicioEm))) * 100)}%` }} />
+                  </div>
+                )}
+              </div>
+              <button type="button" className="asn-botao-travado" disabled>
+                <IconeMaterial nome="cadeado" /> Anexar comprovante
+              </button>
+            </div>
+          )}
+          {envio.tipo === 'livre' && (podePix ? (
+            <div className="asn-pix">
+              <PagarComPix whatsapp={info?.whatsapp} aoEnviar={atualizar} />
+            </div>
+          ) : conta.peloAdmin ? (
+            <p className="asn-nota">Entrando como o cliente: o comprovante só pode ser mandado por ele.</p>
+          ) : (
+            <p className="asn-nota">O pagamento por Pix ainda não foi configurado. {contato ? 'Fale com o suporte para renovar.' : 'Fale com o administrador para renovar.'}</p>
+          ))}
+          {envio.tipo === 'sem-vencimento' && <p className="asn-nota">Sua assinatura não vence, então não precisa mandar comprovante.</p>}
+          {envio.tipo === 'indisponivel' && <p className="asn-nota">{envio.texto}</p>}
         </section>
       )}
 
-      {conta.papel === 'usuario' && a?.plano && a.plano.maxAparelhos > 0 && (
-        <section className="ajustes-bloco ca-telas">
-          <span className="ca-icone"><IconeMaterial nome="telas" /></span>
-          <div>
-            <h2>Precisa de mais telas?</h2>
-            <p>
-              O seu plano assiste em {a.plano.maxAparelhos} telas ao mesmo tempo.
-              {extra ? ` Cada tela a mais custa ${reais(extra)}${a.plano.duracaoDias ? ` a cada ${a.plano.duracaoDias} dias` : ''}.` : ''}
-              {' '}Ao passar do limite, o aparelho mais antigo sai da conta.
-            </p>
-            {contato && <a className="ca-botao" href={contato} target="_blank" rel="noreferrer noopener">Pedir mais telas</a>}
+      {/* ── pagamentos ── */}
+      {cliente && pagamentos.length > 0 && (
+        <section className="asn-bloco">
+          <div className="asn-bloco-topo">
+            <span className="asn-bloco-icone"><IconeMaterial nome="documento" /></span>
+            <div>
+              <h2>Seus pagamentos</h2>
+              <p>Os comprovantes que você mandou e o que o administrador decidiu.</p>
+            </div>
           </div>
+          <ul className="asn-historico">
+            {pagamentos.slice(0, 6).map((pg) => (
+              <li key={pg.id}>
+                <div>
+                  <strong>{pg.planoNome || 'Pix'} · {reais(pg.valorCentavos)}</strong>
+                  <small>
+                    Enviado em {dataHoraBr(pg.criadoEm)}
+                    {pg.status === 'aprovado' && pg.dias ? ` · +${pg.dias} dias` : ''}
+                    {pg.status === 'recusado' && pg.motivo ? ` · ${pg.motivo}` : ''}
+                  </small>
+                </div>
+                <Selo s={STATUS_PAGAMENTO[pg.status] ?? { rotulo: pg.status, cor: 'cinza' }} />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
-    </>
+
+      {/* ── telas extras ── */}
+      {cliente && a?.plano && a.plano.maxAparelhos > 0 && (
+        <section className="asn-bloco asn-telas">
+          <div className="asn-bloco-topo">
+            <span className="asn-bloco-icone"><IconeMaterial nome="telas" /></span>
+            <div>
+              <h2>Precisa de mais telas?</h2>
+              <p>
+                O seu plano assiste em {a.plano.maxAparelhos} telas ao mesmo tempo.
+                {extra ? ` Cada tela a mais custa ${reais(extra)}${a.plano.duracaoDias ? ` a cada ${a.plano.duracaoDias} dias` : ''}.` : ''}
+                {' '}Ao passar do limite, o aparelho mais antigo sai da conta.
+              </p>
+            </div>
+          </div>
+          {contato && <a className="ca-botao asn-telas-botao" href={contato} target="_blank" rel="noreferrer noopener">Pedir mais telas</a>}
+        </section>
+      )}
+    </div>
   );
 }

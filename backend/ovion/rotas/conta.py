@@ -27,8 +27,9 @@ from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Ses
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
-from ..servicos import (TelaRecusada, apagar_usuario_e_rastros, conta_json, criar_sessao, dar_teste_gratis, email_valido, max_perfis,
-                        normalizar_email, registrar_acesso, reservar_tela, sessao_do_token, soltar_tela)
+from ..servicos import (TelaRecusada, apagar_usuario_e_rastros, conta_json, criar_sessao, dar_teste_gratis, email_valido,
+                        max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
+                        sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
 rotas = APIRouter(prefix="/v1", tags=["conta"])
@@ -240,6 +241,8 @@ async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db
     if s.por_admin_id is not None:
         raise Erro(403, "Entrando como o cliente, não dá para mandar comprovante por ele", "admin")
     u = s.usuario
+    if (espera := motivo_para_esperar_comprovante(db, u)):
+        raise Erro(409, espera, "cedo")
     j = await corpo(req, MAX_COMPROVANTE * 4 // 3 + 64 * 1024)
     p = _plano_para_pagar(db, j.get("planoId"))
     tipo = str(j.get("tipo", "")).lower()
