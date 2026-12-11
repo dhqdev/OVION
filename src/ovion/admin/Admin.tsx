@@ -21,6 +21,7 @@ import { chamarConta } from '../../conta/conta';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
 import { CuboCarregando } from '../../components/CuboCarregando';
+import { CalendarioRecebimentos } from './Calendario';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
@@ -1004,16 +1005,22 @@ const TIPOS_CHAVE: [AjustesPix['pixTipo'], string][] = [
   ['telefone', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória'],
 ];
 
-function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void }) {
-  const [status, setStatus] = useState<'enviado' | 'aprovado' | 'recusado' | 'config'>(
-    inicial === 'aprovado' || inicial === 'recusado' || inicial === 'config' ? inicial : 'enviado');
+type AbaPagamentos = 'enviado' | 'calendario' | 'aprovado' | 'recusado' | 'config';
+
+function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
+  inicial: string; aoMudar: () => void; abrirCliente: (id: number) => void; aoTrocar: (aba: AbaPagamentos) => void;
+}) {
+  const [status, setStatusLocal] = useState<AbaPagamentos>(
+    inicial === 'aprovado' || inicial === 'recusado' || inicial === 'config' || inicial === 'calendario' ? inicial : 'enviado');
+  // A aba fica no endereço (#pagamentos?f=calendario): voltar de um cliente cai no mesmo lugar.
+  const setStatus = (v: AbaPagamentos) => { setStatusLocal(v); aoTrocar(v); };
   const [lista, setLista] = useState<Pagamento[] | null>(null);
   const [vendo, setVendo] = useState<Pagamento | null>(null);
   const [recusando, setRecusando] = useState<Pagamento | null>(null);
   const [ajustes, setAjustes] = useState<AjustesPix | null>(null);
 
   const carregar = useCallback(() => {
-    if (status === 'config') return;
+    if (status === 'config' || status === 'calendario') return;
     void tentar(() => adminApi.pagamentos(status)).then((r) => setLista(r?.pagamentos ?? []));
   }, [status]);
   useEffect(() => { carregar(); }, [carregar]);
@@ -1037,12 +1044,12 @@ function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void
         </div>
       )}
       <div className="adm-barra"><div className="adm-filtros">
-        {([['enviado', 'Para aprovar'], ['aprovado', 'Aprovados'], ['recusado', 'Recusados'], ['config', 'Configurar Pix']] as const).map(([v, n]) => (
+        {([['enviado', 'Para aprovar'], ['calendario', 'Calendário'], ['aprovado', 'Aprovados'], ['recusado', 'Recusados'], ['config', 'Configurar Pix']] as const).map(([v, n]) => (
           <button key={v} className={status === v ? 'ativo' : ''} onClick={() => { if (v !== status) setLista(null); setStatus(v); }}>{n}</button>
         ))}
-      </div>{status !== 'config' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
+      </div>{status !== 'config' && status !== 'calendario' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
 
-      {status === 'config' ? (
+      {status === 'calendario' ? <CalendarioRecebimentos abrirCliente={abrirCliente} /> : status === 'config' ? (
         ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <CuboCarregando texto="Carregando…" />
       ) : !lista ? <CuboCarregando texto="Carregando…" /> : lista.length === 0 ? (
         <Vazio texto={status === 'enviado' ? 'Nenhum comprovante esperando. Quando um cliente mandar, ele aparece aqui.' : 'Nada por aqui.'} />
@@ -1815,7 +1822,9 @@ export default function Admin() {
           {rota.aba === 'usuarios' && (rota.usuario
             ? <DetalheUsuario key={rota.usuario} id={rota.usuario} planos={planos} aoVoltar={voltarDoUsuario} />
             : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
-          {rota.aba === 'pagamentos' && <Pagamentos inicial={rota.filtro} aoMudar={() => void tentar(adminApi.resumo).then((x) => x && setResumo(x))} />}
+          {rota.aba === 'pagamentos' && <Pagamentos inicial={rota.filtro} aoMudar={() => void tentar(adminApi.resumo).then((x) => x && setResumo(x))}
+            abrirCliente={(id) => irPara({ aba: 'usuarios', usuario: id })}
+            aoTrocar={(f) => history.replaceState(null, '', hashDa({ aba: 'pagamentos', filtro: f === 'enviado' ? '' : f }))} />}
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
