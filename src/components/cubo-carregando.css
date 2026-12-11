@@ -52,18 +52,18 @@
 /* ── Tamanhos ── */
 /* Tela: ocupa a área toda (troca de tela, portão, player abrindo). */
 .cubo-tela {
-  --cubo: 64px;
+  --cubo: 96px;
   min-height: 100%;
   width: 100%;
   flex: 1;
 }
 .cubo-tela .cubo-texto { font-size: 1rem; }
 /* Bloco: dentro de uma seção (listas, admin, assinatura). */
-.cubo-bloco { --cubo: 34px; padding: 28px 12px; }
+.cubo-bloco { --cubo: 48px; padding: 28px 12px; }
 .cubo-bloco .cubo-texto { font-size: 0.9rem; }
 /* Mini: na linha do texto. */
 .cubo-mini {
-  --cubo: 14px;
+  --cubo: 18px;
   --cubo-giro: 1.8s;
   flex-direction: row;
   display: inline-flex;
@@ -76,25 +76,25 @@
 /* ── Por aparelho ── */
 /* Notebook / computador: um pouco maior, com o vidro mais forte. */
 @media (min-width: 1024px) {
-  .cubo-tela { --cubo: 76px; }
-  .cubo-bloco { --cubo: 38px; }
+  .cubo-tela { --cubo: 120px; }
+  .cubo-bloco { --cubo: 54px; }
 }
 /* Celular (em pé ou deitado): menor, e o texto mais curto em cima do polegar. */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .cubo-tela { --cubo: 52px; }
-  .cubo-bloco { --cubo: 30px; padding: 22px 10px; }
+  .cubo-tela { --cubo: 84px; }
+  .cubo-bloco { --cubo: 44px; padding: 22px 10px; }
   .cubo-tela .cubo-texto { font-size: 0.92rem; }
 }
 /* Tablet: entre o celular e o notebook. */
 @media (min-width: 769px) and (max-width: 1023px) {
-  .cubo-tela { --cubo: 64px; }
+  .cubo-tela { --cubo: 104px; }
 }
 /* TV (10 pés): grande para ler do sofá e giro mais calmo (TVs fracas
    engasgam com rotação rápida), brilho maior no fundo escuro. */
 .modo-tv .cubo-carregando { --cubo-giro: 3.2s; }
-.modo-tv .cubo-tela { --cubo: 110px; }
-.modo-tv .cubo-bloco { --cubo: 56px; }
-.modo-tv .cubo-mini { --cubo: 22px; }
+.modo-tv .cubo-tela { --cubo: 170px; }
+.modo-tv .cubo-bloco { --cubo: 80px; }
+.modo-tv .cubo-mini { --cubo: 26px; }
 .modo-tv .cubo-tela .cubo-texto { font-size: 1.5rem; }
 .modo-tv .cubo-bloco .cubo-texto { font-size: 1.2rem; }
 
