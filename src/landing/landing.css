@@ -680,3 +680,5 @@ div.ao-vivo { width: auto; }
 @media (max-width: 760px) {
   .cab-nav a.cab-nav-app { display: block; margin-top: 8px; text-align: center; color: #0b0e14; background: var(--acc, #4FE3D0); font-weight: 700; }
 }
+.cab-ctas { display: flex; align-items: center; gap: 8px; flex: none; }
+@media (max-width: 1020px) and (min-width: 761px) { .cab-miolo { gap: 16px; } .cab-nav a { padding: 9px 10px; } }
