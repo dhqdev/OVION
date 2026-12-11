@@ -2,7 +2,8 @@
  * Painel do super admin (/admin): usuários (com assinatura e perfis dentro de cada um), planos, curtidas e acessos.
  * Conversa com o backend em Python por /api/admin/* usando a sessão da conta.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { buildQrSvg } from '../../utils/qrCode';
 import { minhaConta, sair, type ContaOvion } from '../../conta/conta';
 import { useConta } from '../../conta/ContaSaimo';
@@ -17,6 +18,8 @@ import {
 } from './api';
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
+
+const VerPdf = lazy(() => import('./VerPdf'));
 
 type Aba = 'painel' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos';
 
@@ -99,6 +102,49 @@ async function tentar<T>(f: () => Promise<T>, ok?: string): Promise<T | undefine
   }
 }
 
+/* ───────────── perguntas (no lugar do confirm/prompt do navegador) ─────────────
+ * O confirm() e o prompt() nativos somem no app instalado na tela de início e em
+ * alguns navegadores de celular: o botão parecia não fazer nada. Aqui a pergunta
+ * é uma janela do próprio painel. */
+
+interface Pergunta { titulo: string; texto?: string; ok?: string; perigo?: boolean; campo?: { rotulo: string; valor: string; numero?: boolean } }
+let perguntar: (p: Pergunta) => Promise<string | null> = async (p) => {
+  if (p.campo) return window.prompt(p.texto || p.titulo, p.campo.valor);
+  return window.confirm(p.texto ? `${p.titulo}\n\n${p.texto}` : p.titulo) ? '' : null;
+};
+/** Sim ou não (true = confirmou). */
+const confirmar = async (titulo: string, texto?: string, o: { ok?: string; perigo?: boolean } = {}) =>
+  (await perguntar({ titulo, texto, ...o })) !== null;
+
+function Perguntas() {
+  const [atual, setAtual] = useState<(Pergunta & { responder: (v: string | null) => void }) | null>(null);
+  const [valor, setValor] = useState('');
+  useEffect(() => {
+    const antes = perguntar;
+    perguntar = (p) => new Promise((responder) => { setValor(p.campo?.valor ?? ''); setAtual({ ...p, responder }); });
+    return () => { perguntar = antes; };
+  }, []);
+  if (!atual) return null;
+  const fim = (v: string | null) => { atual.responder(v); setAtual(null); };
+  return (
+    <Modal titulo={atual.titulo} aoFechar={() => fim(null)} pequeno>
+      <form className="adm-form" onSubmit={(e) => { e.preventDefault(); fim(atual.campo ? valor : ''); }}>
+        {atual.texto && <p className="adm-pergunta-texto">{atual.texto}</p>}
+        {atual.campo && (
+          <Campo rotulo={atual.campo.rotulo}>
+            <input autoFocus required inputMode={atual.campo.numero ? 'numeric' : undefined} type={atual.campo.numero ? 'number' : 'text'}
+              min={atual.campo.numero ? 1 : undefined} value={valor} onChange={(e) => setValor(e.target.value)} />
+          </Campo>
+        )}
+        <div className="adm-acoes">
+          <button type="button" className="adm-secundario" onClick={() => fim(null)}>Voltar</button>
+          <button className={`adm-primario ${atual.perigo ? 'perigo' : ''}`} autoFocus={!atual.campo}>{atual.ok ?? 'Confirmar'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /** O super admin entra na conta do cliente (os dados deste navegador voltam ao sair). */
 async function entrarNoCliente(u: Usuario, admin: string): Promise<void> {
   const r = await tentar(() => adminApi.entrarComo(u.id));
@@ -116,31 +162,66 @@ function textoTelas(a: Assinatura | null | undefined): string {
 
 /** Suspender (o cliente não entra nem assiste; os aparelhos saem na hora) e voltar. */
 async function alternarSuspensao(u: Usuario): Promise<boolean> {
-  if (u.ativo && !confirm(`Suspender ${u.nome || u.email}? Os aparelhos dele saem na hora e ele não consegue entrar até você reativar.`)) return false;
+  if (u.ativo && !(await confirmar(`Suspender ${u.nome || u.email}?`, 'Os aparelhos saem na hora e a pessoa não consegue entrar até você reativar.', { ok: 'Suspender', perigo: true }))) return false;
   return !!(await tentar(() => adminApi.editarUsuario(u.id, { ativo: !u.ativo }), u.ativo ? 'Cliente suspenso' : 'Cliente reativado'));
 }
 
 /** Apagar o cliente e todo o histórico dele (pede confirmação). */
 async function apagarCliente(u: Usuario): Promise<boolean> {
-  if (!confirm(`Apagar ${u.papel === 'superadmin' ? 'o super admin ' : ''}${u.nome || u.email} (${u.email})?\n\nA conta, as assinaturas, os perfis e o histórico somem. Isso não tem volta.`)) return false;
+  if (!(await confirmar(`Apagar ${u.papel === 'superadmin' ? 'o super admin ' : ''}${u.nome || u.email}?`, `${u.email}: a conta, as assinaturas, os perfis e o histórico somem. Isso não tem volta.`, { ok: 'Apagar', perigo: true }))) return false;
   return !!(await tentar(() => adminApi.apagarUsuario(u.id), 'Cliente apagado'));
 }
 
 /* ───────────── peças ───────────── */
 
-function Modal({ titulo, aoFechar, children, largo }: { titulo: string; aoFechar: () => void; children: ReactNode; largo?: boolean }) {
+/* Janelas abertas, da de baixo para a de cima: o Esc fecha só a de cima e a
+ * página atrás fica parada enquanto houver alguma aberta. */
+const pilha: number[] = [];
+let travaY = 0;
+
+/** Trava a rolagem da página atrás da janela (no iPhone o overflow sozinho não segura). */
+function travarRolagem(travar: boolean) {
+  const b = document.body, h = document.documentElement;
+  if (travar) {
+    travaY = window.scrollY;
+    h.classList.add('adm-travado');
+    Object.assign(b.style, { position: 'fixed', top: `-${travaY}px`, left: '0', right: '0', width: '100%' });
+  } else {
+    h.classList.remove('adm-travado');
+    Object.assign(b.style, { position: '', top: '', left: '', right: '', width: '' });
+    window.scrollTo(0, travaY);
+  }
+}
+
+function Modal({ titulo, aoFechar, children, largo, pequeno }: { titulo: string; aoFechar: () => void; children: ReactNode; largo?: boolean; pequeno?: boolean }) {
+  const [id] = useState(() => Date.now() + Math.random());
+  const fechar = useRef(aoFechar);
+  fechar.current = aoFechar;
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar(); };
+    pilha.push(id);
+    if (pilha.length === 1) travarRolagem(true);
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && pilha[pilha.length - 1] === id) fechar.current(); };
     window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [aoFechar]);
-  return (
+    return () => {
+      window.removeEventListener('keydown', tecla);
+      const i = pilha.indexOf(id);
+      if (i >= 0) pilha.splice(i, 1);
+      if (pilha.length === 0) travarRolagem(false);
+    };
+  }, [id]);
+  // Vai direto para a raiz do painel: dentro de um bloco animado a janela
+  // ficaria presa a ele (cortada e fora do lugar no celular).
+  const destino = document.querySelector('.adm') ?? document.body;
+  return createPortal(
     <div className="adm-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
-      <div className={`adm-modal ${largo ? 'largo' : ''}`} role="dialog" aria-modal="true" aria-label={titulo}>
-        <header><h2>{titulo}</h2><button className="adm-x" onClick={aoFechar} aria-label="Fechar">×</button></header>
+      <div className={`adm-modal ${largo ? 'largo' : ''} ${pequeno ? 'pequeno' : ''}`} role="dialog" aria-modal="true" aria-label={titulo}>
+        <header><h2>{titulo}</h2><button type="button" className="adm-x" onClick={aoFechar} aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button></header>
         <div className="adm-modal-corpo">{children}</div>
       </div>
-    </div>
+    </div>,
+    destino,
   );
 }
 
@@ -172,7 +253,9 @@ function Vencimento({ a }: { a: Assinatura | null | undefined }) {
   );
 }
 
-function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+/** Rótulo + campo. `grupo`: vários botões dentro (um <label> mandaria o toque no rótulo para o primeiro botão). */
+function Campo({ rotulo, children, grupo }: { rotulo: string; children: ReactNode; grupo?: boolean }) {
+  if (grupo) return <div className="adm-campo" role="group" aria-label={rotulo}><span>{rotulo}</span>{children}</div>;
   return <label className="adm-campo"><span>{rotulo}</span>{children}</label>;
 }
 
@@ -326,7 +409,7 @@ function NovoUsuario({ planos, aoFechar, aoCriar }: { planos: Plano[]; aoFechar:
   const plano = planos.find((p) => String(p.id) === f.planoId);
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    if (f.papel === 'superadmin' && !confirm(`${f.email} vai ter acesso total ao painel, igual a você. Continuar?`)) return;
+    if (f.papel === 'superadmin' && !(await confirmar('Criar um super admin?', `${f.email} vai ter acesso total ao painel, igual a você.`, { ok: 'Criar super admin' }))) return;
     setOcupado(true);
     const r = await tentar(() => adminApi.criarUsuario({
       nome: f.nome, email: f.email, senha: f.senha, telefone: f.telefone, papel: f.papel,
@@ -341,12 +424,12 @@ function NovoUsuario({ planos, aoFechar, aoCriar }: { planos: Plano[]; aoFechar:
     <Modal titulo="Novo usuário" aoFechar={aoFechar}>
       <form className="adm-form" onSubmit={enviar}>
         <Campo rotulo="Nome"><input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
-        <Campo rotulo="E-mail (login)"><input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Campo>
-        <Campo rotulo="Senha (mín. 8)">
-          <div className="adm-junto"><input required minLength={8} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} />
+        <Campo rotulo="E-mail (login)"><input type="email" required autoComplete="off" autoCapitalize="none" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Campo>
+        <Campo rotulo="Senha (mín. 8)" grupo>
+          <div className="adm-junto"><input required minLength={8} autoComplete="new-password" aria-label="Senha" value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} />
             <button type="button" className="adm-secundario" onClick={gerar}>Gerar</button></div>
         </Campo>
-        <Campo rotulo="Telefone / WhatsApp"><input value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} /></Campo>
+        <Campo rotulo="Telefone / WhatsApp"><input inputMode="tel" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} /></Campo>
         <EscolhaPapel valor={f.papel} aoMudar={(papel) => setF({ ...f, papel })} />
         {f.papel === 'usuario' && (
           <div className="adm-linha">
@@ -603,7 +686,7 @@ function DadosDaConta({ d, souEu, aoMudar, aoApagar }: { d: DetalheApi; souEu: b
     e.preventDefault();
     const corpo: Record<string, unknown> = { nome: f.nome, email: f.email, telefone: f.telefone, observacao: f.observacao };
     if (f.papel !== u.papel) {
-      if (f.papel === 'superadmin' && !confirm(`${u.email} vai ter acesso total ao painel, igual a você. Continuar?`)) return;
+      if (f.papel === 'superadmin' && !(await confirmar('Tornar super admin?', `${u.email} vai ter acesso total ao painel, igual a você.`, { ok: 'Tornar super admin' }))) return;
       corpo.papel = f.papel;
     }
     if (f.senha) corpo.senha = f.senha;
@@ -652,10 +735,10 @@ function valorComExtras(p: PlanoExtras, telas: number, perfis: number): number {
 function Contador({ rotulo, valor, aoMudar, nome }: { rotulo: string; valor: string; aoMudar: (v: string) => void; nome: string }) {
   const n = Math.max(0, Number(valor) || 0);
   return (
-    <Campo rotulo={rotulo}>
+    <Campo rotulo={rotulo} grupo>
       <div className="adm-contador">
         <button type="button" onClick={() => aoMudar(String(Math.max(0, n - 1)))} aria-label={`Menos um ${nome}`}>−</button>
-        <input type="number" min={0} max={50} value={valor} onChange={(e) => aoMudar(e.target.value)} />
+        <input type="number" inputMode="numeric" min={0} max={50} value={valor} aria-label={rotulo} onChange={(e) => aoMudar(e.target.value)} />
         <button type="button" onClick={() => aoMudar(String(n + 1))} aria-label={`Mais um ${nome}`}>+</button>
       </div>
     </Campo>
@@ -688,12 +771,12 @@ function Extras({ plano, telas, perfis, aoMudarTelas, aoMudarPerfis }: {
 /** Renovar, suspender/reativar, editar e cancelar uma assinatura. */
 function AcoesAssinatura({ a, aoMudar, aoEditar }: { a: Assinatura; aoMudar: () => void; aoEditar: () => void }) {
   const status = async (s: Assinatura['status'], ok: string) => {
-    if (s === 'cancelada' && !confirm('Cancelar esta assinatura? O acesso é cortado na hora.')) return;
+    if (s === 'cancelada' && !(await confirmar('Cancelar esta assinatura?', 'O acesso é cortado na hora.', { ok: 'Cancelar assinatura', perigo: true }))) return;
     if (await tentar(() => adminApi.editarAssinatura(a.id, { status: s }), ok)) aoMudar();
   };
   const renovar = async () => {
     const padrao = a.plano?.duracaoDias || 30;
-    const r = prompt('Renovar por quantos dias?', String(padrao));
+    const r = await perguntar({ titulo: 'Renovar assinatura', texto: 'Os dias entram a partir do vencimento atual (ou de hoje, se já venceu).', ok: 'Renovar', campo: { rotulo: 'Quantos dias', valor: String(padrao), numero: true } });
     if (!r) return;
     const dias = Number(r);
     if (!Number.isFinite(dias) || dias <= 0) { avisar('Número de dias inválido', true); return; }
@@ -834,7 +917,7 @@ function NovaAssinatura({ planos, usuario, aoFechar, aoCriar }: { planos: Plano[
 function Planos({ planos, aoMudar }: { planos: Plano[]; aoMudar: () => void }) {
   const [editando, setEditando] = useState<Plano | 'novo' | null>(null);
   const apagar = async (p: Plano) => {
-    if (!confirm(`Apagar o plano ${p.nome}? Se ele já tiver assinaturas, só é desativado.`)) return;
+    if (!(await confirmar(`Apagar o plano ${p.nome}?`, 'Se ele já tiver assinaturas, só é desativado.', { ok: 'Apagar', perigo: true }))) return;
     const r = await tentar(() => adminApi.apagarPlano(p.id));
     if (r) { avisar(r.desativado ? 'Plano desativado (tem histórico)' : 'Plano apagado'); aoMudar(); }
   };
@@ -928,7 +1011,7 @@ function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void
   useEffect(() => { void tentar(adminApi.ajustes).then((r) => r && setAjustes(r.ajustes)); }, []);
 
   const aprovar = async (p: Pagamento) => {
-    if (!confirm(`Aprovar o Pix de ${p.nome || p.email} (${reais(p.valorCentavos)}) e liberar mais ${p.dias} dias?`)) return;
+    if (!(await confirmar(`Aprovar o Pix de ${p.nome || p.email}?`, `${reais(p.valorCentavos)} · libera mais ${p.dias} dias.`, { ok: 'Aprovar' }))) return;
     const r = await tentar(() => adminApi.aprovarPagamento(p.id));
     if (r) {
       avisar(`Aprovado: ${p.nome || p.email} liberado até ${data(r.assinatura.expiraEm)}`);
@@ -1000,21 +1083,33 @@ function Pagamentos({ inicial, aoMudar }: { inicial: string; aoMudar: () => void
 }
 
 function Comprovante({ p }: { p: Pagamento }) {
+  const [arquivo, setArquivo] = useState<Blob | null>(null);
   const [url, setUrl] = useState('');
   const [erro, setErro] = useState('');
+  const [pdfFalhou, setPdfFalhou] = useState(false);
   useEffect(() => {
     let feito = '';
-    baixarComprovante(p.id).then((b) => { feito = URL.createObjectURL(b); setUrl(feito); }).catch((e) => setErro(msg(e)));
+    baixarComprovante(p.id).then((b) => { feito = URL.createObjectURL(b); setArquivo(b); setUrl(feito); }).catch((e) => setErro(msg(e)));
     return () => { if (feito) URL.revokeObjectURL(feito); };
   }, [p.id]);
+  const falhou = useCallback(() => setPdfFalhou(true), []);
   if (erro) return <Vazio texto={erro} />;
-  if (!url) return <div className="adm-carregando">Abrindo…</div>;
-  const pdf = p.comprovanteTipo === 'application/pdf';
+  if (!url || !arquivo) return <div className="adm-carregando">Abrindo…</div>;
+  const pdf = p.comprovanteTipo === 'application/pdf' || arquivo.type === 'application/pdf';
   return (
     <div className="adm-comprovante">
-      {pdf ? <iframe title="Comprovante" src={url} /> : <img src={url} alt="Comprovante do Pix" />}
-      <a className="adm-link" href={url} target="_blank" rel="noreferrer" download={p.comprovanteNome || `comprovante-${p.id}`}>Abrir em outra aba</a>
-      <small className="adm-fraco">Confira no app do banco se o valor de {reais(p.valorCentavos)} caiu. Identificador do Pix: {p.txid}</small>
+      {pdf
+        ? (pdfFalhou
+          ? <Vazio texto="Não consegui mostrar este PDF aqui. Use “Abrir em outra aba”." />
+          : <Suspense fallback={<div className="adm-carregando">Abrindo o PDF…</div>}><VerPdf arquivo={arquivo} aoFalhar={falhou} /></Suspense>)
+        : <a href={url} target="_blank" rel="noreferrer" className="adm-comprovante-img"><img src={url} alt="Comprovante do Pix" /></a>}
+      <div className="adm-comprovante-rodape">
+        <small className="adm-fraco">Confira no app do banco se o valor de {reais(p.valorCentavos)} caiu. Identificador do Pix: {p.txid}</small>
+        <div className="adm-junto">
+          <a className="adm-secundario adm-link-botao" href={url} target="_blank" rel="noreferrer">Abrir em outra aba</a>
+          <a className="adm-secundario adm-link-botao" href={url} download={p.comprovanteNome || `comprovante-${p.id}${pdf ? '.pdf' : ''}`}>Baixar</a>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1368,7 +1463,7 @@ function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; 
   const alvo = info.ultima?.commit;
 
   const aplicar = async () => {
-    if (!confirm('O servidor vai baixar a versão nova e reiniciar (cerca de 1 minuto). Quem estiver assistindo pode ter uma pausa curta. Continuar?')) return;
+    if (!(await confirmar('Atualizar o servidor?', 'O servidor baixa a versão nova e reinicia (cerca de 1 minuto). Quem estiver assistindo pode ter uma pausa curta.', { ok: 'Atualizar' }))) return;
     if (!(await tentar(adminApi.aplicarAtualizacao))) return;
     setEstado('aplicando');
     const fim = Date.now() + 5 * 60_000;
@@ -1511,6 +1606,7 @@ export default function Admin() {
   return (
     <div className="adm">
       <Avisos />
+      <Perguntas />
       <aside className="adm-lateral">
         <div className="adm-marca"><MarcaOvion tamanho={38} /><div><strong>OVION</strong><small>Super admin</small></div></div>
         <nav aria-label="Seções do painel">
