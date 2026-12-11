@@ -2,6 +2,20 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+    <!-- Troca de perfil: a luz roxa da escolha continua enquanto a página nova carrega (src/perfis/chegada.ts) -->
+    <style>html.chegando body::after{content:'';position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(200,160,255,.5) 0,rgba(124,58,237,.38) 14%,rgba(46,18,100,.7) 34%,#07080f 68%)}</style>
+    <script>
+      (function () {
+        try {
+          var v = +sessionStorage.getItem('ovion-chegada');
+          if (v && Date.now() - v < 8000) {
+            var h = document.documentElement;
+            h.className += ' chegando';
+            setTimeout(function () { h.classList.remove('chegando'); }, 6000);
+          }
+        } catch (e) { /* sem sessionStorage */ }
+      })();
+    </script>
     <!-- Endereços antigos (saimo-tv.pages.dev, saimo-tv-f2w, saimo-tv2 e o www) levam ao saimo-tv.com.br com os dados do aparelho -->
     <script>
       (function () {
