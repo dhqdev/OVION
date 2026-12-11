@@ -4,12 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=1920, height=1080, initial-scale=1">
 <title>Ovion</title>
-<style>html,body{margin:0;height:100%;background:#0a0a0a;color:#fff;font-family:sans-serif}#carregando{position:fixed;left:0;right:0;bottom:12%;text-align:center;font-size:28px;color:#a1a1aa}#root:not(:empty)~#carregando{display:none}</style>
-<script>window.__SAIMO_TV__='%MARCA%';</script>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07060d;color:#fff;font-family:Inter,system-ui,sans-serif}
+body{background:radial-gradient(120% 140% at 20% 0%,#2a1a52 0%,#0d0b1a 55%,#07060d 100%)}
+#tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#marca{display:flex;align-items:center;gap:40px}
+#marca img{width:160px;height:160px;border-radius:36px;box-shadow:0 14px 60px rgba(124,58,237,.35)}
+#marca span{font-size:96px;font-weight:800;letter-spacing:10px}
+#aviso{margin-top:64px;font-size:30px;color:#c4b5fd;min-height:40px}
+#tentar{margin-top:40px;font:700 30px Inter,system-ui,sans-serif;color:#fff;border:0;border-radius:18px;padding:20px 56px;
+  background:linear-gradient(135deg,#a78bfa,#7c3aed);outline:none;box-shadow:0 0 0 4px #fff}
+#tentar[hidden]{display:none}
+</style>
+<script>window.__OVION_MARCA__='%MARCA%';window.__OVION_URL__='%OVION_URL%';</script>
 </head>
 <body>
-<div id="root"></div>
-<div id="carregando">Abrindo o Ovion…</div>
-<script src="carregador.js"></script>
+<div id="tela">
+  <div id="marca"><img src="icon.png" alt=""><span>OVION</span></div>
+  <div id="aviso">Abrindo o Ovion…</div>
+  <button id="tentar" hidden>Tentar de novo</button>
+</div>
+<script src="abrir.js"></script>
 </body>
 </html>

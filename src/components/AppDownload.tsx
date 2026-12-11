@@ -13,10 +13,7 @@ import './AppDownload.css';
  * moram. Sem o arquivo, o botão vira "Tentar novamente" em vez de ficar morto.
  */
 
-/** Código do Ovion no app Downloader (AFTVnews): digitar no lugar do endereço. */
-const CODIGO_DOWNLOADER = '1506768';
-
-type AppId = 'tvbox' | 'cell' | 'roku' | 'samsung' | 'lg' | 'windows' | 'linux' | 'mac' | 'ios';
+type AppId = 'tvbox' | 'cell' | 'samsung' | 'lg' | 'windows' | 'linux' | 'mac' | 'ios';
 
 interface App {
   id: AppId;
@@ -31,6 +28,11 @@ interface App {
   passos: { titulo: string; texto: string }[];
   /** Ainda não foi lançado: a aba mostra o aviso "em breve" em vez do download. */
   emBreve?: boolean;
+  /**
+   * Arquivo servido pelo próprio servidor do Ovion (apps de TV, montados junto com o site em
+   * scripts/montar_tv.sh). Abrem o mesmo Ovion do notebook e atualizam sozinhos com o site.
+   */
+  doServidor?: boolean;
 }
 
 const APPS: App[] = [
@@ -50,16 +52,51 @@ const APPS: App[] = [
     id: 'tvbox',
     aba: 'TV Box',
     titulo: 'Ovion para TV Box',
-    subtitulo: 'Android TV, Fire TV Stick, Mi Box, Chromecast com Google TV e TV Box Android',
-    arquivo: 'SaimoTV.apk',
-    atalho: '/tvbox',
+    subtitulo: 'Android TV, Google TV, Fire TV Stick, Mi Box e TV Box Android',
+    arquivo: 'OvionTV.apk',
+    atalho: '/apps/OvionTV.apk',
     botao: 'Baixar para TV Box',
-    requisitos: ['Android 6.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
+    doServidor: true,
+    requisitos: ['Android 5.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
     passos: [
       { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
-      { titulo: 'Digite o código ou o endereço', texto: `Abra o Downloader e digite o código ${CODIGO_DOWNLOADER} (ou o endereço curto mostrado acima). O download começa sozinho.` },
+      { titulo: 'Digite o endereço', texto: 'Abra o Downloader e digite o endereço mostrado acima. O download do Ovion começa sozinho.' },
       { titulo: 'Permita a instalação', texto: 'Se o aparelho pedir, ative “Instalar apps desconhecidos” para o Downloader.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Ovion. As próximas versões são oferecidas dentro do próprio app.' },
+      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador, feito para o controle remoto. Ele se atualiza sozinho, sem reinstalar.' },
+    ],
+  },
+  {
+    id: 'samsung',
+    aba: 'Samsung',
+    titulo: 'Ovion para TV Samsung',
+    subtitulo: 'Smart TVs Samsung (Tizen) de 2017 em diante',
+    arquivo: 'OvionTV-Samsung.wgt',
+    atalho: '/apps/OvionTV-Samsung.wgt',
+    botao: 'Baixar para Samsung',
+    doServidor: true,
+    requisitos: ['TV Samsung de 2017 ou mais nova', 'Modo desenvolvedor ligado na TV', 'Um computador na mesma rede para instalar'],
+    passos: [
+      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
+      { titulo: 'Baixe o arquivo', texto: 'Baixe o OvionTV-Samsung.wgt no computador pelo botão acima.' },
+      { titulo: 'Assine e instale', texto: 'No Tizen Studio (ou em um instalador de .wgt), gere o certificado Samsung com o ID da sua TV, assine o pacote e instale pelo sdb: sdb connect IP-DA-TV e tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV.' },
+      { titulo: 'Pronto', texto: 'Abra o Ovion em Apps: é o mesmo Ovion do computador, feito para o controle remoto. Ele se atualiza sozinho, sem reinstalar.' },
+    ],
+  },
+  {
+    id: 'lg',
+    aba: 'LG',
+    titulo: 'Ovion para TV LG',
+    subtitulo: 'Smart TVs LG (webOS) de 2018 em diante',
+    arquivo: 'OvionTV-LG.ipk',
+    atalho: '/apps/OvionTV-LG.ipk',
+    botao: 'Baixar para LG',
+    doServidor: true,
+    requisitos: ['TV LG de 2018 ou mais nova', 'Conta LG e o app “Developer Mode” da TV', 'Um computador na mesma rede para instalar'],
+    passos: [
+      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store, entre com a conta LG e ligue “Dev Mode Status” e “Key Server”.' },
+      { titulo: 'Baixe o arquivo', texto: 'Baixe o OvionTV-LG.ipk no computador pelo botão acima.' },
+      { titulo: 'Instale', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV OvionTV-LG.ipk.' },
+      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Ovion instalado. O Ovion se atualiza sozinho, sem reinstalar.' },
     ],
   },
   {
@@ -76,22 +113,6 @@ const APPS: App[] = [
       { titulo: 'Abra o arquivo', texto: 'Toque na notificação de download concluído, ou abra o arquivo pela pasta Downloads.' },
       { titulo: 'Permita a instalação', texto: 'Se o Android pedir, ative “Permitir desta fonte” para o navegador e volte.' },
       { titulo: 'Pronto', texto: 'Instale e abra o Ovion. As próximas versões são oferecidas dentro do próprio app.' },
-    ],
-  },
-  {
-    id: 'roku',
-    aba: 'Roku',
-    titulo: 'Ovion para Roku',
-    subtitulo: 'TVs Roku (TCL, AOC, Philips, Philco, Semp…) e aparelhos Roku Express / Premiere / Streaming Stick',
-    arquivo: 'SaimoTV-Roku.zip',
-    atalho: '/roku',
-    botao: 'Baixar para Roku',
-    requisitos: ['TV Roku ou dispositivo Roku (Express, Premiere, Stick)', 'Modo desenvolvedor ativo na TV Roku', 'Computador ou celular na mesma rede Wi-Fi'],
-    passos: [
-      { titulo: 'Ative o modo desenvolvedor na TV', texto: 'No controle da TV, aperte a sequência: Home 3x › Cima 2x › Direita 1x › Esquerda 1x › Direita 1x › Esquerda 1x › Direita 1x. Ative o Developer Mode, defina uma senha e anote o IP exibido na tela.' },
-      { titulo: 'Baixe o pacote do canal', texto: 'Clique no botão acima para baixar o arquivo SaimoTV-Roku.zip no computador ou celular.' },
-      { titulo: 'Acesse o instalador da TV', texto: 'No navegador do computador ou celular na mesma rede Wi-Fi, acesse http://IP-DA-TV (ex: http://192.168.1.50). Digite o usuário rokudev e a senha que você definiu.' },
-      { titulo: 'Envie e instale', texto: 'Na página do Roku, clique em “Upload”, selecione o SaimoTV-Roku.zip e clique em “Install”. O Ovion abrirá instantaneamente na sua TV!' },
     ],
   },
   {
@@ -142,38 +163,6 @@ const APPS: App[] = [
       { titulo: 'Pronto', texto: 'O app avisa quando sair versão nova, baixa por trás e abre o DMG: é só arrastar por cima, como da primeira vez.' },
     ],
   },
-  {
-    id: 'samsung',
-    aba: 'Samsung',
-    titulo: 'Ovion para TV Samsung',
-    subtitulo: 'Smart TVs Samsung (Tizen) de 2020 em diante',
-    arquivo: 'SaimoTV-Samsung.wgt',
-    atalho: '/samsung',
-    botao: 'Baixar para Samsung',
-    requisitos: ['TV Samsung de 2020 ou mais nova', 'Modo desenvolvedor ligado na TV', 'Um computador na mesma rede para instalar'],
-    passos: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
-      { titulo: 'Baixe o arquivo', texto: 'Baixe o SaimoTV-Samsung.wgt no computador pelo botão acima.' },
-      { titulo: 'Assine e instale', texto: 'No Tizen Studio (ou em um instalador de .wgt), gere o certificado Samsung com o ID da sua TV, assine o pacote e instale pelo sdb: sdb connect IP-DA-TV e tizen install -n SaimoTV-Samsung.wgt -t NOME-DA-TV.' },
-      { titulo: 'Pronto', texto: 'Abra o Ovion em Apps. Quando sair versão nova, o app avisa e diz onde baixar: é só instalar o pacote novo por cima, do mesmo jeito.' },
-    ],
-  },
-  {
-    id: 'lg',
-    aba: 'LG',
-    titulo: 'Ovion para TV LG',
-    subtitulo: 'Smart TVs LG (webOS) de 2020 em diante',
-    arquivo: 'SaimoTV-LG.ipk',
-    atalho: '/lg',
-    botao: 'Baixar para LG',
-    requisitos: ['TV LG de 2020 ou mais nova', 'Conta LG e o app “Developer Mode” da TV', 'Um computador na mesma rede para instalar'],
-    passos: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store, entre com a conta LG e ligue “Dev Mode Status” e “Key Server”.' },
-      { titulo: 'Baixe o arquivo', texto: 'Baixe o SaimoTV-LG.ipk no computador pelo botão acima.' },
-      { titulo: 'Instale', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV SaimoTV-LG.ipk.' },
-      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Ovion instalado. Quando sair versão nova, o app avisa e diz onde baixar.' },
-    ],
-  },
 ];
 
 interface Deteccao {
@@ -211,10 +200,6 @@ function detectar(): Deteccao {
     return { recomendado: 'lg', aparelho,
       aviso: 'Para instalar o app numa TV LG é preciso um computador e o modo desenvolvedor da TV (passos abaixo). Sem isso, assista por este site.' };
   }
-  if (/Roku/i.test(ua)) {
-    return { recomendado: 'roku', aparelho,
-      aviso: 'Para instalar o canal Ovion no Roku é preciso um computador ou celular na mesma rede para ativar o modo desenvolvedor (passos abaixo).' };
-  }
   if (deviceType === 'tv') return { recomendado: 'tvbox', aparelho, aviso: null };
   // Navegador de TV Box Android costuma se anunciar como tablet ("Android 9; X96",
   // sem "Mobile"), mas tablet tem tela de toque e TV Box não.
@@ -238,7 +223,7 @@ function detectar(): Deteccao {
   return { recomendado: null, aparelho, aviso: null };
 }
 
-const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos', roku: 'roku' };
+const PLATAFORMA: Partial<Record<AppId, Plataforma>> = { tvbox: 'tvbox', cell: 'celular', mac: 'mac', windows: 'windows', linux: 'linux', samsung: 'tizen', lg: 'webos' };
 
 /** O navegador conta quando o Linux é ARM (Raspberry Pi, notebooks ARM). */
 function linuxArm(): boolean {
@@ -270,15 +255,6 @@ function Icone({ id }: { id: AppId }) {
   }
   if (id === 'cell') {
     return <svg {...comum}><rect x="6" y="2" width="12" height="20" rx="2.5" /><path d="M11 18h2" /></svg>;
-  }
-  if (id === 'roku') {
-    return (
-      <svg {...comum}>
-        <rect x="2" y="4" width="20" height="13" rx="2" />
-        <path d="M8 21h8M12 17v4" />
-        <path d="M9.5 8h2.5a2 2 0 0 1 0 4H9.5V8Zm2.5 4 2 3" />
-      </svg>
-    );
   }
   if (id === 'samsung' || id === 'lg') {
     return <svg {...comum}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4M9 10.5l2 2 4-4" /></svg>;
@@ -314,9 +290,11 @@ export function AppDownload() {
   const app = APPS.find(a => a.id === aba)!;
   const linkCurto = `${window.location.host}${app.atalho}`;
   const plataforma = app.id === 'linux' && linuxArm() ? 'linux-arm64' : PLATAFORMA[app.id];
-  const arquivo = plataforma ? lancamento?.arquivos[plataforma] : undefined;
+  const arquivo = app.doServidor
+    ? { nome: app.arquivo, url: app.atalho, bytes: 0 }
+    : plataforma ? lancamento?.arquivos[plataforma] : undefined;
   const detalhes = [
-    lancamento ? `Versão ${lancamento.versao}` : '',
+    lancamento && !app.doServidor ? `Versão ${lancamento.versao}` : '',
     megas(arquivo?.bytes),
   ].filter(Boolean).join(' · ');
 
@@ -388,6 +366,7 @@ export function AppDownload() {
             <a
               className="download-button"
               href={arquivo.url}
+              download={app.doServidor ? app.arquivo : undefined}
               rel="noopener"
               data-focusable="true"
               data-focus-key="download-button"
@@ -416,16 +395,6 @@ export function AppDownload() {
           {!app.emBreve && <p className="download-short">
             {app.id === 'tvbox' ? 'No Downloader, digite:' : 'Para baixar em outro aparelho, abra:'} <code>{linkCurto}</code>
           </p>}
-          {app.id === 'tvbox' && (
-            <p className="download-short">
-              Ou, no Downloader, digite o código: <code>{CODIGO_DOWNLOADER}</code>
-            </p>
-          )}
-          {app.id === 'roku' && (
-            <p className="download-short">
-              Canal nativo oficial: rápido, leve e com suporte total ao controle remoto do Roku.
-            </p>
-          )}
           {app.id === 'windows' && (
             <p className="download-short">
               Aplicativo de verdade, não é o site numa janela: a lista, o guia e o vídeo rodam no próprio PC.

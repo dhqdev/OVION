@@ -24,7 +24,7 @@ const RECURSOS = [
   { titulo: 'Leve de verdade', texto: 'Abre num instante, até em TV Box simples e internet fraca.' },
 ];
 
-const APARELHOS = ['TV Box', 'Smart TV Samsung', 'Smart TV LG', 'Roku', 'Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'];
+const APARELHOS = ['TV Box', 'Smart TV Samsung', 'Smart TV LG', 'Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'];
 
 /** Capas inventadas: [cor clara, cor escura, título]. */
 const CAPAS: [string, string, string][] = [

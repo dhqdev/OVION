@@ -301,14 +301,12 @@ OVION/
 │   ├── ovion/               tela de entrada, portão de assinatura e painel do admin (ovion/admin/)
 │   ├── plataforma/          coisas do aparelho: TV, tema, atualização, puxar para atualizar, travas
 │   ├── landing/             site público: /sobre, preços, termos, privacidade, formato de lista
-│   ├── connect/, onboarding/, hooks/, contexts/, types/, styles/, workers/, data/, assets/
-│   └── entrada-tv.ts        entrada do pacote das TVs (vite build --mode tv)
+│   └── connect/, onboarding/, hooks/, contexts/, types/, styles/, workers/, data/, assets/
 │
 ├── public/                  arquivos servidos como estão: ícones, avatares, manifest, sw.js, version.json
 ├── tests/                   testes do front (node:test), com dados em tests/dados/
 │
-├── tv/                      casca dos pacotes de TV: tizen/ (config.xml), webos/ (appinfo.json), comum/ (carregador)
-├── tv-native/               app nativo para TV (projeto à parte, com package.json próprio)
+├── tv/                      apps de TV: android/ (TV Box, APK), tizen/ (Samsung), webos/ (LG), comum/ (entrada Samsung/LG)
 ├── scripts/                 build e publicação (veja a tabela abaixo)
 │
 ├── deploy/                  portainer-stack.yml (Swarm + Traefik + Postgres)
@@ -330,12 +328,7 @@ OVION/
 
 | Script | O que faz |
 |---|---|
-| [`scripts/tv_para_site.sh`](scripts/tv_para_site.sh) | roda no fim do `npm run build`: compila o código das TVs e põe em `dist/tv/`, e escreve `dist/_headers` |
-| [`scripts/tv_codigo.sh`](scripts/tv_codigo.sh) | compila o app para TV em `dist-tv/` (`saimo.js`, `saimo.css`, `manifesto.json`) |
-| [`scripts/tv_es5.mjs`](scripts/tv_es5.mjs) | passa o código das TVs para ES5 (TVs antigas, Chromium 38+) e confere o resultado |
-| [`scripts/montar_tv.sh`](scripts/montar_tv.sh) | monta os pacotes `.wgt` (Samsung) e `.ipk` (LG) em `build/tv/`; `--loja` gera a versão das lojas |
-| [`scripts/gerar_sem_gap.py`](scripts/gerar_sem_gap.py) | gera `tv-native/src/styles/sem-gap.css` para TVs que não entendem `gap` no flex |
-| [`scripts/publicar_site.sh`](scripts/publicar_site.sh) | publica o site estático no Cloudflare Pages por upload direto ([guia](docs/guias/troca-do-site.md)) |
+| [`scripts/montar_tv.sh`](scripts/montar_tv.sh) | monta os apps de TV em `public/apps/`: `OvionTV.apk` (TV Box), `OvionTV-Samsung.wgt` e `OvionTV-LG.ipk` |
 
 ---
 
@@ -367,7 +360,7 @@ Ou compile o front (`npx vite build`) e abra `http://localhost:8000`: o backend 
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | servidor do Vite com recarga automática |
-| `npm run build` | checa os tipos, compila o site em `dist/` e o código das TVs em `dist/tv/` |
+| `npm run build` | checa os tipos e compila o site em `dist/` |
 | `npx tsc -b && npx vite build` | só o site (é o que a CI e o Docker rodam) |
 | `npm run lint` | ESLint |
 | `npm test` | testes do front (`tests/*.test.mjs`, com `node:test`) |
@@ -378,18 +371,24 @@ a imagem nova, que os servidores enxergam pelo aviso de atualização do painel.
 
 ---
 
-## Apps para TV (Samsung e LG)
+## Apps para TV (TV Box, Samsung e LG)
 
-Há dois jeitos de levar o Ovion à TV:
+Os três apps de TV abrem o próprio Ovion (o mesmo site do notebook) em tela cheia. O site liga o
+modo TV sozinho (`src/plataforma/tv.ts`): escala de TV (1920 x 1080 lógicos) e navegação pelo
+controle remoto. Como o código vem do servidor, cada atualização do site chega à TV sem reinstalar.
 
-1. **Pacote com carregador** (`tv/`): a casca instalada na TV é pequena e baixa o código de `/tv/` do site
-   ao abrir. Assim a TV recebe as correções sem reinstalar. O código vem de `vite build --mode tv`
-   (entrada [`src/entrada-tv.ts`](src/entrada-tv.ts)), gerado pelo `npm run build`.
-2. **App nativo** (`tv-native/`): tudo dentro do pacote, sem carregador remoto.
-   `bash scripts/montar_tv.sh` compila e monta os `.wgt` e `.ipk` (o `.ipk` da LG sai com o `ares-cli`
-   baixado pelo `npx`; o `.wgt` da Samsung precisa do CLI `tizen` e de um perfil de assinatura em `SAIMO_TIZEN_PERFIL`).
+- **TV Box, Android TV, Google TV, Fire TV** (`tv/android/`): app Android com uma WebView; o site o
+  reconhece pelo `OvionTV` no user agent. A tecla Voltar do controle chama `window.__ovionVoltar()`.
+  Assinado com a chave dos secrets `OVION_TV_CHAVE_B64` (o `.jks` em base64, alias `ovion`) e
+  `OVION_TV_SENHA`; sem eles, sai com chave provisória e a TV só aceita a versão nova depois de
+  desinstalar a anterior.
+- **Samsung (Tizen)** e **LG (webOS)** (`tv/tizen/`, `tv/webos/`, `tv/comum/`): uma tela de entrada
+  que confere a conexão e abre o site com `?tv=tizen` ou `?tv=webos`.
 
-O plano completo está em [`docs/guias/plano-tizen-webos.md`](docs/guias/plano-tizen-webos.md).
+`bash scripts/montar_tv.sh` monta os três em `public/apps/` (o APK precisa de JDK 17 e do Android
+SDK; `OVION_SEM_APK=1` pula). No GitHub, o `docker.yml` monta os apps antes da imagem e o site os
+serve em `/apps/OvionTV.apk`, `/apps/OvionTV-Samsung.wgt` e `/apps/OvionTV-LG.ipk`. O `.wgt` sai
+sem assinatura: a Samsung só instala depois de assinado com o certificado da TV (Tizen Studio).
 
 ---
 

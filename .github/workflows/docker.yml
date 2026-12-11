@@ -36,6 +36,16 @@ jobs:
           titulo=$(printf '%s' "$MENSAGEM" | head -n1 | tr -d '\r' | cut -c1-200)
           echo "mensagem=${titulo:-$(git log -1 --format=%s | cut -c1-200)}" >> "$GITHUB_OUTPUT"
 
+      # Os apps de TV (TV Box/Android TV, Samsung e LG) vão dentro da imagem: o site serve
+      # em /apps/ (OvionTV.apk, OvionTV-Samsung.wgt, OvionTV-LG.ipk).
+      - name: Apps Ovion TV
+        # Se um app falhar, o site sai do mesmo jeito (sem aquele download).
+        continue-on-error: true
+        env:
+          OVION_TV_CHAVE_B64: ${{ secrets.OVION_TV_CHAVE_B64 }}
+          OVION_TV_SENHA: ${{ secrets.OVION_TV_SENHA }}
+        run: bash scripts/montar_tv.sh public/apps
+
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 

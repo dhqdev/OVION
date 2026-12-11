@@ -6,16 +6,13 @@ import './GuiaTv.css';
 
 /**
  * /na-tv: o passo a passo de como assistir o Ovion na TV, do zero até o
- * primeiro canal. Escolhe-se a TV (TV Box, Samsung, LG, Roku ou o navegador da
+ * primeiro canal. Escolhe-se a TV (TV Box, Samsung, LG ou o navegador da
  * própria TV) e a página mostra tudo em ordem: instalar, entrar na conta pelo
  * QR do celular e escolher o perfil. O download em si continua em /app, que
  * abre já na aba da TV escolhida (/app?aparelho=...).
  */
 
-/** O mesmo código do Downloader da página /app. */
-const CODIGO_DOWNLOADER = '1506768';
-
-type TvId = 'tvbox' | 'samsung' | 'lg' | 'roku' | 'navegador';
+type TvId = 'tvbox' | 'samsung' | 'lg' | 'navegador';
 
 interface Passo { titulo: string; texto: string }
 
@@ -54,48 +51,35 @@ const TVS: Tv[] = [
     sobre: 'Mi Box, Chromecast com Google TV, TVs com Android TV e TV Box Android',
     instalar: [
       { titulo: 'Instale o Downloader', texto: 'Na loja da TV (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
-      { titulo: 'Digite o código', texto: `Abra o Downloader e digite o código ${CODIGO_DOWNLOADER} no lugar do endereço. O download do Ovion começa sozinho.` },
+      { titulo: 'Digite o endereço', texto: `Abra o Downloader e digite ${site()}/apps/OvionTV.apk no lugar do endereço. O download do Ovion começa sozinho.` },
       { titulo: 'Permita a instalação', texto: 'Se a TV pedir, ative “Instalar apps desconhecidos” para o Downloader e volte.' },
-      { titulo: 'Instale e abra', texto: 'Confirme a instalação e abra o Ovion pela lista de apps. As próximas versões são oferecidas dentro do próprio app.' },
+      { titulo: 'Instale e abra', texto: 'Confirme a instalação e abra o Ovion pela lista de apps. É o mesmo Ovion do computador e ele se atualiza sozinho.' },
     ],
   },
   {
     id: 'samsung',
     aba: 'Samsung',
     titulo: 'TV Samsung (Tizen)',
-    sobre: 'Smart TVs Samsung de 2020 em diante',
+    sobre: 'Smart TVs Samsung de 2017 em diante',
     precisaComputador: true,
     instalar: [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do computador que vai instalar. Reinicie a TV.' },
-      { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba Samsung, e baixe o arquivo SaimoTV-Samsung.wgt.' },
-      { titulo: 'Instale pela rede', texto: 'Com o Tizen Studio, assine o pacote com o certificado Samsung da sua TV e instale: sdb connect IP-DA-TV e depois tizen install -n SaimoTV-Samsung.wgt -t NOME-DA-TV.' },
-      { titulo: 'Abra o Ovion', texto: 'O Ovion aparece em Apps, na TV. Quando sair versão nova, o app avisa onde baixar.' },
+      { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba Samsung, e baixe o arquivo OvionTV-Samsung.wgt.' },
+      { titulo: 'Instale pela rede', texto: 'Com o Tizen Studio, assine o pacote com o certificado Samsung da sua TV e instale: sdb connect IP-DA-TV e depois tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV.' },
+      { titulo: 'Abra o Ovion', texto: 'O Ovion aparece em Apps, na TV. Ele se atualiza sozinho, sem reinstalar.' },
     ],
   },
   {
     id: 'lg',
     aba: 'LG',
     titulo: 'TV LG (webOS)',
-    sobre: 'Smart TVs LG de 2020 em diante',
+    sobre: 'Smart TVs LG de 2018 em diante',
     precisaComputador: true,
     instalar: [
       { titulo: 'Ligue o modo desenvolvedor', texto: 'Na LG Content Store, instale o app “Developer Mode”, entre com a sua conta LG e ligue “Dev Mode Status” e “Key Server”.' },
-      { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba LG, e baixe o arquivo SaimoTV-LG.ipk.' },
-      { titulo: 'Instale pela rede', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV SaimoTV-LG.ipk.' },
+      { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba LG, e baixe o arquivo OvionTV-LG.ipk.' },
+      { titulo: 'Instale pela rede', texto: 'Com o ares-cli: ares-setup-device (cadastre a TV), ares-novacom --device TV --getkey e ares-install --device TV OvionTV-LG.ipk.' },
       { titulo: 'Abra e mantenha', texto: 'O Ovion aparece na lista de apps. O modo desenvolvedor da LG vence em cerca de 40 dias: abra o app “Developer Mode” e toque em “Extend” para não perder o Ovion.' },
-    ],
-  },
-  {
-    id: 'roku',
-    aba: 'Roku',
-    titulo: 'Roku',
-    sobre: 'TVs Roku (TCL, AOC, Philips, Philco, Semp…) e Roku Express, Premiere e Stick',
-    precisaComputador: true,
-    instalar: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'No controle, aperte: Home 3x, Cima 2x, Direita, Esquerda, Direita, Esquerda, Direita. Ative o Developer Mode, crie uma senha e anote o IP que aparece.' },
-      { titulo: 'Baixe o canal', texto: 'No computador ou celular, abra a página Baixar o app, aba Roku, e baixe o SaimoTV-Roku.zip.' },
-      { titulo: 'Abra o instalador da TV', texto: 'No navegador do computador ou celular, na mesma rede Wi-Fi, acesse http://IP-DA-TV. Usuário: rokudev, senha: a que você criou.' },
-      { titulo: 'Envie e instale', texto: 'Clique em “Upload”, escolha o SaimoTV-Roku.zip e clique em “Install”. O Ovion abre na hora na TV.' },
     ],
   },
   {
@@ -119,9 +103,6 @@ function IconeTv({ id }: { id: TvId }) {
   if (id === 'navegador') {
     return <svg {...comum}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4M2 8h20" /><circle cx="5" cy="6" r=".5" /></svg>;
   }
-  if (id === 'roku') {
-    return <svg {...comum}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /><path d="M9.5 8h2.5a2 2 0 0 1 0 4H9.5V8Zm2.5 4 2 3" /></svg>;
-  }
   if (id === 'tvbox') {
     return <svg {...comum}><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>;
   }
@@ -133,7 +114,6 @@ function tvDoAparelho(): TvId {
   const ua = navigator.userAgent;
   if (/Tizen/i.test(ua)) return 'samsung';
   if (/Web0S|webOS|NetCast/i.test(ua)) return 'lg';
-  if (/Roku/i.test(ua)) return 'roku';
   return 'tvbox';
 }
 

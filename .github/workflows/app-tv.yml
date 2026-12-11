@@ -1,0 +1,24 @@
+name: Apps Ovion TV
+
+# Monta os apps de TV (OvionTV.apk, OvionTV-Samsung.wgt, OvionTV-LG.ipk) para conferir o build.
+# Os que vão para o site são montados no build da imagem Docker (docker.yml).
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["tv/**", "scripts/montar_tv.sh", ".github/workflows/app-tv.yml"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Montar os apps
+        env:
+          OVION_TV_CHAVE_B64: ${{ secrets.OVION_TV_CHAVE_B64 }}
+          OVION_TV_SENHA: ${{ secrets.OVION_TV_SENHA }}
+        run: bash scripts/montar_tv.sh build/apps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OvionTV
+          path: build/apps/

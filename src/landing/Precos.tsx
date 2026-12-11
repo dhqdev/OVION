@@ -35,7 +35,7 @@ const PERGUNTAS = [
   { p: 'Posso aumentar as telas ou os perfis depois?', r: 'Pode. O plano já vem com 3 telas e 3 perfis; cada tela ou perfil a mais custa R$ 10 e entra no valor da assinatura.' },
   { p: 'Dá para usar o mesmo perfil em duas TVs?', r: 'Não. Cada perfil assiste em uma tela por vez, e a conta assiste em no máximo tantas telas quanto o plano tiver.' },
   { p: 'Tem fidelidade ou multa?', r: 'Não. A assinatura vale pelo período pago e você renova só se quiser.' },
-  { p: 'Em quais aparelhos funciona?', r: 'TV Box, Smart TVs Samsung e LG, Roku, Android, iPhone pelo navegador, Windows, Mac e Linux.' },
+  { p: 'Em quais aparelhos funciona?', r: 'TV Box, Smart TVs Samsung e LG, Android, iPhone pelo navegador, Windows, Mac e Linux.' },
 ];
 
 function reais(centavos: number): { inteiro: string; centavos: string } {

@@ -681,11 +681,11 @@ function AberturaAoAbrir({ caminho }: { caminho: string }) {
 
 // Layout principal que gerencia scroll e título/canonical de SEO por rota
 const TITULOS_POR_ROTA: Record<string, string> = {
-  '/': 'Ovion — Player para Navegador, TV Box, Celular, PC e Roku',
+  '/': 'Ovion — Player para Navegador, TV Box, Smart TV, Celular e PC',
   '/home': 'Início · Ovion',
   '/tv': 'TV ao Vivo · Ovion',
   '/movies': 'Filmes, Séries, Animes e Doramas · Ovion',
-  '/app': 'Baixar Aplicativo Ovion (TV Box, Android, Windows, Mac, Linux e Roku)',
+  '/app': 'Baixar Aplicativo Ovion (TV Box, Samsung, LG, Android, Windows, Mac e Linux)',
   '/na-tv': 'Como assistir o Ovion na TV · Ovion',
   '/radios': 'Rádios ao Vivo · Ovion',
   '/eventos': 'Jogos e Eventos ao Vivo · Ovion',

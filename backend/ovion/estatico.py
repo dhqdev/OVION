@@ -114,10 +114,14 @@ def montar(app: FastAPI, pasta: str) -> None:
                     r = FileResponse(compacto, media_type=_tipo(arquivo))
                     r.headers["content-encoding"] = "gzip"
                 else:
-                    r = FileResponse(arquivo)
+                    r = FileResponse(arquivo, media_type=_tipo(arquivo))
                 r.headers["vary"] = "Accept-Encoding"
                 if caminho.startswith("assets/"):
                     r.headers["cache-control"] = "public, max-age=31536000, immutable"
+                elif caminho.startswith("apps/"):
+                    # Apps de TV (OvionTV.apk, .wgt, .ipk): sempre a versão da imagem atual, como download.
+                    r.headers["cache-control"] = "no-cache"
+                    r.headers["content-disposition"] = f'attachment; filename="{arquivo.name}"'
                 elif caminho in ("sw.js", "version.json", "manifest.webmanifest"):
                     r.headers["cache-control"] = "no-cache"
                 return r
@@ -132,6 +136,10 @@ def _tipo(arquivo: Path) -> str:
     tipo = mimetypes.guess_type(arquivo.name)[0] or "application/octet-stream"
     if arquivo.suffix == ".webmanifest":
         tipo = "application/manifest+json"
+    if arquivo.suffix == ".apk":
+        tipo = "application/vnd.android.package-archive"
+    if arquivo.suffix in (".wgt", ".ipk"):
+        tipo = "application/octet-stream"
     if arquivo.suffix == ".mjs":  # worker do leitor de PDF do admin: precisa ser servido como JavaScript
         tipo = "text/javascript"
     if tipo.startswith("text/") or tipo in ("application/javascript", "application/json"):

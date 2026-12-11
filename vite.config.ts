@@ -85,28 +85,7 @@ function temaCss() {
 temaCss.postcss = true
 
 // https://vite.dev/config/
-// Pacote das TVs Samsung/LG (`vite build --mode tv`): um arquivo comum (IIFE, sem
-// módulos ES, que o webOS bloqueia quando a página vem de file://) mais o CSS, para o
-// carregador de tv/ injetar como <script>/<link> clássicos.
-const configTv = defineConfig({
-  base: './',
-  plugins: [react()],
-  css: { postcss: { plugins: [temaCss()] } },
-  worker: { format: 'iife' },
-  define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'import.meta.env.VITE_TV': '"1"', __OVION_BUILD__: JSON.stringify(BUILD) },
-  build: {
-    outDir: 'dist-tv',
-    target: 'chrome68',
-    cssTarget: 'chrome61',
-    minify: 'oxc',
-    sourcemap: false,
-    lib: { entry: 'src/entrada-tv.ts', name: 'SaimoTV', formats: ['iife'], fileName: () => 'saimo.js', cssFileName: 'saimo' },
-    chunkSizeWarningLimit: 4000,
-    copyPublicDir: false,
-  },
-})
-
-export default defineConfig(({ mode }) => mode === 'tv' ? configTv : {
+export default defineConfig({
   base: '/',
   plugins: [react(), versaoDoBuild()],
   define: { __OVION_BUILD__: JSON.stringify(BUILD) },

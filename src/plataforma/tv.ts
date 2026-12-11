@@ -1,12 +1,13 @@
 /**
- * Ovion dentro de uma TV Samsung (Tizen) ou LG (webOS).
+ * Ovion dentro de uma TV: Samsung (Tizen), LG (webOS) ou Android (TV Box, Android TV,
+ * Google TV, Fire TV), pelo app Ovion TV ou pelo navegador da própria TV.
  *
- * As duas rodam o app como página web num Chromium da própria TV. Aqui ficam só as
+ * Todas rodam o app como página web num Chromium da própria TV. Aqui ficam só as
  * diferenças que importam: saber em que TV estamos, traduzir as teclas do controle
  * (que não são as do teclado) e sair do app. O resto do app é o mesmo do site.
  */
 
-export type MarcaTv = 'tizen' | 'webos' | null;
+export type MarcaTv = 'tizen' | 'webos' | 'android' | null;
 
 type JanelaTv = Window & {
   tizen?: {
@@ -15,29 +16,57 @@ type JanelaTv = Window & {
   };
   webOS?: unknown;
   PalmSystem?: unknown;
+  /** Marca gravada por um pacote antigo que roda o app de dentro dele (file://). */
   __SAIMO_TV__?: string;
+  __OVION_TV__?: string;
+  /** Ponte do app Ovion TV para Android (tv/android): sair do app. */
+  OvionApp?: { sair?: () => void };
 };
+
+const MARCAS = ['tizen', 'webos', 'android'];
+
+/**
+ * TV Android pelo user agent. O app Ovion TV se anuncia com "OvionTV"; o resto são os
+ * nomes que as TVs e TV Box põem no navegador (Android TV, Google TV, Fire TV "AFT…",
+ * Sony BRAVIA, Mi Box, Nvidia Shield, Chromecast) ou o "SMART-TV"/"SmartTV" genérico.
+ */
+const UA_ANDROID_TV = /OvionTV|Android ?TV|Google ?TV|GoogleTV|\bAFT[A-Z]{1,4}\b|BRAVIA|MiBOX|Mi Box|SHIELD Android TV|CrKey|Chromecast|\bAndroid\b.*\b(SMART-TV|SmartTV|TV Box|TVBox)\b/i;
 
 function janela(): JanelaTv | null {
   if (typeof window === 'undefined') return null;
-  const w = window as JanelaTv;
-  // Só no `vite` (desenvolvimento): `?tv=webos` ou `?tv=tizen` abre o site como a TV,
-  // para testar o controle remoto no navegador. Não existe no pacote publicado.
-  if (import.meta.env.DEV && !w.__SAIMO_TV__) {
-    const pedido = new URLSearchParams(window.location.search).get('tv');
-    if (pedido === 'webos' || pedido === 'tizen') w.__SAIMO_TV__ = pedido;
-  }
-  return w;
+  return window as JanelaTv;
 }
 
-/** Qual TV é esta. O carregador do pacote grava `__SAIMO_TV__`; o resto é detecção. */
+/**
+ * Marca pedida pelo endereço: os apps Ovion das TVs abrem o site com `?tv=tizen`, `?tv=webos`
+ * ou `?tv=android` (e `?tv=1` liga o modo TV num navegador de TV sem nome conhecido). Fica
+ * guardada na sessão, porque o endereço muda ao trocar de tela.
+ */
+function marcaPedida(): MarcaTv {
+  try {
+    const pedido = new URLSearchParams(window.location.search).get('tv');
+    if (pedido) {
+      const m = pedido === '1' ? 'android' : pedido;
+      if (MARCAS.indexOf(m) >= 0) sessionStorage.setItem('ovion-modo-tv', m);
+    }
+    const guardada = sessionStorage.getItem('ovion-modo-tv');
+    if (guardada && MARCAS.indexOf(guardada) >= 0) return guardada as MarcaTv;
+  } catch { /* sem sessionStorage */ }
+  return null;
+}
+
+/** Qual TV é esta: pela marca que o app pediu ou pelo próprio aparelho. */
 export function marcaTv(): MarcaTv {
   const w = janela();
   if (!w) return null;
-  if (w.__SAIMO_TV__ === 'tizen' || w.__SAIMO_TV__ === 'webos') return w.__SAIMO_TV__;
+  const gravada = w.__OVION_TV__ || w.__SAIMO_TV__;
+  if (gravada && MARCAS.indexOf(gravada) >= 0) return gravada as MarcaTv;
+  const pedida = marcaPedida();
+  if (pedida) return pedida;
   const ua = navigator.userAgent;
   if (/Tizen/i.test(ua) || w.tizen) return 'tizen';
   if (/Web0S|webOS|NetCast/i.test(ua) || w.webOS || w.PalmSystem) return 'webos';
+  if (UA_ANDROID_TV.test(ua) || w.OvionApp) return 'android';
   return null;
 }
 
@@ -46,17 +75,15 @@ export function ehTv(): boolean {
 }
 
 /**
- * O app instalado na TV (o pacote .wgt/.ipk), e não o site aberto no navegador da TV. Só o app
- * escapa das regras de página https (vídeo http, CORS): no navegador da TV o site segue as
- * mesmas regras de qualquer navegador, com o proxy. O carregador do pacote é quem grava
- * `__SAIMO_TV__`.
+ * O app rodando de dentro do pacote (file://), e não de um endereço https. Só aí o app
+ * escapa das regras de página https (vídeo http, CORS). Os apps Ovion das TVs (Samsung, LG
+ * e Android) abrem o próprio site em https: seguem as mesmas regras do notebook, com o
+ * proxy do servidor do Ovion.
  */
 export function ehAppDaTv(): boolean {
   const w = janela();
-  if (!w) return false;
-  if (w.__SAIMO_TV__ === 'tizen' || w.__SAIMO_TV__ === 'webos') return true;
-  if (w.tizen || w.webOS || w.PalmSystem) return true;
-  return typeof location !== 'undefined' && location.protocol === 'file:' && marcaTv() !== null;
+  if (!w || typeof location === 'undefined' || location.protocol !== 'file:') return false;
+  return marcaTv() !== null;
 }
 
 /** Teclas do controle remoto → ação. Os números são das duas marcas (Samsung e LG). */
@@ -135,6 +162,9 @@ export function sairDoApp(): void {
   const w = janela() as (JanelaTv & { webOS?: { platformBack?: () => void }; PalmSystem?: { platformBack?: () => void } }) | null;
   if (!w) return;
   try {
+    if (w.OvionApp?.sair) { w.OvionApp.sair(); return; }
+  } catch { /* cai no próximo */ }
+  try {
     if (w.tizen?.application?.getCurrentApplication) {
       w.tizen.application.getCurrentApplication().exit();
       return;
@@ -203,6 +233,11 @@ export function iniciarTv(): void {
     }
   }
   w.addEventListener('keydown', aoApertar, true);
+  // Android: a tecla Voltar do controle não chega à página. O app Ovion TV chama isto no lugar.
+  (w as JanelaTv & { __ovionVoltar?: () => void }).__ovionVoltar = () => {
+    const tratado = tecla(document.activeElement ?? document, 'Escape', 27);
+    if (!tratado) pedirParaSair();
+  };
 }
 
 /**

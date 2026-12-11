@@ -1,5 +1,5 @@
 {
-  "id": "br.com.saimo.tv",
+  "id": "com.ovion.tv",
   "version": "%VERSAO%",
   "vendor": "Ovion",
   "type": "web",
@@ -7,9 +7,9 @@
   "title": "Ovion",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
-  "iconColor": "#e8eaef",
+  "iconColor": "#1a1033",
   "splashBackground": "splash.png",
-  "bgColor": "#0a0a0a",
+  "bgColor": "#07060d",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
   "supportQuickStart": true,

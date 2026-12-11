@@ -105,7 +105,7 @@ function voltarAosGrupos(navigate: ReturnType<typeof useNavigate>, de: IdGrupo, 
 let ultimoGrupo: IdGrupo | null = null;
 
 const MAIS: { rota: string; titulo: string; sobre: string; icone: NomeIcone }[] = [
-  { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Roku, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
+  { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
   { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' },
   { rota: '/novidades', titulo: 'Novidades', sobre: 'O que mudou nas últimas versões', icone: 'dica' },
   { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Perguntas frequentes e contato', icone: 'ajuda' },
