@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from . import config as cfg
 from .db import agora_ms
-from .modelos import Acesso, Assinatura, Pagamento, Plano, Reproducao, Sessao, Usuario
+from .modelos import (Acesso, Assinatura, CodigoEmail, DadosDaConta, Pagamento, PedidoTv, Plano, Reproducao, Sessao,
+                      UsoDiario, Usuario)
 from .seguranca import hash_senha, hash_token, novo_token
 
 log = logging.getLogger("ovion")
@@ -301,6 +302,43 @@ def registrar_acesso(db: Session, *, email: str, usuario: Usuario | None, sucess
     db.add(Acesso(usuario_id=usuario.id if usuario else None, email=email[:254], sucesso=sucesso, metodo=metodo,
                   motivo=motivo[:120], aparelho=(aparelho or "")[:80], ip=ip[:64], agente=agente[:300]))
     db.commit()
+
+
+# Tabelas com dono: ao apagar um usuário, tudo dele sai junto (sem depender do ON DELETE do banco).
+_TABELAS_DO_USUARIO = (Reproducao, Sessao, UsoDiario, DadosDaConta, PedidoTv, Pagamento, Assinatura)
+
+
+def apagar_usuario_e_rastros(db: Session, u: Usuario) -> None:
+    """Apaga o usuário e qualquer rastro dele que o painel mostra (acessos, sessões, uso, pagamentos...)."""
+    email = normalizar_email(u.email)
+    for tabela in _TABELAS_DO_USUARIO:
+        db.execute(delete(tabela).where(tabela.usuario_id == u.id))
+    db.execute(delete(Acesso).where((Acesso.usuario_id == u.id) | (func.lower(Acesso.email) == email)))
+    db.execute(delete(CodigoEmail).where(func.lower(CodigoEmail.email) == email))
+    db.delete(u)
+    db.commit()
+
+
+def limpar_rastros_de_apagados(db: Session) -> None:
+    """Usuários apagados antes desta versão deixaram acessos (e às vezes outras linhas) para trás: some com eles.
+    Tentativas com e-mails que nunca tiveram conta ficam (servem para ver quem tenta entrar)."""
+    ids = select(Usuario.id)
+    total = 0
+    for tabela in _TABELAS_DO_USUARIO:
+        total += db.execute(delete(tabela).where(tabela.usuario_id.is_not(None), tabela.usuario_id.not_in(ids))).rowcount or 0
+    total += db.execute(delete(Acesso).where(Acesso.usuario_id.is_not(None), Acesso.usuario_id.not_in(ids))).rowcount or 0
+    # Acesso sem dono mas que só existe com conta (entrou, senha errada, conta suspensa): era de quem foi apagado.
+    atuais = select(func.lower(Usuario.email))
+    apagados = select(func.lower(Acesso.email)).where(
+        Acesso.usuario_id.is_(None), func.lower(Acesso.email).not_in(atuais),
+        Acesso.sucesso.is_(True) | Acesso.motivo.in_(("senha", "bloqueada"))).distinct()
+    emails = [e for e in db.scalars(apagados) if e]
+    if emails:
+        total += db.execute(delete(Acesso).where(Acesso.usuario_id.is_(None),
+                                                 func.lower(Acesso.email).in_(emails))).rowcount or 0
+    if total:
+        db.commit()
+        log.info("Limpeza: %d registro(s) de usuários já apagados removidos", total)
 
 
 def extinguir_papel_admin(db: Session) -> None:

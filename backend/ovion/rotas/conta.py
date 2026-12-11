@@ -27,7 +27,7 @@ from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Ses
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
-from ..servicos import (TelaRecusada, conta_json, criar_sessao, dar_teste_gratis, email_valido, max_perfis,
+from ..servicos import (TelaRecusada, apagar_usuario_e_rastros, conta_json, criar_sessao, dar_teste_gratis, email_valido, max_perfis,
                         normalizar_email, registrar_acesso, reservar_tela, sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
@@ -183,8 +183,7 @@ def apagar_conta(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_
         raise Erro(403, "Entrando como o cliente, a conta dele não pode ser apagada por aqui", "admin")
     if u.papel == "superadmin":
         raise Erro(400, "O super admin não pode apagar a própria conta por aqui", "superadmin")
-    db.delete(u)
-    db.commit()
+    apagar_usuario_e_rastros(db, u)
     r = JSONResponse({"ok": True})
     r.delete_cookie(COOKIE, path="/")
     return r

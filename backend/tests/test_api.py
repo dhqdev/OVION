@@ -705,3 +705,31 @@ def test_pix_no_teste_conta_do_pagamento_sem_somar_os_dias_gratis(cliente):
     assert a["diasRestantes"] == 30 and not a["teste"]
     conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
     assert conta["assinatura"]["id"] == a["id"] and conta["assinatura"]["diasRestantes"] == 30
+
+
+def test_apagar_usuario_tira_os_rastros_do_painel(cliente):
+    t = entrar(cliente, *ADMIN)
+    uid = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "sai@ex.com", "senha": "SenhaBoa123"}).json()["usuario"]["id"]
+    entrar(cliente, "sai@ex.com", "SenhaBoa123")
+    cliente.post("/v1/senha/entrar", json={"email": "sai@ex.com", "senha": "errada"})
+    cliente.post("/v1/senha/entrar", json={"email": "nunca@ex.com", "senha": "errada"})
+    assert cliente.delete(f"/api/admin/usuarios/{uid}", headers=h(t)).status_code == 200
+    emails = {a["email"] for a in cliente.get("/api/admin/acessos", headers=h(t)).json()["acessos"]}
+    assert "sai@ex.com" not in emails and "nunca@ex.com" in emails
+    painel = cliente.get("/api/admin/resumo", headers=h(t)).json()
+    assert all(a["email"] != "sai@ex.com" for a in painel.get("ultimosAcessos", []))
+
+
+def test_limpeza_de_usuarios_apagados_antes(cliente):
+    from ovion import db
+    from ovion.modelos import Acesso
+    from ovion.servicos import limpar_rastros_de_apagados
+    s = db.sessao()
+    s.add_all([Acesso(usuario_id=None, email="velho@ex.com", sucesso=True, metodo="senha"),
+               Acesso(usuario_id=None, email="velho@ex.com", sucesso=False, metodo="codigo", motivo="codigo"),
+               Acesso(usuario_id=None, email="estranho@ex.com", sucesso=False, metodo="codigo", motivo="sem-conta")])
+    s.commit()
+    limpar_rastros_de_apagados(s)
+    sobrou = {a.email for a in s.query(Acesso).all()}
+    s.close()
+    assert "velho@ex.com" not in sobrou and "estranho@ex.com" in sobrou

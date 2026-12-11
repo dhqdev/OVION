@@ -18,7 +18,8 @@ from . import __version__, atualizacao, db, uso
 from . import config as cfg
 from .protecao import Protecao
 from .rotas import admin, conta, proxy, tmdb
-from .servicos import atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin
+from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
+                       limpar_rastros_de_apagados)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ovion")
@@ -32,6 +33,7 @@ def preparar_banco() -> None:
         garantir_super_admin(s)
         garantir_planos_iniciais(s)
         atualizar_planos_padrao(s)
+        limpar_rastros_de_apagados(s)
     finally:
         s.close()
 

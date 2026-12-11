@@ -15,7 +15,7 @@ from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
 from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Pagamento, Plano, Reproducao, Sessao, UsoDiario, Usuario
 from ..seguranca import hash_senha, senha_fraca
-from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, aprovar_pagamento, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
+from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, apagar_usuario_e_rastros, aprovar_pagamento, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
 
 rotas = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -434,8 +434,7 @@ def apagar_usuario(uid: int, quem: Usuario = Depends(admin_atual), db: Session =
             Usuario.papel == "superadmin", Usuario.ativo.is_(True), Usuario.id != u.id)) or 0
         if outros == 0:
             raise Erro(400, "É o último super admin: crie outro antes de apagar este", "superadmin")
-    db.delete(u)
-    db.commit()
+    apagar_usuario_e_rastros(db, u)
     return {"ok": True}
 
 
