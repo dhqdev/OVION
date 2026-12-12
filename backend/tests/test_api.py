@@ -562,7 +562,9 @@ def test_front_sem_arquivos_escondidos_e_com_csp(tmp_path, monkeypatch):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<html><head><script>var a=1</script></head>"
-                                     "<body><button onclick=\"go()\">x</button></body></html>")
+                                     "<body><button onclick=\"go()\">x</button>"
+                                     "<script nomodule id=\"vite-legacy-entry\" data-src=\"/assets/i.js\">System.import(1)</script>"
+                                     "<script src=\"/assets/app.js\"></script></body></html>")
     (dist / ".env").write_text("SEGREDO=1")
     (dist / "assets" / "app.js.map").write_text("{}")
     (dist / "assets" / "app.js").write_text("console.log(1)")
@@ -581,6 +583,15 @@ def test_front_sem_arquivos_escondidos_e_com_csp(tmp_path, monkeypatch):
         csp = r.headers["content-security-policy"]
         assert "script-src 'self' 'sha256-" in csp and "'unsafe-hashes'" in csp
         assert "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0]
+        # O script que liga o pacote das TVs antigas (data-src, sem src) entra na CSP pelo hash.
+        import base64
+        import hashlib
+        h_legado = base64.b64encode(hashlib.sha256(b"System.import(1)").digest()).decode()
+        assert f"'sha256-{h_legado}'" in csp
+        # O app das TVs (página local, file:) abre o site num quadro; outro site, não.
+        assert "frame-ancestors 'self' file:;" in csp
+        assert "x-frame-options" not in {k.lower() for k in r.headers}
+        assert c.get("/api/saude").headers["x-frame-options"] == "SAMEORIGIN"
 
 
 def test_uso_do_cliente_trafego_tempo_e_armazenamento(cliente, monkeypatch):

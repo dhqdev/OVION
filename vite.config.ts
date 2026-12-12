@@ -1,7 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import legacy from '@vitejs/plugin-legacy'
+import { cssLegado, lerVariaveis } from './vite/cssLegado'
+import { polyfillsEs5 } from './vite/polyfillsEs5'
+import { semImportDeData } from './vite/semImportDeData'
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /**
  * Identidade deste build: muda a cada publicação. Vai para o código
@@ -84,18 +89,49 @@ function temaCss() {
 }
 temaCss.postcss = true
 
+/**
+ * TVs antigas (LG webOS 3–4, Samsung Tizen 3–4: Chromium 38 a 63) não rodam o pacote
+ * moderno (`<script type="module">`, sintaxe de Chrome 68). O plugin-legacy gera um
+ * segundo pacote, em ES5 e com polyfills, que só esses navegadores baixam (`nomodule`);
+ * o moderno sai igual ao de antes (alvo Chrome 68).
+ *
+ * OVION_TESTE_TV=1 monta só o pacote antigo, num arquivo só (sem pedaços lazy), para
+ * testar numa TV injetando o código pela depuração remota, sem publicar.
+ */
+const TESTE_TV = process.env.OVION_TESTE_TV === '1'
+const RAIZ = fileURLToPath(new URL('.', import.meta.url))
+
 // https://vite.dev/config/
 export default defineConfig({
   base: '/',
-  plugins: [react(), versaoDoBuild()],
+  plugins: [
+    react(),
+    legacy({
+      targets: ['chrome >= 38'],
+      modernTargets: ['chrome >= 68'],
+      additionalLegacyPolyfills: [
+        resolve(RAIZ, 'src/legado/polyfills.js'),
+        resolve(RAIZ, 'src/legado/pacotes.js'),
+      ],
+    }),
+    polyfillsEs5(),
+    semImportDeData(),
+    versaoDoBuild(),
+  ],
   define: { __OVION_BUILD__: JSON.stringify(BUILD) },
-  css: { postcss: { plugins: [temaCss()] } },
+  // cssLegado: reservas para o navegador antigo das TVs (ver vite/cssLegado.ts). Vem depois do
+  // temaCss, que transforma as cores em variáveis.
+  css: { postcss: { plugins: [temaCss(), cssLegado(lerVariaveis(resolve(RAIZ, 'src')))] } },
   build: {
-    target: 'chrome68',
-    cssTarget: 'chrome61',
+    // Alvos: no plugin-legacy (modernTargets para o pacote moderno; o CSS sai para o antigo).
     // Nunca publicar mapas de código (.map): eles devolvem o código-fonte original.
     sourcemap: false,
-    minify: true,
+    // Terser, e não o oxc: o plugin-legacy minifica o pacote antigo com o oxc mirando ES2015,
+    // que reescreve funções em `=>` e textos em crase, e o Chromium 38 das TVs não lê isso.
+    minify: 'terser',
+    // Sem o polyfill de modulepreload: o Chrome 66+ (todo navegador do pacote moderno) já faz
+    // sozinho, e no pacote antigo ele baixava na TV todos os arquivos do pacote moderno.
+    modulePreload: { polyfill: false },
     rollupOptions: {
       output: {
         // Só o React fica num pedaço fixo (muda pouco, fica em cache). O resto
@@ -103,13 +139,16 @@ export default defineConfig({
         // pedaços manuais, que puxavam junto o código comum ao resto do app, e o
         // primeiro acesso baixava o player inteiro (hls.js, mpegts.js) sem
         // ninguém ter dado play.
-        manualChunks(id) {
-          if (id.includes('node_modules') && (id.includes('/react-dom/') || id.includes('/react-router') || id.includes('/react/') || id.includes('/scheduler/'))) {
-            return 'vendor-react';
-          }
-        },
+        ...(TESTE_TV ? { inlineDynamicImports: true } : {
+          manualChunks(id: string) {
+            if (id.includes('node_modules') && (id.includes('/react-dom/') || id.includes('/react-router') || id.includes('/react/') || id.includes('/scheduler/'))) {
+              return 'vendor-react';
+            }
+          },
+        }),
       },
     },
+    ...(TESTE_TV ? { outDir: 'dist-teste-tv', cssCodeSplit: false } : {}),
     // Aumenta um pouco o limite para evitar warnings desnecessários
     chunkSizeWarningLimit: 600,
   },

@@ -272,7 +272,9 @@ export function IntroOvion({ aoAcabar, epoca: epocaPedida, segurarNoFim, quadro 
 
   useLayoutEffect(() => {
     const el = raiz.current;
-    if (!el || typeof el.animate !== 'function') { acabar.current(false); return; }
+    // TV antiga (pacote legacy): o el.animate de lá não tem `.finished` e a animação travaria a
+    // tela de entrada. Pula direto para o app.
+    if (!el || import.meta.env.LEGACY || typeof el.animate !== 'function') { acabar.current(false); return; }
     const anims = animar(el, palco.xEntrada);
     const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let fim = 0;

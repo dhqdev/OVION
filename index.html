@@ -185,6 +185,36 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <!-- O SDK do Chromecast só é baixado quando alguém usa o player (castService). -->
     <title>Ovion — Player para Navegador, TV Box, Celular, PC e Roku</title>
+    <!-- Navegador antigo (TVs LG e Samsung de 2016 a 2019): marca no <html> o que falta, e o
+         CSS de reserva (vite/cssLegado.ts) entra só aí. Navegador novo não ganha classe nenhuma. -->
+    <script>
+      (function () {
+        var h = document.documentElement;
+        var c = [];
+        function tem(p, v) { try { return !!(window.CSS && CSS.supports && CSS.supports(p, v)); } catch (e) { return false; } }
+        if (!tem('display', 'grid')) c.push('sem-grid');
+        if (!tem('aspect-ratio', '1')) c.push('sem-aspect');
+        try { document.querySelector(':focus-visible'); } catch (e) { c.push('sem-fv'); }
+        // gap no flex não tem teste no CSS.supports: mede uma coluna com dois filhos vazios.
+        try {
+          var t = document.createElement('div');
+          t.style.cssText = 'display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+          t.appendChild(document.createElement('div'));
+          t.appendChild(document.createElement('div'));
+          h.appendChild(t);
+          if (t.scrollHeight !== 1) c.push('sem-gap');
+          h.removeChild(t);
+        } catch (e) { c.push('sem-gap'); }
+        if (!c.length) return;
+        c.push('legado');
+        h.className += (h.className ? ' ' : '') + c.join(' ');
+        // O navegador antigo não roda o onload="" da fonte (a CSP libera por hash, que ele não lê).
+        document.addEventListener('DOMContentLoaded', function () {
+          var l = document.querySelectorAll('link[rel="stylesheet"][media="print"][onload]');
+          for (var i = 0; i < l.length; i++) l[i].media = 'all';
+        });
+      })();
+    </script>
     <!-- Rede de segurança: se o app quebrar antes de desenhar (dado velho no
          navegador, módulo que não carregou), mostra o erro e como limpar, em vez
          de tela preta. -->
@@ -212,7 +242,8 @@
               Promise.all([p1, p2]).then(fim, fim);
             } catch (e) { fim(); }
           };
-        }, 10000);
+        // TV antiga (sem noModule) baixa e lê o pacote ES5, bem mais lento: espera mais.
+        }, 'noModule' in document.createElement('script') ? 10000 : 60000);
       })();
     </script>
   </head>

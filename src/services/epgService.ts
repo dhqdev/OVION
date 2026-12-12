@@ -302,6 +302,12 @@ async function criarWorker(): Promise<Worker> {
 }
 
 async function iniciarWorker(): Promise<void> {
+  // TV antiga (pacote legacy): o worker sai só para navegador novo, e ler os 18 MB de XML
+  // travaria a TV. Os canais tocam; só a grade de programação fica de fora.
+  if (import.meta.env.LEGACY) {
+    marcarPronto();
+    return;
+  }
   const sigPedida = assinatura();
   const tabelas = await carregarTabelas();
   // Os canais ou o endereço mudaram enquanto o arquivo baixava: quem registrou

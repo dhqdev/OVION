@@ -23,7 +23,9 @@ def _injetar() -> str:
             f"window.__OVION_LISTAS__={listas};</script>")
 
 
-_SCRIPT_INLINE = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S | re.I)
+# Script com código dentro (sem src). `\ssrc` e não `\bsrc`: o `data-src=` do script que liga o
+# pacote das TVs antigas (plugin-legacy) não é src, e o código dele precisa entrar na CSP.
+_SCRIPT_INLINE = re.compile(r"<script(?![^>]*\ssrc\s*=)[^>]*>(.*?)</script>", re.S | re.I)
 _EVENTO_INLINE = re.compile(r"""\son[a-z]+=(?:"([^"]*)"|'([^']*)')""", re.I)
 
 
@@ -51,7 +53,9 @@ def csp_da_pagina(html: str) -> str:
         "connect-src * data: blob:",
         "frame-src 'self' https:",
         "manifest-src 'self'",
-        "frame-ancestors 'self'",
+        # file: é o app Ovion das TVs (página local), que abre o site num quadro nas TVs cuja
+        # tela é menor que a janela do app (LG de 1280 x 720). Outro site continua barrado.
+        "frame-ancestors 'self' file:",
         "base-uri 'self'",
         "object-src 'none'",
         "form-action 'self'",

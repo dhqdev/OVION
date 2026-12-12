@@ -7,6 +7,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY index.html vite.config.ts tsconfig*.json eslint.config.js ./
+COPY vite ./vite
 COPY public ./public
 COPY src ./src
 COPY deploy/portainer-stack.yml ./deploy/portainer-stack.yml

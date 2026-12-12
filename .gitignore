@@ -54,3 +54,6 @@ deploy/*.local.yml
 
 # App Ovion TV (tv/android/montar.sh): gerado no build da imagem
 public/apps/
+
+# Build de teste para TV antiga (OVION_TESTE_TV=1, vite.config.ts)
+dist-teste-tv/

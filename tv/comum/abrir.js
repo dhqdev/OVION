@@ -34,8 +34,66 @@
     try { window.close(); } catch (e) { /* sem o que fazer */ }
   }
 
+  var ORIGEM = (URL_OVION.match(/^https?:\/\/[^\/]+/) || [''])[0];
+  var quadro = null;
+
+  /*
+   * Há TVs (LG de 2016-2017 com tela de 1280 x 720) que abrem o app numa janela de 1920 x 1080
+   * mas mostram só os 1280 x 720 do canto de cima: o resto fica fora da tela. Nelas o site abre
+   * num quadro (iframe) de 1920 x 1080 encolhido para a tela. O site vê 1920 x 1080 de verdade,
+   * sem zoom, e sai igual ao das outras TVs. A conta é 1 (sem quadro) em quase toda TV.
+   */
+  function escalaDaTela() {
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    var sw = window.screen && screen.width;
+    var sh = window.screen && screen.height;
+    if (!w || !h || !sw || !sh) return 1;
+    var e = Math.min(sw / w, sh / h);
+    return e < 0.98 ? e : 1;
+  }
+
+  function focarQuadro() {
+    try { quadro.focus(); } catch (e) { /* segue */ }
+    try { quadro.contentWindow.focus(); } catch (e) { /* segue */ }
+  }
+
+  var mostrado = false;
+
+  // Troca a tela "Abrindo o Ovion…" pelo quadro: quando o site avisa que começou ou, se o aviso
+  // não vier, depois de um minuto (TV antiga lê o código devagar).
+  function mostrarQuadro() {
+    if (mostrado || !quadro) return;
+    mostrado = true;
+    quadro.style.visibility = 'visible';
+    document.getElementById('tela').style.display = 'none';
+    focarQuadro();
+  }
+
+  function abrirNoQuadro(escala) {
+    quadro = document.createElement('iframe');
+    quadro.setAttribute('allowfullscreen', '');
+    quadro.setAttribute('allow', 'autoplay; fullscreen');
+    var t = 'scale(' + escala + ')';
+    quadro.style.cssText = 'position:absolute;left:0;top:0;border:0;margin:0;padding:0;background:#07060d;visibility:hidden;' +
+      'width:' + window.innerWidth + 'px;height:' + window.innerHeight + 'px;' +
+      '-webkit-transform-origin:0 0;transform-origin:0 0;-webkit-transform:' + t + ';transform:' + t;
+    quadro.onload = function () { setTimeout(mostrarQuadro, 60000); };
+    quadro.src = URL_OVION + '?tv=' + MARCA;
+    document.body.appendChild(quadro);
+  }
+
+  // O site, dentro do quadro, avisa quando começou e pede para fechar o app (ele não alcança a TV).
+  window.addEventListener('message', function (e) {
+    if (!quadro || e.origin !== ORIGEM) return;
+    if (e.data === 'ovion:pronto') mostrarQuadro();
+    else if (e.data === 'ovion:sair') sair();
+  });
+
   function abrir() {
     aviso.textContent = 'Abrindo o Ovion…';
+    var escala = escalaDaTela();
+    if (escala < 1) { abrirNoQuadro(escala); return; }
     window.location.replace(URL_OVION + '?tv=' + MARCA);
   }
 
@@ -70,6 +128,8 @@
   tentar.onclick = conferir;
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
+    // Com o quadro aberto, uma tecla que chegou aqui é foco que escapou: devolve ao site.
+    if (quadro) { e.preventDefault(); focarQuadro(); return; }
     if (k === 10009 || k === 461 || k === 27 || k === 8) { e.preventDefault(); sair(); return; }
     if (k === 13 && !tentar.hidden) { e.preventDefault(); conferir(); }
   });
