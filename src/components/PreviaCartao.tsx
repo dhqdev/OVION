@@ -97,7 +97,7 @@ function Painel({ d, aoSair }: { d: DadosPrevia; aoSair: () => void }) {
   );
 }
 
-/** Monte uma vez na tela (Início). */
+/** Montada uma vez no App; abre com o mouse parado num cartão deitado (Início, Para você). */
 export function PreviaCartao() {
   const d = useSyncExternalStore(assinarPrevia, lerPrevia, lerPrevia);
   useEffect(() => {

@@ -6,6 +6,7 @@ import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
 import { Inicio } from './telas/Inicio';
 import { Radios } from './telas/Radios';
 import { Favoritos } from './telas/Favoritos';
+import { ParaVoce } from './telas/ParaVoce';
 import { Busca } from './telas/Busca';
 import { parar as pararRadio } from './services/radioPlayer';
 import { Ajustes } from './telas/Ajustes';
@@ -43,6 +44,7 @@ import { RaizChat } from './chat/RaizChat';
 import { FaixaVendoComo } from './ovion/VendoComo';
 import { AvisoServicos } from './components/AvisoServicos';
 import { IntroAoEntrar } from './ovion/intro/IntroAoEntrar';
+import { PreviaCartao } from './components/PreviaCartao';
 import { EsqueletoTela } from './components/Esqueleto';
 
 /**
@@ -673,6 +675,7 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/eventos': 'Jogos e Eventos ao Vivo · Ovion',
   '/busca': 'Buscar Canais, Filmes e Séries · Ovion',
   '/favoritos': 'Favoritos · Ovion',
+  '/para-voce': 'Para você · Ovion',
   '/ajustes': 'Ajustes e Listas · Ovion',
   '/formato': 'Formato de Listas e Catálogo · Ovion',
   '/suporte': 'Suporte e Ajuda · Ovion',
@@ -732,6 +735,7 @@ function AppLayout() {
       {/* Link direto para a conversa com o suporte (QR da TV, avisos): abre por cima do Início. */}
       <Route path="/mensagens" element={<Navigate to="/home" replace />} />
       <Route path="/favoritos" element={<Favoritos key={chave} />} />
+      <Route path="/para-voce" element={<ParaVoce key={chave} />} />
       <Route path="/radios" element={<Radios key={chave} />} />
       <Route path="/ajustes" element={<Ajustes />} />
       <Route path="/conectar" element={<Suspense fallback={null}><Conectar /></Suspense>} />
@@ -772,7 +776,7 @@ function AppLayout() {
     {!semMoldura && <TravaDeTela />}
     </>
   );
-  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><IntroAoEntrar naTelaDoApp={ehTelaDoApp(location.pathname)} />
+  return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><PreviaCartao /><IntroAoEntrar naTelaDoApp={ehTelaDoApp(location.pathname)} />
     {/* Chat com o suporte: por cima de tudo (também na tela de bloqueio, para pedir ajuda ou mandar o comprovante). */}
     {!semMoldura && protegido && <RaizChat />}</>;
 }

@@ -16,7 +16,6 @@ import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CartaoTitulo } from '../components/CartaoTitulo';
 import { CartaoDeitado } from '../components/CartaoDeitado';
-import { PreviaCartao } from '../components/PreviaCartao';
 import { EsqueletoFileiras } from '../components/Esqueleto';
 import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
 import { useEhCelular } from '../hooks/useEhCelular';
@@ -562,7 +561,6 @@ export function Inicio() {
               aoAbrir={() => { if (itemHeroi) abrirVod({ ...itemHeroi, fundo: heroi?.fundo }); }} />
           : <Heroi item={heroi} logo={logoHeroi} acoes={acoesHeroi} />}
       {tv ? <div ref={fileirasTv} className="inicio-tv-fileiras" data-rolar-fileira="">{fileiras}</div> : fileiras}
-      {deitado && !tv && <PreviaCartao />}
     </div>
   );
 }

@@ -1,0 +1,167 @@
+/* Cartões de sugestão: "Títulos semelhantes" (ficha) e a aba Para você. */
+
+.sug-secao { margin-top: 28px; }
+.sug-secao > h3 { margin: 0 0 14px; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
+
+.sug-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.sug-cartao {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 10px;
+  background: #23212e;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.sug-cartao:hover, .sug-cartao:focus-within { background: #2b2838; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); }
+
+/* Um botão transparente por cima do cartão inteiro: abre o título. */
+.sug-cartao-abrir {
+  position: absolute; inset: 0; z-index: 1;
+  padding: 0; border: 0; border-radius: inherit;
+  background: none; cursor: pointer; outline: none;
+}
+.sug-cartao-abrir:focus-visible { box-shadow: inset 0 0 0 3px var(--saimo-acento); }
+
+.sug-cartao-img {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: #1a1924;
+  overflow: hidden;
+}
+.sug-cartao-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sug-cartao-img img.so-capa { object-position: center 25%; }
+.sug-cartao-img::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, transparent 32%, transparent 58%, rgba(0, 0, 0, 0.65) 100%);
+  pointer-events: none;
+}
+.sug-cartao-nome {
+  position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 1;
+  font-style: normal; font-weight: 800; font-size: 1rem; line-height: 1.15; color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sug-cartao-duracao {
+  position: absolute; top: 8px; right: 10px; z-index: 1;
+  font-size: 0.95rem; font-weight: 700; color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+}
+
+.sug-cartao-meta {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 64px;
+  padding: 14px 14px 6px 16px;
+  font-size: 0.95rem; color: rgba(255, 255, 255, 0.82);
+}
+.sug-idade {
+  display: inline-grid; place-items: center;
+  min-width: 30px; height: 30px; padding: 0 5px;
+  border-radius: 5px;
+  font-size: 0.88rem; font-weight: 800; color: #fff; line-height: 1;
+}
+/* As cores da classificação indicativa brasileira. */
+.sug-idade.idade-l { background: #0c9447; }
+.sug-idade.idade-10 { background: #0f7dc2; }
+.sug-idade.idade-12 { background: #f8c411; color: #111; }
+.sug-idade.idade-14 { background: #e67824; }
+.sug-idade.idade-16 { background: #db2827; }
+.sug-idade.idade-18 { background: #111; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.sug-tipo {
+  padding: 2px 7px; border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.sug-ano { font-weight: 600; }
+
+.sug-cartao-mais {
+  position: relative;
+  display: grid; place-items: center;
+  width: 42px; height: 42px; padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(20, 20, 28, 0.6);
+  color: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  z-index: 2;
+  flex: none;
+  margin-left: auto;
+}
+.sug-cartao-mais svg { width: 22px; height: 22px; }
+.sug-cartao-mais:hover, .sug-cartao-mais:focus-visible { border-color: #fff; background: rgba(255, 255, 255, 0.14); outline: none; transform: scale(1.06); }
+.sug-cartao-mais.ativo { border-color: var(--saimo-acento); background: rgba(var(--saimo-acento-rgb), 0.22); color: var(--saimo-roxo-claro); }
+
+.sug-cartao-sinopse {
+  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden;
+  /* Espaço de baixo como margem: com padding, a linha cortada aparecia embaixo das reticências. */
+  margin: 4px 16px 18px;
+  font-size: 0.92rem; line-height: 1.45; color: rgba(255, 255, 255, 0.78);
+}
+
+/* Carregando: os lugares já com o tamanho certo e um brilho passando. */
+.sug-cartao-sinopse.esperando { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.sug-cartao-sinopse.esperando i,
+.sug-esqueleto .sug-cartao-meta i,
+.sug-esqueleto .sug-cartao-img {
+  display: block;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.11) 40%, rgba(255, 255, 255, 0.05) 80%);
+  background-size: 250% 100%;
+  animation: sug-brilho 1.4s ease-in-out infinite;
+}
+.sug-cartao-sinopse.esperando i { height: 11px; border-radius: 4px; }
+.sug-cartao-sinopse.esperando i:nth-child(2) { width: 92%; }
+.sug-cartao-sinopse.esperando i:nth-child(3) { width: 64%; }
+.sug-esqueleto { pointer-events: none; }
+.sug-esqueleto .sug-cartao-img::after { display: none; }
+.sug-esqueleto .sug-cartao-meta i { height: 26px; width: 30px; border-radius: 5px; }
+.sug-esqueleto .sug-cartao-meta i + i { width: 52px; height: 16px; }
+.sug-esqueleto .sug-cartao-sinopse { margin-bottom: 22px; }
+@keyframes sug-brilho { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sug-cartao-sinopse.esperando i, .sug-esqueleto .sug-cartao-meta i, .sug-esqueleto .sug-cartao-img { animation: none; }
+}
+
+.sug-ver-mais {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin: 18px auto 0;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff; font: inherit; font-weight: 600; font-size: 0.95rem;
+  cursor: pointer;
+}
+.sug-ver-mais svg { width: 20px; height: 20px; transition: transform 0.2s ease; }
+.sug-ver-mais:hover, .sug-ver-mais:focus-visible { background: rgba(255, 255, 255, 0.14); border-color: #fff; outline: none; }
+
+/* Celular (em pé e deitado): 2 por linha, tudo um pouco menor. */
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .sug-secao { margin-top: 22px; }
+  .sug-secao > h3 { font-size: 1.12rem; margin-bottom: 10px; }
+  .sug-grade { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .sug-cartao { border-radius: 8px; }
+  .sug-cartao-nome { font-size: 0.84rem; left: 8px; right: 8px; bottom: 6px; }
+  .sug-cartao-duracao { font-size: 0.74rem; top: 6px; right: 8px; }
+  .sug-cartao-meta { min-height: 46px; gap: 6px; padding: 10px 8px 4px 10px; font-size: 0.78rem; }
+  .sug-idade { min-width: 22px; height: 22px; font-size: 0.7rem; border-radius: 4px; padding: 0 3px; }
+  .sug-tipo { display: none; }
+  .sug-cartao-mais { width: 36px; height: 36px; min-width: 0; min-height: 0; border-width: 1.5px; }
+  .sug-cartao-mais svg { width: 17px; height: 17px; }
+  .sug-cartao-sinopse { -webkit-line-clamp: 4; margin: 2px 10px 12px; font-size: 0.78rem; line-height: 1.4; }
+}
+
+/* TV: 4 por linha, letras para ver de longe, foco bem visível. */
+.modo-tv .sug-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.modo-tv .sug-cartao { border-radius: 14px; }
+.modo-tv .sug-cartao:focus-within { transform: scale(1.03); }
+.modo-tv .sug-cartao-sinopse { -webkit-line-clamp: 4; }
+.modo-tv .sug-cartao-mais:focus { border-color: #fff; background: #fff; color: #111; transform: scale(1.1); }

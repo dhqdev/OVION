@@ -94,6 +94,7 @@ import {
 } from '../services/tmdbService';
 import { recuarUmaTela, useVoltarFecha } from '../hooks/useVoltarFecha';
 import { useFichaDe } from '../hooks/useFichaDe';
+import { TitulosSemelhantes } from './TitulosSemelhantes';
 import { httpsFirst } from '../utils/sourceOrder';
 import {
   andamentoDe, aoMudarAndamento,
@@ -2779,6 +2780,14 @@ export function VodCatalog({
                       </ul>
                     </div>
                   )}
+
+                  {/* Títulos semelhantes: o que o acervo tem de parecido com o título aberto. */}
+                  <TitulosSemelhantes
+                    tmdbId={idEfetivo}
+                    serie={aberto.serie}
+                    titulo={aberto.titulo}
+                    aoAbrir={(i) => void abrirItemDestaque(i)}
+                  />
 
                   {modalCarregando && <EsqueletoTexto linhas={3} rotulo="Carregando opções" />}
                   {erroModal && <p className="vod-erro">{erroModal}</p>}

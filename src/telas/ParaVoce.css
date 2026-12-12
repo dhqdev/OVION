@@ -1,0 +1,16 @@
+/* Para você: a grade de sugestões no alto e as fileiras "Porque você ..." embaixo. */
+.tela-para-voce { padding-bottom: 3rem; }
+.tela-para-voce .tela-sub { margin-bottom: 0.2rem; }
+.para-voce-grade { margin: 1.2rem 0 2.2rem; }
+.para-voce-vazio p { max-width: 30rem; margin: 0 auto; line-height: 1.5; }
+.para-voce-ir {
+  margin-top: 1.2rem; padding: 0.7rem 1.5rem; border: 0; border-radius: 999px;
+  background: var(--ovion-gradiente); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+}
+.para-voce-ir:hover, .para-voce-ir:focus-visible { filter: brightness(1.1); outline: 2px solid #fff; outline-offset: 2px; }
+
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .para-voce-grade { margin: 0.8rem 0 1.6rem; }
+}
+
+.modo-tv .tela-para-voce .tela-miolo { padding-left: 7%; padding-right: 7%; }
