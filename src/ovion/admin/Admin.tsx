@@ -1864,21 +1864,31 @@ export default function Admin() {
                 <div><strong>{resumo.online}</strong><small>online</small></div>
               </div>
             )}
-            <div className="adm-folha-secoes">
+            {/* Tudo em cartões quadrados, três por linha no celular em pé. */}
+            <div className="adm-folha-grade">
               {ABAS_MAIS.map((a) => (
-                <button key={a.id} className={`adm-folha-secao${rota.aba === a.id ? ' ativa' : ''}`} aria-current={rota.aba === a.id ? 'page' : undefined}
+                <button key={a.id} className={`adm-quadrado${rota.aba === a.id ? ' ativa' : ''}`} aria-current={rota.aba === a.id ? 'page' : undefined}
                   onClick={() => irPara({ aba: a.id })}>
-                  <span className="adm-nav-icone">{a.icone}</span>
-                  <span><strong>{a.nome}</strong><small>{a.descricao}</small></span>
-                  {contador[a.id] !== undefined && <span className="adm-nav-conta">{contador[a.id]}</span>}
+                  <span className="adm-quadrado-icone">{a.icone}</span>
+                  <strong>{a.nome}</strong>
+                  {contador[a.id] !== undefined && <span className="adm-quadrado-conta">{a.id === 'planos' ? resumo?.assinaturasAtivas : contador[a.id]}</span>}
                 </button>
               ))}
+              <button className="adm-quadrado" onClick={() => irPara({ aba: 'pagamentos' })}>
+                <span className="adm-quadrado-icone">{Icone.pagamentos}</span><strong>Comprovantes</strong>
+                {resumo?.pagamentosPendentes ? <b className="adm-quadrado-conta alerta">{resumo.pagamentosPendentes}</b> : null}
+              </button>
+              <button className="adm-quadrado" onClick={() => irPara({ aba: 'usuarios', filtro: 'vencendo' })}>
+                <span className="adm-quadrado-icone">{Icone.usuarios}</span><strong>Vencendo em 7 dias</strong>
+                {resumo?.vencendoEm7Dias ? <b className="adm-quadrado-conta alerta">{resumo.vencendoEm7Dias}</b> : null}
+              </button>
+              <button className="adm-quadrado" onClick={() => irPara({ aba: 'acessos', filtro: 'falhas' })}>
+                <span className="adm-quadrado-icone">{Icone.acessos}</span><strong>Tentativas recusadas</strong>
+                {resumo?.falhas24h ? <b className="adm-quadrado-conta alerta">{resumo.falhas24h}</b> : null}
+              </button>
+              <a className="adm-quadrado" href="/home"><span className="adm-quadrado-icone">{Icone.app}</span><strong>Abrir o app</strong></a>
+              <button className="adm-quadrado perigo" onClick={() => void sair()}><span className="adm-quadrado-icone">{Icone.sair}</span><strong>Sair</strong></button>
             </div>
-            <button className="adm-folha-item" onClick={() => irPara({ aba: 'pagamentos' })}>{Icone.pagamentos}Comprovantes de Pix{resumo?.pagamentosPendentes ? <b>{resumo.pagamentosPendentes}</b> : null}</button>
-            <button className="adm-folha-item" onClick={() => irPara({ aba: 'usuarios', filtro: 'vencendo' })}>{Icone.usuarios}Vencendo em 7 dias{resumo?.vencendoEm7Dias ? <b>{resumo.vencendoEm7Dias}</b> : null}</button>
-            <button className="adm-folha-item" onClick={() => irPara({ aba: 'acessos', filtro: 'falhas' })}>{Icone.acessos}Tentativas recusadas{resumo?.falhas24h ? <b>{resumo.falhas24h}</b> : null}</button>
-            <a className="adm-folha-item" href="/home">{Icone.app}Abrir o app</a>
-            <button className="adm-folha-item perigo" onClick={() => void sair()}>{Icone.sair}Sair</button>
           </div>
         </div>
       )}

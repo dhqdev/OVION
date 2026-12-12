@@ -976,3 +976,46 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
   .adm-nav-baixo button { font-size: 9.5px; }
   .adm-topo-marca { display: none; }
 }
+
+/* "Mais" no celular: folha que cabe na tela (rola por dentro) e cartões quadrados. */
+@media (max-width: 860px) {
+  .adm-folha {
+    gap: 14px;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px max(18px, env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+  .adm-folha .adm-eu { padding: 2px 2px 0; }
+  .adm-folha-numeros { gap: 10px; margin: 0; }
+  .adm-folha-numeros div { min-width: 0; padding: 12px; }
+  .adm-folha-numeros strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adm-folha-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
+  .adm-quadrado {
+    position: relative; aspect-ratio: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+    padding: 14px; border: 1px solid var(--adm-borda); border-radius: 20px; background: rgba(255, 255, 255, 0.04);
+    color: var(--adm-texto); font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent; transition: transform 0.15s ease;
+  }
+  .adm-quadrado:active { transform: scale(0.96); }
+  .adm-quadrado-icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: #c4b5fd; }
+  .adm-quadrado-icone svg { width: 21px; height: 21px; }
+  .adm-quadrado strong { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: normal; word-break: normal; hyphens: none; }
+  .adm-quadrado-conta {
+    position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 66px);
+    padding: 3px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); font-size: 11.5px; font-weight: 600; font-style: normal;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--adm-texto);
+  }
+  .adm-quadrado-conta.alerta { background: rgba(251, 191, 36, 0.18); color: #fcd34d; }
+  .adm-quadrado.ativa { border-color: rgba(167, 139, 250, 0.5); background: linear-gradient(140deg, rgba(79, 227, 208, 0.12), rgba(139, 92, 246, 0.2)); }
+  .adm-quadrado.ativa .adm-quadrado-icone { background: linear-gradient(140deg, #4fe3d0, #8b5cf6); color: #071018; }
+  .adm-quadrado.perigo { color: #fca5a5; }
+  .adm-quadrado.perigo .adm-quadrado-icone { color: #fca5a5; background: rgba(248, 113, 113, 0.12); }
+}
+@media (max-width: 360px) {
+  /* Celular pequeno: dois por linha, para os nomes caberem inteiros. */
+  .adm-folha-grade { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-quadrado { aspect-ratio: 4 / 3; padding: 12px; border-radius: 16px; }
+  .adm-folha-numeros strong { font-size: 14px; }
+}
