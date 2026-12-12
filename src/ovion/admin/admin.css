@@ -929,3 +929,50 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
   .adm-chat-voltar { display: grid; }
   .adm-chat-nenhuma { display: none; }
 }
+
+/* ───────────── celular e tablet: nada passa da largura ─────────────
+   No iPhone, tocar num campo com letra menor que 16px dá zoom na página e o
+   zoom fica: o painel inteiro aparece maior e cortado à direita (cabeçalho,
+   cartões, barra de baixo). Todo campo do painel tem 16px em tela de toque. */
+@media (pointer: coarse) {
+  .adm input:not([type='checkbox']):not([type='radio']):not([type='range']), .adm select, .adm textarea { font-size: 16px !important; }
+}
+.adm-atualizar-curto { display: none; }
+@media (max-width: 860px) {
+  /* A coluna nunca cresce além da tela por causa de um conteúdo largo. */
+  .adm { grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
+  .adm-duas { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .adm-topo { gap: 10px; }
+  .adm-topo h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adm-topo-eu { flex: none; }
+  .adm-atualizar { flex: none; margin-left: 0; }
+  .adm-atualizar-longo { display: none; }
+  .adm-atualizar-curto { display: inline; }
+  .adm-cartao, .adm-bloco, .adm-kpi, .adm-pagamento, .adm-plano { min-width: 0; }
+  .adm-cartao span, .adm-cartao small { overflow-wrap: anywhere; }
+  .adm-bloco { padding: 16px; }
+  .adm-lista button { gap: 12px; padding: 12px 2px; }
+  .adm-lista-fim { max-width: 45%; }
+  /* Data e "2 dias" um embaixo do outro: não empurram a linha para fora. */
+  .adm-lista-fim > span { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+  .adm-lista-fim > span > small { font-size: 12px; }
+  .adm-lista-fim .adm-sep { display: none; }
+  .adm-pessoa { min-width: 0; }
+  .adm-pessoa > div { min-width: 0; }
+  .adm-tabela .adm-pessoa small { display: block; overflow-wrap: anywhere; }
+}
+@media (max-width: 640px) {
+  .adm-cartoes { gap: 12px; margin-bottom: 18px; }
+  .adm-cartao { padding: 15px 16px; gap: 6px; }
+  .adm-tabela td { gap: 16px; padding: 5px 0; }
+  .adm-tabela tr { padding: 14px 16px; }
+}
+@media (max-width: 360px) {
+  .adm-conteudo { padding-left: 12px; padding-right: 12px; }
+  .adm-cartoes { gap: 10px; }
+  .adm-cartao { padding: 13px 12px; }
+  .adm-cartao strong { font-size: 20px; }
+  .adm-nav-baixo { left: 8px; right: 8px; }
+  .adm-nav-baixo button { font-size: 9.5px; }
+  .adm-topo-marca { display: none; }
+}
