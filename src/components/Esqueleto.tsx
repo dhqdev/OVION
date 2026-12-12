@@ -19,7 +19,7 @@ type Comum = { rotulo?: string; className?: string };
 
 function Raiz({ rotulo, className, children, style }: Comum & { children: ReactNode; style?: CSSProperties }) {
   return (
-    <div className={`esq${className ? ` ${className}` : ''}`} role="status" aria-live="polite" aria-label={rotulo || 'Carregando'} style={style}>
+    <div className={`esq-raiz${className ? ` ${className}` : ''}`} role="status" aria-live="polite" aria-label={rotulo || 'Carregando'} style={style}>
       {children}
     </div>
   );

@@ -1,7 +1,7 @@
 /* Esqueletos (Esqueleto.tsx): blocos cinza no formato do conteúdo, pulsando devagar. */
-.esq { --esq-cor: rgba(255, 255, 255, 0.085); width: 100%; }
+.esq-raiz { --esq-cor: rgba(255, 255, 255, 0.085); width: 100%; }
 .esq-b {
-  display: block; background: var(--esq-cor); border-radius: 6px;
+  display: block; background: var(--esq-cor, rgba(255, 255, 255, 0.085)); border-radius: 6px;
   opacity: var(--esq-tom, 1); animation: esq-pulsa 1.6s ease-in-out infinite;
 }
 .esq-linha .esq-b, .esq-grade .esq-b { animation-delay: calc((1 - var(--esq-tom, 1)) * 0.6s); }
