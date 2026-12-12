@@ -153,6 +153,9 @@ export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver to
     const dir = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
     setBorda((prev) => (prev.esq !== esq || prev.dir !== dir ? { esq, dir } : prev));
   };
+  // Setas pequenas nas duas pontas, fora dos cartões (pedido do david): ficam
+  // sempre ali quando a fileira passa da tela; a do lado sem mais nada apaga.
+  const corre = borda.esq || borda.dir;
 
   useEffect(() => {
     medir();
@@ -170,9 +173,17 @@ export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver to
         {aoVerTodos && <button className="fileira-ver" onClick={aoVerTodos}>{rotuloVerTodos} ›</button>}
       </header>
       <div className="fileira-corpo">
-        {borda.esq && <button className="fileira-seta esq" onClick={() => rolar(-1)} aria-label="Anterior">‹</button>}
+        {corre && (
+          <button type="button" className="fileira-seta esq" onClick={() => rolar(-1)} disabled={!borda.esq} aria-label="Anterior" tabIndex={-1} data-focusable="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+          </button>
+        )}
         <div className="fileira-trilho" ref={trilho} onScroll={medir}>{children}</div>
-        {borda.dir && <button className="fileira-seta dir" onClick={() => rolar(1)} aria-label="Próximo">›</button>}
+        {corre && (
+          <button type="button" className="fileira-seta dir" onClick={() => rolar(1)} disabled={!borda.dir} aria-label="Próximo" tabIndex={-1} data-focusable="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+          </button>
+        )}
       </div>
     </section>
   );

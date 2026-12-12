@@ -72,16 +72,23 @@
   scroll-padding-inline: clamp(1rem, 3vw, 3rem);
 }
 .fileira-trilho::-webkit-scrollbar { display: none; }
+.fileira { --fileira-borda: clamp(1rem, 3vw, 3rem); }
+/* Rolar a fileira (ou clicar rápido nas setas) não seleciona os cartões: era o véu lilás por cima deles. */
+.fileira-corpo { -webkit-user-select: none; user-select: none; }
+/* Setas: pequenas, uma em cada ponta, no espaço da borda (fora dos cartões), na altura do meio dos cartões. */
 .fileira-seta {
-  position: absolute; top: 8px; bottom: 36px; z-index: 3; width: 44px; border-radius: 14px;
-  font-size: 2rem; line-height: 1; color: #fff; opacity: 0; transition: opacity 0.15s;
-  background: rgba(20, 22, 38, 0.6); border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  position: absolute; top: 50%; z-index: 3; width: 30px; height: 30px; margin-top: -17px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; color: #fff; cursor: pointer;
+  background: rgba(20, 22, 38, 0.82); border: 1px solid rgba(255, 255, 255, 0.18);
+  opacity: 0.85; transition: opacity 0.15s, background 0.15s, transform 0.15s;
 }
-.fileira-seta.esq { left: 6px; }
-.fileira-seta.dir { right: 6px; }
+.fileira-seta svg { width: 16px; height: 16px; }
+.fileira-seta.esq { left: max(2px, calc(var(--fileira-borda) / 2 - 15px)); }
+.fileira-seta.dir { right: max(2px, calc(var(--fileira-borda) / 2 - 15px)); }
 .fileira-corpo:hover .fileira-seta { opacity: 1; }
-.fileira-seta:hover { background: rgba(79, 243, 224, 0.25); }
+.fileira-seta:hover:not(:disabled) { background: #7c3aed; border-color: #a78bfa; transform: scale(1.08); }
+.fileira-seta:disabled { opacity: 0.25 !important; cursor: default; }
+.modo-tv .fileira-seta { display: none; }
 
 /* ---------- Cartões ---------- */
 .cartao-capa-wrap { position: relative; flex: 0 0 auto; width: 154px; scroll-snap-align: start; }

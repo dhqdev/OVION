@@ -327,6 +327,8 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
 
 .vod-fileira-trilho-wrapper {
   position: relative;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .vod-fileira-trilho {

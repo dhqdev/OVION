@@ -100,6 +100,7 @@
   /* A primeira fileira sobe sobre o degradê do destaque. */
   .tela-inicio .heroi + * { margin-top: clamp(-7.5rem, -14vh, -4rem); }
   .tela-inicio .heroi ~ * { position: relative; z-index: 2; }
+  .tela-inicio .fileira { --fileira-borda: clamp(1.5rem, 4vw, 4rem); }
   .tela-inicio .fileira > header, .tela-inicio .fileira-trilho { padding-left: clamp(1.5rem, 4vw, 4rem); padding-right: clamp(1.5rem, 4vw, 4rem); }
   .tela-inicio .fileira-trilho { scroll-padding-inline: clamp(1.5rem, 4vw, 4rem); }
 }
