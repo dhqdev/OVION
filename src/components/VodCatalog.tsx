@@ -147,6 +147,14 @@ interface VodCatalogProps {
   playerOpen?: boolean;
   activeMovie?: Movie | null;
   isAdultUnlocked: boolean;
+  /**
+   * O filme começou a tocar direto de outra tela (o "Assistir" do Início, um
+   * cartão do "Continuar assistindo"): a pessoa nem viu a ficha, então fechar o
+   * filme tem que levá-la de volta para lá, e não para a aba Filmes.
+   */
+  aoTocarDeFora?: () => void;
+  /** Recebe o fechamento da ficha, para o player fechá-la junto (e voltar à tela de origem). */
+  fecharFichaRef?: { current: (() => void) | null };
 }
 
 interface Item {
@@ -311,6 +319,8 @@ export function VodCatalog({
   playerOpen = false,
   activeMovie = null,
   isAdultUnlocked,
+  aoTocarDeFora,
+  fecharFichaRef,
 }: VodCatalogProps) {
   const local = useLocation();
   const navegar = useNavigate();
@@ -1292,6 +1302,11 @@ export function VodCatalog({
   }, []);
 
   const fecharAtor = useCallback(() => setAtor(null), []);
+  useEffect(() => {
+    if (!fecharFichaRef) return;
+    fecharFichaRef.current = fecharModal;
+    return () => { fecharFichaRef.current = null; };
+  }, [fecharFichaRef, fecharModal]);
   useVoltarFecha(!!aberto, fecharModal);
   useVoltarFecha(!!ator, fecharAtor);
 
@@ -1490,12 +1505,14 @@ export function VodCatalog({
       const ep = episodiosAgrupados.find((e) => e.temporada === partidaSerie.temporada && e.numero === partidaSerie.numero);
       if (!ep) return;
       pedidoTocarRef.current = null;
+      if (voltaParaOrigemRef.current) aoTocarDeFora?.();
       tocarEpisodio(ep);
     } else if (fontesAbertas?.length) {
       pedidoTocarRef.current = null;
+      if (voltaParaOrigemRef.current) aoTocarDeFora?.();
       tocarFilme(aberto.titulo, fontesAbertas);
     }
-  }, [aberto, playerOpen, partidaSerie, filmesDaSerie, episodiosAgrupados, fontesAbertas, tocarEpisodio, tocarFilme]);
+  }, [aberto, playerOpen, partidaSerie, filmesDaSerie, episodiosAgrupados, fontesAbertas, tocarEpisodio, tocarFilme, aoTocarDeFora]);
 
   const temporadaAtiva = temporada > 0 && temporadas.includes(temporada)
     ? temporada

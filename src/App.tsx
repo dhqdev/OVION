@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { ConnectTv } from './connect/ConnectTv';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
@@ -574,15 +574,31 @@ function MoviesPage() {
     } : null);
   }, []);
 
+  /*
+   * Filme que começou direto de outra tela (Início, Busca, Favoritos…): a
+   * pessoa não passou pela ficha, então fechar o filme (X, voltar do player ou
+   * do celular) fecha a ficha junto e volta para a tela de onde ela veio, na
+   * rolagem em que estava, em vez de deixá-la na aba Filmes.
+   */
+  const [tocouDeFora, setTocouDeFora] = useState(false);
+  const fecharFichaRef = useRef<(() => void) | null>(null);
+  const aoTocarDeFora = useCallback(() => setTocouDeFora(true), []);
+
   const handleBackFromMovie = useCallback(() => {
     setSelectedMovie(null);
     setSeriesInfo(null);
     setMinimizado(false);
-  }, []);
+    if (tocouDeFora) {
+      setTocouDeFora(false);
+      fecharFichaRef.current?.();
+    }
+  }, [tocouDeFora]);
   const minimizar = useCallback(() => setMinimizado(true), []);
   const expandir = useCallback(() => setMinimizado(false), []);
   // O voltar do celular reduz o player ao quadradinho e volta à ficha (na TV, fecha).
-  useVoltarFecha(!!selectedMovie && !minimizado, ehTv() ? handleBackFromMovie : minimizar);
+  // Veio direto de outra tela: não há ficha para onde voltar, então fecha.
+  const voltarFecha = ehTv() || tocouDeFora;
+  useVoltarFecha(!!selectedMovie && !minimizado, voltarFecha ? handleBackFromMovie : minimizar);
   const playerTelaInteira = !!selectedMovie && !minimizado;
 
   const handleBackFromCatalog = useCallback(() => {
@@ -604,6 +620,8 @@ function MoviesPage() {
             isAdultUnlocked={isAdultUnlocked}
             playerOpen={playerTelaInteira}
             activeMovie={selectedMovie}
+            aoTocarDeFora={aoTocarDeFora}
+            fecharFichaRef={fecharFichaRef}
           />
         </div>
       </Suspense>}
@@ -630,7 +648,7 @@ function MoviesPage() {
                 seriesInfo={seriesInfo}
                 onEpisodeChange={handleEpisodeChange}
                 mini={minimizado}
-                onMinimize={minimizar}
+                onMinimize={voltarFecha ? undefined : minimizar}
                 onExpand={expandir}
               />
             </div>
