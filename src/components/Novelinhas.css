@@ -2,7 +2,7 @@
 .novelinhas { padding: 0 28px 48px; color: #fff; }
 .novelinhas-aviso { padding: 48px 28px; color: rgba(255, 255, 255, 0.7); }
 .novelinhas-secao h2 { font-size: 1.15rem; margin: 8px 0 12px; }
-.novelinhas-trilho { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
+.novelinhas-trilho { display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; scrollbar-width: thin; }
 .novelinhas-trilho .novelinhas-cartao { flex: 0 0 150px; }
 
 .novelinhas-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 20px 0 6px; }
