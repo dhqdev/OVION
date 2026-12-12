@@ -6,6 +6,7 @@ import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
 import { Inicio } from './telas/Inicio';
 import { Radios } from './telas/Radios';
 import { Favoritos } from './telas/Favoritos';
+import { ParaVoce } from './telas/ParaVoce';
 import { Busca } from './telas/Busca';
 import { parar as pararRadio } from './services/radioPlayer';
 import { Ajustes } from './telas/Ajustes';
@@ -677,6 +678,7 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/eventos': 'Jogos e Eventos ao Vivo · Ovion',
   '/busca': 'Buscar Canais, Filmes e Séries · Ovion',
   '/favoritos': 'Favoritos · Ovion',
+  '/para-voce': 'Para você · Ovion',
   '/ajustes': 'Ajustes e Listas · Ovion',
   '/formato': 'Formato de Listas e Catálogo · Ovion',
   '/suporte': 'Suporte e Ajuda · Ovion',
@@ -736,6 +738,7 @@ function AppLayout() {
       {/* Link direto para a conversa com o suporte (QR da TV, avisos): abre por cima do Início. */}
       <Route path="/mensagens" element={<Navigate to="/home" replace />} />
       <Route path="/favoritos" element={<Favoritos key={chave} />} />
+      <Route path="/para-voce" element={<ParaVoce key={chave} />} />
       <Route path="/radios" element={<Radios key={chave} />} />
       <Route path="/ajustes" element={<Ajustes />} />
       <Route path="/conectar" element={<Suspense fallback={null}><Conectar /></Suspense>} />

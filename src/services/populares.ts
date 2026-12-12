@@ -386,9 +386,16 @@ export async function parecidosCom(
   serie: boolean,
   opcoes: { comAcervo: boolean; chaveAcervo: string },
 ): Promise<ItemPopular[]> {
-  const caminho = `${serie ? 'tv' : 'movie'}/${tmdbId}/recommendations`;
-  const brutosRec = await lista(caminho, serie, 2).catch(() => [] as Bruto[]);
-  const casador = opcoes.comAcervo ? await criarCasador(opcoes.chaveAcervo) : null;
+  const tipo = serie ? 'tv' : 'movie';
+  // Recomendações primeiro (quem viu este viu aqueles); os "parecidos" (mesmos
+  // gêneros e palavras-chave) completam quando o acervo casa poucos.
+  const [rec, sim, casador] = await Promise.all([
+    lista(`${tipo}/${tmdbId}/recommendations`, serie, 2).catch(() => [] as Bruto[]),
+    lista(`${tipo}/${tmdbId}/similar`, serie, 1).catch(() => [] as Bruto[]),
+    opcoes.comAcervo ? criarCasador(opcoes.chaveAcervo) : Promise.resolve(null),
+  ]);
+  const vistos = new Set<number>([tmdbId]);
+  const brutosRec = [...rec, ...sim].filter((b) => (vistos.has(b.id) ? false : (vistos.add(b.id), true)));
   const kids = ehKids();
   const out: ItemPopular[] = [];
   for (const b of brutosRec) {
