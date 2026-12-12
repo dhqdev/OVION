@@ -1937,6 +1937,9 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .vod-modal-backdrop {
     padding: 0;
+    /* Deitado: a folha não entra por baixo da ilha nem das bordas curvas. */
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
     align-items: end;
     justify-items: stretch;
     background: rgba(4, 5, 10, 0.6);

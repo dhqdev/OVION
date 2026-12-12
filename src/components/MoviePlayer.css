@@ -957,9 +957,9 @@
 /* Mobile Adjustments for Next Episode */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .next-episode-overlay {
-    bottom: 120px;
-    right: 16px;
-    left: 16px;
+    bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+    right: max(16px, env(safe-area-inset-right, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
   }
 
   .next-episode-card {
@@ -1510,6 +1510,10 @@
   display: flex;
   flex-direction: column;
   padding: 1.35rem;
+  /* iPhone: o cabeçalho fica abaixo da ilha e a lista acima da barra de gestos. */
+  padding-top: max(1.35rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
+  padding-right: max(1.35rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(1.35rem, env(safe-area-inset-bottom, 0px));
   background: rgba(18, 18, 18, 0.975);
   border-left: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: -24px 0 70px rgba(0, 0, 0, 0.46);
@@ -1678,7 +1682,7 @@
 @media (max-width: 700px) {
   .episode-browser {
     width: 100%;
-    padding: 1rem;
+    padding: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.5rem)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
   }
 
   .controls-top {

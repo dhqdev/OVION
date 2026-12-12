@@ -506,6 +506,9 @@
   flex-direction: column;
   overflow: hidden;
   background: #0a0a0a;
+  /* A lista não entra por baixo da ilha nas laterais. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 .tv-page.deitado.tocando .mobile-player {
