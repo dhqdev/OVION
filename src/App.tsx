@@ -45,7 +45,7 @@ import { FaixaVendoComo } from './ovion/VendoComo';
 import { AvisoServicos } from './components/AvisoServicos';
 import { IntroAoEntrar } from './ovion/intro/IntroAoEntrar';
 import { PreviaCartao } from './components/PreviaCartao';
-import { EsqueletoTela } from './components/Esqueleto';
+import { EsqueletoAdmin, EsqueletoTela } from './components/Esqueleto';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -719,7 +719,7 @@ function AppLayout() {
   const conteudo = (
     <>
     <Routes>
-      <Route path="/admin" element={<Suspense fallback={<LoadingFallback />}><AdminOvion /></Suspense>} />
+      <Route path="/admin" element={<Suspense fallback={<EsqueletoAdmin tela />}><AdminOvion /></Suspense>} />
       {/* Página institucional (só para quem ainda não abriu o app no navegador; TVs e PWA vão direto ao app). */}
       <Route path="/" element={<RaizDoSite app={<Inicio key={chave} />} />} />
       <Route path="/home" element={<Inicio key={chave} />} />

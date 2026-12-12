@@ -98,3 +98,28 @@ export function EsqueletoTela({ rotulo, className }: Comum) {
     </Raiz>
   );
 }
+
+/**
+ * Painel do super admin carregando: a lateral com as abas e o conteúdo com os
+ * números e uma tabela. `tela` desenha a lateral também (entrando no painel).
+ */
+export function EsqueletoAdmin({ tela, rotulo, className }: Comum & { tela?: boolean }) {
+  const conteudo = (
+    <div className="esq-adm-conteudo">
+      <i className="esq-b esq-adm-titulo" />
+      <div className="esq-adm-kpis">{Array.from({ length: 4 }, (_, i) => <i key={i} className="esq-b" style={tom(i, 4)} />)}</div>
+      <i className="esq-b esq-adm-bloco" />
+      <EsqueletoLinhas linhas={5} />
+    </div>
+  );
+  if (!tela) return <Raiz rotulo={rotulo} className={`esq-adm-so${className ? ` ${className}` : ''}`}>{conteudo}</Raiz>;
+  return (
+    <Raiz rotulo={rotulo || 'Abrindo o painel'} className={`esq-adm${className ? ` ${className}` : ''}`}>
+      <div className="esq-adm-lateral">
+        <i className="esq-b esq-adm-marca" />
+        {Array.from({ length: 9 }, (_, i) => <i key={i} className="esq-b esq-adm-aba" style={tom(i, 9)} />)}
+      </div>
+      {conteudo}
+    </Raiz>
+  );
+}
