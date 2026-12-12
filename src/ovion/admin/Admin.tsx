@@ -255,7 +255,7 @@ function Vencimento({ a }: { a: Assinatura | null | undefined }) {
     <span>
       {data(a.expiraEm)}
       {a.vigente && a.diasRestantes !== null && (
-        <small className={a.diasRestantes <= 7 ? 'adm-alerta' : 'adm-fraco'}> · {a.diasRestantes} {a.diasRestantes === 1 ? 'dia' : 'dias'}</small>
+        <small className={a.diasRestantes <= 7 ? 'adm-alerta' : 'adm-fraco'}><span className="adm-sep"> · </span>{a.diasRestantes} {a.diasRestantes === 1 ? 'dia' : 'dias'}</small>
       )}
     </span>
   );
@@ -1806,7 +1806,7 @@ export default function Admin() {
           <h1>{titulo}</h1>
           {atualizacao?.nova && (
             <button className="adm-atualizar" onClick={() => setVerAtualizacao(true)} title="Ver o que mudou e atualizar">
-              <i aria-hidden="true" /><span>Nova atualização disponível</span>
+              <i aria-hidden="true" /><span className="adm-atualizar-longo">Nova atualização disponível</span><span className="adm-atualizar-curto">Atualizar</span>
             </button>
           )}
           <button className="adm-topo-eu" onClick={() => setMais(true)} aria-label="Minha conta">{nomeEu.charAt(0).toUpperCase()}</button>
