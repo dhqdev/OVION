@@ -1,8 +1,13 @@
 /**
- * Quando a intro toca: ao entrar no perfil. Se a escolha de perfil abre junto
- * com o app, a intro espera a escolha; se não abre, toca na primeira tela do
- * app. Trocando de perfil, a intro toca na hora do toque (assim o som pode
- * tocar), apaga no fim e a página recarrega no perfil novo, sem tocar de novo.
+ * Quando a intro toca: SÓ quando a pessoa entra num perfil (toca nele na escolha
+ * de perfil), nunca em outro momento (regra do david, dez/2026). Abrindo o app
+ * sem a escolha de perfil, não toca. Trocando de perfil, a intro toca na hora
+ * do toque (assim o som pode tocar), apaga no fim e a página recarrega no
+ * perfil novo, sem tocar de novo.
+ *
+ * Enquanto a escolha está aberta e enquanto a intro toca, as telas principais
+ * vão sendo pré-carregadas (plataforma/preCarregar.ts), para tudo estar pronto
+ * quando ela acabar.
  */
 import { useEffect, useState } from 'react';
 import { IntroOvion } from './IntroOvion';
@@ -12,6 +17,7 @@ import { estadoConta } from '../../conta/conta';
 import { EVENTO_INTRO, lerSeguimento, limparSeguimento, marcarSeguimento, type PedidoIntro } from './pedir';
 import { epocaAtual } from './epocas';
 import { prepararSomDaIntro } from './som';
+import { preCarregarTelas } from '../../plataforma/preCarregar';
 
 /** A mesma conta que a escolha de perfil faz para abrir sozinha. */
 function escolhaVaiAbrir(): boolean {
@@ -27,12 +33,14 @@ export function IntroAoEntrar({ naTelaDoApp }: { naTelaDoApp: boolean }) {
   // Decide uma vez, na primeira tela do app (nunca na apresentação nem nas páginas legais).
   if (estado === 'antes' && naTelaDoApp) {
     // Chegando da troca de perfil, a intro já tocou na página de antes.
-    setEstado(seguimento ? 'feita' : escolhaVaiAbrir() ? 'esperando' : 'tocando');
+    setEstado(!seguimento && escolhaVaiAbrir() ? 'esperando' : 'feita');
   }
 
   useEffect(() => { if (seguimento) limparSeguimento(); }, [seguimento]);
   // Enquanto a escolha de perfil está aberta, o som já vai baixando.
   useEffect(() => { if (estado === 'esperando') prepararSomDaIntro(epocaAtual()); }, [estado]);
+  // Escolhendo o perfil ou com a intro na tela: as telas já vão carregando por baixo.
+  useEffect(() => { if (estado === 'esperando' || estado === 'tocando') preCarregarTelas(); }, [estado]);
 
   useEffect(() => {
     const tocar = (e: Event) => {

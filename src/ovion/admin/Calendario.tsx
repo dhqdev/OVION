@@ -8,7 +8,7 @@
  *  - comprovante: Pix mandado esperando aprovação.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CuboCarregando } from '../../components/CuboCarregando';
+import { EsqueletoBloco } from '../../components/Esqueleto';
 import { adminApi, DIA, reais, type Assinatura, type Pagamento, type Usuario } from './api';
 import './calendario.css';
 
@@ -144,7 +144,7 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
   const base = useMemo(() => (dados ? montar(dados.usuarios, dados.aprovados, dados.enviados, dados.agora) : null), [dados]);
 
   if (erro) return <div className="adm-vazio">{erro} <button className="adm-secundario" onClick={carregar}>Tentar de novo</button></div>;
-  if (!base) return <CuboCarregando texto="Carregando…" />;
+  if (!base) return <EsqueletoBloco altura={460} rotulo="Carregando o calendário" />;
 
   const doCliente = cliente !== null ? base.clientes.find((c) => c.id === cliente) ?? null : null;
   const eventos = cliente !== null ? base.eventos.filter((e) => e.usuarioId === cliente) : base.eventos;

@@ -43,7 +43,7 @@ import { RaizChat } from './chat/RaizChat';
 import { FaixaVendoComo } from './ovion/VendoComo';
 import { AvisoServicos } from './components/AvisoServicos';
 import { IntroAoEntrar } from './ovion/intro/IntroAoEntrar';
-import { CuboCarregando } from './components/CuboCarregando';
+import { EsqueletoTela } from './components/Esqueleto';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -68,12 +68,8 @@ const AppDownload = lazy(() => import('./components/AppDownload').then(m => ({ d
 const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
 const Novidades = lazy(() => import('./components/Novidades').then(m => ({ default: m.Novidades })));
 
-// Carregamento entre telas: o cubo 3D do Ovion na tela inteira.
-const LoadingFallback = () => (
-  <div className="carregando-tela-cheia">
-    <CuboCarregando tamanho="tela" texto="Carregando…" />
-  </div>
-);
+// Carregamento entre telas: o esqueleto da tela (o cubo fica só no player, abrindo o vídeo).
+const LoadingFallback = () => <EsqueletoTela rotulo="Carregando" />;
 
 interface ToastState {
   message: string;

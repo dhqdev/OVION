@@ -20,7 +20,7 @@ import {
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
-import { CuboCarregando } from '../../components/CuboCarregando';
+import { EsqueletoBloco, EsqueletoLinhas } from '../../components/Esqueleto';
 import { CalendarioRecebimentos } from './Calendario';
 
 const VerPdf = lazy(() => import('./VerPdf'));
@@ -276,7 +276,7 @@ function Vazio({ texto }: { texto: string }) {
 type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
 
 function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
-  if (!r) return <CuboCarregando texto="Carregando…" />;
+  if (!r) return <EsqueletoLinhas linhas={6} />;
   const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
     ...(r.chatNaoLidas ? [{ rotulo: 'Mensagens não lidas', valor: r.chatNaoLidas, ir: { aba: 'mensagens' as Aba }, alerta: true, dica: 'clientes esperando resposta' }] : []),
     ...(r.pagamentosPendentes ? [{ rotulo: 'Comprovantes para aprovar', valor: r.pagamentosPendentes, ir: { aba: 'pagamentos' as Aba },
@@ -364,7 +364,7 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
         </div>
         <button className="adm-primario" onClick={() => setNovo(true)}>+ Novo usuário</button>
       </div>
-      {!lista ? <CuboCarregando texto="Carregando…" /> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
+      {!lista ? <EsqueletoLinhas linhas={6} /> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
         <div className="adm-rolagem">
           <table className="adm-tabela clicavel">
             <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th><th title="Dados que passaram pelo servidor nos últimos 30 dias">Uso 30 dias</th><th /></tr></thead>
@@ -500,7 +500,7 @@ function DetalheUsuario({ id, planos, aoVoltar }: { id: number; planos: Plano[];
   useEffect(carregar, [carregar]);
 
   const voltar = <button className="adm-voltar" onClick={aoVoltar}>{Icone.voltar}<span>Usuários</span></button>;
-  if (!d) return <>{voltar}{erro ? <Vazio texto="Não consegui abrir este usuário." /> : <CuboCarregando texto="Carregando…" />}</>;
+  if (!d) return <>{voltar}{erro ? <Vazio texto="Não consegui abrir este usuário." /> : <EsqueletoLinhas linhas={6} />}</>;
 
   const u = d.usuario;
   const cliente = u.papel === 'usuario';
@@ -1050,8 +1050,8 @@ function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
       </div>{status !== 'config' && status !== 'calendario' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
 
       {status === 'calendario' ? <CalendarioRecebimentos abrirCliente={abrirCliente} /> : status === 'config' ? (
-        ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <CuboCarregando texto="Carregando…" />
-      ) : !lista ? <CuboCarregando texto="Carregando…" /> : lista.length === 0 ? (
+        ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <EsqueletoLinhas linhas={6} />
+      ) : !lista ? <EsqueletoLinhas linhas={6} /> : lista.length === 0 ? (
         <Vazio texto={status === 'enviado' ? 'Nenhum comprovante esperando. Quando um cliente mandar, ele aparece aqui.' : 'Nada por aqui.'} />
       ) : (
         <div className="adm-pagamentos">
@@ -1110,14 +1110,14 @@ function Comprovante({ p }: { p: Pagamento }) {
   }, [p.id]);
   const falhou = useCallback(() => setPdfFalhou(true), []);
   if (erro) return <Vazio texto={erro} />;
-  if (!url || !arquivo) return <CuboCarregando texto="Abrindo…" />;
+  if (!url || !arquivo) return <EsqueletoBloco altura={480} rotulo="Abrindo" />;
   const pdf = p.comprovanteTipo === 'application/pdf' || arquivo.type === 'application/pdf';
   return (
     <div className="adm-comprovante">
       {pdf
         ? (pdfFalhou
           ? <Vazio texto="Não consegui mostrar este PDF aqui. Use “Abrir em outra aba”." />
-          : <Suspense fallback={<CuboCarregando texto="Abrindo o PDF…" />}><VerPdf arquivo={arquivo} aoFalhar={falhou} /></Suspense>)
+          : <Suspense fallback={<EsqueletoBloco altura={480} rotulo="Abrindo o PDF" />}><VerPdf arquivo={arquivo} aoFalhar={falhou} /></Suspense>)
         : <a href={url} target="_blank" rel="noreferrer" className="adm-comprovante-img"><img src={url} alt="Comprovante do Pix" /></a>}
       <div className="adm-comprovante-rodape">
         <small className="adm-fraco">Confira no app do banco se o valor de {reais(p.valorCentavos)} caiu. Identificador do Pix: {p.txid}</small>
@@ -1240,7 +1240,7 @@ function WhatsAppAdmin() {
   };
   const alternar = (campo: 'avisarComprovante' | 'avisarCadastro' | 'avisarChat', v: boolean) => void agir(() => adminApi.salvarWhatsapp({ [campo]: v }));
 
-  if (!zap || !cfg) return <CuboCarregando texto="Carregando…" />;
+  if (!zap || !cfg) return <EsqueletoLinhas linhas={6} />;
   const conectado = zap.estado === 'conectado';
   return (
     <div className="adm-duas">
@@ -1262,7 +1262,7 @@ function WhatsAppAdmin() {
             </ol>
           </div>
         )}
-        {(zap.estado === 'conectando' || zap.estado === 'iniciando') && <CuboCarregando texto="Gerando o QR code…" />}
+        {(zap.estado === 'conectando' || zap.estado === 'iniciando') && <EsqueletoBloco quadrado rotulo="Gerando o QR code" />}
         <div className="adm-acoes">
           {conectado ? <>
             <button className="adm-secundario perigo" disabled={ocupado} onClick={() => void desconectar()}>Desconectar</button>
@@ -1379,8 +1379,8 @@ function Acessos({ inicial }: { inicial: string }) {
         ))}
       </div><button className="adm-secundario" onClick={carregar}>Atualizar</button></div>
       {aba === 'sessoes'
-        ? (!sessoes ? <CuboCarregando texto="Carregando…" /> : <TabelaSessoes lista={sessoes} aoMudar={carregar} comEmail />)
-        : (!acessos ? <CuboCarregando texto="Carregando…" /> : acessos.length === 0 ? <Vazio texto="Nada registrado." /> : <TabelaAcessos lista={acessos} />)}
+        ? (!sessoes ? <EsqueletoLinhas linhas={6} /> : <TabelaSessoes lista={sessoes} aoMudar={carregar} comEmail />)
+        : (!acessos ? <EsqueletoLinhas linhas={6} /> : acessos.length === 0 ? <Vazio texto="Nada registrado." /> : <TabelaAcessos lista={acessos} />)}
     </>
   );
 }
@@ -1436,7 +1436,7 @@ function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
         </div>
         <button className="adm-secundario" onClick={carregar}>Atualizar</button>
       </div>
-      {!r ? <CuboCarregando texto="Carregando…" /> : vista === 'recentes' ? (
+      {!r ? <EsqueletoLinhas linhas={6} /> : vista === 'recentes' ? (
         recentes.length === 0 ? <Vazio texto={r.total ? 'Nada com esse filtro.' : 'Nenhum cliente avaliou um título ainda.'} /> : (
           <div className="adm-rolagem">
             <table className="adm-tabela clicavel">

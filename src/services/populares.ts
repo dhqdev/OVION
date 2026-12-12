@@ -115,6 +115,18 @@ export function esquecerPopulares(idadeMs = 10 * 60 * 1000): void {
   } catch { /* ilegível: a leitura já pede de novo */ }
 }
 
+/**
+ * Imagens das primeiras fileiras do Início (durante a intro, plataforma/preCarregar.ts):
+ * as listas do TMDB já ficam guardadas e as primeiras imagens largas, baixadas.
+ */
+export async function imagensDasPrimeirasFileiras(porLista = 8): Promise<string[]> {
+  const listas = await brutos();
+  const ordem = ['semana-f', 'semana-s', 'pop-f', 'pop-s', 'top-f'];
+  const capas = [...(listas['dia-f'] ?? []).slice(0, 10), ...(listas['dia-s'] ?? []).slice(0, 10)].map((b) => b.capa);
+  const fundos = ordem.flatMap((id) => (listas[id] ?? []).slice(0, porLista)).map((b) => b.fundo).filter(Boolean);
+  return [...fundos, ...capas];
+}
+
 /** As listas do TMDB, do armazenamento quando ainda valem. */
 function brutos(): Promise<Record<string, Bruto[]>> {
   try {

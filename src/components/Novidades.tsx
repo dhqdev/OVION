@@ -9,7 +9,7 @@ import { useListas } from '../services/listas';
 import { useAbrirVod } from '../telas/compartilhado';
 import { melhorMatch } from '../services/tmdbService';
 import './Novidades.css';
-import { CuboCarregando } from './CuboCarregando';
+import { EsqueletoLinhas } from './Esqueleto';
 
 interface Titulo {
   t: string;
@@ -155,7 +155,7 @@ export function Novidades() {
           Nenhum título. Informe o endereço da lista de filmes e séries em <Link to="/ajustes">Ajustes &gt; Listas</Link>.
         </p>
       )}
-      {filmes && !dados && !erro && <CuboCarregando texto="Carregando…" />}
+      {filmes && !dados && !erro && <EsqueletoLinhas linhas={6} rotulo="Carregando as novidades" />}
       {dados?.rodadas.map((r, i) => {
         const q = quando(r.em);
         const vazio = !r.adicionados_total && !r.atualizados_total;

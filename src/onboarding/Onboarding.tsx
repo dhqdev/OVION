@@ -26,7 +26,7 @@ import { GradeGeneros } from './GradeGeneros';
 import { definirGostos, gostosDe } from '../perfis/gostos';
 import { concluirOnboarding, EVENTO_ONBOARDING, onboardingDe } from './estado';
 import './onboarding.css';
-import { CuboCarregando } from '../components/CuboCarregando';
+import { EsqueletoTela } from '../components/Esqueleto';
 
 type Passo = 'boas' | 'perfil' | 'familia' | 'gostos' | 'assinatura' | 'pronto';
 const PASSOS: Passo[] = ['boas', 'perfil', 'familia', 'gostos', 'assinatura', 'pronto'];
@@ -46,7 +46,7 @@ export function Onboarding() {
   // No <body>: fora de qualquer camada da página que desloque o position: fixed.
   return createPortal(pronto
     ? <Fluxo nomeInicial={pendente.nome} />
-    : <div className="onb onb-esperando" aria-busy="true" aria-label="Carregando"><CuboCarregando tamanho="tela" /></div>,
+    : <div className="onb onb-esperando" aria-busy="true" aria-label="Carregando"><EsqueletoTela /></div>,
   document.body);
 }
 

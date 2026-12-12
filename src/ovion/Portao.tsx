@@ -19,7 +19,7 @@ import { buildQrSvg } from '../utils/qrCode';
 import { useAlturaDoTeclado, useCelular } from '../plataforma/teclado';
 import { createPortal } from 'react-dom';
 import './ovion.css';
-import { CuboCarregando } from '../components/CuboCarregando';
+import { EsqueletoTela } from '../components/Esqueleto';
 
 const CACHE = 'ovion-liberado-v1';
 /** Sem conexão com o servidor, quem já estava liberado continua por até 3 dias. */
@@ -100,7 +100,7 @@ export function Portao({ children }: { children: ReactNode }) {
 
   if (!sessao.token) return <TelaEntrada />;
   if (liberado) return <>{children}</>;
-  if (carregando) return <div className="ovion-tela"><CuboCarregando tamanho="tela" /></div>;
+  if (carregando) return <EsqueletoTela rotulo="Conferindo a sua conta" />;
   if (!conta) {
     return (
       <div className="ovion-tela">

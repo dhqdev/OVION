@@ -8,6 +8,7 @@
  * No computador o vídeo fica centralizado, com as setas do teclado e a roda
  * do mouse no lugar do gesto.
  */
+import { EsqueletoGrade } from './Esqueleto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -78,7 +79,7 @@ export function NovelinhasTela({ aoContar, abrirId, aoFecharPedida }: {
     if (pedida) aoFecharPedida?.();
   }, [abertaPedida, aberta, aoFecharPedida]);
 
-  if (carregando) return <div className="novelinhas-aviso">Carregando novelinhas…</div>;
+  if (carregando) return <EsqueletoGrade quantos={12} rotulo="Carregando novelinhas" className="novelinhas-esqueleto" />;
   if (!lista.length) return <div className="novelinhas-aviso">Nenhuma novelinha disponível agora.</div>;
 
   return (

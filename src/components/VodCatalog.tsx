@@ -112,7 +112,7 @@ import { CapaDoTitulo } from './CartaoTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import { ehCelularAgora } from '../plataforma/celular';
 import './VodCatalog.css';
-import { CuboCarregando } from './CuboCarregando';
+import { EsqueletoFileiras, EsqueletoGrade, EsqueletoTexto } from './Esqueleto';
 
 
 export type Secao = 'filmes' | 'series' | 'animes' | 'doramas' | 'novelas' | 'kids' | 'novelinhas' | 'extra';
@@ -2047,6 +2047,9 @@ export function VodCatalog({
             </section>
           )}
 
+          {/* Chegando: o esqueleto das fileiras no lugar delas. */}
+          {carregandoDados && !filasDestaque.length && <EsqueletoFileiras quantas={3} deitado={false} rotulo="Carregando os títulos" className="vod-esqueleto" />}
+
           {/* Destaques do catálogo (Filtrados por seção ou todos) */}
           {filasDestaque.map((fila, idx) => {
             const itensDaFila = secao
@@ -2281,6 +2284,7 @@ export function VodCatalog({
             })}
           </div>
 
+          {carregandoDados && itensFiltrados.length === 0 && <EsqueletoGrade quantos={18} rotulo="Carregando os títulos" className="vod-esqueleto-grade" />}
           <div ref={sentinelaRef} className="vod-sentinela" aria-hidden="true" />
 
           {itensFiltrados.length === 0 && !carregandoDados && (
@@ -2776,7 +2780,7 @@ export function VodCatalog({
                     </div>
                   )}
 
-                  {modalCarregando && <CuboCarregando tamanho="mini" texto="Carregando opções…" />}
+                  {modalCarregando && <EsqueletoTexto linhas={3} rotulo="Carregando opções" />}
                   {erroModal && <p className="vod-erro">{erroModal}</p>}
                 </div>
               </>

@@ -57,3 +57,9 @@
 @media (prefers-reduced-motion: reduce) {
   .esq-b { animation: none; }
 }
+
+/* Grades e fileiras soltas nas telas: a mesma borda das telas. */
+.vod-esqueleto-grade, .novelinhas-esqueleto, .radios-esqueleto { padding: 4px clamp(1rem, 3vw, 3rem) 24px; box-sizing: border-box; }
+.vod-esqueleto-grade, .novelinhas-esqueleto { grid-column: 1 / -1; }
+.vod-esqueleto .fileira > header, .vod-esqueleto .fileira-trilho { padding-left: clamp(1.2rem, 3.5vw, 3.5rem); padding-right: clamp(1.2rem, 3.5vw, 3.5rem); }
+.vod-esqueleto .fileira-trilho { gap: 16px; }

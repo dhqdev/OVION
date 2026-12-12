@@ -14,7 +14,7 @@ import {
 } from '../services/radios';
 import { assinar, atual as atualRadio, parar, tocar } from '../services/radioPlayer';
 import './Radios.css';
-import { CuboCarregando } from '../components/CuboCarregando';
+import { EsqueletoGrade } from '../components/Esqueleto';
 
 /** Quantas rádios cada país mostra antes do "Ver todas", na visão com todos os países. */
 const POR_PAIS = 12;
@@ -214,7 +214,7 @@ export function Radios() {
       </div>
 
       {!link && <SemLista tipo="radios" />}
-      {link && lista.length === 0 && <CuboCarregando texto="Carregando as rádios…" />}
+      {link && lista.length === 0 && <EsqueletoGrade quantos={12} formato="quadrado" rotulo="Carregando as rádios" className="radios-esqueleto" />}
       {!termo && !paisAtivo && recentesLista.length > 0 && (
         <Fileira titulo="Ouvidas por último">{recentesLista.map((r) => cartao(r))}</Fileira>
       )}
