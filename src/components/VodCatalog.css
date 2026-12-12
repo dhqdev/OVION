@@ -761,8 +761,16 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   animation: vod-modal-fundo-entra 0.18s ease-out;
 }
 
+/*
+ * Com o filme em tela cheia a ficha só fica invisível (sem display: none). No
+ * iPhone (PWA), a ficha que voltava de display: none aparecia, mas não recebia
+ * mais os toques: não rolava, o X não fechava e o toque passava para a busca
+ * do catálogo por baixo dela.
+ */
 .vod-modal-backdrop.vod-modal-suspenso {
-  display: none;
+  visibility: hidden;
+  pointer-events: none;
+  animation: none;
 }
 
 @keyframes vod-modal-fundo-entra {
