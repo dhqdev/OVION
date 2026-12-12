@@ -30,8 +30,8 @@
   .tela-inicio .fileira h2 { font-size: 1.08rem; font-weight: 700; }
   .tela-inicio .fileira-ver { font-size: 0.78rem; color: rgba(255, 255, 255, 0.7); }
   .tela-inicio .fileira-trilho { gap: 8px; padding: 2px 16px 6px; scroll-padding-inline: 16px; }
-  .tela-inicio .cartao-capa, .tela-inicio .cartao-capa-wrap, .tela-inicio .esqueleto-capa { width: calc((100vw - 32px - 16px) / 3.15); }
-  .tela-inicio .cartao-capa-img, .tela-inicio .esqueleto-capa { border-radius: 8px; border-width: 0; }
+  .tela-inicio .cartao-capa, .tela-inicio .cartao-capa-wrap, .tela-inicio .esq-capa { width: calc((100vw - 32px - 16px) / 3.15); }
+  .tela-inicio .cartao-capa-img, .tela-inicio .esq-capa { border-radius: 8px; border-width: 0; }
   .tela-inicio .cartao-capa:hover .cartao-capa-img { transform: none; box-shadow: none; }
   .tela-inicio .fileira:not(.fileira-continuar) .cartao-capa strong,
   .tela-inicio .fileira:not(.fileira-continuar) .cartao-capa small { display: none; }
@@ -44,12 +44,11 @@
   .tela-inicio .cartao-ranking-num { width: 64px; margin-right: -18px; font-size: 7rem; -webkit-text-stroke-width: 2.5px; }
   .tela-inicio .cartao-ranking:nth-child(10) { width: calc((100vw - 32px) / 2); }
   .tela-inicio .cartao-ranking:nth-child(10) .cartao-ranking-num { width: 92px; font-size: 6rem; }
-  .tela-inicio .inicio-esqueleto h2 i { width: 140px; }
 }
 
 /* Celular deitado: capas pelo tamanho da altura (umas 6 por tela), não 3 gigantes. */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .tela-inicio .cartao-capa, .tela-inicio .cartao-capa-wrap, .tela-inicio .esqueleto-capa { width: clamp(104px, calc((100vw - 80px) / 6.6), 150px); }
+  .tela-inicio .cartao-capa, .tela-inicio .cartao-capa-wrap, .tela-inicio .esq-capa { width: clamp(104px, calc((100vw - 80px) / 6.6), 150px); }
   .tela-inicio .cartao-ranking { width: clamp(150px, calc((100vw - 32px) / 4.6), 210px); }
   .tela-inicio .cartao-ranking .cartao-capa-img { width: clamp(104px, calc((100vw - 80px) / 6.6), 150px); }
   .tela-inicio .cartao-ranking:nth-child(10) { width: clamp(170px, calc((100vw - 32px) / 4.2), 230px); }

@@ -16,6 +16,8 @@ import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CartaoTitulo } from '../components/CartaoTitulo';
 import { CartaoDeitado } from '../components/CartaoDeitado';
+import { PreviaCartao } from '../components/PreviaCartao';
+import { EsqueletoFileiras } from '../components/Esqueleto';
 import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
 import { useEhCelular } from '../hooks/useEhCelular';
 import { useListas } from '../services/listas';
@@ -413,7 +415,7 @@ export function Inicio() {
   const cartao = (i: ItemDestaque) => (deitado ? (
     <CartaoDeitado key={`${i.tipo}${i.titulo}${i.ano}`} item={i} fundo={(i as ItemPopular).fundo}
       rotulo={[ROTULO_TIPO[i.tipo], i.ano].filter(Boolean).join(' · ')}
-      aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
+      aoAbrir={() => abrirVod(i)} aoAssistir={() => assistir(i)} aoPassar={passar(i)} />
   ) : (
     <CartaoCapa key={`${i.tipo}${i.titulo}${i.ano}`} titulo={i.titulo} capa={i.capa}
       rotulo={i.ano || ROTULO_TIPO[i.tipo]} aoAbrir={() => abrirVod(i)} aoPassar={passar(i)} />
@@ -466,6 +468,7 @@ export function Inicio() {
               rotulo={rotuloDoAndamento(a) || ROTULO_TIPO[tipoDoAndamento(a)]}
               progresso={a.fracao}
               aoAbrir={() => assistir(a.origem)}
+              aoAssistir={() => assistir(a.origem)}
               aoPassar={passar(a.origem)}
               aoRemover={tv ? undefined : () => {
                 removerAndamento(a.origem.titulo);
@@ -509,16 +512,7 @@ export function Inicio() {
         </Fileira>
       )}
 
-      {carregando && (
-        <div className="inicio-esqueleto" aria-hidden="true">
-          {[0, 1].map((k) => (
-            <section key={k} className="fileira">
-              <header><h2><i /></h2></header>
-              <div className="fileira-trilho">{Array.from({ length: 8 }, (_, i) => <div key={i} className="esqueleto-capa" />)}</div>
-            </section>
-          ))}
-        </div>
-      )}
+      {carregando && <EsqueletoFileiras quantas={3} deitado={deitado} rotulo="Carregando as fileiras" className="inicio-esqueleto" />}
 
       {primeiraFamosa && fileiraDe(primeiraFamosa)}
 
@@ -568,6 +562,7 @@ export function Inicio() {
               aoAbrir={() => { if (itemHeroi) abrirVod({ ...itemHeroi, fundo: heroi?.fundo }); }} />
           : <Heroi item={heroi} logo={logoHeroi} acoes={acoesHeroi} />}
       {tv ? <div ref={fileirasTv} className="inicio-tv-fileiras" data-rolar-fileira="">{fileiras}</div> : fileiras}
+      {deitado && !tv && <PreviaCartao />}
     </div>
   );
 }

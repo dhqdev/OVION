@@ -377,13 +377,11 @@
 /* Toque numa capa: afunda um pouco antes de abrir. */
 .cartao-capa:active .cartao-capa-img, .cartao-ranking:active .cartao-capa-img { transform: scale(0.95); transition-duration: 0.08s; }
 
-/* Esqueleto enquanto as fileiras chegam. */
-.esqueleto-capa { flex: 0 0 auto; width: 154px; aspect-ratio: 2 / 3; border-radius: 14px; background: rgba(255, 255, 255, 0.06); animation: esqueleto-brilho 1.4s ease-in-out infinite; }
-.inicio-esqueleto h2 i { display: block; width: 180px; height: 18px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); animation: esqueleto-brilho 1.4s ease-in-out infinite; }
+/* Esqueletos: components/Esqueleto.tsx. */
 @keyframes esqueleto-brilho { 50% { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroi-cartaz-img, .heroi-logo img, .heroi-cartaz-logo, .esqueleto-capa, .inicio-esqueleto h2 i { animation: none; }
+  .heroi-cartaz-img, .heroi-logo img, .heroi-cartaz-logo { animation: none; }
 }
 
 /* ---------- Favoritos: só a grade dos filmes e séries ---------- */
