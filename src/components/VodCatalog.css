@@ -333,6 +333,7 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
   display: flex;
   gap: 16px;
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-behavior: smooth;
   scroll-snap-type: x proximity;
   padding: 8px clamp(1.2rem, 3.5vw, 3.5rem) 16px;
@@ -383,6 +384,7 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
   display: flex;
   gap: 16px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 6px clamp(1.2rem, 3.5vw, 3.5rem) 16px;
   scrollbar-width: none;
 }
@@ -1157,6 +1159,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   display: flex;
   gap: 16px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 6px 4px 16px;
   scroll-behavior: smooth;
   scrollbar-width: thin;
@@ -1431,6 +1434,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   display: flex;
   gap: 16px;
   overflow-x: auto;
+  overflow-y: hidden;
   padding-bottom: 10px;
   list-style: none;
   margin: 0;
