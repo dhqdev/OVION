@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarraTopo } from './BarraTopo';
+import { GuiaInstalacao } from './GuiaInstalacao';
 import './AppDownload.css';
 import './GuiaTv.css';
 
@@ -49,38 +50,23 @@ const TVS: Tv[] = [
     aba: 'TV Box',
     titulo: 'TV Box, Fire TV Stick e Android TV',
     sobre: 'Mi Box, Chromecast com Google TV, TVs com Android TV e TV Box Android',
-    instalar: [
-      { titulo: 'Instale o Downloader', texto: 'Na loja da TV (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
-      { titulo: 'Digite o endereço', texto: `Abra o Downloader e digite ${site()}/apps/OvionTV.apk no lugar do endereço. O download do Ovion começa sozinho.` },
-      { titulo: 'Permita a instalação', texto: 'Se a TV pedir, ative “Instalar apps desconhecidos” para o Downloader e volte.' },
-      { titulo: 'Instale e abra', texto: 'Confirme a instalação e abra o Ovion pela lista de apps (no Fire TV: Apps > Seus apps). Se aparecer “App não instalado”, desinstale o Ovion antigo e instale de novo. Depois disso ele se atualiza sozinho.' },
-    ],
+    instalar: [],
   },
   {
     id: 'samsung',
     aba: 'Samsung',
     titulo: 'TV Samsung (Tizen)',
-    sobre: 'Smart TVs Samsung de 2017 em diante',
+    sobre: 'Smart TVs Samsung de 2019 em diante',
     precisaComputador: true,
-    instalar: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do computador que vai instalar. Reinicie a TV.' },
-      { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba Samsung, e baixe o arquivo OvionTV-Samsung.wgt.' },
-      { titulo: 'Assine e instale pela rede', texto: 'No Tizen Studio, abra o Certificate Manager e crie um certificado do tipo Samsung (TV) com a sua conta Samsung e o DUID da TV. Depois, no terminal: sdb connect IP-DA-TV, tizen package -t wgt -s NOME-DO-CERTIFICADO -- OvionTV-Samsung.wgt e tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV (o nome aparece em sdb devices).' },
-      { titulo: 'Abra o Ovion', texto: 'O Ovion aparece em Apps, na TV. Ele se atualiza sozinho, sem reinstalar.' },
-    ],
+    instalar: [],
   },
   {
     id: 'lg',
     aba: 'LG',
     titulo: 'TV LG (webOS)',
-    sobre: 'Smart TVs LG de 2018 em diante',
+    sobre: 'Smart TVs LG de 2020 em diante (webOS 5 ou mais novo)',
     precisaComputador: true,
-    instalar: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na LG Content Store, instale o app “Developer Mode” e entre com uma conta de desenvolvedor LG (grátis, criada em webostv.developer.lge.com). Ligue “Dev Mode Status” (a TV reinicia) e depois “Key Server”.' },
-      { titulo: 'Baixe o pacote no computador', texto: 'No computador, abra a página Baixar o app, aba LG, e baixe o arquivo OvionTV-LG.ipk.' },
-      { titulo: 'Instale pela rede', texto: 'Instale o webOS CLI no computador (npm install -g @webos-tools/cli). Depois: ares-setup-device (adicione a TV com o IP que aparece no Developer Mode), ares-novacom --device TV --getkey (digite a senha mostrada na TV) e ares-install --device TV OvionTV-LG.ipk.' },
-      { titulo: 'Abra e mantenha', texto: 'O Ovion aparece na lista de apps. O modo desenvolvedor da LG vence em cerca de 40 dias: abra o app “Developer Mode” e toque em “Extend” para não perder o Ovion.' },
-    ],
+    instalar: [],
   },
   {
     id: 'navegador',
@@ -202,7 +188,7 @@ export function GuiaTv() {
           )}
 
           <h3 className="guia-tv-etapa">Etapa 1 · {tv.id === 'navegador' ? 'Abra o Ovion' : 'Instale o app'}</h3>
-          <Passos lista={tv.instalar} inicio={1} />
+          {tv.id === 'navegador' ? <Passos lista={tv.instalar} inicio={1} /> : <GuiaInstalacao key={tv.id} tv={tv.id} />}
           {tv.id !== 'navegador' && (
             <button
               type="button"
@@ -216,12 +202,12 @@ export function GuiaTv() {
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>Abrir o download para {tv.aba}</span>
+              <span>Prefere baixar pelo navegador? Abrir o download para {tv.aba}</span>
             </button>
           )}
 
           <h3 className="guia-tv-etapa">Etapa 2 · Entre na sua conta</h3>
-          <Passos lista={ENTRAR} inicio={tv.instalar.length + 1} />
+          <Passos lista={ENTRAR} inicio={tv.id === 'navegador' ? tv.instalar.length + 1 : 1} />
           <p className="download-short">
             Sem celular por perto? Na tela do QR, escolha “Entrar com e-mail e senha” e digite pelo controle.
             Se o código vencer, toque em “Gerar novo QR”.

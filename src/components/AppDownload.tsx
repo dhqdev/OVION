@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { descreverAparelho } from '../services/telemetria';
 import { BarraTopo } from './BarraTopo';
+import { GuiaInstalacao, type TvInstalavel } from './GuiaInstalacao';
 import './AppDownload.css';
 
 /**
@@ -50,44 +51,29 @@ const APPS: App[] = [
     atalho: '/apps/OvionTV.apk',
     botao: 'Baixar para TV Box',
     requisitos: ['Android 5.0 ou mais novo', 'Controle remoto com setas e OK', 'Conexão com a internet'],
-    passos: [
-      { titulo: 'Instale o Downloader', texto: 'Na loja do aparelho (Play Store ou Amazon Appstore), procure por “Downloader” e instale.' },
-      { titulo: 'Digite o endereço', texto: 'Abra o Downloader e digite o endereço mostrado acima. O download do Ovion começa sozinho.' },
-      { titulo: 'Permita a instalação', texto: 'Se o aparelho pedir, ative “Instalar apps desconhecidos” para o Downloader.' },
-      { titulo: 'Pronto', texto: 'Instale e abra o Ovion: é o mesmo Ovion do computador, feito para o controle remoto. Se aparecer “App não instalado”, desinstale o Ovion antigo e instale de novo. Depois disso ele se atualiza sozinho.' },
-    ],
+    passos: [],
   },
   {
     id: 'samsung',
     aba: 'Samsung',
     titulo: 'Ovion para TV Samsung',
-    subtitulo: 'Smart TVs Samsung (Tizen) de 2017 em diante',
+    subtitulo: 'Smart TVs Samsung (Tizen) de 2019 em diante',
     arquivo: 'OvionTV-Samsung.wgt',
     atalho: '/apps/OvionTV-Samsung.wgt',
     botao: 'Baixar para Samsung',
-    requisitos: ['TV Samsung de 2017 ou mais nova', 'Modo desenvolvedor ligado na TV', 'Um computador na mesma rede para instalar'],
-    passos: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, abra Apps, digite 12345 no controle, ligue “Developer mode” e informe o IP do seu computador. Reinicie a TV.' },
-      { titulo: 'Baixe o arquivo', texto: 'Baixe o OvionTV-Samsung.wgt no computador pelo botão acima.' },
-      { titulo: 'Assine e instale', texto: 'No Tizen Studio, abra o Certificate Manager e crie um certificado do tipo Samsung (TV) com a sua conta Samsung e o DUID da TV. Depois, no terminal: sdb connect IP-DA-TV, tizen package -t wgt -s NOME-DO-CERTIFICADO -- OvionTV-Samsung.wgt e tizen install -n OvionTV-Samsung.wgt -t NOME-DA-TV (o nome aparece em sdb devices).' },
-      { titulo: 'Pronto', texto: 'Abra o Ovion em Apps: é o mesmo Ovion do computador, feito para o controle remoto. Ele se atualiza sozinho, sem reinstalar.' },
-    ],
+    requisitos: ['TV Samsung de 2019 ou mais nova', 'Conta Samsung e o Tizen Studio no computador', 'Um computador na mesma rede da TV para instalar'],
+    passos: [],
   },
   {
     id: 'lg',
     aba: 'LG',
     titulo: 'Ovion para TV LG',
-    subtitulo: 'Smart TVs LG (webOS) de 2018 em diante',
+    subtitulo: 'Smart TVs LG (webOS 5 ou mais novo) de 2020 em diante',
     arquivo: 'OvionTV-LG.ipk',
     atalho: '/apps/OvionTV-LG.ipk',
     botao: 'Baixar para LG',
-    requisitos: ['TV LG de 2018 ou mais nova', 'Conta LG e o app “Developer Mode” da TV', 'Um computador na mesma rede para instalar'],
-    passos: [
-      { titulo: 'Ligue o modo desenvolvedor', texto: 'Na TV, instale o app “Developer Mode” pela LG Content Store e entre com uma conta de desenvolvedor LG (grátis, criada em webostv.developer.lge.com). Ligue “Dev Mode Status” (a TV reinicia) e depois “Key Server”.' },
-      { titulo: 'Baixe o arquivo', texto: 'Baixe o OvionTV-LG.ipk no computador pelo botão acima.' },
-      { titulo: 'Instale', texto: 'Instale o webOS CLI no computador (npm install -g @webos-tools/cli). Depois: ares-setup-device (adicione a TV com o IP que aparece no Developer Mode), ares-novacom --device TV --getkey (digite a senha mostrada na TV) e ares-install --device TV OvionTV-LG.ipk.' },
-      { titulo: 'Renove de tempos em tempos', texto: 'O modo desenvolvedor da LG expira depois de um tempo (até 1000 horas, cerca de 40 dias). Abra o app “Developer Mode” e toque em “Extend” para manter o Ovion instalado. O Ovion se atualiza sozinho, sem reinstalar.' },
-    ],
+    requisitos: ['TV LG de 2020 ou mais nova (webOS 5 ou mais novo)', 'Conta de desenvolvedor LG (grátis) e o app “Developer Mode” da TV', 'Um computador na mesma rede da TV para instalar'],
+    passos: [],
   },
   {
     id: 'cell',
@@ -246,6 +232,7 @@ export function AppDownload() {
 
   const app = APPS.find(a => a.id === aba)!;
   const linkCurto = `${window.location.host}${app.atalho}`;
+  const tvInstalavel: TvInstalavel | null = app.id === 'tvbox' || app.id === 'samsung' || app.id === 'lg' ? app.id : null;
   return (
     <div className="app-download-page">
       <BarraTopo />
@@ -337,7 +324,20 @@ export function AppDownload() {
             </p>
           )}
 
-          <div className="download-columns">
+          {tvInstalavel ? (
+            <>
+              <div className="guia-inst-secao">
+                <h3>Requisitos</h3>
+                <ul className="requirements">
+                  {app.requisitos.map(r => <li key={r}>{r}</li>)}
+                </ul>
+              </div>
+              <div className="guia-inst-secao">
+                <h3>Como instalar, passo a passo</h3>
+                <GuiaInstalacao key={tvInstalavel} tv={tvInstalavel} />
+              </div>
+            </>
+          ) : <div className="download-columns">
             {app.passos.length > 0 && <div>
               <h3>Como instalar</h3>
               <ol className="install-steps">
@@ -358,7 +358,7 @@ export function AppDownload() {
                 {app.requisitos.map(r => <li key={r}>{r}</li>)}
               </ul>
             </div>
-          </div>
+          </div>}
         </section>
       </main>
     </div>
