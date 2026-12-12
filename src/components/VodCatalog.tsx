@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react';
 import { ImagemLazy } from './ImagemLazy';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { Movie, MovieSource, SeriesEpisodeInfo } from '../types/movie';
 import { linkFilmes } from '../services/listas';
 import { assinaturaVodListas, temVodDeListas, useTemVodDeListas } from '../services/minhasListas';
@@ -1343,7 +1343,10 @@ export function VodCatalog({
     if (a.dy > 110) {
       el.style.transform = 'translateY(100%)';
       window.setTimeout(() => {
-        fecharModal();
+        // Fecha na hora, como o X: fora de um toque o React deixava a ficha para
+        // depois, o histórico recuava antes dela fechar e o voltar a "fechava" de
+        // novo, deixando a pessoa na aba Filmes vazia em vez da tela de onde veio.
+        flushSync(() => fecharModal());
         if (janelaRef.current) { janelaRef.current.style.transform = ''; janelaRef.current.style.transition = ''; }
       }, 200);
     } else {
