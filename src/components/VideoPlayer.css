@@ -1673,3 +1673,13 @@
   .video-glass-controlbar .quality-badge-mac { display: none; }
   .video-glass-controlbar .volume-control-mac { display: none; }
 }
+
+/* Canal abrindo: esqueleto da tela do vídeo (blocos cinza pulsando), no lugar do cubo. */
+.loading-overlay:has(.ao-vivo-esqueleto) { background: #0b0a12; }
+.ao-vivo-esqueleto { position: absolute; inset: 0; display: grid; place-items: center; }
+.ao-vivo-esqueleto-tela { position: absolute; inset: 0; border-radius: 0; --esq-cor: rgba(255, 255, 255, 0.05); }
+.ao-vivo-esqueleto-info { position: relative; display: grid; justify-items: center; gap: 12px; width: min(320px, 60%); }
+.ao-vivo-esqueleto-info .esq-b { height: 14px; width: 80%; background: rgba(255, 255, 255, 0.12); }
+.ao-vivo-esqueleto-info .esq-b:first-child { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 6px; }
+.ao-vivo-esqueleto-info .esq-b:last-child { width: 50%; }
+.loading-overlay:has(.ao-vivo-esqueleto) .loading-dns-hint { position: relative; z-index: 1; }

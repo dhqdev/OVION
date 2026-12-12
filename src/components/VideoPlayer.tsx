@@ -23,7 +23,7 @@ import { BotaoModoTela } from './BotaoModoTela';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo } from '../utils/modoTela';
 import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, soltarOrientacao } from '../utils/telaCheia';
-import { CuboCarregando } from './CuboCarregando';
+import './Esqueleto.css';
 
 interface VideoPlayerProps {
   channel: Channel | null;
@@ -1168,7 +1168,13 @@ export const VideoPlayer = memo(function VideoPlayer({
 
           {isLoading && (
             <div className="loading-overlay">
-              <CuboCarregando tamanho="tela" texto={`Carregando ${channel.name}…`} className="cubo-no-player" />
+              {/* Canal abrindo: o esqueleto da tela do vídeo (o cubo fica só nos filmes e episódios). */}
+              <div className="ao-vivo-esqueleto" role="status" aria-live="polite" aria-label={`Carregando ${channel.name}`}>
+                <i className="esq-b ao-vivo-esqueleto-tela" />
+                <span className="ao-vivo-esqueleto-info">
+                  <i className="esq-b" /><i className="esq-b" /><i className="esq-b" />
+                </span>
+              </div>
               {tentativaAtualDns1111 && (
                 <span className="loading-dns-hint">
                   Este canal requer o DNS <strong>1.1.1.1 (Somente DNS, sem WARP)</strong> ativo para abrir no site
