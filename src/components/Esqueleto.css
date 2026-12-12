@@ -63,3 +63,19 @@
 .vod-esqueleto-grade, .novelinhas-esqueleto { grid-column: 1 / -1; }
 .vod-esqueleto .fileira > header, .vod-esqueleto .fileira-trilho { padding-left: clamp(1.2rem, 3.5vw, 3.5rem); padding-right: clamp(1.2rem, 3.5vw, 3.5rem); }
 .vod-esqueleto .fileira-trilho { gap: 16px; }
+
+/* Painel do super admin (EsqueletoAdmin). */
+.esq-adm { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 300px 1fr; background: #0a0d1f; }
+.esq-adm-lateral { display: grid; align-content: start; gap: 12px; padding: 24px 18px; background: #11152d; border-right: 1px solid rgba(255, 255, 255, 0.08); }
+.esq-adm-marca { width: 150px; height: 38px; margin-bottom: 16px; }
+.esq-adm-aba { height: 44px; border-radius: 12px; }
+.esq-adm-conteudo { display: grid; align-content: start; gap: 18px; padding: 28px clamp(16px, 3vw, 36px); min-width: 0; }
+.esq-adm-titulo { width: 220px; height: 30px; }
+.esq-adm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.esq-adm-kpis .esq-b { height: 84px; border-radius: 14px; }
+.esq-adm-bloco { height: 220px; border-radius: 16px; }
+@media (max-width: 900px) {
+  .esq-adm { grid-template-columns: 1fr; }
+  .esq-adm-lateral { display: none; }
+  .esq-adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

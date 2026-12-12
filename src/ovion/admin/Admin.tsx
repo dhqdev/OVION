@@ -20,7 +20,7 @@ import {
 import { chamarConta } from '../../conta/conta';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
-import { EsqueletoBloco, EsqueletoLinhas } from '../../components/Esqueleto';
+import { EsqueletoAdmin, EsqueletoBloco, EsqueletoLinhas } from '../../components/Esqueleto';
 import { CalendarioRecebimentos } from './Calendario';
 
 const VerPdf = lazy(() => import('./VerPdf'));
@@ -276,7 +276,7 @@ function Vazio({ texto }: { texto: string }) {
 type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
 
 function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
-  if (!r) return <EsqueletoLinhas linhas={6} />;
+  if (!r) return <EsqueletoAdmin rotulo="Carregando o painel" />;
   const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
     ...(r.chatNaoLidas ? [{ rotulo: 'Mensagens não lidas', valor: r.chatNaoLidas, ir: { aba: 'mensagens' as Aba }, alerta: true, dica: 'clientes esperando resposta' }] : []),
     ...(r.pagamentosPendentes ? [{ rotulo: 'Comprovantes para aprovar', valor: r.pagamentosPendentes, ir: { aba: 'pagamentos' as Aba },
@@ -1736,7 +1736,8 @@ export default function Admin() {
   const titulo = useMemo(() => rota.usuario && rota.aba === 'usuarios' ? 'Usuário' : ABAS.find((a) => a.id === rota.aba)?.nome ?? '', [rota]);
 
   if (!sessao.token) return <TelaEntrada titulo="Painel do super admin" />;
-  if (eu === undefined) return <div className="ovion-tela"><MarcaOvion tamanho={72} className="ovion-pulsa" /></div>;
+  // Conferindo a conta: o esqueleto do painel, sem animação de entrada (pedido do david).
+  if (eu === undefined) return <EsqueletoAdmin tela />;
   if (!ehAdmin) {
     return (
       <div className="ovion-tela"><div className="ovion-cartao">
