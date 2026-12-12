@@ -422,6 +422,51 @@ export async function parecidosCom(
   return out;
 }
 
+/**
+ * Completa os semelhantes só com o acervo, sem o TMDB: os títulos do mesmo
+ * tipo que mais dividem gêneros com o aberto (fichas.txt). É o que garante a
+ * seção quando o TMDB não tem recomendações que existam aqui.
+ */
+export async function parecidosNoAcervo(
+  titulo: string,
+  serie: boolean,
+  opcoes: { chaveAcervo: string; generos?: string[]; excluir?: Set<string>; quantos?: number },
+): Promise<ItemPopular[]> {
+  const [g, casador] = await Promise.all([generos().catch(() => null), criarCasador(opcoes.chaveAcervo)]);
+  if (!g) return [];
+  const m = serie ? 's' : 'f';
+  const meus = new Set((g.mapa.get(`${m}|${titulo}`) ?? opcoes.generos ?? []).map((x) => x.toLowerCase()));
+  if (!meus.size) return [];
+  // Uma ordem que muda de título para título, mas fica a mesma ao abrir de novo.
+  const misturar = (k: string) => { let h = 0; for (const c of `${titulo}|${k}`) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
+  const candidatos: { nome: string; pontos: number; ordem: number }[] = [];
+  for (const [chave, lista] of g.mapa) {
+    if (!chave.startsWith(`${m}|`)) continue;
+    const nome = chave.slice(2);
+    if (nome === titulo) continue;
+    let comuns = 0;
+    for (const x of lista) if (meus.has(x.toLowerCase())) comuns++;
+    if (!comuns) continue;
+    // Quem divide quase tudo vale mais que quem só tem um gênero em comum.
+    candidatos.push({ nome, pontos: comuns / Math.max(meus.size, lista.length), ordem: misturar(nome) });
+  }
+  candidatos.sort((a, b) => b.pontos - a.pontos || a.ordem - b.ordem);
+  const out: ItemPopular[] = [];
+  const quantos = opcoes.quantos ?? 18;
+  for (const c of candidatos) {
+    const id = g.ids.get(`${m}|${c.nome}`) ?? 0;
+    // Pelo casador: só o que existe e abre (e o filtro do perfil Kids vale).
+    const a = casador.casar({ id, serie, titulo: c.nome, ano: '' });
+    if (!a) continue;
+    const k = `${a.serie ? 's' : 'f'}|${a.titulo.trim().toLowerCase()}`;
+    if (opcoes.excluir?.has(k)) continue;
+    opcoes.excluir?.add(k);
+    out.push({ tipo: m, titulo: a.titulo, letra: a.letra, ano: a.ano, capa: g.capas.get(`${m}|${c.nome}`) ?? '', ...(id ? { tmdbId: id } : {}) });
+    if (out.length >= quantos) break;
+  }
+  return out;
+}
+
 /** O logotipo (arte do nome) de um título, quando o TMDB tem um em português ou inglês. */
 const logos = new Map<string, Promise<string | null>>();
 export function logoDe(tmdbId: number, serie: boolean): Promise<string | null> {

@@ -12,10 +12,11 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ficha as buscarFicha, tmdbNoTamanho, type Ficha } from '../services/tmdbService';
-import { parecidosCom, type ItemPopular } from '../services/populares';
+import { parecidosCom, parecidosNoAcervo, type ItemPopular } from '../services/populares';
 import { alternar, aoMudar, contem } from '../services/vodFavoritos';
 import { paraFavorito } from '../services/sugestoes';
 import { ImagemLazy } from './ImagemLazy';
+import { ehTv } from '../plataforma/tv';
 import { useAcervo } from '../hooks/useAcervo';
 import './TitulosSemelhantes.css';
 
@@ -83,6 +84,25 @@ export function CartaoSugestao({ item, aoAbrir }: { item: ItemPopular; aoAbrir: 
   const classificacao = ficha?.classificacao || null;
   const sinopse = item.sinopse || ficha?.sinopse || '';
   const nome = semAno(item.titulo);
+  // Na TV o "+" fica no canto da imagem: o controle chega nele pela seta para a direita
+  // e, descendo, vai direto para a fileira de baixo.
+  const naTv = ehTv();
+  const botaoMais = (
+    <button
+      type="button"
+      className={`sug-cartao-mais${naLista ? ' ativo' : ''}`}
+      onClick={() => alternar(paraFavorito(item))}
+      aria-pressed={naLista}
+      aria-label={naLista ? `Tirar ${nome} da Minha lista` : `Pôr ${nome} na Minha lista`}
+      title={naLista ? 'Tirar da Minha lista' : 'Pôr na Minha lista'}
+    >
+      {naLista ? (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      )}
+    </button>
+  );
 
   return (
     <div className="sug-cartao" ref={raiz}>
@@ -97,25 +117,13 @@ export function CartaoSugestao({ item, aoAbrir }: { item: ItemPopular; aoAbrir: 
         ) : null}
         <em className="sug-cartao-nome">{nome}</em>
         {duracao && <span className="sug-cartao-duracao">{duracao}</span>}
+        {naTv && botaoMais}
       </span>
       <span className="sug-cartao-meta">
         {classificacao && <span className={`sug-idade ${classeDaIdade(classificacao)}`}>{classificacao.replace(/^A/i, '')}</span>}
         <span className="sug-tipo">{serie ? 'Série' : 'Filme'}</span>
         {(item.ano || ficha?.ano) && <span className="sug-ano">{item.ano || ficha?.ano}</span>}
-        <button
-          type="button"
-          className={`sug-cartao-mais${naLista ? ' ativo' : ''}`}
-          onClick={() => alternar(paraFavorito(item))}
-          aria-pressed={naLista}
-          aria-label={naLista ? `Tirar ${nome} da Minha lista` : `Pôr ${nome} na Minha lista`}
-          title={naLista ? 'Tirar da Minha lista' : 'Pôr na Minha lista'}
-        >
-          {naLista ? (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg>
-          ) : (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          )}
-        </button>
+        {!naTv && botaoMais}
       </span>
       {sinopse ? <span className="sug-cartao-sinopse">{sinopse}</span> : !ficha && item.tmdbId ? (
         <span className="sug-cartao-sinopse esperando" aria-hidden="true"><i /><i /><i /></span>
@@ -150,8 +158,10 @@ export function GradeSugestoes({ itens, aoAbrir }: { itens: ItemPopular[]; aoAbr
 const POR_PAGINA = 12;
 
 /** "Títulos semelhantes" na ficha do título aberto. */
-export function TitulosSemelhantes({ tmdbId, serie, titulo, aoAbrir }: {
+export function TitulosSemelhantes({ tmdbId, serie, titulo, generos, aoAbrir }: {
   tmdbId: number | null;
+  /** Os gêneros do título (da ficha), para completar pelo acervo quando ele não está no fichas.txt. */
+  generos?: string[];
   serie: boolean;
   /** O título aberto (fica de fora da grade). */
   titulo: string;
@@ -159,26 +169,34 @@ export function TitulosSemelhantes({ tmdbId, serie, titulo, aoAbrir }: {
 }) {
   const { comAcervo, chaveAcervo } = useAcervo();
   const [achados, setAchados] = useState<{ chave: string; itens: ItemPopular[] } | null>(null);
-  const chave = tmdbId ? `${serie ? 's' : 'f'}${tmdbId}|${chaveAcervo}` : null;
+  const chave = `${serie ? 's' : 'f'}|${titulo}|${tmdbId ?? ''}|${chaveAcervo}`;
   // "Ver mais" vale só para o título em que foi tocado.
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
   const todos = abertoEm === chave;
   const setTodos = (f: (v: boolean) => boolean) => setAbertoEm(f(todos) ? chave : null);
+  const chaveGeneros = (generos ?? []).join(',');
 
   useEffect(() => {
-    if (!tmdbId || !chave) return;
     let vivo = true;
-    parecidosCom(tmdbId, serie, { comAcervo, chaveAcervo })
-      .then((itens) => {
-        if (!vivo) return;
-        const alvo = titulo.trim().toLowerCase();
-        setAchados({ chave, itens: itens.filter((i) => i.titulo.trim().toLowerCase() !== alvo) });
-      })
-      .catch(() => { if (vivo) setAchados({ chave, itens: [] }); });
+    const alvo = titulo.trim().toLowerCase();
+    (async () => {
+      // 1) Recomendações do TMDB que existem no acervo.
+      const doTmdb = tmdbId ? await parecidosCom(tmdbId, serie, { comAcervo, chaveAcervo }).catch(() => [] as ItemPopular[]) : [];
+      const itens = doTmdb.filter((i) => i.titulo.trim().toLowerCase() !== alvo);
+      // 2) Poucas (ou o título nem está no TMDB): completa com os do mesmo gênero no acervo.
+      if (comAcervo && itens.length < 12) {
+        const excluir = new Set(itens.map((i) => `${i.tipo === 'f' ? 'f' : 's'}|${i.titulo.trim().toLowerCase()}`));
+        excluir.add(`${serie ? 's' : 'f'}|${alvo}`);
+        const extras = await parecidosNoAcervo(titulo, serie, {
+          chaveAcervo, generos: chaveGeneros ? chaveGeneros.split(',') : undefined, excluir, quantos: 24 - itens.length,
+        }).catch(() => [] as ItemPopular[]);
+        itens.push(...extras);
+      }
+      if (vivo) setAchados({ chave, itens });
+    })().catch(() => { if (vivo) setAchados({ chave, itens: [] }); });
     return () => { vivo = false; };
-  }, [tmdbId, serie, comAcervo, chaveAcervo, chave, titulo]);
+  }, [tmdbId, serie, comAcervo, chaveAcervo, chave, titulo, chaveGeneros]);
 
-  if (!tmdbId) return null;
   const itens = achados?.chave === chave ? achados.itens : null;
   // Nada parecido no acervo: a seção nem aparece.
   if (itens && !itens.length) return null;

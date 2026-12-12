@@ -165,3 +165,13 @@
 .modo-tv .sug-cartao:focus-within { transform: scale(1.03); }
 .modo-tv .sug-cartao-sinopse { -webkit-line-clamp: 4; }
 .modo-tv .sug-cartao-mais:focus { border-color: #fff; background: #fff; color: #111; transform: scale(1.1); }
+/* O foco do controle põe position: relative em tudo (dpad-navigation.css): o botão que cobre
+   o cartão ficava com altura zero e as setas não achavam o cartão. O anel vai no cartão. */
+.modo-tv .sug-cartao-abrir.dpad-focused { position: absolute; outline: none !important; box-shadow: none; border-radius: inherit; z-index: 1; }
+/* Na TV o "+" fica no canto de baixo da imagem (seta para a direita chega nele). */
+.modo-tv .sug-cartao-img .sug-cartao-mais { position: absolute; right: 12px; bottom: 12px; margin: 0; }
+.modo-tv .sug-cartao-img .sug-cartao-nome { right: 70px; }
+.modo-tv .sug-cartao:has(.sug-cartao-abrir.dpad-focused) { outline: 5px solid #a78bfa; outline-offset: 3px; transform: scale(1.03); }
+.modo-tv .sug-cartao-mais.dpad-focused { position: absolute; border-radius: 50%; outline-offset: 2px; }
+/* Dentro da ficha da TV cabem 3 por linha. */
+.modo-tv .vod-ficha-semelhantes .sug-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -2406,3 +2406,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-ficha-banner.esperando::after { animation: none; }
   .vod-ficha-banner-img { transition: opacity 0.2s; transform: none; }
 }
+
+/* TV: o foco do controle põe position: relative em tudo (dpad-navigation.css), e o X da
+   ficha saía do canto e caía no meio da tela. */
+.modo-tv .vod-btn-fechar.dpad-focused { position: absolute; }

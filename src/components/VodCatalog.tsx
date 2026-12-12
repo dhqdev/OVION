@@ -2786,6 +2786,7 @@ export function VodCatalog({
                     tmdbId={idEfetivo}
                     serie={aberto.serie}
                     titulo={aberto.titulo}
+                    generos={ficha?.generos}
                     aoAbrir={(i) => void abrirItemDestaque(i)}
                   />
 
