@@ -36,6 +36,20 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .vitrine-tv-acoes { position: absolute; left: 160px; bottom: 34px; margin: 0; transition: opacity 0.25s ease; }
+/* Os três botões (Assistir, Minha lista, Mais informações): na TV são blocos em linha, de medida
+   fixa, e não flex. No Chromium antigo das TVs LG o flex esticava os botões e o ícone, e eles
+   saíam enormes e desalinhados. Sem desfoque no vidro: a TV redesenha o fundo a cada quadro. */
+.modo-tv .vitrine-tv-acoes { display: block; white-space: nowrap; font-size: 0; line-height: 0; }
+.modo-tv .vitrine-tv-acoes .heroi-btn {
+  display: inline-block; vertical-align: top; box-sizing: border-box; width: auto; height: 60px; min-width: 0;
+  margin: 0 16px 0 0; padding: 0 28px; border-radius: 12px; font-size: 22px; line-height: 60px; text-align: center;
+  transition: none;
+}
+.modo-tv .vitrine-tv-acoes .heroi-btn-vidro {
+  background: rgba(120, 124, 150, 0.42); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.modo-tv .vitrine-tv-acoes .heroi-btn svg { display: inline-block; vertical-align: middle; width: 26px; height: 26px; margin: -4px 12px 0 0; }
+.modo-tv .vitrine-tv-acoes .heroi-btn-vidro.ativo svg { animation: none; }
 .vitrine-tv.com-foco .vitrine-tv-acoes { opacity: 0; }
 
 /* As fileiras: a que tem o foco fica logo abaixo da vitrine (DpadContext, data-rolar-fileira). */
