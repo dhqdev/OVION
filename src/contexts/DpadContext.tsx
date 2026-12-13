@@ -113,7 +113,11 @@ const NavigationHint = React.memo(function NavigationHint({ show }: { show: bool
  * ainda parecia dentro da janela — a fileira ficava parada e o foco sumia para a direita.
  */
 function rolarAteVer(el: HTMLElement): void {
-  const suave = 'smooth' as ScrollBehavior;
+  // TV antiga (pacote legacy): pula direto, sem rolar animado. Lá a animação é feita em JS
+  // (smoothscroll-polyfill), quadro a quadro, e cada quadro redesenha a fileira: a TV levava
+  // segundos para assentar e o próximo clique caía no meio dela. O app de TV do SaimoTV
+  // também pula direto (scrollLeft).
+  const suave = (import.meta.env.LEGACY ? 'auto' : 'smooth') as ScrollBehavior;
   // Fileira horizontal mais próxima.
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
     if (p.scrollWidth <= p.clientWidth + 1) continue;

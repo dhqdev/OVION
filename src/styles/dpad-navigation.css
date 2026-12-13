@@ -726,6 +726,20 @@
   -webkit-backdrop-filter: none !important;
 }
 
+/* TV: nada pulsando sem parar. Cada animação sem fim obriga a TV a recalcular o estilo e
+   redesenhar a cada quadro. No Início eram 200 capas ainda sem imagem (as longe da tela só
+   baixam quando chegam perto) pulsando juntas: a LG antiga passava o tempo nisso e o controle
+   demorava a responder. Na TV o esqueleto fica parado, só o bloco cinza. */
+.modo-tv .esq-b,
+.modo-tv .cartao-deitado-img:not(.carregou),
+.modo-tv .previa-generos-vazio i,
+.modo-tv .heroi-cartaz-vazio .heroi-cartaz-moldura,
+.modo-tv .dpad-focus-indicator .focus-ring,
+.modo-tv [data-focusable="true"].dpad-focused::before,
+.modo-tv [data-focusable="true"]:focus::before {
+  animation: none !important;
+}
+
 .modo-tv .painel-de-canais-container {
   background: rgba(11, 14, 20, 0.98) !important;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8) !important;

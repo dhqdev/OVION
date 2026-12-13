@@ -7,7 +7,6 @@
 // ajudante escrito com `=>`, que o Chromium 38 não lê (por isso o scroll fica em polyfills.js).
 import 'whatwg-fetch';
 import 'abortcontroller-polyfill/dist/polyfill-patch-fetch';
-import 'intersection-observer';
 import ResizeObserverPolyfill from 'resize-observer-polyfill';
 
 if (!window.ResizeObserver) window.ResizeObserver = ResizeObserverPolyfill;

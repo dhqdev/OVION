@@ -118,6 +118,7 @@ export default defineConfig({
       additionalLegacyPolyfills: [
         ...polyfillsTv,
         resolve(RAIZ, 'src/legado/polyfills.js'),
+        resolve(RAIZ, 'src/legado/observadorLeve.js'),
         resolve(RAIZ, 'src/legado/pacotes.js'),
       ],
     }),

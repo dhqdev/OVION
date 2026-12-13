@@ -4,8 +4,8 @@
  * só esses navegadores baixam: o site moderno não carrega nada disto.
  *
  * Escrito em ES5 de propósito: este arquivo vai para o navegador sem passar pelo Babel.
- * O resto (Promise, Symbol, Object.assign, URL, Array.from...) vem do core-js, que o
- * plugin escolhe pelo que o código usa.
+ * O resto (Object.assign, URL, Array.from...) vem do core-js, numa lista feita à mão
+ * (vite/polyfillsTv.ts); o IntersectionObserver vem de observadorLeve.js.
  */
 (function () {
   'use strict';
