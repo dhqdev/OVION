@@ -344,7 +344,7 @@ const COR_DO_FLASH: Record<TipoChegada, string> = {
 };
 
 /** Aumento de cada peça (os desenhos foram feitos menores que o Mochi). */
-export const TAMANHO: Record<string, number> = { caixa: 1.45, tampa: 1.45, paraquedas: 1.45, 'ovo-baixo': 1.55, 'ovo-cima': 1.55, canhao: 1.4, aviao: 1.3 };
+const TAMANHO: Record<string, number> = { caixa: 1.45, tampa: 1.45, paraquedas: 1.45, 'ovo-baixo': 1.55, 'ovo-cima': 1.55, canhao: 1.4, aviao: 1.3 };
 
 /** Peças da chegada, na ordem de baixo para cima (o que vem depois fica na frente). */
 export function ChegadaDoMochi({ tipo, frente }: { tipo: TipoChegada; frente: boolean }) {
