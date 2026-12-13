@@ -6,10 +6,16 @@
  * (a mesma chave que vai junto com a conta).
  */
 import type { Epoca } from './epocas';
+import { ehTv } from '../../plataforma/tv';
 
 const CHAVE = 'ovion-som-entrada';
 const EVENTO = 'ovion-som-entrada';
-const VOLUME = 0.6;
+/**
+ * Na TV, 30% do volume em que ela está: o volume do elemento é uma fração do volume do aparelho,
+ * e o som da intro inteiro estourava nas caixas da TV.
+ */
+export const VOLUME_NA_TV = 0.3;
+const volume = () => (ehTv() ? VOLUME_NA_TV : 0.6);
 
 export function somDaIntroLigado(): boolean {
   try { return localStorage.getItem(CHAVE) !== '0'; } catch { return true; }
@@ -43,6 +49,7 @@ export function tocarSomDaIntro(epoca: Epoca): (imediato?: boolean) => void {
   const a = prontos.get(epoca);
   prontos.delete(epoca);
   if (!a) return () => {};
+  const VOLUME = volume();
   a.volume = VOLUME;
   a.play().catch(() => { /* bloqueado sem toque: fica em silêncio */ });
   let parado = false;

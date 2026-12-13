@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { enderecoDoVideo } from './videoTv';
+import { somDaIntroLigado, VOLUME_NA_TV } from './som';
 
 /** O fundo do começo do vídeo, para não piscar outra cor antes do primeiro quadro. */
 const FUNDO = '#0d0b26';
@@ -43,6 +44,9 @@ export function IntroVideoTv({ aoAcabar, segurarNoFim }: { aoAcabar: (pulou: boo
     v.addEventListener('ended', fim);
     v.addEventListener('error', fim);
     v.addEventListener('playing', comecou);
+    // O volume do vídeo é uma fração do volume da TV: 30% dele, para a intro não estourar o
+    // som. Fica antes do play (por isso o <video> não tem autoPlay). Som desligado em Ajustes: mudo.
+    try { v.volume = VOLUME_NA_TV; v.muted = !somDaIntroLigado(); } catch { /* volume fixo */ }
     const desiste = window.setTimeout(() => { if (!tocou) fim(); }, ESPERA_MS);
     const teto = window.setTimeout(fim, TETO_MS);
     try {
@@ -82,7 +86,7 @@ export function IntroVideoTv({ aoAcabar, segurarNoFim }: { aoAcabar: (pulou: boo
   // Trocando de perfil, a página recarrega no fim: a tela fica no fundo escuro até lá.
   return createPortal(
     <div style={estiloRaiz(!!saindo && !segurarNoFim)} aria-hidden="true" data-intro-video="">
-      <video ref={video} src={src} style={estiloVideo} autoPlay preload="auto" />
+      <video ref={video} src={src} style={estiloVideo} preload="auto" />
     </div>,
     document.body,
   );
