@@ -650,6 +650,22 @@ def test_aviso_de_atualizacao(cliente, monkeypatch):
     assert cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()["nova"] is None
 
 
+def test_atualizacao_disparada_pelo_github(cliente, monkeypatch, tmp_path):
+    from ovion import atualizacao, config
+    url = "/api/admin/atualizacao/disparar"
+    assert cliente.post(url, headers={"authorization": "Bearer x"}).status_code == 404  # sem token: desligado
+    monkeypatch.setattr(config.config, "token_atualizar", "segredo-do-github")
+    monkeypatch.setattr(config.config, "pasta_atualizador", str(tmp_path))
+    assert cliente.post(url).status_code == 401
+    assert cliente.post(url, headers={"authorization": "Bearer errado"}).status_code == 401
+    # Com o token certo, mas sem o ovion-atualizador rodando: avisa que falta.
+    assert cliente.post(url, headers={"authorization": "Bearer segredo-do-github"}).status_code == 400
+    (tmp_path / "vivo").write_text(str(time.time()))
+    r = cliente.post(url, headers={"authorization": "Bearer segredo-do-github"})
+    assert r.status_code == 200 and (tmp_path / "pedido").exists()
+    assert atualizacao.modo_aplicar() == "atualizador"
+
+
 def test_tmdb_troca_de_chave_quando_uma_cai(cliente, monkeypatch):
     import httpx
     from ovion import config

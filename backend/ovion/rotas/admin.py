@@ -1,10 +1,11 @@
 """/api/admin/*: painel do super admin (usuários, planos, assinaturas, acessos)."""
 from __future__ import annotations
 
+import hmac
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
@@ -283,6 +284,18 @@ async def aplicar_atualizacao(_: Usuario = Depends(super_admin_atual)) -> dict:
     except Exception as e:  # noqa: BLE001
         raise Erro(502, f"Não consegui disparar a atualização: {e}", "webhook") from None
     return {"ok": True}
+
+
+@rotas.post("/atualizacao/disparar")
+async def disparar_atualizacao(authorization: str = Header("")) -> dict:
+    """O GitHub Actions (botão "Atualizar") pede a atualização, com o token OVION_TOKEN_ATUALIZAR."""
+    token = cfg.config.token_atualizar
+    enviado = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise Erro(404, "Atualização pelo GitHub não configurada (falta OVION_TOKEN_ATUALIZAR)", "sem-token")
+    if not hmac.compare_digest(enviado.encode(), token.encode()):
+        raise Erro(401, "Token de atualização inválido", "token")
+    return await aplicar_atualizacao(None)  # type: ignore[arg-type]
 
 
 # ───────────── usuários ─────────────

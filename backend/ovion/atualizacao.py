@@ -1,6 +1,6 @@
 """Tem versão nova? Compara a imagem que está rodando com a última publicada no registro.
 
-A imagem é construída pelo GitHub Actions (docker.yml) a cada push na main e leva o commit em
+A imagem é construída pelo GitHub Actions (atualizar.yml, botão Atualizar) e leva o commit em
 OVION_COMMIT (e no rótulo org.opencontainers.image.revision). O servidor lê o rótulo da imagem
 publicada (ghcr.io/dhqdev/ovion:latest, sem senha) e, se o commit for outro e mais novo, o painel
 mostra "Nova atualização disponível". Só avisa quando a imagem já está pronta para baixar.
@@ -10,6 +10,8 @@ Aplicar ("Atualizar agora"), o primeiro que existir:
 - serviço ovion-atualizador da stack (deploy/portainer-stack.yml): o painel deixa um arquivo
   `pedido` em OVION_PASTA_ATUALIZADOR (/data/atualizador) e ele roda `docker service update`.
   Ele escreve `vivo` (hora) a cada poucos segundos: é assim que se sabe que está rodando.
+O próprio botão Atualizar do GitHub também pede, por POST /api/admin/atualizacao/disparar com
+OVION_TOKEN_ATUALIZAR (rotas/admin.py).
 Sem nenhum dos dois, o painel mostra o que falta e como atualizar à mão.
 """
 from __future__ import annotations

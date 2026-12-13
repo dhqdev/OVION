@@ -10,8 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dhqdev/OVION/actions/workflows/ci.yml"><img src="https://github.com/dhqdev/OVION/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/dhqdev/OVION/actions/workflows/docker.yml"><img src="https://github.com/dhqdev/OVION/actions/workflows/docker.yml/badge.svg" alt="Imagens Docker" /></a>
+  <a href="https://github.com/dhqdev/OVION/actions/workflows/atualizar.yml"><img src="https://github.com/dhqdev/OVION/actions/workflows/atualizar.yml/badge.svg" alt="Atualizar" /></a>
   <a href="https://github.com/dhqdev/OVION/releases/latest"><img src="https://img.shields.io/github/v/release/dhqdev/OVION?label=release" alt="Release" /></a>
 </p>
 
@@ -316,7 +315,7 @@ OVION/
 │
 ├── deploy/                  portainer-stack.yml (Swarm + Traefik + Postgres)
 ├── docs/                    documentação longa: guias/, tecnico/, historico/ (índice em docs/README.md)
-├── .github/workflows/       ci.yml, docker.yml, release.yml, versao-automatica.yml
+├── .github/workflows/       atualizar.yml (o único: testes e atualização geral)
 │
 ├── install.sh               instalador em um comando (fica na raiz: o curl aponta para ele)
 ├── Dockerfile               imagem única (front + back)
@@ -398,41 +397,45 @@ O site serve os arquivos em `/apps/`, e a página Baixar o app (`/app`) aponta p
 - **Samsung e LG**: uma tela de entrada que confere a conexão e abre o site com `?tv=tizen` ou
   `?tv=webos`. O `.wgt` sai sem assinatura: a Samsung só instala depois de assinado com o
   certificado da TV (Tizen Studio).
-- **Computador**: janela Tauri que abre `/home`. Montado pelo `desktop.yml` (Windows, Mac e Linux)
-  quando `apps/desktop/` muda; os arquivos ficam na release `apps-desktop`, de onde o `docker.yml`
-  os põe na imagem.
+- **Computador**: janela Tauri que abre `/home`. Montado pelo `atualizar.yml` (Windows, Mac e Linux)
+  quando `apps/desktop/` muda; os arquivos ficam na release `apps-desktop`, de onde vão para a imagem.
 
 `bash scripts/montar_apps.sh` monta os de TV e Android (o APK precisa de JDK 17 e do Android SDK;
-`OVION_SEM_APK=1` pula). No GitHub, o `docker.yml` monta tudo antes da imagem.
+`OVION_SEM_APK=1` pula). No GitHub, o `atualizar.yml` monta tudo antes da imagem.
 
 ---
 
-## CI, imagens e releases
+## Atualizar (GitHub Actions)
 
-| Workflow | Quando roda | O que faz |
-|---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | push e pull request | testes do backend, build do front, checagem do `install.sh` |
-| [`docker.yml`](.github/workflows/docker.yml) | push na `main` e tags `v*` | builda a imagem (amd64 + arm64) e publica em `ghcr.io/dhqdev/ovion` (`latest`, `sha-xxxxxxx` e a versão) |
-| [`versao-automatica.yml`](.github/workflows/versao-automatica.yml) | push na `main` | calcula a próxima versão, cria a tag `vX.Y.Z`, chama o `release.yml` e marca a imagem Docker com a versão |
-| [`release.yml`](.github/workflows/release.yml) | chamado pelo de cima, ou tag `v*` empurrada na mão | testa, compila, gera `ovion-X.Y.Z.tar.gz`/`.zip` e publica a release |
+Um workflow só: [`atualizar.yml`](.github/workflows/atualizar.yml).
 
-Cada push na `main` vira uma versão nova sozinho, contando a partir da última tag:
+- **Push na `main` e pull request**: só os testes (servidor, build do site e telas em todos os aparelhos). Não publica nada.
+- **Botão** (**Actions → Atualizar → Run workflow**): testa tudo e, se passar, atualiza tudo:
+  1. testes do servidor e do site, e as telas abertas em computador, notebook, celular (iPhone e Android),
+     tablet (em pé e deitado), TV LG (1920 e a antiga 1280 x 720) e TV Samsung, com e sem conta
+     (`tests/telas/telas.mjs`; fotos no artefato **telas** e tabela no resumo da execução);
+  2. apps de computador (Windows, Mac, Linux) só se `apps/desktop/` mudou (ou se escolher "montar de novo");
+  3. apps de TV e Android e a imagem Docker (`latest`, `sha-xxxxxxx` e a versão);
+  4. versão nova `vX.Y.Z` e a release (`ovion-X.Y.Z.tar.gz`/`.zip`);
+  5. o servidor no ar: pede a atualização, espera subir com o commit novo e abre as telas no endereço público.
 
-| No commit | Versão |
+As TVs e os apps abrem o site, então pegam a versão nova sem reinstalar.
+
+Para o passo 5, ponha o mesmo valor secreto em dois lugares: `OVION_TOKEN_ATUALIZAR` no `ovion-app`
+(Portainer) e no segredo `OVION_TOKEN_ATUALIZAR` do GitHub (**Settings → Secrets and variables → Actions**).
+O endereço vem da variável `OVION_URL` (padrão `https://ovion.tekvosoft.com`). Sem o token, o resto sai
+igual e o painel mostra **Atualizar agora**.
+
+A versão conta a partir da última tag:
+
+| Nos commits desde a última versão | Versão |
 |---|---|
 | nada de especial | sobe o patch (`v1.1.0` → `v1.1.1`) |
-| `[minor]` no título do commit | sobe o minor (`v1.1.3` → `v1.2.0`) |
-| `[major]` ou `BREAKING` no título do commit | sobe o major (`v1.4.2` → `v2.0.0`) |
+| `[minor]` no título de algum commit | sobe o minor (`v1.1.3` → `v1.2.0`) |
+| `[major]` ou `BREAKING` no título de algum commit | sobe o major (`v1.4.2` → `v2.0.0`) |
 | `version` do `package.json` maior que a última tag | usa a do `package.json` |
-| `[sem release]` no título do commit | não gera versão nesse push |
 
-Se a release falhar (teste ou build quebrado), a tag não é criada e o próximo push tenta de novo com o mesmo número.
-Ainda dá para lançar uma versão na mão:
-
-```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
+Apertar o botão de novo sem commit novo republica a mesma versão.
 
 > A primeira imagem publicada no GHCR pode nascer privada. Em **GitHub → Packages → ovion → Package settings**,
 > mude a visibilidade para **Public** para o `install.sh` conseguir baixar sem login. Enquanto isso, o script

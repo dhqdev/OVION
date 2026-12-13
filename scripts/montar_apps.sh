@@ -8,7 +8,7 @@
 #
 # Todos abrem o próprio Ovion (o mesmo site do notebook); nas TVs, em modo TV (escala de TV e
 # controle remoto). Nada de código antigo dentro do pacote: cada atualização do site chega sozinha.
-# Os de computador (Windows, Mac, Linux) são montados à parte: .github/workflows/desktop.yml.
+# Os de computador (Windows, Mac, Linux) são montados à parte: .github/workflows/atualizar.yml.
 #
 #   scripts/montar_apps.sh [pasta-de-saida]      (padrão: public/apps)
 #
