@@ -449,19 +449,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       # O servidor confere sozinho a cada 2 min se há imagem nova e se atualiza (OVION_ATUALIZAR_SOZINHO).
       - name: Esperar o servidor se atualizar sozinho
         run: |
+          commit_no_ar() { curl -fsS "$OVION_URL/api/versao" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true; }
+          # Código de antes da atualização sozinha (a186362) não se atualiza: só avisa, sem esperar.
+          antigo() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null && ! git merge-base --is-ancestor a186362 "$1"; }
           for i in $(seq 1 90); do
-            C=$(curl -fsS "$OVION_URL/api/versao" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
+            C=$(commit_no_ar)
             if [ "$C" = "$GITHUB_SHA" ]; then
               echo "No ar com ${GITHUB_SHA:0:7} depois de $((i * 10)) s."
               echo "### Servidor no ar com ${GITHUB_SHA:0:7} ✅" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
+            if antigo "$C"; then
+              echo "::warning title=Servidor::$OVION_URL está com ${C:0:7}, de antes da atualização automática. Aperte \"Atualizar agora\" no painel uma vez; depois ele se atualiza sozinho a cada push."
+              echo "### Servidor ainda com ${C:0:7}: aperte \"Atualizar agora\" no painel uma vez ⚠️" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             sleep 10
           done
-          echo "::error title=Servidor::depois de 15 min $OVION_URL ainda não está com ${GITHUB_SHA:0:7} (no ar: ${C:-?}). Aperte \"Atualizar agora\" no painel."
+          echo "::error title=Servidor::depois de 15 min $OVION_URL ainda não está com ${GITHUB_SHA:0:7} (no ar: ${C:-?}). Veja o painel (Atualizar agora) e os logs do ovion-atualizador."
           exit 1
 
       - uses: actions/setup-node@v7
