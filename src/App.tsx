@@ -2,7 +2,7 @@ import type { ItemDestaque } from './services/vodService';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
-import { FAVORITOS, TODOS } from './data/categorias';
+import { FAVORITOS } from './data/categorias';
 import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
 import { Inicio } from './telas/Inicio';
 import { Radios } from './telas/Radios';
@@ -296,10 +296,15 @@ function TVPage() {
   // e "Configurações" no pé da tela.
   const [opcoesTv, setOpcoesTv] = useState(false);
   const fecharOpcoesTv = useCallback(() => setOpcoesTv(false), []);
+  // Sempre as mesmas funções: o player é memo e não redesenha a cada tecla da faixa ou dos botões.
+  const abrirGuia = useCallback(() => setIsGuideOpen(true), []);
+  const fecharGuia = useCallback(() => setIsGuideOpen(false), []);
+  const alternarPainel = useCallback(() => setIsChannelsPanelOpen((v) => !v), []);
+  // "Ver todos os canais" abre o guia (a grade com a linha vermelha do agora): ele só desenha
+  // as linhas à vista, e a grade com todos os canais de uma vez pesava na TV.
   const verTodosOsCanais = useCallback(() => {
     setOpcoesTv(false);
-    setCategoriaTv(TODOS);
-    setIsChannelsPanelOpen(true);
+    setIsGuideOpen(true);
   }, []);
   const confirmarFaixa = useCallback(() => {
     if (!faixaZap || !zapAlvo || zapAlvo.id === selectedChannel?.id) return false;
@@ -313,7 +318,8 @@ function TVPage() {
   useEffect(() => { if (naTv) void carregarZapTv(); }, [naTv]);
 
   useControleTv({
-    ativo: !!selectedChannel,
+    // Com o guia aberto as teclas são dele (o D-pad anda pela grade).
+    ativo: !!selectedChannel && !isGuideOpen,
     painelAberto: isChannelsPanelOpen,
     controlesVisiveis: controlsVisible,
     abrirPainel: () => {
@@ -375,9 +381,9 @@ function TVPage() {
                     channelNumber={channels.findIndex((c) => c.id === selectedChannel?.id) + 1}
                     isTheaterMode={isTheaterMode}
                     onToggleTheater={handleToggleTheater}
-                    onOpenGuide={() => setIsGuideOpen(true)}
+                    onOpenGuide={abrirGuia}
                     isChannelsPanelOpen={isChannelsPanelOpen}
-                    onToggleChannelsPanel={() => setIsChannelsPanelOpen((v) => !v)}
+                    onToggleChannelsPanel={alternarPainel}
                     onNextChannel={handleNextChannel}
                     onPrevChannel={handlePrevChannel}
                     onControlsVisibilityChange={setControlsVisible}
@@ -454,7 +460,7 @@ function TVPage() {
                     channelNumber={channels.findIndex((c) => c.id === selectedChannel?.id) + 1}
                     isTheaterMode={false}
                     onToggleTheater={handleToggleTheater}
-                    onOpenGuide={() => setIsGuideOpen(true)}
+                    onOpenGuide={abrirGuia}
                     isMultiScreen={true}
                     onToggleMultiScreen={import.meta.env.LEGACY ? undefined : handleToggleMultiScreen}
                     isSplitActive={activeSide === 'primary'}
@@ -468,7 +474,7 @@ function TVPage() {
                     forceMuted={isMultiScreen && Boolean(secondChannel) && activeSide !== 'primary'}
                     splitLabel="Tela 1"
                     isChannelsPanelOpen={isChannelsPanelOpen}
-                    onToggleChannelsPanel={() => setIsChannelsPanelOpen((v) => !v)}
+                    onToggleChannelsPanel={alternarPainel}
                     onNextChannel={handleNextChannel}
                     onPrevChannel={handlePrevChannel}
                     onControlsVisibilityChange={setControlsVisible}
@@ -513,7 +519,7 @@ function TVPage() {
                       channelNumber={channels.findIndex((c) => c.id === secondChannel?.id) + 1}
                       isTheaterMode={false}
                       onToggleTheater={handleToggleTheater}
-                      onOpenGuide={() => setIsGuideOpen(true)}
+                      onOpenGuide={abrirGuia}
                       isMultiScreen={true}
                       onToggleMultiScreen={import.meta.env.LEGACY ? undefined : handleToggleMultiScreen}
                       isSplitActive={activeSide === 'secondary'}
@@ -527,7 +533,7 @@ function TVPage() {
                       forceMuted={activeSide !== 'secondary'}
                       splitLabel="Tela 2"
                       isChannelsPanelOpen={isChannelsPanelOpen}
-                      onToggleChannelsPanel={() => setIsChannelsPanelOpen((v) => !v)}
+                      onToggleChannelsPanel={alternarPainel}
                       onNextChannel={handleNextChannel}
                       onPrevChannel={handlePrevChannel}
                       onControlsVisibilityChange={setControlsVisible}
@@ -583,11 +589,11 @@ function TVPage() {
                 channelNumber={channels.findIndex((c) => c.id === selectedChannel?.id) + 1}
                 isTheaterMode={isTheaterMode}
                 onToggleTheater={handleToggleTheater}
-                onOpenGuide={() => setIsGuideOpen(true)}
+                onOpenGuide={abrirGuia}
                 isMultiScreen={false}
                 onToggleMultiScreen={import.meta.env.LEGACY ? undefined : handleToggleMultiScreen}
                 isChannelsPanelOpen={isChannelsPanelOpen}
-                onToggleChannelsPanel={() => setIsChannelsPanelOpen((v) => !v)}
+                onToggleChannelsPanel={alternarPainel}
                 onNextChannel={handleNextChannel}
                 onPrevChannel={handlePrevChannel}
                 onControlsVisibilityChange={setControlsVisible}
@@ -620,7 +626,7 @@ function TVPage() {
                 aoTrocarCategoria={setCategoriaTv}
                 aoAbrir={handleSelectChannel}
                 aoBuscar={() => navigate('/busca')}
-                aoAbrirGuia={() => setIsGuideOpen(true)}
+                aoAbrirGuia={abrirGuia}
               />
             )) : <PainelDeCanais
               channels={channels}
@@ -660,7 +666,7 @@ function TVPage() {
           channels={channels}
           currentChannel={selectedChannel}
           onSelectChannel={handleSelectChannel}
-          onClose={() => setIsGuideOpen(false)}
+          onClose={fecharGuia}
           isOpen={isGuideOpen}
         />
       </Suspense>}

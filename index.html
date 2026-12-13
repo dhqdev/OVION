@@ -90,6 +90,7 @@
         if (!tem('display', 'grid')) c.push('sem-grid');
         if (!tem('aspect-ratio', '1')) c.push('sem-aspect');
         try { document.querySelector(':focus-visible'); } catch (e) { c.push('sem-fv'); }
+        if (!tem('position', 'sticky') && !tem('position', '-webkit-sticky')) c.push('sem-sticky');
         // gap no flex não tem teste no CSS.supports: mede uma coluna com dois filhos vazios.
         try {
           var t = document.createElement('div');

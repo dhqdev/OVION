@@ -12,7 +12,7 @@
  * vez e refazia todos a cada passada do mouse.
  */
 
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useContext, memo } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import type { Channel } from '../types/channel';
 import type { Program } from '../types/epg';
@@ -21,6 +21,8 @@ import {
 } from '../services/epgService';
 import { normalise } from '../utils/nomes';
 import { useVoltarFecha } from '../hooks/useVoltarFecha';
+import { ehTv } from '../plataforma/tv';
+import { DpadContext } from '../contexts/dpadContexto';
 import './ProgramGuide.css';
 
 // ============================================================
@@ -49,8 +51,11 @@ interface Medidas {
 
 const MEDIDAS_DESKTOP: Medidas = { canal: 208, linha: 64, regua: 48, ppm: 4 };
 const MEDIDAS_CELULAR: Medidas = { canal: 104, linha: 60, regua: 46, ppm: 3 };
+/** TV: tudo maior, para ler de longe. */
+const MEDIDAS_TV: Medidas = { canal: 360, linha: 96, regua: 60, ppm: 7 };
 
 function medidasDaTela(): Medidas {
+  if (ehTv()) return MEDIDAS_TV;
   return window.innerWidth <= 640 ? MEDIDAS_CELULAR : MEDIDAS_DESKTOP;
 }
 
@@ -369,6 +374,21 @@ function GuiaAberto({ channels, currentChannel, onSelectChannel, onClose }: Prog
   const rolagemRef = useRef<HTMLDivElement>(null);
   const quadroRef = useRef(0);
   const abriuRef = useRef(false);
+  const reguaRef = useRef<HTMLDivElement>(null);
+  const cantoRef = useRef<HTMLDivElement>(null);
+  const canaisRef = useRef<HTMLDivElement>(null);
+  const dpad = useContext(DpadContext);
+  const setFocusDpad = dpad?.setFocus;
+
+  // TV: o controle já começa no canal que está tocando (OK assiste, as setas andam pela grade).
+  useEffect(() => {
+    if (!ehTv() || !setFocusDpad) return;
+    const t = window.setTimeout(() => {
+      const alvo = document.querySelector<HTMLElement>('.eg .eg-canal.ativo') ?? document.querySelector<HTMLElement>('.eg .eg-canal');
+      if (alvo) setFocusDpad(alvo, false);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [setFocusDpad]);
 
   const larguraGrade = (DURACAO_MS / MINUTO) * medidas.ppm;
 
@@ -401,6 +421,20 @@ function GuiaAberto({ channels, currentChannel, onSelectChannel, onClose }: Prog
     setFaixa((atual) => (mesmaFaixa(atual, nova) ? atual : nova));
   }, [medidas, lista.length]);
 
+  /*
+   * TV antiga (sem position: sticky): a régua e a coluna de canais acompanham a rolagem por
+   * transform, que a TV só recompõe, sem redesenhar a grade.
+   */
+  const prenderNaMao = useCallback(() => {
+    const el = rolagemRef.current;
+    if (!el || !document.documentElement.classList.contains('sem-sticky')) return;
+    const x = el.scrollLeft;
+    const y = el.scrollTop;
+    if (reguaRef.current) reguaRef.current.style.transform = `translate3d(0,${y}px,0)`;
+    if (cantoRef.current) cantoRef.current.style.transform = `translate3d(${x}px,0,0)`;
+    if (canaisRef.current) canaisRef.current.style.transform = `translate3d(${x}px,0,0)`;
+  }, []);
+
   useEffect(() => {
     const aoRedimensionar = () => setMedidas(medidasDaTela());
     window.addEventListener('resize', aoRedimensionar);
@@ -430,8 +464,9 @@ function GuiaAberto({ channels, currentChannel, onSelectChannel, onClose }: Prog
     const indice = currentChannel ? channels.findIndex((c) => c.id === currentChannel.id) : -1;
     if (indice > 1) el.scrollTop = (indice - 1) * medidas.linha;
     el.focus({ preventScroll: true });
+    prenderNaMao();
     atualizarFaixa();
-  }, [rolarParaAgora, currentChannel, channels, medidas.linha, atualizarFaixa]);
+  }, [rolarParaAgora, currentChannel, channels, medidas.linha, atualizarFaixa, prenderNaMao]);
 
   // A busca volta a lista para o topo.
   useLayoutEffect(() => {
@@ -445,9 +480,10 @@ function GuiaAberto({ channels, currentChannel, onSelectChannel, onClose }: Prog
     if (quadroRef.current) return;
     quadroRef.current = requestAnimationFrame(() => {
       quadroRef.current = 0;
+      prenderNaMao();
       atualizarFaixa();
     });
-  }, [atualizarFaixa]);
+  }, [atualizarFaixa, prenderNaMao]);
 
   useEffect(() => () => cancelAnimationFrame(quadroRef.current), []);
 
@@ -580,8 +616,8 @@ function GuiaAberto({ channels, currentChannel, onSelectChannel, onClose }: Prog
             className="eg-quadro"
             style={{ width: medidas.canal + larguraGrade, height: medidas.regua + lista.length * medidas.linha }}
           >
-            <div className="eg-regua">
-              <div className="eg-canto">{diaNaBorda}</div>
+            <div className="eg-regua" ref={reguaRef}>
+              <div className="eg-canto" ref={cantoRef}>{diaNaBorda}</div>
               <div className="eg-marcas" style={{ width: larguraGrade }}>
                 {marcas.map(({ ms, meiaNoite, cheia }) => (
                   <span
@@ -599,7 +635,7 @@ function GuiaAberto({ channels, currentChannel, onSelectChannel, onClose }: Prog
             </div>
 
             <div className="eg-corpo">
-              <div className="eg-canais" style={{ height: lista.length * medidas.linha }}>
+              <div className="eg-canais" ref={canaisRef} style={{ height: lista.length * medidas.linha }}>
                 {visiveis.map(({ canal, numero }, i) => (
                   <CelulaCanal
                     key={canal.id}

@@ -2,9 +2,8 @@
    margens no lugar de gap, fundo liso. */
 .aovivo-opcoes {
   position: absolute; z-index: 40; left: 0; right: 0; bottom: 72px;
-  display: flex; justify-content: center; animation: aovivo-opcoes-entra 160ms ease-out;
+  display: flex; justify-content: center;
 }
-@keyframes aovivo-opcoes-entra { from { opacity: 0; } to { opacity: 1; } }
 .aovivo-opcao {
   flex: none; display: flex; align-items: center; height: 76px; margin: 0 12px; padding: 0 36px;
   border-radius: 38px; border: 2px solid #2e3250; background: #171a2b; color: #fff;

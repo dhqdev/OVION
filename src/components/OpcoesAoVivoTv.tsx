@@ -1,6 +1,6 @@
 /**
  * TV: os dois botões que sobem no pé da tela quando a pessoa aperta para cima ou para baixo
- * com um canal em tela cheia: "Ver todos os canais" (a grade com todos, para andar com folga)
+ * com um canal em tela cheia: "Ver todos os canais" (abre o guia, com a linha vermelha do agora)
  * e "Configurações" (qualidade, áudio e legendas do player).
  *
  * Leve: dois botões lisos, sem desfoque nem sombra. Some sozinha depois de uns segundos parada.

@@ -876,3 +876,37 @@
     animation: none;
   }
 }
+
+/* ---------- TV ----------
+   Tela inteira, letras para ler de longe e nada que a TV tenha de redesenhar sem parar
+   (sombra grande, brilho na linha do agora, esqueleto pulsando, entrada animada). */
+.modo-tv .eg-overlay { animation: none; background: #07070c; }
+.modo-tv .eg { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.modo-tv .eg-topo { padding: 28px 64px 22px 112px; }
+.modo-tv .eg-titulo h2 { font-size: 34px; }
+.modo-tv .eg-subtitulo { font-size: 20px; }
+.modo-tv .eg-titulo svg { width: 40px; height: 40px; }
+.modo-tv .eg-busca { display: none; }
+.modo-tv .eg .eg-agora-btn { height: 60px; padding: 0 26px; font-size: 22px; border-radius: 30px; }
+.modo-tv .eg-icone-btn { width: 60px; height: 60px; }
+.modo-tv .eg-rolagem { padding-left: 92px; }
+.modo-tv .eg-canto, .modo-tv .eg-marca, .modo-tv .eg-agora-rotulo { font-size: 18px; }
+.modo-tv .eg-canal-num { width: 44px; font-size: 18px; }
+.modo-tv .eg-logo { width: 56px; height: 56px; border-radius: 10px; }
+.modo-tv .eg-logo-iniciais { font-size: 18px; }
+.modo-tv .eg-canal-nome { font-size: 22px; }
+.modo-tv .eg-canal-ativo { width: 12px; height: 12px; box-shadow: none; }
+.modo-tv .eg-prog-titulo { font-size: 22px; }
+.modo-tv .eg-prog-hora { font-size: 17px; }
+.modo-tv .eg-ao-vivo { font-size: 15px; }
+.modo-tv .eg-vazio-texto { font-size: 18px; }
+.modo-tv .eg-vazio.carregando { animation: none; }
+.modo-tv .eg-agora-linha { width: 3px; box-shadow: none; }
+.modo-tv .eg .eg-prog[data-focusable="true"].dpad-focused,
+.modo-tv .eg .eg-canal[data-focusable="true"].dpad-focused { box-shadow: inset 0 0 0 4px var(--eg-violeta-claro); }
+.modo-tv .eg-detalhes { width: 560px; box-shadow: none; animation: none; }
+.modo-tv .eg-detalhes-canal, .modo-tv .eg-detalhes-hora, .modo-tv .eg-detalhes-sinopse { font-size: 20px; }
+.modo-tv .eg-detalhes-titulo { font-size: 30px; }
+.modo-tv .eg-tag { font-size: 16px; }
+/* TV antiga sem sticky: a régua e a coluna andam por transform (prenderNaMao no componente). */
+.sem-sticky .eg-regua, .sem-sticky .eg-canto, .sem-sticky .eg-canais { position: relative; }
