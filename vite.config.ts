@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url'
  * mudou, limpa o cache e recarrega (src/plataforma/atualizacao.ts).
  */
 const BUILD = Date.now().toString(36)
+/** Commit do build (a imagem Docker passa OVION_COMMIT): no /version.json, igual ao do GitHub. */
+const COMMIT = (process.env.OVION_COMMIT ?? '').trim().slice(0, 7)
 const VERSAO = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }).version
 
 function versaoDoBuild() {
@@ -35,7 +37,7 @@ function versaoDoBuild() {
           .replace("'__OVION_ARQUIVOS__'", JSON.stringify(arquivos)))
       }
       writeFileSync(resolve(saida, 'version.json'),
-        JSON.stringify({ version: VERSAO, build: BUILD, forceUpdate: true }, null, 2) + '\n')
+        JSON.stringify({ version: VERSAO, build: BUILD, ...(COMMIT ? { commit: COMMIT } : {}), forceUpdate: true }, null, 2) + '\n')
     },
   }
 }

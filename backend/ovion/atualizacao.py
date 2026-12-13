@@ -31,7 +31,8 @@ log = logging.getLogger("ovion.atualizacao")
 
 COMMIT = os.getenv("OVION_COMMIT", "").strip()
 CONSTRUIDO_EM = os.getenv("OVION_CONSTRUIDO_EM", "").strip()
-CACHE_S = 10 * 60
+# Imagem nova aparece no painel até 2 min depois de publicada (era 10: o botão demorava a aparecer).
+CACHE_S = 2 * 60
 
 ACEITA = ", ".join([
     "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",

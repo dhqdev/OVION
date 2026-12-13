@@ -1,8 +1,13 @@
 # syntax=docker/dockerfile:1
 # Ovion: front (React/Vite) compilado + backend em Python (FastAPI) numa imagem só.
 
+# A imagem sai para amd64 e arm64. O que não depende do processador (o front compilado e os
+# pacotes JavaScript da ponte do WhatsApp) é montado uma vez só, no processador da máquina que
+# builda ($BUILDPLATFORM). Antes o arm64 compilava o front inteiro em emulação (QEMU), muitas
+# vezes mais lento, e cada imagem nova demorava a chegar ao "Atualizar agora" do painel.
+
 # ---------- 1) front ----------
-FROM node:24-slim AS front
+FROM --platform=$BUILDPLATFORM node:24-slim AS front
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -11,14 +16,21 @@ COPY vite ./vite
 COPY public ./public
 COPY src ./src
 COPY deploy/portainer-stack.yml ./deploy/portainer-stack.yml
+# O commit vai para o /version.json: dá para conferir no navegador qual versão está no ar.
+ARG OVION_COMMIT=""
+ENV OVION_COMMIT=${OVION_COMMIT}
 RUN npx tsc -b && npx vite build
 
 # ---------- 2) ponte do WhatsApp (Baileys, Node) ----------
-FROM node:24-slim AS zap
+# Pacotes só JavaScript (--ignore-scripts): iguais em qualquer processador.
+FROM --platform=$BUILDPLATFORM node:24-slim AS zap
 WORKDIR /zap
 COPY whatsapp/package.json whatsapp/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY whatsapp/index.mjs ./
+
+# O executável do node, esse sim, do processador da imagem (só copiado: nada roda em emulação).
+FROM node:24-slim AS node
 
 # ---------- 3) servidor ----------
 FROM python:3.12-slim AS final
@@ -36,7 +48,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 # Node só para a ponte do WhatsApp (o servidor Python sobe ela sozinho; ver backend/ovion/whatsapp.py).
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
-COPY --from=zap /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 COPY backend/ovion ./ovion

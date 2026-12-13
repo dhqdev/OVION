@@ -2,7 +2,7 @@
  * Versão nova publicada → o aparelho pega a versão nova sozinho.
  *
  * Cada build tem uma identidade (__OVION_BUILD__) e publica /version.json com
- * ela. Ao abrir o app, ao voltar para ele e a cada 15 minutos, comparamos as
+ * ela. Ao abrir o app, ao voltar para ele e a cada 5 minutos, comparamos as
  * duas: se o servidor tem outra, apagamos o cache do navegador (Cache Storage
  * e o service worker antigo) e recarregamos a página.
  *
@@ -14,7 +14,7 @@ import { atual as radioAtual } from '../services/radioPlayer';
 const BUILD = typeof __OVION_BUILD__ === 'string' ? __OVION_BUILD__ : '';
 /** Para qual build já recarregamos nesta aba (evita recarregar em laço se o servidor demorar a virar). */
 const CHAVE = 'ovion-atualizado-para';
-const INTERVALO_MS = 15 * 60 * 1000;
+const INTERVALO_MS = 5 * 60 * 1000;
 
 async function limparCache(): Promise<void> {
   const tarefas: Promise<unknown>[] = [];
