@@ -16,7 +16,8 @@ import { PedirCodigo } from './PedirCodigo';
 import { estadoConta } from '../conta/conta';
 import { MarcaOvion } from '../ovion/Logo';
 import { onboardingPendente } from '../onboarding/estado';
-import { MIDIA_CARTAZ, cartazGrande, prepararProximaVitrine, useDestaque, useVitrine } from './vitrine';
+import { MIDIA_CARTAZ, cartazGrande, prepararProximaVitrine, trocarDestaque, useDestaque, useVitrine, type ItemVitrine } from './vitrine';
+import { ehTv } from '../plataforma/tv';
 import { pedirIntro } from '../ovion/intro/pedir';
 import './perfis.css';
 
@@ -34,7 +35,7 @@ export function Avatar({ perfil, tamanho = 96 }: { perfil: Pick<Perfil, 'nome' |
 type Modo =
   | 'escolher'
   | 'gerenciar'
-  | { editar: Perfil | null }
+  | { editar: Perfil | null; volta?: 'escolher' | 'gerenciar' }
   | { codigo: Perfil; motivo: string; depois: () => void; voltar: Modo };
 
 export function EscolhaPerfil() {
@@ -48,6 +49,8 @@ export function EscolhaPerfil() {
   const [obrigatoria, setObrigatoria] = useState(aberto);
   // Código do Kids ativo já digitado nesta abertura (vale para gerenciar e editar).
   const [destrancado, setDestrancado] = useState(false);
+  // A linha da coluna de perfis com o foco (controle, teclado ou mouse): fica maior, com o nome e o lápis.
+  const [foco, setFoco] = useState<string | null>(null);
   const lista = perfis();
   const atual = idAtivo();
   const perfilAtual = ativo();
@@ -89,7 +92,7 @@ export function EscolhaPerfil() {
       if (e.key === 'Backspace' && alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA')) return;
       e.preventDefault();
       e.stopPropagation();
-      if (typeof modo === 'object') setModo('codigo' in modo ? modo.voltar : 'gerenciar');
+      if (typeof modo === 'object') setModo('codigo' in modo ? modo.voltar : (modo.volta ?? 'gerenciar'));
       else if (modo === 'gerenciar') setModo('escolher');
       else fechar();
     };
@@ -131,10 +134,13 @@ export function EscolhaPerfil() {
   };
 
   const irGerenciar = () => comCodigo(perfilAtual, 'Para gerenciar os perfis, digite o código deste perfil Kids.', () => setModo('gerenciar'), 'escolher');
-  const irEditar = (p: Perfil | null) => {
-    if (p && temPin(p)) comCodigo(p, `Para editar o perfil ${p.nome}, digite o ${p.kids ? 'código' : 'PIN'} dele.`, () => setModo({ editar: p }), 'gerenciar', true);
-    else setModo({ editar: p });
+  const irEditar = (p: Perfil | null, volta: 'escolher' | 'gerenciar' = 'gerenciar') => {
+    if (p && temPin(p)) comCodigo(p, `Para editar o perfil ${p.nome}, digite o ${p.kids ? 'código' : 'PIN'} dele.`, () => setModo({ editar: p, volta }), volta, true);
+    else setModo({ editar: p, volta });
   };
+  // O lápis ao lado do perfil na escolha: edita direto e volta para a escolha.
+  const irEditarDireto = (p: Perfil) =>
+    comCodigo(perfilAtual, 'Para editar os perfis, digite o código deste perfil Kids.', () => irEditar(p, 'escolher'), 'escolher');
 
   if (typeof modo === 'object' && 'codigo' in modo) {
     return (
@@ -146,16 +152,18 @@ export function EscolhaPerfil() {
   }
 
   if (modo === 'escolher') {
+    const linhaEmFoco = foco && lista.some((p) => p.id === foco) ? foco : (foco === '+' ? '+' : atual);
     return (
       <div className="perfis-fundo perfis-vitrine" role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
-        <FundoVitrine comInfo />
-        <div className="perfis-topo-marca"><MarcaOvion tamanho={34} /><span>OVION</span></div>
-        <div className="perfis-folha">
-          <h1 id="perfis-titulo">Quem está assistindo?</h1>
-          <p className="perfis-folha-sub">Escolha o seu perfil</p>
-          <ul className="perfis-grade vitrine">
+        <FundoVitrine comInfo girar />
+        <div className="perfis-topo-marca" aria-hidden="true"><MarcaOvion tamanho={28} /><span>OVION</span></div>
+        <aside className="perfis-lado">
+          <div className="perfis-lado-marca"><MarcaOvion tamanho={30} /><span>OVION</span></div>
+          <h1 id="perfis-titulo" className="perfis-lado-titulo">Escolha um perfil</h1>
+          <ul className="perfis-lista">
             {lista.map((p, i) => (
-              <li key={p.id} style={{ '--i': i } as React.CSSProperties}>
+              <li key={p.id} className={`perfis-linha ${linhaEmFoco === p.id ? 'em-foco' : ''}`} style={{ '--i': i } as React.CSSProperties}
+                onFocus={() => setFoco(p.id)} onMouseEnter={() => setFoco(p.id)}>
                 <button
                   type="button"
                   className={`perfis-item ${p.id === atual ? 'atual' : ''}`}
@@ -165,38 +173,45 @@ export function EscolhaPerfil() {
                   onClick={() => escolher(p)}
                 >
                   <span className="perfis-moldura">
-                    <Avatar perfil={p} tamanho={120} />
+                    <Avatar perfil={p} tamanho={160} />
                     {p.kids && <span className="perfis-selo-kids">KIDS</span>}
                     {temPin(p) && !p.kids && <span className="perfis-selo-pin" aria-label="Com PIN"><IconeCadeado /></span>}
                   </span>
                   <span className="perfis-nome">{p.nome}</span>
                 </button>
+                {/* Depois do avatar no código (o foco do controle começa no avatar), mas à esquerda na tela. */}
+                <button type="button" className="perfis-lapis-botao" data-focusable="true" disabled={!!saindo}
+                  aria-label={`Editar o perfil ${p.nome}`} tabIndex={linhaEmFoco === p.id ? 0 : -1}
+                  onClick={() => irEditarDireto(p)}>
+                  <IconeLapis />
+                </button>
               </li>
             ))}
             {lista.length < limitePerfis() && !perfilAtual.kids && (
-              <li style={{ '--i': lista.length } as React.CSSProperties}>
+              <li className={`perfis-linha perfis-linha-mais ${linhaEmFoco === '+' ? 'em-foco' : ''}`} style={{ '--i': lista.length } as React.CSSProperties}
+                onFocus={() => setFoco('+')} onMouseEnter={() => setFoco('+')}>
                 <button type="button" className="perfis-item perfis-novo" data-focusable="true" disabled={!!saindo}
-                  onClick={() => setModo({ editar: null })}>
+                  onClick={() => setModo({ editar: null, volta: 'escolher' })}>
                   <span className="perfis-moldura">
                     <span className="perfis-mais" aria-hidden="true">
                       <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
                     </span>
                   </span>
-                  <span className="perfis-nome">Adicionar</span>
+                  <span className="perfis-nome">Adicionar perfil</span>
                 </button>
+                <span className="perfis-lapis-botao vazio" aria-hidden="true" />
               </li>
             )}
-            <li style={{ '--i': lista.length + 1 } as React.CSSProperties}>
-              <button type="button" className="perfis-item perfis-editar-atalho" data-focusable="true" disabled={!!saindo} onClick={irGerenciar}>
-                <span className="perfis-moldura"><span className="perfis-mais"><IconeLapis /></span></span>
-                <span className="perfis-nome">Editar</span>
-              </button>
-            </li>
           </ul>
-          {!obrigatoria && (
-            <button type="button" className="perfis-botao discreto perfis-fechar" data-focusable="true" onClick={fechar}>Fechar</button>
-          )}
-        </div>
+          <div className="perfis-lado-rodape">
+            <button type="button" className="perfis-botao discreto" data-focusable="true" disabled={!!saindo} onClick={irGerenciar}>
+              <IconeLapis /> Gerenciar perfis
+            </button>
+            {!obrigatoria && (
+              <button type="button" className="perfis-botao discreto" data-focusable="true" onClick={fechar}>Fechar</button>
+            )}
+          </div>
+        </aside>
       </div>
     );
   }
@@ -207,8 +222,8 @@ export function EscolhaPerfil() {
       {typeof modo === 'object' ? (
         <EditarPerfil
           perfil={modo.editar}
-          aoVoltar={() => setModo('gerenciar')}
-          aoSalvar={() => setModo('gerenciar')}
+          aoVoltar={() => setModo(modo.volta ?? 'gerenciar')}
+          aoSalvar={() => setModo(modo.volta ?? 'gerenciar')}
         />
       ) : (
         <div className="perfis-caixa">
@@ -261,30 +276,67 @@ export function EscolhaPerfil() {
 }
 
 /**
- * A imagem de um título em alta atrás da escolha (pôster no celular em pé, cena
- * larga no resto). Com `comInfo`, o nome do título vem logo acima dos perfis.
+ * O título em alta atrás da escolha (pôster no celular em pé, cena larga no
+ * resto). Com `comInfo`, o nome, os gêneros e a posição dele aparecem por cima;
+ * com `girar`, passa para o próximo título em alta de tempos em tempos (a imagem
+ * do próximo é baixada antes, e só então a troca acontece, com um esmaecer).
  */
-export function FundoVitrine({ apagado = false, comInfo = false }: { apagado?: boolean; comInfo?: boolean }) {
+export function FundoVitrine({ apagado = false, comInfo = false, girar = false }: { apagado?: boolean; comInfo?: boolean; girar?: boolean }) {
   const itens = useVitrine();
   const d = useDestaque(itens);
   const [carregou, setCarregou] = useState('');
+  // A imagem anterior fica por baixo enquanto a nova aparece.
+  const [anterior, setAnterior] = useState<ItemVitrine | null>(null);
+
+  useEffect(() => {
+    if (!girar || !d || itens.length < 2) return;
+    const top = itens.slice(0, 10);
+    let vivo = true;
+    const t = window.setTimeout(() => {
+      const i = top.findIndex((x) => x.fundo === d.fundo);
+      const prox = top[(i + 1) % top.length];
+      const img = new Image();
+      img.onload = () => { if (!vivo) return; setAnterior(d); trocarDestaque(prox); };
+      img.src = window.matchMedia(MIDIA_CARTAZ).matches ? cartazGrande(prox) : prox.fundo;
+    }, ehTv() ? 14000 : 10000);
+    return () => { vivo = false; window.clearTimeout(t); };
+  }, [girar, d, itens]);
+
+  useEffect(() => {
+    if (!anterior) return;
+    const t = window.setTimeout(() => setAnterior(null), 1200);
+    return () => window.clearTimeout(t);
+  }, [anterior]);
+
+  const imagem = (i: ItemVitrine, classe: string, aoCarregar?: () => void) => (
+    <picture key={i.fundo}>
+      <source media={MIDIA_CARTAZ} srcSet={cartazGrande(i)} />
+      <img src={i.fundo} alt="" className={classe} fetchPriority="high" decoding="async" draggable={false} onLoad={aoCarregar} />
+    </picture>
+  );
+
+  const meta = d ? [d.tipo === 'f' ? 'Filme' : 'Série', d.ano, ...(d.generos ?? [])].filter(Boolean) : [];
   return (
     <>
       <div className={`perfis-cena ${apagado ? 'apagado' : ''}`} aria-hidden="true">
-        {d && (
-          <picture key={d.fundo}>
-            <source media={MIDIA_CARTAZ} srcSet={cartazGrande(d)} />
-            <img src={d.fundo} alt="" className={carregou === d.fundo ? 'pronta' : ''} fetchPriority="high" decoding="async" draggable={false}
-              onLoad={() => { setCarregou(d.fundo); prepararProximaVitrine(d, itens); }} />
-          </picture>
-        )}
+        {anterior && anterior.fundo !== d?.fundo && imagem(anterior, 'pronta saindo')}
+        {d && imagem(d, carregou === d.fundo ? 'pronta' : '', () => { setCarregou(d.fundo); prepararProximaVitrine(d, itens); })}
       </div>
       {comInfo && (
-        <div className={`perfis-cena-info ${d && carregou === d.fundo ? 'pronta' : ''}`} aria-hidden="true">
+        <div key={d?.fundo ?? ''} className={`perfis-cena-info ${d && carregou === d.fundo ? 'pronta' : ''}`} aria-hidden="true">
           {d && <>
-            <span className="perfis-cena-selo">Em alta no Ovion</span>
-            <strong>{d.titulo}</strong>
-            <span>{d.tipo === 'f' ? 'Filme' : 'Série'}{d.ano ? ` · ${d.ano}` : ''}</span>
+            <strong className="perfis-cena-titulo">{d.titulo}</strong>
+            {meta.length > 0 && (
+              <span className="perfis-cena-meta">
+                {meta.map((m, i) => <React.Fragment key={m + i}>{i > 0 && <i aria-hidden="true" />}{m}</React.Fragment>)}
+              </span>
+            )}
+            {d.posicao && d.posicao <= 10 && (
+              <span className="perfis-cena-top">
+                <b>{d.posicao}º</b>
+                {d.posicao === 1 ? 'O mais visto da semana no Ovion' : `Top ${d.posicao} em alta no Ovion`}
+              </span>
+            )}
           </>}
         </div>
       )}
