@@ -225,7 +225,7 @@ def gerar_pix(planoId: int | None = None, u: Usuario = Depends(usuario_atual), d
         raise Erro(503, "O pagamento por Pix ainda não foi configurado. Fale com o administrador.", "pix")
     p = _plano_para_pagar(db, planoId)
     txid = f"OVION{u.id}"
-    return {"planoId": p.id, "planoNome": p.nome, "dias": p.duracao_dias, "valorCentavos": p.preco_centavos,
+    return {"planoId": p.id, "planoNome": p.nome, "dias": p.duracao_dias or 30, "valorCentavos": p.preco_centavos,
             "copiaECola": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], p.preco_centavos, txid),
             "recebedor": aj["pix_nome"], "chave": aj["pix_chave"], "tipoChave": aj["pix_tipo"], "txid": txid}
 

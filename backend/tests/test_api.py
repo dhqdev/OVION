@@ -819,6 +819,31 @@ def test_pix_no_teste_conta_do_pagamento_sem_somar_os_dias_gratis(cliente):
     assert conta["assinatura"]["id"] == a["id"] and conta["assinatura"]["diasRestantes"] == 30
 
 
+def test_pix_de_outro_plano_troca_o_plano_e_soma_os_dias_dele(cliente):
+    import base64
+    t = entrar(cliente, *ADMIN)
+    cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "19912345678",
+                                                          "pixNome": "David", "pixCidade": "Campinas"})
+    planos = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}
+    tk = cliente.post("/v1/senha/cadastrar", json={"email": "troca@ex.com", "senha": "SenhaBoa123", "nome": "Troca"}).json()["token"]
+    png = base64.b64encode(PNG).decode()
+    for nome, dias in (("Mensal", 30), ("Trimestral", 90), ("Anual", 365)):
+        px = cliente.get(f"/v1/pix?planoId={planos[nome]['id']}", headers=h(tk)).json()
+        assert px["dias"] == dias and px["valorCentavos"] == planos[nome]["precoCentavos"]
+    pid = cliente.post("/v1/pagamentos", headers=h(tk), json={"planoId": planos["Mensal"]["id"], "tipo": "image/png",
+                                                             "arquivo": png}).json()["pagamento"]["id"]
+    a = cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).json()["assinatura"]
+    assert a["diasRestantes"] == 30 and a["plano"]["nome"] == "Mensal"
+    perto = int(time.time() * 1000) + 2 * 86_400_000 - 60_000
+    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
+    # Na renovação pagou o Anual: a assinatura vira Anual, com o valor dele, e ganha 365 dias.
+    env = cliente.post("/v1/pagamentos", headers=h(tk), json={"planoId": planos["Anual"]["id"], "tipo": "image/png", "arquivo": png})
+    assert env.json()["pagamento"]["dias"] == 365
+    a2 = cliente.post(f"/api/admin/pagamentos/{env.json()['pagamento']['id']}/aprovar", headers=h(t)).json()["assinatura"]
+    assert a2["id"] == a["id"] and a2["diasRestantes"] == 367
+    assert a2["plano"]["nome"] == "Anual" and a2["valorCentavos"] == planos["Anual"]["precoCentavos"]
+
+
 def test_apagar_usuario_tira_os_rastros_do_painel(cliente):
     t = entrar(cliente, *ADMIN)
     uid = cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "sai@ex.com", "senha": "SenhaBoa123"}).json()["usuario"]["id"]

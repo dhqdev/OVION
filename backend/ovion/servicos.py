@@ -200,6 +200,13 @@ def aprovar_pagamento(db: Session, pag: Pagamento) -> Assinatura:
     if vig is not None and not vig.teste:
         if vig.expira_em is not None:
             vig.expira_em = max(vig.expira_em, agora) + dias * DIA_MS
+        # Pagou outro plano (ex.: estava no Mensal e pagou o Anual): a assinatura passa a ser desse plano,
+        # com os limites e o valor dele; as telas e perfis extras que já tinha continuam.
+        if pag.plano_id and pag.plano_id != vig.plano_id:
+            novo = db.get(Plano, pag.plano_id)
+            if novo is not None:
+                vig.plano_id = novo.id
+                vig.valor_centavos = valor_da_assinatura(novo, vig.telas_extras or 0, vig.perfis_extras or 0)
         vig.atualizado_em = agora
         a = vig
     else:
