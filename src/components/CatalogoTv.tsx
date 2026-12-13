@@ -30,8 +30,8 @@ const SECOES: { id: SecaoDaTv; nome: string; cor: string }[] = [
 ];
 const nomeDa = (s: string) => SECOES.find((x) => x.id === s)?.nome ?? 'Filmes e séries';
 
-/** 7 capas por linha; cada pedido traz 6 linhas. */
-const POR_LINHA = 7;
+/** 6 capas grandes por linha; cada pedido traz 6 linhas. */
+const POR_LINHA = 6;
 const PAGINA = POR_LINHA * 6;
 
 const chaveDo = (i: ItemTv) => `${i.tipo}${i.titulo}${i.ano}`;

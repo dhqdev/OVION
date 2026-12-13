@@ -38,21 +38,21 @@
 .ctv-letra.ativa { background: #7c3aed; }
 
 .ctv-grade { padding: 0 48px; }
-.modo-tv .ctv-linha.fileira { display: flex; height: 440px; padding: 0; margin: 0; content-visibility: visible; }
-.modo-tv .ctv-linha .cartao-capa { width: 208px; margin-right: 24px; }
-.modo-tv .ctv-linha .cartao-capa-img { height: 312px; }
+.modo-tv .ctv-linha.fileira { display: flex; height: 516px; padding: 0; margin: 0; content-visibility: visible; }
+.modo-tv .ctv-linha .cartao-capa { width: 256px; margin-right: 24px; }
+.modo-tv .ctv-linha .cartao-capa-img { height: 384px; }
 .ctv-aviso { padding: 40px 48px; font-size: 1.1rem; color: rgba(255, 255, 255, 0.7); }
 
-.ctv .fileira .cartao-capa { width: 208px; }
-.ctv .fileira .cartao-capa-img { height: 312px; }
-.ctv .fileira-trilho { height: 434px; box-sizing: border-box; padding-top: 10px; }
+.ctv .fileira .cartao-capa { width: 256px; }
+.ctv .fileira .cartao-capa-img { height: 384px; }
+.ctv .fileira-trilho { height: 506px; box-sizing: border-box; padding-top: 10px; }
 .ctv .cartao-capa strong { font-size: 0.86rem; }
 /* A lateral do menu (112px) já afasta da borda: aqui a margem é menor que a das outras telas, e
-   cabem sete capas e mais um pedaço da oitava, que mostra que a fileira continua. */
+   cabem seis capas grandes e mais um pedaço da sétima, que mostra que a fileira continua. */
 .modo-tv .ctv .fileira { padding-left: 48px; padding-right: 0; }
 .modo-tv .ctv .ctv-grade .fileira { padding-left: 0; }
 .modo-tv .ctv .fileira-trilho { scroll-padding-left: 0; padding-left: 8px; margin-left: -8px; }
-.modo-tv .ctv .ctv-linha .cartao-capa { width: 216px; margin-right: 24px; }
+.modo-tv .ctv .ctv-linha .cartao-capa { width: 256px; margin-right: 24px; }
 .modo-tv .ctv .fileira > header { padding-right: 48px; }
 
 /* Novelinhas: capas em pé (9:16), sete por linha. */

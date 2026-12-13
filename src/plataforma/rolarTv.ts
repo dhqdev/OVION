@@ -60,12 +60,18 @@ export function rolarNaTv(el: HTMLElement): void {
   if (falta) window.scrollBy(0, falta / escala);
 }
 
-/** Quanto rolar para o bloco do foco ficar no meio da área. 0 se ele já está bem à vista. */
+/**
+ * Quanto rolar para o bloco do foco ficar no meio da área. Numa fileira de capas, sempre: a
+ * fileira do foco fica no meio da tela, com um pedaço da de cima e da de baixo, e o foco nunca
+ * cai na fileira cortada lá embaixo. Fora das fileiras, 0 se ele já está bem à vista.
+ */
 function faltaPara(el: HTMLElement, topo: number, alto: number): number {
   const bloco = blocoDe(el).getBoundingClientRect();
   // Bloco maior que a área (uma fileira alta num painel baixo): vale o próprio cartão.
   const r = bloco.height <= alto * 0.8 ? bloco : el.getBoundingClientRect();
+  const falta = r.top + r.height / 2 - (topo + alto / 2);
+  if (el.closest('.fileira')) return Math.abs(falta) > 4 ? falta : 0;
   const margem = alto * 0.06;
   if (r.top >= topo + margem && r.bottom <= topo + alto - margem) return 0;
-  return r.top + r.height / 2 - (topo + alto / 2);
+  return falta;
 }
