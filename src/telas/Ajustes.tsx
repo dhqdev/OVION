@@ -3,7 +3,7 @@
  * (ícone, nome, uma linha do que tem dentro e a seta). Cada grupo tem a
  * própria página (/ajustes#grupo).
  */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { aoMudarVibracao, ligarVibracao, vibracaoLigada } from '../plataforma/vibrar';
 import { aoMudarSomDaIntro, ligarSomDaIntro, somDaIntroLigado } from '../ovion/intro/som';
@@ -242,8 +242,8 @@ function AjustesConteudo() {
           <h1 className="tela-titulo ajustes-titulo">Ajustes</h1>
           <CartaoPerfil />
           <nav className="ajc-grade" aria-label="Grupos de ajustes">
-            {visiveis.map((x, n) => (
-              <button key={x.id} type="button" data-grupo={x.id}
+            {visiveis.map((x, n) => (<Fragment key={x.id}>
+              <button type="button" data-grupo={x.id}
                 className={`ajc-cartao${x.id === 'conta' ? ' destaque' : ''}`}
                 autoFocus={n === 0}
                 onClick={() => abrirGrupo(x.id)}>
@@ -255,7 +255,18 @@ function AjustesConteudo() {
                 </span>
                 <IconeMaterial nome="seta" className="ajc-seta" />
               </button>
-            ))}
+              {/* Logo depois da Conta: ler o QR da TV (ou digitar o código) para ela entrar sem controle. */}
+              {x.id === 'conta' && !ehTv() && (
+                <button type="button" className="ajc-cartao" onClick={() => navigate('/conectar')} data-testid="ajustes-entrar-tv">
+                  <span className="ajc-icone"><IconeMaterial nome="qr" /></span>
+                  <span className="ajc-texto">
+                    <strong>Entrar numa TV</strong>
+                    <span>Leia o QR code da TV ou digite o código: ela entra na sua conta</span>
+                  </span>
+                  <IconeMaterial nome="seta" className="ajc-seta" />
+                </button>
+              )}
+            </Fragment>))}
             {conta.token && !ehTv() && !perfil.kids && <CartaoSuporte />}
           </nav>
         </>)}

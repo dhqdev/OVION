@@ -10,7 +10,7 @@ import {
 } from '../conta/conta';
 import { useConta } from '../conta/ContaSaimo';
 import { ehTv } from '../plataforma/tv';
-import { EntrarComQrOuEmail } from '../conta/EntrarComQr';
+import { PorQr } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { PagarComPix } from './PagarComPix';
@@ -306,8 +306,10 @@ type Modo = 'entrar' | 'criar' | 'esqueci' | 'qr';
 export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: string }) {
   // A apresentação manda para /home?conta=criar (botão "Cadastrar").
   const [modo, mudarModo] = useState<Modo>(() => {
-    try { return new URLSearchParams(window.location.search).get('conta') === 'criar' ? 'criar' : 'entrar'; } catch { return 'entrar'; }
+    // Na TV abre já no QR: entrar pelo celular é bem mais fácil que digitar com o controle.
+    try { return new URLSearchParams(window.location.search).get('conta') === 'criar' ? 'criar' : ehTv() ? 'qr' : 'entrar'; } catch { return 'entrar'; }
   });
+  const celular = useCelular();
   const [info, setInfo] = useState<InfoDoServidor>({ cadastroAberto: false, codigoPorEmail: false, diasDeTeste: 0 });
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -357,12 +359,12 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
 
   return (
     <div className="ovion-tela">
-      <form className="ovion-cartao" onSubmit={enviar}>
+      <form className={`ovion-cartao${modo === 'qr' ? ' ovion-cartao-qr' : ''}`} onSubmit={enviar}>
         <MarcaOvion tamanho={64} />
         <div className="ovion-nome">OVION</div>
         <h1>{modo === 'esqueci' ? 'Nova senha' : titulo}</h1>
         {modo === 'qr' ? (
-          <div className="ovion-qr"><EntrarComQrOuEmail /></div>
+          <div className="ovion-qr"><PorQr grande={ehTv()} aoUsarEmail={() => setModo('entrar')} /></div>
         ) : (
           <>
             <label className="ovion-rotulo">E-mail
@@ -387,13 +389,18 @@ export function TelaEntrada({ titulo = 'Entre para assistir' }: { titulo?: strin
               {ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar'
                 : codigoEnviado ? 'Salvar senha e entrar' : 'Mandar código'}
             </button>
+            {modo === 'entrar' && !celular && (
+              <button type="button" className="ovion-botao-qr" onClick={() => setModo('qr')} data-testid="entrar-pelo-qr">
+                <IconeMaterial nome="qr" />
+                <span><strong>Entrar pelo celular (QR code)</strong><small>Sem digitar: leia o QR com a câmera do celular</small></span>
+              </button>
+            )}
           </>
         )}
         <div className="ovion-opcoes">
-          {modo !== 'entrar' && <button type="button" className="ovion-link" onClick={() => setModo('entrar')}>Já tenho conta</button>}
+          {modo !== 'entrar' && modo !== 'qr' && <button type="button" className="ovion-link" onClick={() => setModo('entrar')}>Já tenho conta</button>}
           {modo === 'entrar' && info.cadastroAberto && <button type="button" className="ovion-link" onClick={() => setModo('criar')}>Criar conta</button>}
           {modo === 'entrar' && info.codigoPorEmail && <button type="button" className="ovion-link" onClick={() => { setCodigoEnviado(false); setModo('esqueci'); }}>Esqueci a senha</button>}
-          {modo === 'entrar' && ehTv() && <button type="button" className="ovion-link" onClick={() => setModo('qr')}>Entrar pelo celular (QR)</button>}
         </div>
         {!info.cadastroAberto && modo === 'entrar' && (
           <p className="ovion-dica">Não tem acesso? Peça a sua assinatura ao administrador.</p>

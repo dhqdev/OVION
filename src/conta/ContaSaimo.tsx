@@ -3,6 +3,8 @@ import {
   aoMudarConta, apagarConta, aprovarTv, cadastrar, codigoDoQr, definirSenha, entrarComSenha, estadoConta, pedirCodigo, sair, sincronizar, trocarSenha,
 } from './conta';
 import { EntrarComQrOuEmail } from './EntrarComQr';
+import { ConectarTv } from './ConectarTv';
+import { ehTv } from '../plataforma/tv';
 import './conta.css';
 
 /** ABCD2345 vira ABCD-2345 enquanto digita; o que não é letra ou número some. */
@@ -201,6 +203,7 @@ export function ContaSaimo() {
         <strong>{conta.email ?? 'Conta Ovion'}</strong>
         <span>{conta.sincronizando ? 'sincronizando…' : conta.erro ?? haQuanto(conta.sincronizadaEm)}</span>
       </div>
+      {!ehTv() && <ConectarTv />}
       <div className="ajustes-botoes">
         <button className="ajustes-botao" disabled={conta.sincronizando} onClick={() => void sincronizar(true)} data-testid="conta-sincronizar">
           Sincronizar agora
@@ -213,9 +216,6 @@ export function ContaSaimo() {
         <TrocarSenha aoTerminar={() => setMexendoNaSenha(false)} />
       )}
 
-      <h3>Entrar numa TV</h3>
-      <p>Digite o código que aparece na TV.</p>
-      <AprovarTv />
 
       <div className="ajustes-botoes conta-fim">
         <button className="ajustes-botao" onClick={() => { if (confirm('Sair da conta? Os dados continuam neste navegador.')) void sair(); }} data-testid="conta-sair">
