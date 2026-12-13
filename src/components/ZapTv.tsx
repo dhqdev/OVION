@@ -1,7 +1,8 @@
 /**
  * TV: a faixa que aparece ao trocar de canal pelas setas do controle.
  *
- * Mostra o canal que entrou e, dos lados, o anterior e o próximo da mesma categoria, cada um com
+ * As setas laterais só apontam o canal na faixa (o vídeo segue no atual); o OK põe ele no ar.
+ * Mostra o canal no meio e, dos lados, o anterior e o próximo da mesma categoria, cada um com
  * o que está passando, para a pessoa saber o que vem antes de apertar de novo. Some sozinha
  * depois de uns segundos. É leve de propósito: só texto e os logos, sem desfoque nem sombra, e
  * nada é medido na tela.
@@ -31,11 +32,14 @@ function Vizinho({ canal, lado }: { canal: Channel; lado: 'anterior' | 'proximo'
   );
 }
 
-export const ZapTv = memo(function ZapTv({ lista, atual, numero }: {
+export const ZapTv = memo(function ZapTv({ lista, atual, numero, previa }: {
   /** Os canais da categoria em que a pessoa está trocando. */
   lista: Channel[];
+  /** O canal no meio da faixa: o que está no ar, ou o apontado pelas setas. */
   atual: Channel;
   numero: number;
+  /** O do meio ainda não está no ar: só entra com o OK. */
+  previa?: boolean;
 }) {
   const i = lista.findIndex((c) => c.id === atual.id);
   const n = lista.length;
@@ -44,12 +48,12 @@ export const ZapTv = memo(function ZapTv({ lista, atual, numero }: {
   const guia = getCurrentProgram(atual.id);
   const agora = guia?.current;
   return (
-    <div className="zaptv" role="status" aria-live="polite">
+    <div className={`zaptv${previa ? ' zaptv-previa' : ''}`} role="status" aria-live="polite">
       {anterior && <Vizinho canal={anterior} lado="anterior" />}
       <div className="zaptv-atual">
         <ChannelIcon channel={atual} size={72} />
         <span className="zaptv-texto">
-          <em>{numero > 0 ? `Canal ${numero}` : 'Ao vivo'}</em>
+          <em>{previa ? 'Aperte OK para assistir' : numero > 0 ? `Canal ${numero}` : 'Ao vivo'}</em>
           <strong>{atual.name}</strong>
           {agora && <small>{horaCurta(agora.startTime)} · {agora.title}</small>}
           {agora && guia && <i className="zaptv-barra"><b style={{ width: `${Math.round(guia.progress)}%` }} /></i>}

@@ -264,12 +264,38 @@ function TVPage() {
 
   // TV: a faixa com o canal anterior e o próximo fica uns segundos na tela a cada troca.
   const [faixaZap, setFaixaZap] = useState(false);
+  /** TV: o canal que as setas laterais apontam na faixa. Só entra no ar com o OK. */
+  const [zapAlvo, setZapAlvo] = useState<Channel | null>(null);
   const fimDaFaixa = useRef(0);
   const mostrarFaixaZap = useCallback(() => {
     setFaixaZap(true);
     window.clearTimeout(fimDaFaixa.current);
-    fimDaFaixa.current = window.setTimeout(() => setFaixaZap(false), 4500);
+    fimDaFaixa.current = window.setTimeout(() => { setFaixaZap(false); setZapAlvo(null); }, 5000);
   }, []);
+  const fecharFaixaZap = useCallback(() => {
+    window.clearTimeout(fimDaFaixa.current);
+    setFaixaZap(false);
+    setZapAlvo(null);
+  }, []);
+  // As setas laterais só andam pela faixa: o vídeo continua no canal atual até o OK.
+  const andarNaFaixa = useCallback((passo: 1 | -1) => {
+    const lista = listaDaTroca;
+    if (!lista.length) return;
+    setZapAlvo((antes) => {
+      const base = antes ?? selectedChannel;
+      const i = lista.findIndex((ch) => ch.id === base?.id);
+      return lista[i < 0 ? (passo > 0 ? 0 : lista.length - 1) : (i + passo + lista.length) % lista.length];
+    });
+    mostrarFaixaZap();
+  }, [listaDaTroca, selectedChannel, mostrarFaixaZap]);
+  const zapEmPrevia = !!zapAlvo && zapAlvo.id !== selectedChannel?.id;
+  const confirmarFaixa = useCallback(() => {
+    if (!faixaZap || !zapAlvo || zapAlvo.id === selectedChannel?.id) return false;
+    handleSelectChannel(zapAlvo);
+    setZapAlvo(null);
+    mostrarFaixaZap();
+    return true;
+  }, [faixaZap, zapAlvo, selectedChannel, handleSelectChannel, mostrarFaixaZap]);
   useEffect(() => () => window.clearTimeout(fimDaFaixa.current), []);
   // O código da faixa já vem junto com a tela, para a primeira troca não esperar a rede.
   useEffect(() => { if (naTv) void carregarZapTv(); }, [naTv]);
@@ -297,8 +323,11 @@ function TVPage() {
       return true;
     },
     fecharPainel: () => setIsChannelsPanelOpen(false),
-    proximo: () => { handleNextChannel(); mostrarFaixaZap(); },
-    anterior: () => { handlePrevChannel(); mostrarFaixaZap(); },
+    proximo: () => { setZapAlvo(null); handleNextChannel(); mostrarFaixaZap(); },
+    anterior: () => { setZapAlvo(null); handlePrevChannel(); mostrarFaixaZap(); },
+    andar: andarNaFaixa,
+    confirmar: confirmarFaixa,
+    cancelarPrevia: () => { if (!zapEmPrevia) return false; fecharFaixaZap(); return true; },
     // Volta para a tela de onde veio (On Demand, Busca…); só sem histórico cai no Início.
     multiTela: isMultiScreen,
     trocarLado: () => setActiveSide((lado) => (lado === 'primary' ? 'secondary' : 'primary')),
@@ -554,8 +583,9 @@ function TVPage() {
               <Suspense fallback={null}>
                 <ZapTv
                   lista={listaDaTroca}
-                  atual={selectedChannel}
-                  numero={channels.findIndex((c) => c.id === selectedChannel.id) + 1}
+                  atual={zapAlvo ?? selectedChannel}
+                  previa={zapEmPrevia}
+                  numero={channels.findIndex((c) => c.id === (zapAlvo ?? selectedChannel).id) + 1}
                 />
               </Suspense>
             )}

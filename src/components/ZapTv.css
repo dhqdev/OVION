@@ -20,3 +20,6 @@
 .zaptv-atual .zaptv-texto strong { font-size: 30px; line-height: 36px; }
 .zaptv-barra { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .zaptv-barra b { display: block; height: 4px; background: #a78bfa; }
+/* Canal apontado e ainda fora do ar: a moldura fica tracejada e o aviso do OK em destaque. */
+.zaptv-previa .zaptv-atual { border-style: dashed; border-color: #a78bfa; }
+.zaptv-previa .zaptv-atual .zaptv-texto em { color: #c4b5fd; font-weight: 700; }

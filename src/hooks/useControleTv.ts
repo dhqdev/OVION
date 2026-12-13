@@ -16,9 +16,9 @@ function alvoDaLista(): HTMLElement | null {
  *
  * Com o canal em tela cheia os controles somem, e o D-pad não acha nada visível
  * para focar: setas e OK não faziam nada, e o Voltar saía do app. Aqui:
- * - as setas trocam de canal dentro da categoria (direita/cima: próximo; esquerda/baixo: anterior),
- *   como o CH+/CH− da TV, que também vale; quem chama mostra a faixa com o anterior e o próximo;
- * - OK abre a lista de canais, já com o foco no canal no ar;
+ * - as setas laterais andam pela faixa dos canais da categoria sem trocar o vídeo; o OK põe no
+ *   ar o canal apontado (e o Voltar desiste dele). O CH+/CH− da TV troca na hora;
+ * - OK, sem canal apontado na faixa, abre a lista de canais, já com o foco no canal no ar;
  * - Voltar com a lista aberta fecha a lista (vídeo em tela cheia); em tela cheia, volta à
  *   tela anterior (nunca sai do app daqui).
  * - Multi tela: em tela cheia as setas laterais trocam a tela ativa (som e troca de canal vão
@@ -32,6 +32,12 @@ export function useControleTv(o: {
   fecharPainel: () => void;
   proximo: () => void;
   anterior: () => void;
+  /** Setas laterais em tela cheia: só mostram o canal na faixa, sem trocar (entra com o OK). */
+  andar?: (passo: 1 | -1) => void;
+  /** OK com um canal apontado na faixa: põe ele no ar. `false` = nada apontado. */
+  confirmar?: () => boolean;
+  /** Voltar com um canal apontado na faixa: desiste dele. `false` = nada apontado. */
+  cancelarPrevia?: () => boolean;
   voltar: () => void;
   /** Na lista: dos canais para as categorias. `false` = já estava nas categorias. */
   subirNaLista?: () => boolean;
@@ -124,11 +130,11 @@ export function useControleTv(o: {
         consumir(); s.trocarLado?.(); mostrarControles(); return;
       }
       switch (e.key) {
-        case 'ArrowUp':
-        case 'ArrowRight': consumir(); s.proximo(); break;
-        case 'ArrowDown':
-        case 'ArrowLeft': consumir(); s.anterior(); break;
-        case 'Enter': consumir(); abrir(); break;
+        case 'ArrowRight': consumir(); if (s.andar) s.andar(1); else s.proximo(); break;
+        case 'ArrowLeft': consumir(); if (s.andar) s.andar(-1); else s.anterior(); break;
+        case 'ArrowUp': consumir(); s.proximo(); break;
+        case 'ArrowDown': consumir(); s.anterior(); break;
+        case 'Enter': consumir(); if (!s.confirmar?.()) abrir(); break;
       }
     };
     window.addEventListener('keydown', aoApertar, true);
@@ -142,6 +148,7 @@ export function useControleTv(o: {
       }
       if (!s.ativo) return false;
       if (s.painelAberto) { s.fecharPainel(); return true; }
+      if (s.cancelarPrevia?.()) return true;
       if (s.multiTela && s.sairDaMultiTela) { s.sairDaMultiTela(); return true; }
       if (s.pararNoCanal?.()) return true;
       s.voltar();
