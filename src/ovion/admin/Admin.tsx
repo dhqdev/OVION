@@ -17,7 +17,6 @@ import {
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
   type Acesso, type AjustesPix, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
-import { chamarConta } from '../../conta/conta';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
 import { EsqueletoAdmin, EsqueletoBloco, EsqueletoLinhas } from '../../components/Esqueleto';
@@ -1632,31 +1631,77 @@ function CopiarBloco() {
   );
 }
 
-function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; aoFechar: () => void; aoVerificar: () => Promise<void> }) {
-  const [estado, setEstado] = useState<'parado' | 'conferindo' | 'aplicando' | 'demorou'>('parado');
-  const alvo = info.ultima?.commit;
+/** Em que pé está a atualização disparada daqui (fica no Admin: fechar o modal não para nada). */
+type FaseAtualizacao = 'enviando' | 'baixando' | 'reiniciando' | 'pronto' | 'erro' | 'demorou';
+interface Atualizando { fase: FaseAtualizacao; inicio: number; alvo?: string; mensagem?: string }
 
-  const aplicar = async () => {
-    if (!(await confirmar('Atualizar o servidor?', 'O servidor baixa a versão nova e reinicia (cerca de 1 minuto). Quem estiver assistindo pode ter uma pausa curta.', { ok: 'Atualizar' }))) return;
-    if (!(await tentar(adminApi.aplicarAtualizacao))) return;
-    setEstado('aplicando');
-    const fim = Date.now() + 5 * 60_000;
-    // Espera o servidor voltar com o commit novo e recarrega o painel na versão nova.
-    while (Date.now() < fim) {
-      await new Promise((r) => setTimeout(r, 5000));
-      try {
-        const v = await chamarConta<{ commit?: string }>('GET', '/api/versao');
-        if (v.commit && v.commit === alvo) { location.reload(); return; }
-      } catch { /* reiniciando */ }
+const TEXTO_FASE: Record<FaseAtualizacao, string> = {
+  enviando: 'Atualizando… pedindo a versão nova',
+  baixando: 'Atualizando… baixando a versão nova',
+  reiniciando: 'Atualizando… reiniciando o servidor',
+  pronto: 'Atualizado! Recarregando o painel…',
+  erro: 'A atualização falhou',
+  demorou: 'O servidor ainda não voltou com a versão nova',
+};
+const DURACAO_ESPERADA = 90_000;
+const CHAVE_ATUALIZOU = 'ovion-adm-atualizou';
+
+/** Barra que diz se o servidor está ou não atualizando (no modal e no topo do painel). */
+function BarraAtualizacao({ atualizando, info, compacta }: { atualizando: Atualizando | null; info?: Atualizacao | null; compacta?: boolean }) {
+  const [agora, setAgora] = useState(() => Date.now());
+  const ativa = !!atualizando && !['erro', 'demorou'].includes(atualizando.fase);
+  useEffect(() => {
+    if (!ativa) return;
+    const t = window.setInterval(() => setAgora(Date.now()), 500);
+    return () => window.clearInterval(t);
+  }, [ativa]);
+
+  let tipo: 'parada' | 'ativa' | 'ok' | 'erro' = 'parada';
+  let texto: string;
+  let pct = 0;
+  if (atualizando) {
+    texto = TEXTO_FASE[atualizando.fase];
+    if (atualizando.fase === 'erro' || atualizando.fase === 'demorou') {
+      tipo = 'erro'; pct = 100;
+      if (atualizando.mensagem) texto += `: ${atualizando.mensagem}`;
+    } else if (atualizando.fase === 'pronto') {
+      tipo = 'ok'; pct = 100;
+    } else {
+      tipo = 'ativa';
+      // Anda pelo tempo (≈ 1 min e meio) e nunca chega a 100% antes de o servidor voltar.
+      const t = Math.max(0, agora - atualizando.inicio) / DURACAO_ESPERADA;
+      pct = Math.min(95, Math.round(95 * (1 - Math.exp(-2.2 * t))));
     }
-    setEstado('demorou');
-  };
+  } else if (info?.nova) {
+    texto = 'Não está atualizando · tem versão nova esperando';
+  } else if (info?.nova === false) {
+    tipo = 'ok'; pct = 100;
+    texto = 'Não está atualizando · em dia';
+  } else {
+    texto = 'Não está atualizando';
+  }
+  return (
+    <div className={`adm-barra-atualizacao ${tipo}${compacta ? ' compacta' : ''}`} role="status" aria-live="polite">
+      <div className="adm-barra-atualizacao-linha">
+        <i aria-hidden="true" /><span>{texto}</span>{tipo === 'ativa' && <b>{pct}%</b>}
+      </div>
+      <div className="adm-barra-atualizacao-trilho"><div style={{ width: `${pct}%` }} /></div>
+    </div>
+  );
+}
+
+function ModalAtualizacao({ info, atualizando, aoAtualizar, aoFechar, aoVerificar }: {
+  info: Atualizacao; atualizando: Atualizando | null; aoAtualizar: () => void; aoFechar: () => void; aoVerificar: () => Promise<void>;
+}) {
+  const [conferindo, setConferindo] = useState(false);
+  const rodando = !!atualizando && !['erro', 'demorou'].includes(atualizando.fase);
 
   return (
-    <Modal titulo={info.nova ? 'Nova atualização disponível' : 'Atualização do Ovion'} aoFechar={aoFechar}>
+    <Modal titulo="Atualização do Ovion" aoFechar={aoFechar}>
       <div className="adm-atualizacao">
-        {info.nova === true && <p>Uma versão nova do Ovion foi publicada{info.ultima?.criadaEm ? ` em ${dataHora(Date.parse(info.ultima.criadaEm))}` : ''}.</p>}
-        {info.nova === false && <p>Você já está na versão mais nova. 🎉</p>}
+        <BarraAtualizacao atualizando={atualizando} info={info} />
+
+        {info.nova === true && !atualizando && <p>Uma versão nova do Ovion foi publicada{info.ultima?.criadaEm ? ` em ${dataHora(Date.parse(info.ultima.criadaEm))}` : ''}.</p>}
         {info.nova === null && !info.erro && <p>Não dá para comparar: este servidor roda uma imagem antiga, sem o número do commit. Atualize uma vez e daí em diante o aviso funciona sozinho.</p>}
         {info.erro && <p className="adm-erro-texto">{info.erro}</p>}
 
@@ -1667,15 +1712,17 @@ function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; 
             <small className="adm-fraco">{info.ultima.mensagem || 'sem descrição'}</small></div>}
         </div>
 
-        {info.nova !== false && (info.podeAplicar ? (
+        {(info.nova !== false || atualizando) && (info.podeAplicar ? (
           <>
-            {estado === 'aplicando' && <p className="adm-fraco">Atualizando… o painel recarrega sozinho quando o servidor voltar.</p>}
-            {estado === 'demorou' && <p className="adm-erro-texto">O servidor ainda não voltou com a versão nova. Confira o Portainer (logs do ovion-atualizador) e recarregue a página.</p>}
-            {estado !== 'aplicando' && info.atualizador?.ultimo?.fase === 'erro' && (
+            {!atualizando && info.atualizador?.ultimo?.fase === 'erro' && (
               <p className="adm-erro-texto">Última tentativa ({dataHora(info.atualizador.ultimo.em)}): {info.atualizador.ultimo.mensagem}</p>
             )}
-            <button className="adm-primario" disabled={estado === 'aplicando' || !info.nova} onClick={() => void aplicar()}>
-              {estado === 'aplicando' ? 'Atualizando…' : 'Atualizar agora'}
+            {atualizando?.fase === 'demorou' && <p className="adm-fraco">Confira no Portainer os logs do serviço ovion-atualizador e recarregue a página.</p>}
+            {rodando
+              ? <p className="adm-fraco">Pode fechar esta janela: a barra continua no topo do painel, e ele recarrega sozinho quando o servidor voltar.</p>
+              : <p className="adm-fraco">O servidor baixa a versão nova e reinicia (cerca de 1 minuto). Quem estiver assistindo pode ter uma pausa curta.</p>}
+            <button className="adm-primario" disabled={rodando || !info.nova} onClick={aoAtualizar}>
+              {rodando ? 'Atualizando…' : atualizando ? 'Tentar de novo' : 'Atualizar agora'}
             </button>
           </>
         ) : (
@@ -1694,9 +1741,9 @@ function ModalAtualizacao({ info, aoFechar, aoVerificar }: { info: Atualizacao; 
 
         <div className="adm-botoes">
           <small className="adm-fraco">Conferido em {dataHora(info.conferidoEm)}</small>
-          <button className="adm-secundario pequeno" disabled={estado === 'conferindo' || estado === 'aplicando'}
-            onClick={async () => { setEstado('conferindo'); await aoVerificar(); setEstado('parado'); }}>
-            {estado === 'conferindo' ? 'Conferindo…' : 'Verificar de novo'}
+          <button className="adm-secundario pequeno" disabled={conferindo || rodando}
+            onClick={async () => { setConferindo(true); await aoVerificar(); setConferindo(false); }}>
+            {conferindo ? 'Conferindo…' : 'Verificar de novo'}
           </button>
         </div>
       </div>
@@ -1714,6 +1761,13 @@ export default function Admin() {
   const [mais, setMais] = useState(false);
   const [atualizacao, setAtualizacao] = useState<Atualizacao | null>(null);
   const [verAtualizacao, setVerAtualizacao] = useState(false);
+  // Atualização em andamento (ou que acabou de terminar, lida depois do recarregar).
+  const [atualizando, setAtualizando] = useState<Atualizando | null>(() => {
+    const alvo = sessionStorage.getItem(CHAVE_ATUALIZOU);
+    if (!alvo) return null;
+    sessionStorage.removeItem(CHAVE_ATUALIZOU);
+    return { fase: 'pronto', inicio: Date.now(), alvo };
+  });
   const [chatNaoLidas, setChatNaoLidas] = useState(0);
   const abriuAqui = useRef(false);
 
@@ -1755,6 +1809,50 @@ export default function Admin() {
     const t = window.setInterval(conferir, 30 * 60_000);
     return () => window.clearInterval(t);
   }, [ehAdmin]);
+  // Depois de recarregar na versão nova, a barra mostra "Atualizado" por alguns segundos e some.
+  useEffect(() => {
+    if (atualizando?.fase !== 'pronto' || !atualizando.alvo || !atualizacao) return;
+    if (atualizacao.atual.commit !== atualizando.alvo) return;
+    const t = window.setTimeout(() => setAtualizando(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [atualizando, atualizacao]);
+  const aplicarAtualizacao = useCallback(async () => {
+    const alvo = atualizacao?.ultima?.commit;
+    const inicio = Date.now();
+    setAtualizando({ fase: 'enviando', inicio, alvo });
+    try {
+      await adminApi.aplicarAtualizacao();
+    } catch (e) {
+      setAtualizando({ fase: 'erro', inicio, alvo, mensagem: e instanceof Error ? e.message : 'não consegui pedir a atualização' });
+      return;
+    }
+    setAtualizando({ fase: 'baixando', inicio, alvo });
+    const fim = inicio + 5 * 60_000;
+    // Enquanto o servidor velho responde, está baixando; quando some, está reiniciando;
+    // quando volta com o commit novo, recarrega o painel na versão nova.
+    while (Date.now() < fim) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const info = await adminApi.atualizacao();
+        if (alvo && info.atual.commit === alvo) {
+          setAtualizando({ fase: 'pronto', inicio, alvo });
+          sessionStorage.setItem(CHAVE_ATUALIZOU, alvo);
+          window.setTimeout(() => location.reload(), 1200);
+          return;
+        }
+        const ultimo = info.atualizador?.ultimo;
+        if (ultimo?.fase === 'erro' && ultimo.em >= inicio - 2000) {
+          setAtualizando({ fase: 'erro', inicio, alvo, mensagem: ultimo.mensagem });
+          return;
+        }
+        setAtualizando((a) => (a && a.inicio === inicio ? { ...a, fase: 'baixando' } : a));
+      } catch {
+        setAtualizando((a) => (a && a.inicio === inicio ? { ...a, fase: 'reiniciando' } : a));
+      }
+    }
+    setAtualizando({ fase: 'demorou', inicio, alvo });
+  }, [atualizacao]);
+  const atualizandoAgora = !!atualizando && !['erro', 'demorou'].includes(atualizando.fase);
   // O resumo alimenta o Painel e os números do menu e do Mais; renova a cada troca de aba.
   useEffect(() => { if (ehAdmin) void tentar(adminApi.resumo).then((x) => x && setResumo(x)); }, [ehAdmin, rota.aba]);
 
@@ -1832,7 +1930,7 @@ export default function Admin() {
         {atualizacao && (
           <button className="adm-versao" onClick={() => setVerAtualizacao(true)}>
             Versão {atualizacao.atual.versao}{atualizacao.atual.commit ? ` · ${atualizacao.atual.commit.slice(0, 7)}` : ''}
-            <span className={atualizacao.nova ? 'nova' : ''}>{atualizacao.nova ? 'Atualizar' : atualizacao.nova === false ? 'Em dia' : 'Verificar'}</span>
+            <span className={atualizacao.nova || atualizandoAgora ? 'nova' : ''}>{atualizando?.fase === 'pronto' ? 'Atualizado' : atualizandoAgora ? 'Atualizando…' : atualizacao.nova ? 'Atualizar' : atualizacao.nova === false ? 'Em dia' : 'Verificar'}</span>
           </button>
         )}
         <div className="adm-lateral-acoes">
@@ -1844,13 +1942,20 @@ export default function Admin() {
         <header className="adm-topo">
           <MarcaOvion tamanho={28} className="adm-topo-marca" />
           <h1>{titulo}</h1>
-          {atualizacao?.nova && (
+          {(atualizacao?.nova || atualizando) && (
             <button className="adm-atualizar" onClick={() => setVerAtualizacao(true)} title="Ver o que mudou e atualizar">
-              <i aria-hidden="true" /><span className="adm-atualizar-longo">Nova atualização disponível</span><span className="adm-atualizar-curto">Atualizar</span>
+              <i aria-hidden="true" />
+              <span className="adm-atualizar-longo">{atualizando?.fase === 'pronto' ? 'Atualizado' : atualizandoAgora ? 'Atualizando o servidor…' : 'Nova atualização disponível'}</span>
+              <span className="adm-atualizar-curto">{atualizando?.fase === 'pronto' ? 'Atualizado' : atualizandoAgora ? 'Atualizando…' : 'Atualizar'}</span>
             </button>
           )}
           <button className="adm-topo-eu" onClick={() => setMais(true)} aria-label="Minha conta">{nomeEu.charAt(0).toUpperCase()}</button>
         </header>
+        {atualizando && !verAtualizacao && (
+          <button className="adm-barra-topo-atualizacao" onClick={() => setVerAtualizacao(true)} aria-label="Ver a atualização">
+            <BarraAtualizacao atualizando={atualizando} info={atualizacao} compacta />
+          </button>
+        )}
         <div className="adm-conteudo">
           {rota.aba === 'painel' && <Painel r={resumo} irPara={irPara} />}
           {rota.aba === 'mensagens' && (
@@ -1890,7 +1995,8 @@ export default function Admin() {
           onClick={() => setMais((m) => !m)} aria-expanded={mais}>{Icone.mais}<span>Mais</span></button>
       </nav>
       {verAtualizacao && atualizacao && (
-        <ModalAtualizacao info={atualizacao} aoFechar={() => setVerAtualizacao(false)} aoVerificar={() => conferirAtualizacao(true)} />
+        <ModalAtualizacao info={atualizacao} atualizando={atualizando} aoAtualizar={() => void aplicarAtualizacao()}
+          aoFechar={() => setVerAtualizacao(false)} aoVerificar={() => conferirAtualizacao(true)} />
       )}
       {mais && (
         <div className="adm-folha-fundo" onClick={() => setMais(false)}>

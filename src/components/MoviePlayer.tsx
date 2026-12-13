@@ -36,6 +36,8 @@ import { CHAVE_UPSCALING, EVENTO_UPSCALING, type ModoUpscaling } from '../plataf
 import { audioInteligenteService } from '../services/audioInteligente';
 import { IconeMaterial } from './IconeMaterial';
 import { CuboCarregando } from './CuboCarregando';
+import { FimDoTitulo } from './FimDoTitulo';
+import type { ItemPopular } from '../services/populares';
 
 interface MoviePlayerProps {
   movie: Movie | null;
@@ -48,6 +50,11 @@ interface MoviePlayerProps {
   onMinimize?: () => void;
   /** Quadradinho de volta para a tela inteira. */
   onExpand?: () => void;
+  /**
+   * Fim do filme (ou da série, no último episódio): com ele, os créditos dão
+   * lugar a sugestões. `tocar` = "Assistir" da principal; sem, abre a ficha.
+   */
+  aoSugestao?: (item: ItemPopular, tocar: boolean) => void;
 }
 
 /** Só séries lembram a fonte entre episódios; escolha explícita do modal vale primeiro. */
@@ -97,7 +104,7 @@ function pipDisponivel(): boolean {
   return typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture');
 }
 
-export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand }: MoviePlayerProps) {
+export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand, aoSugestao }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -113,6 +120,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   
   const [isPlaying, setIsPlaying] = useState(false);
   const [showNextEpisodeButton, setShowNextEpisodeButton] = useState(false);
+  /** O vídeo chegou ao fim (as sugestões ficam até a pessoa escolher ou sair). */
+  const [terminou, setTerminou] = useState(false);
+  /** "Ver os créditos": as sugestões saem até o vídeo acabar. */
+  const [fimDispensado, setFimDispensado] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(() => {
     const saved = localStorage.getItem('movie-volume');
@@ -781,10 +792,11 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       }
     };
 
-    const handlePlay = () => setIsPlaying(true);
+    const handlePlay = () => { setIsPlaying(true); setTerminou(false); };
     const handlePause = () => setIsPlaying(false);
     const handleEnded = () => {
       setIsPlaying(false);
+      setTerminou(true);
       if (movie) {
         localStorage.removeItem(`movie-progress-${movie.id}`);
         marcarAssistido(movie.origem?.titulo || movie.seriesName || movie.name, movie.seasonNumber, movie.episodeNumber, video.duration || 0);
@@ -871,6 +883,26 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       setShowNextEpisodeButton(false);
     }
   }, [currentTime, duration, nextEpisode, trechos]);
+
+  // Fim do filme: as sugestões sobem nos créditos (marca do TheIntroDB; sem
+  // marca, 30 s antes do fim) e ficam quando o vídeo acaba. Série com próximo
+  // episódio continua com o "Próximo episódio".
+  const temFim = !!aoSugestao && !mini && !nextEpisode && !!movie && duration > 0;
+  const inicioDoFim = duration > 0 ? (inicioDosCreditos(trechos, duration) ?? Math.max(0, duration - 30)) : Infinity;
+  const nosCreditos = temFim && !terminou && currentTime >= inicioDoFim && currentTime < duration;
+  const mostrarFim = temFim && (terminou || (nosCreditos && !fimDispensado));
+  // Monta escondido uns minutos antes, para as sugestões e as imagens já estarem prontas.
+  const montarFim = temFim && (terminou || currentTime >= inicioDoFim - 180);
+  useEffect(() => {
+    // Voltou para antes dos créditos: na próxima vez as sugestões sobem de novo.
+    if (fimDispensado && currentTime < inicioDoFim - 5) setFimDispensado(false);
+  }, [currentTime, inicioDoFim, fimDispensado]);
+  const sugerir = useCallback((item: ItemPopular, tocar: boolean) => {
+    const v = videoRef.current;
+    if (v && movie) guardarPonto(v, movie);
+    v?.pause();
+    aoSugestao?.(item, tocar);
+  }, [aoSugestao, movie]);
 
   const trocarEpisodio = useCallback((episode: Movie | null) => {
     if (!episode || !onEpisodeChange) return;
@@ -1566,6 +1598,37 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   }, [posicaoDoEvento]);
 
   const [previa, setPrevia] = useState<{ fracao: number; tempo: number } | null>(null);
+  /** Arraste com o dedo (iPad, celular): a prévia sobe mais, para o dedo não cobrir. */
+  const [arrasteDedo, setArrasteDedo] = useState(false);
+
+  // iPad/iPhone: segurar a barra abria a seleção de texto do iOS (a lupa e a
+  // alça azul) por cima da prévia. Cancelar o touchstart (não passivo) desliga
+  // a seleção, a lupa e o menu do toque longo; os pointer events seguem vindo.
+  const barraComToqueRef = useRef<{ barra: HTMLDivElement; soltar: () => void } | null>(null);
+  useEffect(() => {
+    // Roda a cada render, mas só liga de novo quando a barra muda (ela monta depois do vazio).
+    const barra = progressRef.current;
+    if (barraComToqueRef.current?.barra === barra) return;
+    barraComToqueRef.current?.soltar();
+    barraComToqueRef.current = null;
+    if (!barra) return;
+    const segurar = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    const semMenu = (e: Event) => e.preventDefault();
+    barra.addEventListener('touchstart', segurar, { passive: false });
+    barra.addEventListener('touchmove', segurar, { passive: false });
+    barra.addEventListener('contextmenu', semMenu);
+    barra.addEventListener('selectstart', semMenu);
+    barraComToqueRef.current = {
+      barra,
+      soltar: () => {
+        barra.removeEventListener('touchstart', segurar);
+        barra.removeEventListener('touchmove', segurar);
+        barra.removeEventListener('contextmenu', semMenu);
+        barra.removeEventListener('selectstart', semMenu);
+      },
+    };
+  });
+  useEffect(() => () => { barraComToqueRef.current?.soltar(); barraComToqueRef.current = null; }, []);
   const previaVideoRef = useRef<HTMLVideoElement>(null);
   /** O que aparece na prévia: o último quadro pronto (nunca fica preto enquanto o próximo carrega). */
   const previaCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -1719,6 +1782,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    // Uma seleção que o iOS já tenha começado some antes de a prévia aparecer.
+    window.getSelection()?.removeAllRanges();
+    setArrasteDedo(e.pointerType !== 'mouse');
     setArrastando(true);
     // Com prévia, o filme só pula ao soltar; sem ela (TV), segue o dedo como antes.
     if (comPrevia) mostrarPrevia(e.clientX);
@@ -1832,7 +1898,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   return (
     <div 
       ref={containerRef}
-      className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}${mini ? ' mini' : ''}`}
+      className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}${mini ? ' mini' : ''}${mostrarFim ? ' com-fim' : ''}`}
       onClick={mini ? onExpand : togglePlay}
     >
       {mini && (
@@ -2209,6 +2275,20 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         </div>
       )}
 
+      {montarFim && movie && (
+        <FimDoTitulo
+          tmdbId={movie.tmdbId}
+          serie={movie.type === 'series'}
+          titulo={movie.origem?.titulo || movie.seriesName || movie.name}
+          visivel={mostrarFim}
+          nosCreditos={nosCreditos}
+          aoAssistir={(i) => sugerir(i, true)}
+          aoAbrir={(i) => sugerir(i, false)}
+          aoVerCreditos={() => setFimDispensado(true)}
+          aoFechar={onBack}
+        />
+      )}
+
       {/* Next Episode Overlay - Aparece nos últimos 30 segundos ou quando o vídeo termina */}
       {showNextEpisodeButton && nextEpisode && (
         <div className="next-episode-overlay" onClick={(e) => e.stopPropagation()}>
@@ -2462,7 +2542,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         <div className="controls-bottom" onClick={(e) => e.stopPropagation()}>
           {/* Progress bar */}
           <div
-            className="progress-container"
+            className={`progress-container${arrastando ? ' arrastando' : ''}${arrasteDedo ? ' dedo' : ''}`}
             ref={progressRef}
             role="slider"
             aria-label="Progresso"
@@ -2494,7 +2574,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               <div
                 ref={previaCaixaRef}
                 className={`progress-previa${previa ? ' visivel' : ''}`}
-                style={{ left: `clamp(84px, ${(previa?.fracao ?? 0) * 100}%, calc(100% - 84px))` }}
+                style={{ left: `clamp(var(--previa-meia, 84px), ${(previa?.fracao ?? 0) * 100}%, calc(100% - var(--previa-meia, 84px)))` }}
                 aria-hidden="true"
               >
                 {/* O vídeo da prévia fica por baixo, invisível: quem aparece é o último quadro pronto. */}

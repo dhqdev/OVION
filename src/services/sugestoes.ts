@@ -53,7 +53,7 @@ export interface Sugestoes {
 }
 
 const norm = (t: string) => t.trim().toLowerCase();
-const chaveTitulo = (tipo: string, titulo: string) => `${tipo === 'f' ? 'f' : 's'}|${norm(titulo)}`;
+export const chaveTitulo = (tipo: string, titulo: string) => `${tipo === 'f' ? 'f' : 's'}|${norm(titulo)}`;
 
 /** O que já foi concluído (filmes e séries com algum episódio no fim). */
 function concluidos(): { titulo: string; serie: boolean; quando: number }[] {
@@ -116,7 +116,7 @@ export function assinaturaDasSementes(lista: Semente[] = sementes()): string {
 }
 
 /** Os títulos que não devem ser sugeridos: já vistos, na lista, "não é pra mim". */
-function jaConhecidos(): Set<string> {
+export function jaConhecidos(): Set<string> {
   const k = new Set<string>();
   for (const a of listaAndamento()) k.add(chaveTitulo(a.origem.tipo, a.origem.titulo));
   for (const c of concluidos()) k.add(chaveTitulo(c.serie ? 's' : 'f', c.titulo));

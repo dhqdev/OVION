@@ -156,6 +156,8 @@ interface VodCatalogProps {
   aoTocarDeFora?: () => void;
   /** Recebe o fechamento da ficha, para o player fechá-la junto (e voltar à tela de origem). */
   fecharFichaRef?: { current: (() => void) | null };
+  /** Recebe quem abre um título sugerido no fim do filme (tocar = já começa a tocar). */
+  abrirSugestaoRef?: { current: ((item: ItemDestaque, tocar: boolean) => void) | null };
 }
 
 interface Item {
@@ -322,6 +324,7 @@ export function VodCatalog({
   isAdultUnlocked,
   aoTocarDeFora,
   fecharFichaRef,
+  abrirSugestaoRef,
 }: VodCatalogProps) {
   const local = useLocation();
   const navegar = useNavigate();
@@ -1308,6 +1311,16 @@ export function VodCatalog({
     fecharFichaRef.current = fecharModal;
     return () => { fecharFichaRef.current = null; };
   }, [fecharFichaRef, fecharModal]);
+  // Sugestão do fim do filme: a ficha do título sugerido toma o lugar da atual
+  // (o mesmo passo do voltar) e, no "Assistir", toca assim que tiver as fontes.
+  useEffect(() => {
+    if (!abrirSugestaoRef) return;
+    abrirSugestaoRef.current = (item, tocar) => {
+      if (tocar) continuarItem(item);
+      else void abrirItemDestaque(item);
+    };
+    return () => { abrirSugestaoRef.current = null; };
+  }, [abrirSugestaoRef, continuarItem, abrirItemDestaque]);
   useVoltarFecha(!!aberto, fecharModal);
   useVoltarFecha(!!ator, fecharAtor);
 

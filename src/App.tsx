@@ -1,3 +1,4 @@
+import type { ItemDestaque } from './services/vodService';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { ConnectTv } from './connect/ConnectTv';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
@@ -581,6 +582,14 @@ function MoviesPage() {
   const [tocouDeFora, setTocouDeFora] = useState(false);
   const fecharFichaRef = useRef<(() => void) | null>(null);
   const aoTocarDeFora = useCallback(() => setTocouDeFora(true), []);
+  // Fim do filme: o título sugerido abre (ou já toca) no lugar do que acabou.
+  const abrirSugestaoRef = useRef<((item: ItemDestaque, tocar: boolean) => void) | null>(null);
+  const aoSugestao = useCallback((item: ItemDestaque, tocar: boolean) => {
+    setSelectedMovie(null);
+    setSeriesInfo(null);
+    setMinimizado(false);
+    abrirSugestaoRef.current?.(item, tocar);
+  }, []);
 
   const handleBackFromMovie = useCallback(() => {
     setSelectedMovie(null);
@@ -620,6 +629,7 @@ function MoviesPage() {
             activeMovie={selectedMovie}
             aoTocarDeFora={aoTocarDeFora}
             fecharFichaRef={fecharFichaRef}
+            abrirSugestaoRef={abrirSugestaoRef}
           />
         </div>
       </Suspense>}
@@ -648,6 +658,7 @@ function MoviesPage() {
                 mini={minimizado}
                 onMinimize={voltarFecha ? undefined : minimizar}
                 onExpand={expandir}
+                aoSugestao={aoSugestao}
               />
             </div>
           </Suspense>

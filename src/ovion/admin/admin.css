@@ -746,6 +746,25 @@ html.adm-travado, html.adm-travado body { overflow: hidden; overscroll-behavior:
 .adm-versao span.nova { color: #4fe3d0; font-weight: 600; }
 .adm-atualizacao { display: flex; flex-direction: column; gap: 14px; }
 .adm-atualizacao p { margin: 0; }
+.adm-barra-atualizacao { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--adm-borda); background: var(--adm-painel); }
+.adm-barra-atualizacao-linha { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
+.adm-barra-atualizacao-linha span { flex: 1; min-width: 0; }
+.adm-barra-atualizacao-linha b { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--adm-fraco); }
+.adm-barra-atualizacao-linha i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+.adm-barra-atualizacao-trilho { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.adm-barra-atualizacao-trilho > div { height: 100%; border-radius: inherit; background: rgba(255, 255, 255, 0.25); transition: width 0.5s ease; }
+.adm-barra-atualizacao.ativa i { background: #a78bfa; animation: adm-pulsar 1.8s ease-out infinite; }
+.adm-barra-atualizacao.ativa .adm-barra-atualizacao-trilho > div {
+  background: linear-gradient(90deg, #7c3aed, #a78bfa, #7c3aed); background-size: 200% 100%; animation: adm-barra-correr 1.6s linear infinite;
+}
+@keyframes adm-barra-correr { to { background-position: -200% 0; } }
+.adm-barra-atualizacao.ok i, .adm-barra-atualizacao.ok .adm-barra-atualizacao-trilho > div { background: #4ade80; }
+.adm-barra-atualizacao.erro i, .adm-barra-atualizacao.erro .adm-barra-atualizacao-trilho > div { background: #f87171; }
+.adm-barra-atualizacao.erro span { color: #fca5a5; }
+@media (prefers-reduced-motion: reduce) { .adm-barra-atualizacao i, .adm-barra-atualizacao-trilho > div { animation: none !important; } }
+.adm-barra-topo-atualizacao { display: block; width: calc(100% - 80px); max-width: 1420px; margin: 12px 40px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.adm-barra-atualizacao.compacta { padding: 10px 12px; }
+@media (max-width: 860px) { .adm-barra-topo-atualizacao { width: calc(100% - 24px); margin: 10px 12px 0; } }
 .adm-versoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .adm-versoes > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--adm-borda); background: var(--adm-painel); min-width: 0; }
 .adm-versoes span { color: var(--adm-fraco); font-size: 12px; }
