@@ -1,4 +1,4 @@
-"""/v1/*: a conta do app (entrar, sair, sincronizar, TV pelo QR).
+"""/v1/*: a conta do app (entrar, sair, sincronizar, outro aparelho pelo QR).
 
 Mesmo contrato que o app já usa em src/conta/conta.ts, agora servido pelo
 servidor do Ovion e amarrado às assinaturas.
@@ -453,8 +453,8 @@ async def tv_aprovar(req: Request, u: Usuario = Depends(usuario_atual), db: Sess
     p = db.scalars(select(PedidoTv).where(PedidoTv.codigo == codigo, PedidoTv.estado == "pendente")).first()
     if p is None or p.expira_em < agora_ms():
         limite_aprovar_tv.errou(chave)
-        raise Erro(404, "Código não encontrado ou vencido. Gere outro na TV.", "codigo")
-    p.token = criar_sessao(db, u, p.aparelho, ip_do_pedido(req), "TV pelo QR")
+        raise Erro(404, "Código não encontrado ou vencido. Gere outro no aparelho que mostra o QR.", "codigo")
+    p.token = criar_sessao(db, u, p.aparelho, ip_do_pedido(req), "pelo QR")
     p.estado, p.usuario_id = "aprovado", u.id
     db.commit()
     registrar_acesso(db, email=u.email, usuario=u, sucesso=True, metodo="qr", aparelho=p.aparelho,

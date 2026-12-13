@@ -86,9 +86,9 @@ export function PorQr({ aoUsarEmail, grande = false }: { aoUsarEmail: () => void
           <ol>
             <li>Abra a <strong>câmera do celular</strong> e aponte para o QR.</li>
             <li>Toque no link que aparecer e entre na sua conta, se pedir.</li>
-            <li>Toque em <strong>Entrar nesta TV</strong>. Pronto: a TV entra sozinha.</li>
+            <li>Toque em <strong>Confirmar</strong>. Pronto: este aparelho entra sozinho.</li>
           </ol>
-          <p className="conta-qr-ou">Sem câmera? No celular ou no computador, abra o Ovion em <strong>Ajustes &gt; Entrar numa TV</strong> e digite:</p>
+          <p className="conta-qr-ou">Sem câmera? No celular ou no computador, abra o Ovion em <strong>Ajustes &gt; Entrar em outro aparelho</strong> e digite:</p>
           <div className="conta-qr-codigo" data-testid="conta-qr-codigo">{vencido ? '— — —' : codigo || '…'}</div>
           <button type="button" className="ajustes-botao conta-qr-email" onClick={aoUsarEmail} autoFocus={grande && !vencido} data-testid="conta-usar-email">Prefiro digitar e-mail e senha</button>
         </div>

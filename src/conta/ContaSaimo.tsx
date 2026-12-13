@@ -158,7 +158,7 @@ export function TrocarSenha({ aoTerminar }: { aoTerminar: () => void }) {
     </div>
   );
 }
-/** Aprovar uma TV pelo código do QR (ABCD-2345). */
+/** Aprovar outro aparelho (TV, computador, tablet) pelo código do QR (ABCD-2345). */
 export function AprovarTv({ inicial = '', aoAprovar }: { inicial?: string; aoAprovar?: (tv: string) => void }) {
   const [tv, setTv] = useState(inicial);
   const [ocupado, setOcupado] = useState(false);
@@ -178,7 +178,7 @@ export function AprovarTv({ inicial = '', aoAprovar }: { inicial?: string; aoApr
         <input className="conta-campo conta-codigo" maxLength={9} placeholder="ABCD-2345" value={tv}
           onChange={(e) => setTv(mascaraDoCodigo(e.target.value))} autoCapitalize="characters" autoComplete="off" spellCheck={false} data-testid="conta-codigo-tv" />
         <button className="ajustes-botao destaque" disabled={ocupado || !valido} data-testid="conta-aprovar-tv">
-          {ocupado ? 'Aprovando…' : 'Entrar nesta TV'}
+          {ocupado ? 'Aprovando…' : 'Confirmar'}
         </button>
       </form>
       {aviso && <p className={aviso.startsWith('Pronto') ? 'conta-ok' : 'conta-erro'}>{aviso}</p>}

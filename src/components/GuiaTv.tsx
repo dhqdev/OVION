@@ -36,7 +36,7 @@ const ENTRAR: Passo[] = [
   },
   {
     titulo: 'Confirme pelo celular',
-    texto: 'No celular, aponte a câmera para o QR e toque no link: entre com a sua conta, se pedir, e toque em Confirmar. Com o app Ovion no celular, você também pode ir em Ajustes > Conta Ovion > Entrar numa TV e digitar o código.',
+    texto: 'No celular com o Ovion e a sua conta, toque em Ajustes > Entrar em outro aparelho, leia o QR e toque em Confirmar: a TV entra sozinha. Também dá para apontar a câmera do celular para o QR e tocar no link, ou digitar o código.',
   },
   {
     titulo: 'Escolha o perfil',

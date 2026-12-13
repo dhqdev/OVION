@@ -24,6 +24,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * App Android do Ovion, em dois sabores do mesmo código (app/build.gradle):
  *  - tv:      TV Box, Android TV, Google TV e Fire TV. O site reconhece o "OvionTV" no user
@@ -36,7 +39,7 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
 
     private static final int ESCOLHER_ARQUIVO = 7;
-    private static final int PEDIR_MICROFONE = 8;
+    private static final int PEDIR_CAPTURA = 8;
     private static final String FUNDO = "#07060d";
 
     private WebView web;
@@ -47,8 +50,9 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fecharTelaCheia;
     /** Pedido de arquivo da página (comprovante do Pix, foto do perfil). */
     private ValueCallback<Uri[]> arquivoPedido;
-    /** Pedido do microfone da página (gravar áudio no chat com o suporte). */
-    private PermissionRequest microfonePedido;
+    /** Pedido da página (microfone do chat, câmera do Ler QR code) esperando a permissão do Android. */
+    private PermissionRequest capturaPedido;
+    private String[] capturaRecursos;
 
     @Override
     protected void onCreate(Bundle salvo) {
@@ -118,13 +122,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] resultados) {
-        if (pedido == PEDIR_MICROFONE && microfonePedido != null) {
-            if (resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED) {
-                microfonePedido.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-            } else {
-                microfonePedido.deny();
-            }
-            microfonePedido = null;
+        if (pedido == PEDIR_CAPTURA && capturaPedido != null) {
+            boolean tudo = resultados.length > 0;
+            for (int r : resultados) if (r != PackageManager.PERMISSION_GRANTED) tudo = false;
+            if (tudo) capturaPedido.grant(capturaRecursos);
+            else capturaPedido.deny();
+            capturaPedido = null;
+            capturaRecursos = null;
             return;
         }
         super.onRequestPermissionsResult(pedido, permissoes, resultados);
@@ -245,25 +249,43 @@ public class MainActivity extends Activity {
     }
 
     private class Cromo extends WebChromeClient {
-        /** Microfone só para o próprio Ovion (áudio no chat). Pede a permissão do Android na primeira vez. */
+        /**
+         * Microfone (áudio no chat) e câmera (Ler QR code, para entrar em outro aparelho): só para o
+         * próprio Ovion, no app de celular. Pede a permissão do Android na primeira vez.
+         */
         @Override
         public void onPermissionRequest(PermissionRequest pedido) {
             boolean doOvion = pedido.getOrigin() != null && pedido.getOrigin().toString().startsWith(BuildConfig.OVION_URL.replaceAll("/+$", ""));
-            boolean soAudio = false;
+            List<String> recursos = new ArrayList<>();
+            List<String> doAndroid = new ArrayList<>();
             for (String r : pedido.getResources()) {
-                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) soAudio = true;
-                else { soAudio = false; break; }
-            }
-            if (!doOvion || !soAudio || !BuildConfig.CELULAR) { pedido.deny(); return; }
-            if (Build.VERSION.SDK_INT >= 23) {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    if (microfonePedido != null) microfonePedido.deny();
-                    microfonePedido = pedido;
-                    requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, PEDIR_MICROFONE);
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                    recursos.add(r);
+                    doAndroid.add(Manifest.permission.RECORD_AUDIO);
+                } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                    recursos.add(r);
+                    doAndroid.add(Manifest.permission.CAMERA);
+                } else {
+                    pedido.deny();
                     return;
                 }
             }
-            pedido.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+            if (!doOvion || recursos.isEmpty() || !BuildConfig.CELULAR) { pedido.deny(); return; }
+            String[] liberar = recursos.toArray(new String[0]);
+            if (Build.VERSION.SDK_INT >= 23) {
+                List<String> faltam = new ArrayList<>();
+                for (String p : doAndroid) {
+                    if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED && !faltam.contains(p)) faltam.add(p);
+                }
+                if (!faltam.isEmpty()) {
+                    if (capturaPedido != null) capturaPedido.deny();
+                    capturaPedido = pedido;
+                    capturaRecursos = liberar;
+                    requestPermissions(faltam.toArray(new String[0]), PEDIR_CAPTURA);
+                    return;
+                }
+            }
+            pedido.grant(liberar);
         }
 
         @Override

@@ -32,7 +32,9 @@ CABECALHOS: list[tuple[bytes, bytes]] = [
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"SAMEORIGIN"),
     (b"referrer-policy", b"strict-origin-when-cross-origin"),
-    (b"permissions-policy", b"camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()"),
+    # Câmera e microfone só para o próprio site: a câmera lê o QR de "Entrar em outro aparelho"
+    # (src/conta/LerQr.tsx) e o microfone grava o áudio do chat. Nenhum site de fora.
+    (b"permissions-policy", b"camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()"),
     (b"cross-origin-resource-policy", b"cross-origin"),
     (b"x-permitted-cross-domain-policies", b"none"),
 ]

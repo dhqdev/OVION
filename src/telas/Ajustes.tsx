@@ -260,8 +260,8 @@ function AjustesConteudo() {
                 <button type="button" className="ajc-cartao" onClick={() => navigate('/conectar')} data-testid="ajustes-entrar-tv">
                   <span className="ajc-icone"><IconeMaterial nome="qr" /></span>
                   <span className="ajc-texto">
-                    <strong>Entrar numa TV</strong>
-                    <span>Leia o QR code da TV ou digite o código: ela entra na sua conta</span>
+                    <strong>Entrar em outro aparelho</strong>
+                    <span>Leia o QR code da TV, do computador ou do tablet, ou digite o código</span>
                   </span>
                   <IconeMaterial nome="seta" className="ajc-seta" />
                 </button>
