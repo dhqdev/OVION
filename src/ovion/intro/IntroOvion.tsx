@@ -14,6 +14,8 @@ import {
   MOMENTO_DO_PINGO, PINGO_Y, R, RAIO_O, TOPO, TRACO, Y_MAIS_ALTO, poseEm, type Pose,
 } from './roteiro';
 import { Mochi } from './Mochi';
+import { ChegadaDoMochi } from './ChegadaArte';
+import { CHEGADA_DA_EPOCA, PECAS, type TipoChegada } from './chegada';
 import { Enfeites, type Aparelho, type Area } from './enfeites/Enfeites';
 import { TEMAS } from './enfeites/temas';
 import { NasLetras, type FormaDaLetra } from './enfeites/NasLetras';
@@ -82,7 +84,7 @@ function mao(p: Pose, lado: 'e' | 'd'): Keyframe {
 }
 
 const ALVOS: Alvo[] = [
-  { sel: 'ion', quadro: (p) => ({ transform: `translate(${n2(p.ion.x)}px, ${n2(p.ion.y)}px)` }) },
+  { sel: 'ion', quadro: (p) => ({ transform: `translate(${n2(p.ion.x)}px, ${n2(p.ion.y)}px) scale(${n2(Math.max(0.001, p.ion.escala))})`, opacity: n2(p.ion.forca) }) },
   { sel: 'forma', quadro: (p) => ({ transform: `rotate(${n2(p.ion.eixo)}deg) scale(${n2(p.ion.longo)}, ${n2(p.ion.cruzado)}) rotate(${n2(-p.ion.eixo)}deg)` }) },
   { sel: 'giro', quadro: (p) => ({ transform: `rotate(${n2(p.ion.giro)}deg)` }) },
   { sel: 'olhar', quadro: (p) => ({ transform: `translate(${n2(p.rosto.x * E)}px, ${n2(p.rosto.y * E)}px)` }) },
@@ -114,13 +116,48 @@ const ALVOS: Alvo[] = [
   }))),
 ];
 
+/** As peças da chegada da época (presente, balão...): posição, giro, escala e força. */
+function alvosDaChegada(tipo: TipoChegada): Alvo[] {
+  return PECAS[tipo].map((nome) => ({
+    sel: `ch-${nome}`,
+    quadro: (p: Pose) => {
+      const c = p.chegada[nome];
+      return { transform: `translate(${n2(c.x)}px, ${n2(c.y)}px) rotate(${n2(c.giro)}deg) scale(${n2(c.sx) || 0.001}, ${n2(c.sy) || 0.001})`, opacity: n2(c.forca) };
+    },
+  }));
+}
+
+/**
+ * O brilho de cada época: a forma das faíscas que saem das batidas (estrela,
+ * floco, coração, confete, pétala...), as cores delas e a cor da luz do pingo.
+ */
+type Brilho = { forma: string; cores: string[]; luz: string; raios: string };
+const ESTRELA = 'M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z';
+const FLOCO = 'M9 0h2v6.3l3.6-2.1 1 1.7L12 8l3.6 2-1 1.8L11 9.7V20H9V9.7l-3.6 2.1-1-1.8L8 8 4.4 5.9l1-1.7L9 6.3Z';
+const CORACAO = 'M10 18C3 13 0 9.5 0 6A5 5 0 0 1 10 3.6 5 5 0 0 1 20 6c0 3.5-3 7-10 12Z';
+const CONFETE = 'M3 6h14v8H3Z';
+const PETALA = 'M10 0C15 5 15 14 10 20 5 14 5 5 10 0Z';
+const BRILHOS: Record<Epoca, Brilho> = {
+  padrao: { forma: ESTRELA, cores: ['#fff6d0', '#e4dcff'], luz: 'rgba(196, 181, 253, 0.55)', raios: 'rgba(221, 214, 254, 0.16)' },
+  natal: { forma: FLOCO, cores: ['#ffffff', '#cfe8ff', '#ffd6dc'], luz: 'rgba(255, 214, 120, 0.5)', raios: 'rgba(255, 236, 190, 0.16)' },
+  'ano-novo': { forma: ESTRELA, cores: ['#fff1b8', '#f4c542', '#ffffff'], luz: 'rgba(244, 197, 66, 0.55)', raios: 'rgba(255, 228, 150, 0.2)' },
+  carnaval: { forma: CONFETE, cores: ['#ec4899', '#facc15', '#2dd4bf', '#a855f7', '#f97316', '#22c55e'], luz: 'rgba(236, 72, 153, 0.5)', raios: 'rgba(250, 204, 21, 0.14)' },
+  pascoa: { forma: PETALA, cores: ['#fbcfe8', '#fde68a', '#bae6fd', '#ddd6fe'], luz: 'rgba(233, 213, 255, 0.55)', raios: 'rgba(253, 230, 138, 0.14)' },
+  maes: { forma: PETALA, cores: ['#f9a8d4', '#fda4af', '#fde68a', '#f0abfc'], luz: 'rgba(249, 168, 212, 0.55)', raios: 'rgba(253, 164, 175, 0.15)' },
+  namorados: { forma: CORACAO, cores: ['#ff4d6d', '#ff8fab', '#ffd1dc'], luz: 'rgba(255, 77, 109, 0.5)', raios: 'rgba(255, 143, 171, 0.15)' },
+  junina: { forma: ESTRELA, cores: ['#fde68a', '#fb923c', '#facc15'], luz: 'rgba(251, 146, 60, 0.5)', raios: 'rgba(253, 230, 138, 0.15)' },
+  pais: { forma: ESTRELA, cores: ['#fde68a', '#bfdbfe', '#ffffff'], luz: 'rgba(96, 165, 250, 0.5)', raios: 'rgba(191, 219, 254, 0.15)' },
+  criancas: { forma: CONFETE, cores: ['#ef4444', '#facc15', '#38bdf8', '#22c55e', '#a855f7', '#f97316'], luz: 'rgba(56, 189, 248, 0.5)', raios: 'rgba(250, 204, 21, 0.14)' },
+  halloween: { forma: ESTRELA, cores: ['#fb923c', '#a3e635', '#c4b5fd'], luz: 'rgba(249, 115, 22, 0.5)', raios: 'rgba(163, 230, 53, 0.12)' },
+};
+
 /** Cria as animações de todas as peças (cena e reflexo). */
-function animar(raiz: HTMLElement, xEntrada: number): Animation[] {
+function animar(raiz: HTMLElement, xEntrada: number, epoca: Epoca): Animation[] {
   const total = Math.round(DURACAO * QUADROS_POR_SEGUNDO);
   const poses: Pose[] = [];
-  for (let q = 0; q <= total; q++) poses.push(poseEm((q / total) * DURACAO, xEntrada));
+  for (let q = 0; q <= total; q++) poses.push(poseEm((q / total) * DURACAO, xEntrada, epoca));
   const anims: Animation[] = [];
-  for (const alvo of ALVOS) {
+  for (const alvo of [...ALVOS, ...alvosDaChegada(CHEGADA_DA_EPOCA[epoca])]) {
     const quadros = poses.map(alvo.quadro);
     raiz.querySelectorAll<HTMLElement>(`[data-p="${alvo.sel}"]`).forEach((el) => {
       anims.push(el.animate(quadros, { duration: DURACAO * 1000, fill: 'forwards', easing: 'linear' }));
@@ -213,6 +250,12 @@ function Cena({ prefixo, epoca, simples }: { prefixo: string; epoca: Epoca; simp
   const baixo = BASE - TRACO / 2;
   return (
     <>
+      {!simples && (
+        <div className="intro-clarao" aria-hidden="true"
+          style={{ left: LETRAS.i - 420, top: PINGO_Y - 300, '--luz': BRILHOS[epoca].luz, '--raios': BRILHOS[epoca].raios, '--quando': `${MOMENTO_DO_PINGO}s` } as CSSProperties}>
+          <div className="intro-raios" />
+        </div>
+      )}
       <div className="intro-luz" data-p="luz" />
       <Letra nome="o1" prefixo={prefixo} simples={simples} epoca={epoca} semente={2} x0={LETRAS.o1 - 100} x1={LETRAS.o1 + 100} pe={LETRAS.o1}
         d={anel(LETRAS.o1, meio, RAIO_O)} forma={{ tipo: 'anel', cx: LETRAS.o1, cy: meio, r: RAIO_O }} />
@@ -228,16 +271,19 @@ function Cena({ prefixo, epoca, simples }: { prefixo: string; epoca: Epoca; simp
         <PecasDoI classe={`intro-i-face ${simples ? 'simples' : ''}`} />
       </div>
       <div className="intro-pulso" data-p="pulso"
-        style={{ left: LETRAS.i - MEIA_LARGURA, top: PINGO_Y - R, width: 2 * MEIA_LARGURA, height: 2 * R }} />
+        style={{ left: LETRAS.i - MEIA_LARGURA, top: PINGO_Y - R, width: 2 * MEIA_LARGURA, height: 2 * R, borderColor: BRILHOS[epoca].cores[0] }} />
+      <ChegadaDoMochi tipo={CHEGADA_DA_EPOCA[epoca]} frente={false} />
       <div className="intro-ion" data-p="ion">
         <div className="intro-ion-brilho" data-p="brilho" />
         <div className="intro-ion-forma" data-p="forma">
           <div className="intro-ion-giro" data-p="giro"><Mochi epoca={epoca} escala={E} /></div>
         </div>
       </div>
+      <ChegadaDoMochi tipo={CHEGADA_DA_EPOCA[epoca]} frente />
       {!simples && FAISCAS_POR_GRUPO.map((qtd, g) => Array.from({ length: qtd }, (_, k) => (
-        <div key={`${g}-${k}`} className={`intro-faisca intro-faisca-${g} ${k % 2 ? 'par' : ''}`} data-p={`faisca-${g}-${k}`}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z" /></svg>
+        <div key={`${g}-${k}`} className={`intro-faisca intro-faisca-${g}`} data-p={`faisca-${g}-${k}`}
+          style={{ '--cor': BRILHOS[epoca].cores[(k + g) % BRILHOS[epoca].cores.length] } as CSSProperties}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d={BRILHOS[epoca].forma} /></svg>
         </div>
       )))}
     </>
@@ -275,7 +321,7 @@ export function IntroOvion({ aoAcabar, epoca: epocaPedida, segurarNoFim, quadro 
     // TV antiga (pacote legacy): o el.animate de lá não tem `.finished` e a animação travaria a
     // tela de entrada. Pula direto para o app.
     if (!el || import.meta.env.LEGACY || typeof el.animate !== 'function') { acabar.current(false); return; }
-    const anims = animar(el, palco.xEntrada);
+    const anims = animar(el, palco.xEntrada, epoca);
     const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let fim = 0;
     const noFim = () => setSaindo((s) => s || 'fim');
@@ -338,6 +384,10 @@ export function IntroOvion({ aoAcabar, epoca: epocaPedida, segurarNoFim, quadro 
           </div>
         )}
         <Cena prefixo="ct" epoca={epoca} simples={palco.aparelho === 'tv'} />
+        {palco.aparelho !== 'tv' && (
+          <div className="intro-varredura" aria-hidden="true"
+            style={{ left: X_NOME - 40, top: TOPO - 40, width: 1000 - 2 * X_NOME + 80, height: ALTURA + 80, '--quando': `${MOMENTO_DO_PINGO + 0.25}s` } as CSSProperties} />
+        )}
       </div>
       {tema.faixa && faixa && (
         <div className="intro-faixa" style={faixa}>

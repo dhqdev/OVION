@@ -35,7 +35,9 @@ function OlhoPonto({ x }: { x: number }) {
   return (
     <>
       <ellipse cx={x} cy={EY} rx={4.4} ry={5.1} fill={TINTA} />
-      <ellipse cx={x + 1.5} cy={EY - 2.1} rx={1.25} ry={1.05} fill="#fff" opacity={0.92} />
+      <ellipse cx={x} cy={EY + 2.4} rx={3} ry={1.8} fill="#4b3a7a" opacity={0.5} />
+      <ellipse cx={x + 1.5} cy={EY - 2.1} rx={1.45} ry={1.2} fill="#fff" opacity={0.95} />
+      <circle cx={x - 1.6} cy={EY + 2} r={0.55} fill="#fff" opacity={0.7} />
     </>
   );
 }
@@ -58,11 +60,35 @@ function Defs() {
   );
   return (
     <defs>
-      <radialGradient id="mochi-corpo" cx="0.6" cy="0.2" r="0.95" fx="0.62" fy="0.18">
+      {/* Silicone branco e fosco: luz do alto à direita, um leve tom quente no meio e sombra fria embaixo. */}
+      <radialGradient id="mochi-corpo" cx="0.6" cy="0.22" r="0.95" fx="0.64" fy="0.2">
         <stop offset="0" stopColor="#ffffff" />
-        <stop offset="0.35" stopColor="#f4f3f7" />
-        <stop offset="0.7" stopColor="#dedce6" />
-        <stop offset="1" stopColor="#bcb8c9" />
+        <stop offset="0.3" stopColor="#fbf9fb" />
+        <stop offset="0.58" stopColor="#ece8f0" />
+        <stop offset="0.82" stopColor="#d3cfdd" />
+        <stop offset="1" stopColor="#b2adc2" />
+      </radialGradient>
+      {/* Luz que atravessa o silicone (como um marshmallow contra a luz). */}
+      <radialGradient id="mochi-dentro" cx="0.5" cy="0.62" r="0.5">
+        <stop offset="0" stopColor="#fff7fb" stopOpacity="0.85" />
+        <stop offset="1" stopColor="#fff7fb" stopOpacity="0" />
+      </radialGradient>
+      {/* Bochechas rosadas. */}
+      <radialGradient id="mochi-bochecha" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stopColor="#ff8fb0" stopOpacity="0.62" />
+        <stop offset="0.6" stopColor="#ff9fbd" stopOpacity="0.22" />
+        <stop offset="1" stopColor="#ffb3c9" stopOpacity="0" />
+      </radialGradient>
+      {/* Tecido do chapéu: um grão miúdo de trama. */}
+      <filter id="mochi-trama" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="2.6 0.9" numOctaves="1" seed="3" />
+        <feColorMatrix type="matrix" values="0 0 0 0.7 0.15  0 0 0 0.7 0.15  0 0 0 0.7 0.15  0 0 0 0 1" />
+      </filter>
+      <radialGradient id="mochi-volume" cx="0.34" cy="0.18" r="0.9">
+        <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
+        <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
+        <stop offset="0.8" stopColor="#000" stopOpacity="0.08" />
+        <stop offset="1" stopColor="#000" stopOpacity="0.28" />
       </radialGradient>
       <linearGradient id="mochi-sombra" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0.5" stopColor="#1e1238" stopOpacity="0" />
@@ -97,25 +123,66 @@ function Defs() {
   );
 }
 
-/** Texto OVION no chapéu. */
-function Nome({ x = 60, y, tam = 8.6, cor = '#fff', giro = 0 }: { x?: number; y: number; tam?: number; cor?: string; giro?: number }) {
+/**
+ * Texto OVION no chapéu, bordado: sombra da linha embaixo, o fio por cima e
+ * um brilho fino no alto das letras. Com `curva`, acompanha a copa (arco).
+ */
+function Nome({ x = 60, y, tam = 8.6, cor = '#fff', giro = 0, curva = 0, sombra = 'rgba(0,0,0,.35)' }: {
+  x?: number; y: number; tam?: number; cor?: string; giro?: number; curva?: number; sombra?: string;
+}) {
+  const fonte = { textAnchor: 'middle' as const, fontSize: tam, fontWeight: 900, letterSpacing: tam * 0.1, fontFamily: 'Inter, system-ui, -apple-system, sans-serif' };
+  const meia = tam * 2.6;
+  const id = `mochi-arco-${Math.round(x * 10)}-${Math.round(y * 10)}-${Math.round(curva * 10)}`;
+  const texto = (props: Record<string, unknown>, dy = 0) => curva
+    ? <text {...fonte} {...props} dy={dy}><textPath href={`#${id}`} startOffset="50%">OVION</textPath></text>
+    : <text x={x} y={y + dy} {...fonte} {...props}>OVION</text>;
   return (
-    <text x={x} y={y} textAnchor="middle" fontSize={tam} fontWeight={900} letterSpacing={tam * 0.08} fill={cor}
-      fontFamily="Inter, system-ui, -apple-system, sans-serif" transform={giro ? `rotate(${giro} ${x} ${y})` : undefined}>OVION</text>
+    <g transform={giro ? `rotate(${giro} ${x} ${y})` : undefined}>
+      {curva !== 0 && <defs><path id={id} d={`M${x - meia} ${y} Q${x} ${y - curva} ${x + meia} ${y}`} /></defs>}
+      {texto({ fill: sombra, stroke: sombra, strokeWidth: tam * 0.12 }, tam * 0.09)}
+      {texto({ fill: cor })}
+      {texto({ fill: 'none', stroke: 'rgba(255,255,255,.55)', strokeWidth: tam * 0.035, strokeDasharray: `${tam * 0.12} ${tam * 0.1}` })}
+    </g>
   );
 }
 
+/** Copa do boné em seis gomos: costuras, botão, trama e volume. */
+const COPA = 'M27 62 C26 39 41 28 60 28 C79 28 94 39 93 62 C80 59.5 40 59.5 27 62 Z';
+
 /** Boné do Ovion (o do dia a dia), com a cor e um enfeite da época. */
-function Bone({ cor = 'violeta', aba = '#5b21b6', botao = '#ede9fe', children }: { cor?: string; aba?: string; botao?: string; children?: ReactNode }) {
+function Bone({ cor = 'violeta', aba = '#5b21b6', botao = '#ede9fe', linha = 'rgba(255,255,255,.5)', children }: {
+  cor?: string; aba?: string; botao?: string; linha?: string; children?: ReactNode;
+}) {
   return (
     <g>
-      <path d="M27 62 C26 39 41 28 60 28 C79 28 94 39 93 62 Z" fill={`url(#mochi-${cor})`} />
-      <path d="M60 28 L60 41" stroke="rgba(0,0,0,.14)" strokeWidth={1.2} />
-      <path d="M40 35 C47 31 54 30 58 30" stroke="rgba(255,255,255,.45)" strokeWidth={2.4} fill="none" strokeLinecap="round" />
-      <Nome y={53.5} />
-      <circle cx={60} cy={28.5} r={2.8} fill={botao} />
-      <path d="M72 58 C86 55 106 57 112 63 C106 67 88 66 72 64 Z" fill={aba} />
-      <path d="M72 58 C86 55 106 57 112 63" stroke="rgba(255,255,255,.3)" strokeWidth={1.4} fill="none" />
+      {/* Aba, por trás: a parte de baixo, mais escura, aparece como espessura. */}
+      <path d="M70 59 C86 55.5 106 57 113 63.5 C112 66 108 67.5 102 67.6 C90 67.8 80 66.6 70 64.6 Z" fill="#000" opacity="0.35" />
+      <path d="M70 57.6 C86 54 106 55.6 113 62.4 C107 66.4 88 65.6 70 63 Z" fill={aba} />
+      <path d="M70 57.6 C86 54 106 55.6 113 62.4 C107 66.4 88 65.6 70 63 Z" fill="url(#mochi-volume)" />
+      <path d="M74 59.2 C88 56.6 104 58 110 62.4" stroke={linha} strokeWidth={0.55} strokeDasharray="1.3 1.1" fill="none" />
+      <path d="M76 61 C89 58.8 102 60 107.5 63.2" stroke={linha} strokeWidth={0.5} strokeDasharray="1.3 1.1" fill="none" opacity="0.7" />
+      {/* Copa. */}
+      <path d={COPA} fill={`url(#mochi-${cor})`} />
+      <clipPath id={`mochi-copa-${cor}`}><path d={COPA} /></clipPath>
+      <g clipPath={`url(#mochi-copa-${cor})`}>
+        <rect x="20" y="24" width="80" height="40" filter="url(#mochi-trama)" opacity="0.22" style={{ mixBlendMode: 'soft-light' }} />
+        <path d={COPA} fill="url(#mochi-volume)" />
+        {/* Costuras dos gomos. */}
+        <g stroke="rgba(0,0,0,.2)" strokeWidth={0.9} fill="none">
+          <path d="M60 29 C51 36 44 47 42 61" /><path d="M60 29 C69 36 76 47 78 61" /><path d="M60 29 L60 60" />
+        </g>
+        <g stroke="rgba(255,255,255,.28)" strokeWidth={0.45} fill="none" strokeDasharray="1 1">
+          <path d="M61.2 30 C70 37 77.2 47.6 79.2 61" /><path d="M58.8 30 C50 37 42.8 47.6 40.8 61" />
+        </g>
+        {/* Faixa de costura na base da copa. */}
+        <path d="M28 59.6 C41 57.2 79 57.2 92 59.6" stroke={linha} strokeWidth={0.6} strokeDasharray="1.4 1.1" fill="none" opacity="0.8" />
+        {/* Brilho do tecido acetinado. */}
+        <path d="M38 38 C45 32 53 30.2 58.5 30.4" stroke="rgba(255,255,255,.55)" strokeWidth={2.6} fill="none" strokeLinecap="round" />
+      </g>
+      <Nome y={54.2} curva={3.2} sombra="rgba(20,0,40,.45)" />
+      <ellipse cx={60} cy={28.6} rx={3.2} ry={2.2} fill="#000" opacity="0.25" />
+      <ellipse cx={60} cy={28} rx={3.1} ry={2.3} fill={botao} />
+      <ellipse cx={59.1} cy={27.3} rx={1.1} ry={0.7} fill="#fff" opacity="0.8" />
       {children}
     </g>
   );
@@ -133,8 +200,12 @@ function Chapeu({ epoca }: { epoca: Epoca }) {
           <path d="M42 33 C49 29 56 28.5 62 29" stroke="rgba(255,255,255,.4)" strokeWidth={2.6} fill="none" strokeLinecap="round" />
           <circle cx={101} cy={71} r={7} fill="url(#mochi-branco)" />
           <circle cx={98.6} cy={68.6} r={2.2} fill="#fff" opacity={0.9} />
-          <g fill="url(#mochi-branco)">{Array.from({ length: 11 }, (_, i) => <circle key={i} cx={26 + i * 6.8} cy={58 + Math.sin(i * 1.7) * 0.8} r={6.2} />)}</g>
-          <Nome y={61.2} tam={8} cor="#b3142a" />
+          <path d="M26 60 C26 39 42 27 61 27 C79 27 93 38 95 60 Z" fill="url(#mochi-volume)" />
+          <path d="M70 30 C86 30 99 40 103 56 C104 61 104 66 102 70 L96 67 C96 58 92 49 84 43 Z" fill="url(#mochi-volume)" />
+          <g fill="#c9c4d6">{Array.from({ length: 11 }, (_, i) => <circle key={i} cx={26 + i * 6.8} cy={59.4 + Math.sin(i * 1.7) * 0.8} r={6.2} />)}</g>
+          <g fill="url(#mochi-branco)">{Array.from({ length: 11 }, (_, i) => <circle key={i} cx={26 + i * 6.8} cy={58 + Math.sin(i * 1.7) * 0.8} r={6} />)}</g>
+          <g fill="#fff" opacity="0.9">{Array.from({ length: 11 }, (_, i) => <circle key={i} cx={24.6 + i * 6.8} cy={55.6 + Math.sin(i * 1.7) * 0.8} r={1.6} />)}</g>
+          <Nome y={61.4} tam={8} cor="#b3142a" sombra="rgba(120,0,20,.25)" curva={2} />
         </g>
       );
     case 'ano-novo':
@@ -216,10 +287,14 @@ function Chapeu({ epoca }: { epoca: Epoca }) {
         <g>
           <path d="M36 57 C41 42 46 30 54 20 C59 13 70 7 85 10 C77 13 69 20 67 29 C69 39 76 48 84 57 Z" fill="url(#mochi-roxo)" />
           <path d="M50 30 C53 24 57 19 62 15" stroke="rgba(255,255,255,.25)" strokeWidth={2.2} fill="none" strokeLinecap="round" />
-          <path d="M38 48 C52 44 70 44 82 48 L84 56 C70 52 50 52 36 56 Z" fill="#ff8a2a" />
-          <Nome y={54} tam={6.4} cor="#3b0764" />
+          <path d="M36 57 C41 42 46 30 54 20 C59 13 70 7 85 10 C77 13 69 20 67 29 C69 39 76 48 84 57 Z" fill="url(#mochi-volume)" />
+          <path d="M40.5 42 C53 38.6 68 38.6 79.5 42 L82.4 50.6 C69 47 51 47 37.6 50.6 Z" fill="#ff8a2a" />
+          <path d="M40.5 42 C53 38.6 68 38.6 79.5 42" stroke="#ffd09a" strokeWidth={0.6} fill="none" />
+          <Nome y={48.6} tam={6.2} cor="#3b0764" curva={2.6} sombra="rgba(255,255,255,.35)" />
+          <ellipse cx={60} cy={59} rx={46} ry={8} fill="#1d0a3d" opacity="0.5" />
           <ellipse cx={60} cy={58} rx={46} ry={8} fill="url(#mochi-aba)" />
           <ellipse cx={60} cy={56.6} rx={40} ry={4.8} fill="#7a46d0" />
+          <path d="M60 52 C43 52 26 54 20 57" stroke="rgba(255,255,255,.3)" strokeWidth={0.9} fill="none" strokeLinecap="round" />
           <path d="M86 18 l1 2.4 2.4 0.4 -1.8 1.6 0.5 2.4 -2.1 -1.3 -2.1 1.3 0.5 -2.4 -1.8 -1.6 2.4 -0.4 Z" fill="#ffe27a" />
         </g>
       );
@@ -249,22 +324,31 @@ export function Mochi({ epoca, escala }: { epoca: Epoca; escala: number }) {
       <svg className="mochi-defs" width="0" height="0" aria-hidden="true"><Defs /></svg>
       {/* Mãozinhas atrás do corpo: aparecem para acenar no fim. */}
       <Camada p="mao-e" className="mochi-mao" estilo={{ ...estilo, transformOrigin: `${22 * escala}px ${90 * escala}px` }}>
-        <ellipse cx={22} cy={90} rx={8.5} ry={7} fill="url(#mochi-corpo)" stroke="#000" strokeOpacity={0.08} strokeWidth={0.8} />
+        <ellipse cx={22} cy={90} rx={8.5} ry={7} fill="url(#mochi-corpo)" stroke="#000" strokeOpacity={0.08} strokeWidth={0.8} /><ellipse cx={20} cy={87.6} rx={3} ry={1.8} fill="#fff" opacity={0.8} />
       </Camada>
       <Camada p="mao-d" className="mochi-mao" estilo={{ ...estilo, transformOrigin: `${98 * escala}px ${90 * escala}px` }}>
-        <ellipse cx={98} cy={90} rx={8.5} ry={7} fill="url(#mochi-corpo)" stroke="#000" strokeOpacity={0.08} strokeWidth={0.8} />
+        <ellipse cx={98} cy={90} rx={8.5} ry={7} fill="url(#mochi-corpo)" stroke="#000" strokeOpacity={0.08} strokeWidth={0.8} /><ellipse cx={100} cy={87.6} rx={3} ry={1.8} fill="#fff" opacity={0.8} />
       </Camada>
       <Camada className="mochi-corpo" estilo={estilo}>
         <path d={CORPO} fill="url(#mochi-corpo)" />
+        <path d={CORPO} fill="url(#mochi-dentro)" />
         <path d={CORPO} fill="url(#mochi-sombra)" />
         <path d={CORPO} fill="url(#mochi-lado)" />
         <g clipPath="url(#mochi-recorte)">
-          <rect x="0" y="40" width="120" height="70" filter="url(#mochi-grao)" opacity="0.3" style={{ mixBlendMode: 'soft-light' }} />
-          <ellipse cx={70} cy={52} rx={24} ry={9} fill="#fff" opacity={0.75} filter="url(#mochi-suave)" />
-          {/* Luz violeta que volta das letras na borda de baixo. */}
-          <ellipse cx={58} cy={106} rx={34} ry={5} fill="#c4b5fd" opacity={0.55} filter="url(#mochi-suave)" />
+          <rect x="0" y="40" width="120" height="70" filter="url(#mochi-grao)" opacity="0.14" style={{ mixBlendMode: 'soft-light' }} />
+          {/* Sombra macia do chapéu na testa. */}
+          <ellipse cx={58} cy={60} rx={40} ry={7} fill="#2a1650" opacity={0.2} filter="url(#mochi-suave)" />
+          <ellipse cx={72} cy={66} rx={20} ry={6} fill="#fff" opacity={0.7} filter="url(#mochi-suave)" />
+          {/* Luz violeta que volta das letras na borda de baixo, e um contorno de luz fria à esquerda. */}
+          <ellipse cx={58} cy={107} rx={36} ry={5} fill="#c4b5fd" opacity={0.6} filter="url(#mochi-suave)" />
+          <path d="M20.5 66 C20 74 20 84 22 92" stroke="#e9e3ff" strokeWidth={2.2} fill="none" strokeLinecap="round" opacity={0.7} filter="url(#mochi-suave)" />
+          {/* Bochechas. */}
+          <ellipse cx={LX - 6} cy={EY + 9} rx={8} ry={4.6} fill="url(#mochi-bochecha)" />
+          <ellipse cx={RX + 6} cy={EY + 9} rx={8} ry={4.6} fill="url(#mochi-bochecha)" />
+          {/* Brilho especular nítido (silicone acetinado). */}
+          <path d="M84 70 C88 72 90 76 90.6 80" stroke="#fff" strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.85} />
         </g>
-        <path d={CORPO} fill="none" stroke="#1e1238" strokeOpacity={0.1} strokeWidth={0.8} />
+        <path d={CORPO} fill="none" stroke="#1e1238" strokeOpacity={0.12} strokeWidth={0.8} />
         {epoca === 'pais' && <Gravatinha />}
       </Camada>
       {/* Olhos: o "olhar" leva todos juntos; cada jeito de olho é uma camada que aparece e some. */}
