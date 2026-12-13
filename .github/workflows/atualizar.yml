@@ -418,7 +418,11 @@ jobs:
               echo "- Primeira release do Ovion."
             fi
           } > NOTAS.md
+      # O GitHub não deixa o token do Actions criar tag num commit que mexe em .github/workflows.
+      # Nesse caso só esta release fica de fora (o site e a imagem já saíram); o próximo push cria.
       - uses: softprops/action-gh-release@v3
+        id: gh_release
+        continue-on-error: true
         with:
           tag_name: ${{ needs.plano.outputs.tag }}
           target_commitish: ${{ github.sha }}
@@ -429,12 +433,19 @@ jobs:
             ovion-${{ needs.plano.outputs.versao }}.tar.gz
             ovion-${{ needs.plano.outputs.versao }}.zip
             SHA256SUMS.txt
+      - name: Aviso se a release não saiu
+        if: steps.gh_release.outcome == 'failure'
+        run: |
+          if git diff --quiet "${{ needs.plano.outputs.anterior || 'HEAD~1' }}" "$GITHUB_SHA" -- .github/workflows 2>/dev/null; then
+            echo "::error title=Release::não consegui publicar a release ${{ needs.plano.outputs.tag }}"; exit 1
+          fi
+          echo "::warning title=Release::commit mexe em .github/workflows e o GitHub não deixa o Actions criar a tag; a release sai no próximo push (site e imagem já estão publicados)"
 
   # ───────────── 5. servidor no ar ─────────────
   no-ar:
     name: Servidor no ar
     needs: imagem
-    if: always() && needs.imagem.result == 'success' && inputs.servidor != false
+    if: always() && needs.imagem.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.servidor)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
