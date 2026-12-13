@@ -3,12 +3,14 @@ import sys, glob
 from PIL import Image, ImageDraw, ImageFont, ImageChops
 
 # Ritmo da intro ([tempo de roteiro, tempo real]), igual a RITMO em src/ovion/intro/roteiro.ts.
+# Antes do roteiro vem a chegada da época (PRELUDIO em src/ovion/intro/chegada.ts).
 RITMO = [(0, 0), (1.44, 1.08), (2.5, 1.76), (3.64, 2.72), (4.7, 3.42)]
+PRELUDIO = 0.82
 def real(t):
     for (r0, t0), (r1, t1) in zip(RITMO, RITMO[1:]):
         if t <= r1 or (r1, t1) == RITMO[-1]:
-            return t0 + (t - r0) * (t1 - t0) / (r1 - r0)
-    return t
+            return PRELUDIO + t0 + (t - r0) * (t1 - t0) / (r1 - r0)
+    return PRELUDIO + t
 d = sys.argv[1]
 saida = sys.argv[2]
 # (tempo de roteiro, o que acontece); a folha mostra o tempo real.
@@ -81,7 +83,7 @@ def trilha(a, b, passo):
     return base
 pw = (largura - 2 * MARGEM - GAP) // 2
 alto_max = 0
-for n_, (titulo, a, b) in enumerate([('Caminho dos pulos (0 a 2,2 s, um Mochi a cada 3 quadros)', 0.0, 2.19), ('Pancada, impulso e o pingo no lugar (2,2 a 3,4 s)', 2.19, 3.42)]):
+for n_, (titulo, a, b) in enumerate([('Chegada e caminho dos pulos (0 a 3 s, um Mochi a cada 3 quadros)', 0.0, 3.01), ('Pancada, impulso e o pingo no lugar (3 a 4,2 s)', 3.01, 4.24)]):
     x = MARGEM + n_ * (pw + GAP)
     dw.text((x, y), titulo, font=fonte('SemiBold', 26), fill=(245, 243, 255))
     im = trilha(a, b, 3).crop((160, 0, 1760, 720))
