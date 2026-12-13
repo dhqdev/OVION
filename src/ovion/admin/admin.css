@@ -265,7 +265,6 @@
 .adm-alerta { color: #fbbf24; }
 .adm-online { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.2); }
 .adm-vazio { padding: 28px; text-align: center; color: var(--adm-fraco); border: 1px dashed var(--adm-borda); border-radius: 14px; }
-.adm-carregando { padding: 28px; color: var(--adm-fraco); }
 
 /* planos */
 .adm-planos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
@@ -323,7 +322,6 @@
 .adm-modal-corpo > .adm-form > .adm-acoes:last-child > button, .adm-modal-corpo > .adm-acoes:last-child > button { flex: 1 1 0; max-width: 240px; }
 html.adm-travado, html.adm-travado body { overflow: hidden; overscroll-behavior: none; }
 .adm-pergunta-texto { margin: 0; color: #c4cbe0; line-height: 1.5; }
-.adm-detalhe { display: flex; flex-direction: column; gap: 14px; }
 
 .adm-form { display: flex; flex-direction: column; gap: 16px; }
 .adm-linha { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -485,26 +483,6 @@ html.adm-travado, html.adm-travado body { overflow: hidden; overscroll-behavior:
   .adm-folha-numeros div { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--adm-borda); }
   .adm-folha-numeros strong { font-size: 16px; font-variant-numeric: tabular-nums; }
   .adm-folha-numeros small { color: var(--adm-fraco); font-size: 11.5px; }
-  .adm-folha-item {
-    display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 14px; border: 0; border-radius: 14px;
-    background: rgba(255, 255, 255, 0.04); color: var(--adm-texto); font-size: 15px; text-align: left; text-decoration: none; cursor: pointer;
-  }
-  .adm-folha-item b { margin-left: auto; padding: 2px 9px; border-radius: 99px; background: rgba(251, 191, 36, 0.16); color: #fcd34d; font-size: 12px; }
-  .adm-folha-item.perigo { color: #fca5a5; }
-  /* Seções que não cabem na barra (Curtidas, Acessos): cartões lado a lado no topo do "Mais". */
-  .adm-folha-secoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
-  .adm-folha-secao {
-    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px;
-    border: 1px solid var(--adm-borda); border-radius: 16px; background: rgba(255, 255, 255, 0.04);
-    color: var(--adm-fraco); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
-  }
-  .adm-folha-secao > span:nth-child(2) { display: flex; flex-direction: column; gap: 1px; min-width: 0; max-width: 100%; }
-  .adm-folha-secao strong { color: var(--adm-texto); font-size: 15px; font-weight: 600; }
-  .adm-folha-secao small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .adm-folha-secao .adm-nav-conta { position: absolute; top: 12px; right: 12px; }
-  .adm-folha-secao:active { transform: scale(0.97); }
-  .adm-folha-secao.ativa { border-color: rgba(167, 139, 250, 0.45); background: linear-gradient(120deg, rgba(79, 227, 208, 0.12), rgba(139, 92, 246, 0.18)); }
-  .adm-folha-secao.ativa .adm-nav-icone { background: linear-gradient(140deg, #4fe3d0, #8b5cf6); color: #071018; }
 
   /* Movimento no celular: folhas e modais sobem de baixo, e os cartões entram em
      cascata, de cima para baixo, cada um subindo um pouco até o lugar. */

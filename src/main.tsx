@@ -14,7 +14,6 @@ import './styles/tv-4k.css'
 import App from './App.tsx'
 // Por último: ajustes do celular (margens seguras, player deitado) por cima dos estilos das telas.
 import './styles/mobile.css'
-import { iniciar as iniciarTelemetria } from './services/telemetria'
 import { migrarUmaVez } from './services/listas'
 import { iniciarTv } from './plataforma/tv'
 import { vigiarExtensoes } from './plataforma/bloqueioExtensoes'
@@ -50,7 +49,6 @@ try {
   try { localStorage.removeItem('saimo-brilho') } catch { /* sem armazenamento */ }
   iniciarTema()
   aplicarEstiloDeLegenda()
-  iniciarTelemetria()
   // Conta Ovion (opcional): sem login, não faz nada.
   iniciarConta(adaptadorDoSite)
   iniciarNovosEpisodios()
@@ -74,7 +72,7 @@ try {
 
 // Casca do app em cache e o site instalável como app (só no site publicado:
 // no app de desktop e em desenvolvimento, nada de service worker).
-if ('serviceWorker' in navigator && import.meta.env.PROD && !import.meta.env.VITE_TV && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && import.meta.env.PROD && location.protocol === 'https:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });

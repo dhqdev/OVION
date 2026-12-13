@@ -1,15 +1,6 @@
 import type { Movie, MovieSource } from '../types/movie';
 import { httpsFirst } from './sourceOrder';
-import { proxyBase } from './streamUrl';
 import { hasEnabledStreamAddons, resolveAddonStreamsForTitle } from '../services/addons';
-
-function isAllowedTargetHost(hostname: string): boolean {
-  return (
-    hostname === 'dark-glade-b156.aa4f20382505.workers.dev' ||
-    hostname === 'www-fontedecanais-live.77zzhf54vdll71.com' ||
-    hostname.endsWith('.77zzhf54vdll71.com')
-  );
-}
 
 /**
  * `/api/stream` só decide o destino ao ser chamado e pode cair em playlist HLS.
@@ -174,39 +165,8 @@ export async function resolveVodSources(
     return source;
   }));
   const sources = resolvedDynamics.filter((source): source is MovieSource => source !== null);
-  const candidates = sources.filter(source => {
-    if (source.addonId || source.infoHash || source.url.startsWith('addon-debrid://')) return false;
-    try {
-      const url = new URL(source.url);
-      if (url.protocol === 'http:' && url.hostname === 'dbonline.tech-cdn.top') return true;
-      if (['http:', 'https:'].includes(url.protocol) && url.hostname === 'hubby-dmca.com') return true;
-      return false;
-    } catch { return false; }
-  }).slice(0, 3);
-  const resolvedPairs = await Promise.all(candidates.map(async source => {
-    try {
-      const response = await fetch(`${proxyBase()}/api/resolve-vod?url=${encodeURIComponent(source.url)}`, { signal });
-      if (!response.ok) return null;
-      const data = await response.json();
-      const url = new URL(data.url);
-      if (url.protocol !== 'https:' || !isAllowedTargetHost(url.hostname)) return null;
-      return { original: source.url, resolved: { ...source, url: url.href, originalUrl: source.url } as MovieSource };
-    } catch { return null; }
-  }));
-  const resolvedHubbyOriginals = new Set<string>();
-  const resolved: MovieSource[] = [];
-  for (const pair of resolvedPairs) {
-    if (!pair) continue;
-    resolved.push(pair.resolved);
-    try {
-      if (new URL(pair.original).hostname === 'hubby-dmca.com') {
-        resolvedHubbyOriginals.add(pair.original);
-      }
-    } catch { /* ignore */ }
-  }
-  const remaining = sources.filter(s => !resolvedHubbyOriginals.has(s.url));
   const seen = new Set<string>();
-  const finalSources: ResolvedMovieSources = httpsFirst([...resolved, ...remaining]).filter(source => {
+  const finalSources: ResolvedMovieSources = httpsFirst(sources).filter(source => {
     if (seen.has(source.url)) return false;
     seen.add(source.url);
     return true;

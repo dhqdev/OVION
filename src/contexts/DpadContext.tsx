@@ -1064,41 +1064,4 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
   );
 }
 
-export const Focusable = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & {
-    focusKey?: string;
-    disabled?: boolean;
-    onDpadSelect?: () => void;
-  }
->(function Focusable({ children, focusKey, disabled, onDpadSelect, ...props }, forwardedRef) {
-  const internalRef = useRef<HTMLDivElement>(null);
-  const ref = (forwardedRef as React.RefObject<HTMLDivElement>) || internalRef;
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-
-    element.setAttribute('data-focusable', disabled ? 'false' : 'true');
-    element.setAttribute('tabindex', disabled ? '-1' : '0');
-    
-    if (focusKey) {
-      element.setAttribute('data-focus-key', focusKey);
-    }
-  }, [focusKey, disabled, ref]);
-
-  return (
-    <div 
-      ref={ref} 
-      {...props}
-      onClick={(e) => {
-        props.onClick?.(e);
-        onDpadSelect?.();
-      }}
-    >
-      {children}
-    </div>
-  );
-});
-
 export default DpadNavigationProvider;

@@ -30,14 +30,3 @@ export interface Channel {
   sources?: ChannelSource[];
 }
 
-export interface PlayerState {
-  isPlaying: boolean;
-  isMuted: boolean;
-  volume: number;
-  isFullscreen: boolean;
-  isMirrored: boolean;
-  isTheaterMode: boolean;
-  isPiP: boolean;
-  isLoading: boolean;
-  error: string | null;
-}

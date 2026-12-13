@@ -14,11 +14,6 @@ export const EPOCAS: Exclude<Epoca, 'padrao'>[] = [
   'ano-novo', 'carnaval', 'pascoa', 'maes', 'namorados', 'junina', 'pais', 'criancas', 'halloween', 'natal',
 ];
 
-export const NOME_DA_EPOCA: Record<Epoca, string> = {
-  'ano-novo': 'Ano Novo', carnaval: 'Carnaval', pascoa: 'Páscoa', maes: 'Dia das Mães', namorados: 'Dia dos Namorados',
-  junina: 'Festa Junina', pais: 'Dia dos Pais', criancas: 'Dia das Crianças', halloween: 'Halloween', natal: 'Natal', padrao: 'Sem data',
-};
-
 const DIA = 86_400_000;
 const ANTECEDENCIA_DIAS = 30;
 

@@ -759,7 +759,7 @@ export function inferirCategoriaPorNome(nome: string): string | null {
 /**
  * Decide a categoria final de um canal vindo de uma lista .m3u:
  *  1. Conteúdo restrito -> "Adulto".
- *  2. Se o canal já existe no catálogo do Ovion (`categoriasSaimoPorCanal`), usa a categoria dele no Ovion.
+ *  2. Se o canal já existe no catálogo do Ovion (`categoriasDaListaPorCanal`), usa a categoria dele no Ovion.
  *  3. Se a lista traz `grupo`:
  *     - Se equivale a uma categoria padrão do Ovion (ex.: "CANAIS | ESPORTES" -> "Esportes"), usa a do Ovion;
  *     - Se é uma categoria que o Ovion NÃO tem (ex.: "Religiosos", "Músicas", "Portugal", "Reality Show",
@@ -768,12 +768,12 @@ export function inferirCategoriaPorNome(nome: string): string | null {
  */
 export function resolverCategoriaDoCanal(
   canal: Pick<CanalLido, 'nome' | 'grupo'>,
-  categoriasSaimoPorCanal?: ReadonlyMap<string, string>,
+  categoriasDaListaPorCanal?: ReadonlyMap<string, string>,
 ): string {
   if (ehRestrito(canal)) return 'Adulto';
 
   const chave = chaveDoNome(canal.nome);
-  const doCatalogo = categoriasSaimoPorCanal?.get(chave);
+  const doCatalogo = categoriasDaListaPorCanal?.get(chave);
   if (doCatalogo) return doCatalogo;
 
   const grupoLimpo = limparRotuloGrupo(canal.grupo);

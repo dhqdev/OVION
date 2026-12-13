@@ -110,10 +110,6 @@ export function getEnabledAddons(): AddonRecord[] {
   return ehKids() ? [] : snapshotAddons.filter((a) => a.enabled);
 }
 
-export function hasEnabledAddons(): boolean {
-  return !ehKids() && snapshotAddons.some((a) => a.enabled);
-}
-
 export function hasEnabledStreamAddons(): boolean {
   return !ehKids() && snapshotAddons.some((a) => a.enabled && addonSupportsResource(a, 'stream'));
 }
@@ -183,16 +179,6 @@ export function aplicarDadosConnect(dados: unknown): { addonsUpdated: number; de
     refreshDebridFromStorage();
   }
   return { addonsUpdated: res.addonsUpdated, debridUpdated: res.debridUpdated };
-}
-
-// Listener global opcional para mensagens `{ t: "dados" }` vindas de bridge nativo/Connect
-if (typeof window !== 'undefined') {
-  const w = window as Window & { __SAIMO_RECEBER_DADOS__?: (d: unknown) => unknown };
-  w.__SAIMO_RECEBER_DADOS__ = (d: unknown) => aplicarDadosConnect(d);
-  window.addEventListener('saimo-connect-dados', (ev: Event) => {
-    const custom = ev as CustomEvent;
-    if (custom.detail) aplicarDadosConnect(custom.detail);
-  });
 }
 
 /** Constrói URL sintética estável para fontes `infoHash` resolvidas sob demanda pelo Debrid. */

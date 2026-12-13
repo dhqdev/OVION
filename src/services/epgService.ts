@@ -289,15 +289,7 @@ export async function fetchRealEPG(): Promise<boolean> {
   return true;
 }
 
-/**
- * No pacote de TV a página vem de file://, onde o navegador não abre worker por
- * arquivo nem módulo: o código do worker vai embutido e sobe por um blob.
- */
-async function criarWorker(): Promise<Worker> {
-  if (import.meta.env.VITE_TV) {
-    const { default: WorkerEmbutido } = await import('../workers/epgWorker?worker&inline');
-    return new WorkerEmbutido();
-  }
+function criarWorker(): Worker {
   return new Worker(new URL('../workers/epgWorker.ts', import.meta.url), { type: 'module' });
 }
 
@@ -392,23 +384,3 @@ export async function getCurrentProgramAsync(channelId: string): Promise<Current
   return getCurrentProgram(channelId);
 }
 
-export function hasEPG(channelId: string): boolean {
-  return (porCanal.get(chave(channelId))?.length ?? 0) > 0;
-}
-
-export function clearEPGCache(): void {
-  porCanal.clear();
-  gradeAtual = {};
-  localStorage.removeItem(CACHE_KEY);
-}
-
-export function getEPGStats() {
-  let totalPrograms = 0;
-  porCanal.forEach((lista) => { totalPrograms += lista.length; });
-  return {
-    channelsWithEPG: porCanal.size,
-    totalChannels: nomes.length,
-    totalPrograms,
-    isLoading: worker !== null,
-  };
-}

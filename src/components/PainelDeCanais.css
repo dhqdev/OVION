@@ -782,8 +782,8 @@
   background: rgba(255, 255, 255, 0.07);
 }
 .painel-de-canais-container.mobile-inline .painel-linha-canal.no-ar {
-  border-color: rgba(var(--saimo-acento-rgb), 0.75);
-  background: linear-gradient(160deg, rgba(var(--saimo-acento-rgb), 0.16), rgba(124, 58, 237, 0.08));
+  border-color: rgba(var(--ovion-acento-rgb), 0.75);
+  background: linear-gradient(160deg, rgba(var(--ovion-acento-rgb), 0.16), rgba(124, 58, 237, 0.08));
   box-shadow: 0 8px 22px rgba(124, 58, 237, 0.22);
 }
 .painel-de-canais-container.mobile-inline .painel-canal-icone {
@@ -792,7 +792,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(var(--saimo-acento-rgb), 0.16), transparent 70%),
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--ovion-acento-rgb), 0.16), transparent 70%),
     linear-gradient(160deg, #1a1830, #0e0d1a);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }

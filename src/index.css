@@ -8,13 +8,13 @@
    Um gradiente violeta, minimalista: lilás → violeta. Os destaques escritos
    à mão no CSS viram estas variáveis na compilação (vite.config.ts, temaCss). */
 :root {
-  --saimo-acento: #a78bfa;
-  --saimo-acento-rgb: 167, 139, 250;
-  --saimo-roxo: #8b5cf6;
-  --saimo-roxo-rgb: 139, 92, 246;
-  --saimo-roxo-claro: #c4b5fd;
-  --saimo-roxo-escuro: #6d28d9;
-  --saimo-fundo: #0b0a12;
+  --ovion-acento: #a78bfa;
+  --ovion-acento-rgb: 167, 139, 250;
+  --ovion-roxo: #8b5cf6;
+  --ovion-roxo-rgb: 139, 92, 246;
+  --ovion-roxo-claro: #c4b5fd;
+  --ovion-roxo-escuro: #6d28d9;
+  --ovion-fundo: #0b0a12;
   --ovion-gradiente: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
   --ovion-gradiente-suave: linear-gradient(135deg, rgba(167, 139, 250, 0.22) 0%, rgba(124, 58, 237, 0.3) 100%);
 }
@@ -116,14 +116,7 @@ ol {
     min-width: 44px;
   }
 
-  /* Disable hover effects on touch devices */
-  .channel-card:hover {
-    transform: none;
-  }
-
   /* Better scrolling on mobile */
-  .channels-list,
-  .programs-grid,
   .upcoming-programs {
     -webkit-overflow-scrolling: touch;
     scroll-behavior: smooth;
@@ -142,8 +135,6 @@ ol {
 /* Prevent text selection on UI elements */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   button,
-  .channel-card,
-  .filter-tab,
   .control-btn {
     -webkit-user-select: none;
     user-select: none;
@@ -157,10 +148,6 @@ ol {
     min-height: 100vh;
   }
 
-  .video-controls {
-    padding: 8px 12px;
-  }
-
   .control-btn {
     width: 36px;
     height: 36px;
@@ -169,7 +156,7 @@ ol {
 
 
 /* Fundo do sistema (fixo) */
-body { background: var(--saimo-fundo); }
+body { background: var(--ovion-fundo); }
 
 /* Transição suave entre telas (o pedido do sistema por menos movimento a desliga) */
 @keyframes saimo-entrada { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -43,7 +43,7 @@
 .esq-texto .esq-b { height: 12px; }
 
 /* Tela inteira. */
-.esq-tela { min-height: 100vh; min-height: 100dvh; padding: 18px clamp(1rem, 4vw, 4rem) 0; background: var(--saimo-fundo, #0b0a12); overflow: hidden; }
+.esq-tela { min-height: 100vh; min-height: 100dvh; padding: 18px clamp(1rem, 4vw, 4rem) 0; background: var(--ovion-fundo, #0b0a12); overflow: hidden; }
 .esq-tela-topo { display: flex; gap: 14px; align-items: center; height: 52px; margin-bottom: 8vh; }
 .esq-tela-topo .esq-b:nth-child(1) { width: 120px; height: 30px; }
 .esq-tela-topo .esq-b:nth-child(2) { width: min(480px, 40vw); height: 30px; border-radius: 99px; }

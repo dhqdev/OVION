@@ -303,8 +303,8 @@ OVION/
 │   ├── perfis/              perfis, PIN, Kids, controle parental, curtidas
 │   ├── ovion/               tela de entrada, portão de assinatura e painel do admin (ovion/admin/)
 │   ├── plataforma/          coisas do aparelho: TV, tema, atualização, puxar para atualizar, travas
-│   ├── landing/             site público: /sobre, preços, termos, privacidade, formato de lista
-│   └── connect/, onboarding/, hooks/, contexts/, types/, styles/, workers/, data/, assets/
+│   ├── landing/             site público: /sobre, preços, termos, privacidade
+│   └── onboarding/, hooks/, contexts/, types/, styles/, workers/, data/, assets/
 │
 ├── public/                  arquivos servidos como estão: ícones, avatares, manifest, sw.js, version.json
 ├── tests/                   testes do front (node:test), com dados em tests/dados/
@@ -314,14 +314,13 @@ OVION/
 ├── scripts/                 build e publicação (veja a tabela abaixo)
 │
 ├── deploy/                  portainer-stack.yml (Swarm + Traefik + Postgres)
-├── docs/                    documentação longa: guias/, tecnico/, historico/ (índice em docs/README.md)
 ├── .github/workflows/       atualizar.yml (o único: testes e atualização geral)
 │
 ├── install.sh               instalador em um comando (fica na raiz: o curl aponta para ele)
 ├── Dockerfile               imagem única (front + back)
 ├── docker-compose.yml       compose para um servidor só
 ├── .env.example             modelo de configuração
-├── package.json             front: dependências e scripts (package-lock.json para npm, bun.lock para bun)
+├── package.json             front: dependências e scripts
 ├── vite.config.ts           build do site e do pacote das TVs
 ├── tsconfig*.json           TypeScript
 ├── eslint.config.js         lint
@@ -444,18 +443,11 @@ Apertar o botão de novo sem commit novo republica a mesma versão.
 
 ## Documentação
 
-A documentação mais longa fica em [`docs/`](docs/README.md):
-
-- [`docs/guias/`](docs/guias): passo a passo (EPG real, apps de TV, publicação do site);
-- [`docs/tecnico/`](docs/tecnico): como player, EPG, favoritos, busca de imagens e tendências funcionam por dentro;
-- [`docs/historico/`](docs/historico): registros do projeto de origem.
-
 Com o servidor rodando, a API fica documentada em `/docs` (Swagger).
 
 ---
 
 ## Origem e licença
 
-O Ovion começou como uma cópia do [Saimo-Site](https://github.com/SaimoTV/Saimo-Site). A documentação original
-está em [`docs/historico/readme-original-saimo.md`](docs/historico/readme-original-saimo.md).
+O Ovion começou como uma cópia do [Saimo-Site](https://github.com/SaimoTV/Saimo-Site).
 Licença em [`LICENSE`](LICENSE).

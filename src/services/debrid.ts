@@ -61,11 +61,6 @@ export function refreshDebridFromStorage(): void {
   }
 }
 
-export function replaceDebridAccounts(lista: DebridAccountConfig[]): void {
-  CACHE_RESOLVIDOS.clear();
-  salvarNoStorage(lista);
-}
-
 export function saveDebridAccount(config: DebridAccountConfig): void {
   const apiKey = (config.apiKey || '').trim();
   const atuais = snapshotCache.filter((a) => a.provider !== config.provider);
@@ -137,7 +132,3 @@ export function useDebridAccounts(): DebridAccountConfig[] {
   return useSyncExternalStore(aoMudarDebrid, getDebridAccounts, getDebridAccounts);
 }
 
-export function useHasDebrid(): boolean {
-  const list = useDebridAccounts();
-  return list.some((a) => a.enabled && Boolean(a.apiKey && a.apiKey.trim()));
-}

@@ -11,7 +11,7 @@
  * pessoa não entra na conta sem ela ver.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AprovarTv } from './ContaSaimo';
+import { AprovarTv } from './ContaOvion';
 import { codigoDoQr } from './conta';
 import { ehTv } from '../plataforma/tv';
 import { IconeMaterial } from '../components/IconeMaterial';

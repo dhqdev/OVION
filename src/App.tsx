@@ -1,6 +1,5 @@
 import type { ItemDestaque } from './services/vodService';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { ConnectTv } from './connect/ConnectTv';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
 import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
@@ -70,7 +69,6 @@ const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
 // Páginas do site (apresentação e textos legais): fora do código de abertura, que a TV antiga
 // lê inteiro a cada abertura. Quem abre o app nunca passa por elas.
 const Landing = lazy(() => import('./landing/Landing'));
-const Formato = lazy(() => import('./landing/Formato'));
 const Privacidade = lazy(() => import('./landing/Legal').then(m => ({ default: m.Privacidade })));
 const Termos = lazy(() => import('./landing/Legal').then(m => ({ default: m.Termos })));
 const Conteudo = lazy(() => import('./landing/Legal').then(m => ({ default: m.Conteudo })));
@@ -347,7 +345,7 @@ function TVPage() {
           </div>
         )}
 
-        {/* Desktop: Stage 100% idêntico ao macOS SaimoPlayer (AoVivo.swift / ContentView.swift) */}
+        {/* Computador: palco com a lista ao lado */}
         {!isMobile && (
           <div className="stage-aovivo-mac">
             {selectedMovie ? (
@@ -727,12 +725,10 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/app': 'Baixar Aplicativo Ovion (TV Box, Samsung, LG, Android, Windows, Mac e Linux)',
   '/na-tv': 'Como assistir o Ovion na TV · Ovion',
   '/radios': 'Rádios ao Vivo · Ovion',
-  '/eventos': 'Jogos e Eventos ao Vivo · Ovion',
   '/busca': 'Buscar Canais, Filmes e Séries · Ovion',
   '/favoritos': 'Favoritos · Ovion',
   '/para-voce': 'Para você · Ovion',
   '/ajustes': 'Ajustes e Listas · Ovion',
-  '/formato': 'Formato de Listas e Catálogo · Ovion',
   '/suporte': 'Suporte e Ajuda · Ovion',
   '/sobre': 'Sobre o Ovion',
   '/privacidade': 'Política de Privacidade · Ovion',
@@ -784,7 +780,6 @@ function AppLayout() {
       <Route path="/conteudo" element={<Suspense fallback={null}><Conteudo /></Suspense>} />
       <Route path="/exclusao-de-dados" element={<Suspense fallback={null}><Exclusao /></Suspense>} />
       <Route path="/suporte" element={<Suspense fallback={null}><Suporte /></Suspense>} />
-      <Route path="/formato" element={<Suspense fallback={null}><Formato /></Suspense>} />
       <Route path="/busca" element={<Busca key={chave} />} />
       <Route path="/eventos" element={<Navigate to="/home" replace />} />
       {/* Link direto para a conversa com o suporte (QR da TV, avisos): abre por cima do Início. */}
@@ -921,18 +916,17 @@ function App() {
   return (
     <Roteador>
       <DpadNavigationProvider>
-        <ConnectTv />
         <AdultModeProvider>
           <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
             <defs>
-              <filter id="saimo-upscale-hd" colorInterpolationFilters="sRGB">
+              <filter id="ovion-upscale-hd" colorInterpolationFilters="sRGB">
                 <feConvolveMatrix
                   order="3"
                   kernelMatrix="0 -0.45 0 -0.45 2.8 -0.45 0 -0.45 0"
                   preserveAlpha="true"
                 />
               </filter>
-              <filter id="saimo-upscale-4k" colorInterpolationFilters="sRGB">
+              <filter id="ovion-upscale-4k" colorInterpolationFilters="sRGB">
                 <feConvolveMatrix
                   order="3"
                   kernelMatrix="-0.15 -0.55 -0.15 -0.55 3.8 -0.55 -0.15 -0.55 -0.15"

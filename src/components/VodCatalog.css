@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TELA ON DEMAND - OVION (100% PARIDADE COM O MAC SAIMOPLAYER)
+   TELA ON DEMAND
    ========================================================================== */
 
 .vod-catalog {
@@ -67,80 +67,6 @@
     rgba(10, 11, 20, 0.85) 60%,
     #0a0b14 100%
   );
-}
-
-/* ── Destaque Topo (DestaqueTopo) ────────────────────────────────────────── */
-
-.vod-destaque-topo {
-  position: relative;
-  z-index: 2;
-  padding: 0.8rem clamp(1.2rem, 3.5vw, 3.5rem) 0.4rem;
-  max-width: 860px;
-  height: 175px;
-  min-height: 175px;
-  max-height: 175px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  overflow: hidden;
-  contain: layout size;
-}
-
-.vod-destaque-titulo {
-  font-size: clamp(2rem, 3.8vw, 2.9rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  color: #fff;
-  margin: 0 0 0.4rem;
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex-shrink: 0;
-}
-
-.vod-destaque-meta {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #4fe3d0;
-  margin-bottom: 0.45rem;
-  height: 24px;
-  min-height: 24px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.vod-destaque-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.vod-destaque-meta span.com-nota {
-  color: #ffcc00;
-}
-
-.vod-destaque-sinopse {
-  font-size: 0.94rem;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.85);
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
-  height: 3em;
-  min-height: 3em;
-  max-height: 3em;
 }
 
 /* ── Barra de Sub-Navegação (Pílulas de Categoria e Busca) ────────────────── */
@@ -256,30 +182,6 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
   width: 190px;
 }
 
-.vod-sub-btn-modo {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: #4fe3d0;
-  background: rgba(79, 227, 208, 0.12);
-  border: 1px solid rgba(79, 227, 208, 0.25);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.vod-sub-btn-modo:hover {
-  background: rgba(79, 227, 208, 0.22);
-}
-
-.vod-sub-btn-modo.ativo {
-  background: #4fe3d0;
-  color: #06181f;
-  border-color: #4fe3d0;
-  font-weight: 700;
-}
-
 /* ── Conteúdo em Fileiras ─────────────────────────────────────────────────── */
 
 .vod-conteudo-fileiras {
@@ -346,39 +248,6 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
 
 .vod-fileira-trilho::-webkit-scrollbar {
   display: none;
-}
-
-.vod-fileira-seta {
-  position: absolute;
-  top: 8px;
-  bottom: 46px;
-  z-index: 10;
-  width: 44px;
-  border-radius: 14px;
-  font-size: 1.8rem;
-  line-height: 1;
-  color: #fff;
-  opacity: 0;
-  transition: opacity 0.2s, background 0.15s;
-  background: rgba(18, 20, 34, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-
-.vod-fileira-seta.esq { left: 8px; }
-.vod-fileira-seta.dir { right: 8px; }
-
-.vod-fileira-trilho-wrapper:hover .vod-fileira-seta {
-  opacity: 1;
-}
-
-.vod-fileira-seta:hover {
-  background: rgba(79, 227, 208, 0.35);
-  color: #fff;
 }
 
 /* ── Cartões de Seção / Categoria (330px Colagem) ────────────────────────── */
@@ -656,84 +525,6 @@ body:has(.barra-topo.oculta) .vod-sub-barra {
   padding: 0 clamp(1.2rem, 3.5vw, 3.5rem);
 }
 
-.vod-letras-barra {
-  position: sticky;
-  top: 138px;
-  z-index: 790;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 1rem;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: rgba(10, 11, 20, 0.88);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  transition: top 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-body.barra-topo-oculta .vod-letras-barra,
-body:has(.barra-topo.oculta) .vod-letras-barra {
-  top: 78px;
-}
-
-.vod-letra-pill {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.vod-letra-pill:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-}
-
-.vod-letra-pill.ativa {
-  background: #4fe3d0;
-  color: #0b0f19;
-  border-color: #4fe3d0;
-}
-
-.vod-generos-barra {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 1.5rem;
-}
-
-.vod-genero-pill {
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.75);
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.vod-genero-pill:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-}
-
-.vod-genero-pill.ativa {
-  background: rgba(79, 227, 208, 0.25);
-  border-color: #4fe3d0;
-  color: #4fe3d0;
-}
-
 .vod-grade-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
@@ -1000,31 +791,6 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 .vod-btn-assistir:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.vod-btn-fav {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 20px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.vod-btn-fav:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.vod-btn-fav.ativo {
-  background: rgba(255, 204, 0, 0.18);
-  border-color: #ffcc00;
-  color: #ffcc00;
 }
 
 .vod-ficha-sinopse {
@@ -1374,66 +1140,6 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   overflow: hidden;
 }
 
-
-/* Fontes Alternativas para Filmes */
-.vod-fontes-seletor {
-  margin-bottom: 2rem;
-  padding: 1rem 1.2rem;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.vod-fontes-seletor p {
-  margin: 0 0 10px;
-  font-size: 0.86rem;
-  color: rgba(255, 255, 255, 0.7);
-  font-weight: 600;
-}
-
-.vod-fontes-lista {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.vod-fonte-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #fff;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.15s ease;
-}
-
-.vod-fonte-item:hover {
-  background: rgba(79, 227, 208, 0.15);
-  border-color: #4fe3d0;
-}
-
-.vod-fonte-item strong {
-  display: block;
-  font-size: 0.84rem;
-}
-
-.vod-fonte-item small {
-  font-size: 0.74rem;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.vod-fonte-item em {
-  font-style: normal;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #4fe3d0;
-}
-
 /* Elenco (Fotos Redondas) */
 .vod-ficha-elenco h3 {
   font-size: 1.15rem;
@@ -1659,42 +1365,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-sub-busca input:focus {
     width: 100% !important;
   }
-  .vod-sub-btn-modo {
-    flex-shrink: 0;
-    height: 36px;
-    padding: 0 12px;
-    font-size: 0.8rem;
-  }
-  .vod-letras-barra {
-    top: 108px !important;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    margin: 0 10px 0.8rem;
-    padding: 6px 8px;
-  }
-  .vod-letras-barra::-webkit-scrollbar {
-    display: none;
-  }
-  .vod-letra-pill {
-    flex-shrink: 0;
-  }
 }
-
-/* Filtros: ano, idade, nota e ordem */
-.vod-filtros-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 16px; }
-/* No topo das fileiras a barra fica com o mesmo recuo dos títulos. */
-.vod-filtros-barra.vod-filtros-topo { padding: 0 clamp(1.2rem, 3.5vw, 3.5rem); margin: 0; }
-.vod-filtro { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 14px; border-radius: 19px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: #fff; font-size: 13px; }
-.vod-filtro > span { color: rgba(255,255,255,.6); font-weight: 600; }
-.vod-filtro select { background: transparent; color: #fff; border: 0; font-size: 13px; font-weight: 600; padding: 6px 4px; cursor: pointer; outline: none; }
-.vod-filtro select option { background: #12151d; color: #fff; }
-.vod-filtro.ativo { background: rgba(79,227,208,.16); border-color: rgba(79,227,208,.6); }
-.vod-filtro.ativo > span, .vod-filtro.ativo select { color: #7ff0e3; }
-.vod-filtro:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
-.vod-filtro-limpar { height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #fff; font-size: 13px; cursor: pointer; }
-.vod-filtro-total { margin-left: auto; color: rgba(255,255,255,.55); font-size: 13px; }
 
 /* Marcar episódio como assistido (canto da miniatura) */
 .vod-ep-thumb { position: relative; }
@@ -1784,7 +1455,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 .vod-sub-pill.ativa { box-shadow: none; }
 
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .vod-sub-barra { position: relative; top: 0; margin: 0.6rem 12px 1rem; width: calc(100% - 24px); }
+  .vod-sub-barra { position: relative; top: 0 !important; margin: 0.6rem 12px 1rem; width: calc(100% - 24px); }
 }
 
 /* Categorias: grade que quebra linha, cartões simples. */
@@ -2048,8 +1719,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   .vod-selo, .vod-selo-nota { font-size: 0.74rem; padding: 3px 9px; }
   .vod-ficha-generos-linha { font-size: 0.82rem; margin-bottom: 14px; }
   .vod-ficha-botoes { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
-  .vod-btn-assistir,
-  .vod-btn-fav { width: 100%; justify-content: center; padding: 14px 18px; border-radius: 12px; font-size: 1rem; }
+  .vod-btn-assistir { width: 100%; justify-content: center; padding: 14px 18px; border-radius: 12px; font-size: 1rem; }
   .vod-btn-assistir:hover:not(:disabled) { transform: none; }
   .vod-ficha-sinopse { font-size: 0.92rem; line-height: 1.6; }
   .vod-ficha-creditos { font-size: 0.8rem; }
@@ -2183,8 +1853,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
     gap: 12px;
     margin-bottom: 0;
   }
-  .vod-btn-assistir,
-  .vod-btn-fav {
+  .vod-btn-assistir {
     width: auto;
     min-height: 54px;
     justify-content: center;
@@ -2194,7 +1863,7 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
   }
   .vod-btn-assistir { flex: 1 1 260px; max-width: 420px; }
   .vod-btn-assistir:hover:not(:disabled) { transform: none; }
-  .vod-btn-assistir:active:not(:disabled), .vod-btn-fav:active { transform: scale(0.97); }
+  .vod-btn-assistir:active:not(:disabled) { transform: scale(0.97); }
 
   /* Sinopse e créditos abaixo do topo, na largura toda. */
   .vod-ficha-sinopse { font-size: 1.02rem; line-height: 1.65; max-width: none; }

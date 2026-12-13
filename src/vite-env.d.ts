@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Proxy de streaming fora da Cloudflare; vazio usa a própria origem. */
+  /** Proxy de streaming em outro endereço (só desenvolvimento); vazio usa a própria origem. */
   readonly VITE_PROXY_BASE?: string;
   /** '1' desliga a tela de entrada do Ovion (só para desenvolvimento). */
   readonly VITE_OVION_SEM_LOGIN?: string;

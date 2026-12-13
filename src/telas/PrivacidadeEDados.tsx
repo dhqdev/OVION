@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { apagarConta } from '../conta/conta';
-import { useConta } from '../conta/ContaSaimo';
+import { useConta } from '../conta/ContaOvion';
 import { SITE } from '../landing/config';
 
 const LIMPAR: { id: string; rotulo: string; sobre: string; chaves: string[]; feito: string }[] = [

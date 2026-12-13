@@ -157,13 +157,6 @@ export type CastMethod =
   | 'copyLink'
   | 'openExternal';
 
-export interface CastDevice {
-  id: string;
-  name: string;
-  type: CastMethod;
-  available: boolean;
-}
-
 export interface CastState {
   isConnected: boolean;
   deviceName: string | null;

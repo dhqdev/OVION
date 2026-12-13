@@ -13,8 +13,6 @@ import type { Epoca } from './epocas';
 /** Centro do corpo no desenho e meia-altura do corpo (do centro ao pé). */
 export const MOCHI_CX = 60;
 export const MOCHI_CY = 74;
-export const MOCHI_MEIA_ALTURA = 32;
-
 const TINTA = '#121214';
 const LX = 45;
 const RX = 75;

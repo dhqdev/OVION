@@ -1,4 +1,4 @@
-import { ehAppDaTv, ehTv, setaRecente } from '../plataforma/tv';
+import { ehTv, setaRecente } from '../plataforma/tv';
 import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
 import { QuadrosTv } from './QuadrosTv';
@@ -28,7 +28,6 @@ import { httpsFirst, initialSourceIndex } from '../utils/sourceOrder';
 import { fontePreferida, lembrarFonte } from '../utils/fontePreferida';
 import { resolveVodSources } from '../utils/resolveVodSources';
 import castService, { type CastMethod, type CastState } from '../services/castService';
-import * as telemetria from '../services/telemetria';
 import { episodiosDaTemporada, type EpisodioTmdb } from '../services/tmdbService';
 import './MoviePlayer.css';
 import './AvisoApp.css';
@@ -247,15 +246,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   }, []);
 
-  /*
-   * Endereço http não abre no site, e insistir só atrasa o aviso.
-   *
-   * O navegador recusa vídeo http dentro de uma página https, e o proxy, que
-   * serviria de ponte, leva 403 desses servidores: eles recusam a faixa de IPs
-   * da Cloudflare, onde o site mora. Foi medido em todas as fontes http do
-   * catálogo, nenhuma passa — então o caminho é a aba separada, e ela aparece
-   * de saída em vez de depois de um minuto de espera.
-   */
+  // As https primeiro: http só abre pelo proxy do servidor.
   const fontesOriginais = useMemo(() => {
     if (!movie) return [];
     return httpsFirst(movie.sources?.length ? movie.sources : [{ url: movie.url }]);
@@ -263,9 +254,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
   const [resolvidas, setResolvidas] = useState<{ movie: Movie; sources: typeof fontesOriginais } | null>(null);
   const [debridResolvidos, setDebridResolvidos] = useState<Record<string, string>>({});
-  const temAddonPendente = fontesOriginais.some((s) => s.url === 'addon-stream://pending');
-  const resolverNoSite = !(globalThis as { __SAIMO_DESKTOP__?: boolean }).__SAIMO_DESKTOP__ || temAddonPendente;
-  const resolvendo = !!movie && resolverNoSite && resolvidas?.movie !== movie;
+  const resolvendo = !!movie && resolvidas?.movie !== movie;
   const fontes = useMemo(
     () =>
       (resolvidas?.movie === movie ? resolvidas!.sources : fontesOriginais).map((f) =>
@@ -281,7 +270,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     [legendasBase, subtitlesDoStream],
   );
   useEffect(() => {
-    if (!movie || !resolverNoSite) return;
+    if (!movie) return;
     const controller = new AbortController();
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 6000);
@@ -306,7 +295,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       }
     });
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [movie, fontesOriginais, resolverNoSite]);
+  }, [movie, fontesOriginais]);
 
   // Resolvido sem fonte nenhuma: nada a tocar (o aviso já está na tela).
   const semFonte = resolvidas?.movie === movie && resolvidas!.sources.length === 0;
@@ -321,11 +310,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     setFonteIdx(fonteInicial(fontes, movie));
   }, [movie?.id, movie?.initialSourceUrl, fontes]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Desktop e TV são apps instalados: não têm a barreira de conteúdo misto da página https.
-  const noDesktop = !(globalThis as { __SAIMO_DESKTOP__?: boolean }).__SAIMO_DESKTOP__ && !ehAppDaTv();
   // Com o proxy do servidor Ovion (só assinantes), http passa por ele na mesma origem https
   // e toca dentro do player: o aviso de página separada só sobra para o site sem servidor.
-  const soHttp = noDesktop && !!urlAtiva && urlAtiva.startsWith('http://') && !proxyDeVideoLiberado();
+  const soHttp = !!urlAtiva && urlAtiva.startsWith('http://') && !proxyDeVideoLiberado();
 
   /** Fontes já tentadas neste título (zera quando a lista de fontes muda). */
   const tentadas = useCallback(() => {
@@ -486,16 +473,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     }
     const url = ehExternaAddon ? urlAtiva : getProxiedUrl(urlAtiva);
     urlTocandoRef.current = { url, hls: isHls(urlAtiva) };
-    const tituloMonitor = seriesInfo?.seriesName || movie.seriesName || movie.name;
-    telemetria.comecou('vod', tituloMonitor, urlAtiva, 1);
-    const abertura = { titulo: tituloMonitor, url: urlAtiva, desde: performance.now(), avisado: false, falhou: false };
-
-    const avisarFalha = (detalhe: string) => {
-      if (!atual() || abertura.falhou) return;
-      abertura.falhou = true;
-      telemetria.falhou('vod', abertura.titulo, abertura.url, 1, detalhe);
-      if (!abertura.avisado) telemetria.caiu('vod', abertura.titulo, 1);
-    };
+    let jaTocou = false;
 
     const tentarProximaFonte = (detalhe: string): boolean => {
       if (!atual()) return false;
@@ -503,7 +481,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       if (proxima === -1) return false;
       console.info(`fonte ${fonteIdx + 1} de ${fontes.length} falhou (${detalhe}); tentando a ${proxima + 1}`);
       // Falha de uma origem não derruba o título: tenta a próxima em silêncio.
-      // Só a última fonte esgotada vira erro/telemetria de indisponibilidade.
+      // Só a última fonte esgotada vira erro.
       setError(null);
       setIsLoading(true);
       setFonteIdx((indice) => indice === fonteIdx ? proxima : indice);
@@ -550,7 +528,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       if (tentarProximaFonte(`vídeo: código ${code ?? '?'}`)) return;
 
       setIsLoading(false);
-      avisarFalha(`código ${code ?? '?'}`);
       let message = 'Não foi possível reproduzir este vídeo nas fontes disponíveis.';
       // Site sem proxy de vídeo (custo): fonte http ou .txt não abre aqui. Mostra o aviso de
       // página separada e do aplicativo, em vez de um erro genérico.
@@ -626,7 +603,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         switch (data.type) {
           case Hls.ErrorTypes.NETWORK_ERROR:
             if (!tentarProximaFonte(`hls rede: ${data.details}`)) {
-              avisarFalha(`hls rede: ${data.details}`);
               setIsLoading(false);
               setError('Erro de rede nas fontes disponíveis.');
             }
@@ -636,14 +612,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               tentouRecuperarMidia = true;
               hls.recoverMediaError();
             } else if (!tentarProximaFonte(`hls mídia: ${data.details}`)) {
-              avisarFalha(`hls mídia: ${data.details}`);
               setIsLoading(false);
               setError('Erro de mídia nas fontes disponíveis.');
             }
             break;
           default:
             if (!tentarProximaFonte(`hls: ${data.details}`)) {
-              avisarFalha(`hls: ${data.details}`);
               setError('Não foi possível reproduzir este vídeo nas fontes disponíveis.');
               setIsLoading(false);
             }
@@ -669,9 +643,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
     const handleWaiting = () => seguro(() => setIsLoading(true));
     const handlePlaying = () => seguro(() => {
-      if (!abertura.avisado) {
-        abertura.avisado = true;
-        telemetria.tocou('vod', abertura.titulo, abertura.url, 1, performance.now() - abertura.desde);
+      if (!jaTocou) {
+        jaTocou = true;
         // A fonte que de fato abriu vira a preferida do próximo episódio da série.
         lembrarFonte(serieDe(movie), fontes, fonteIdx);
       }
@@ -692,7 +665,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       // durante a limpeza já não conseguem mexer no episódio novo.
       if (atual()) loadGenerationRef.current += 1;
       abortador.abort();
-      telemetria.parou();
       salvarProgresso();
       // Fechou o player: o ponto vai já para a conta (o outro aparelho continua dali).
       enviarAgora();
@@ -2012,7 +1984,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       <div className="video-container" style={brightness !== 100 ? { filter: `brightness(${brightness}%)` } : undefined}>
         <video
           ref={videoRef}
-          data-monitor="1"
           className={`movie-video ${classeDoModo(modoTela)}`}
           playsInline
           autoPlay

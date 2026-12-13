@@ -385,28 +385,3 @@ function poseNoRoteiro(t: number, inicio: Lugar): Omit<Pose, 'chegada'> {
   };
 }
 
-/** Quadros-chave, com o que acontece em cada um (tempo de roteiro; para a folha de quadros, use tempoReal). */
-export const QUADROS_CHAVE: { t: number; nome: string }[] = [
-  { t: 0.0, nome: 'A palavra está lá; o "i" sem pingo' },
-  { t: 0.2, nome: 'O Mochi entra pulando, feliz (^ ^)' },
-  { t: 0.44, nome: 'Esticado, chegando no "n"' },
-  { t: 0.47, nome: 'Pousa: amassa, pisca, o "n" afunda' },
-  { t: 0.58, nome: 'Agacha (antecipação)' },
-  { t: 0.77, nome: 'Arco por cima, inclinado para a frente' },
-  { t: 0.95, nome: 'Quica no "o"' },
-  { t: 1.26, nome: 'Pulo até o "i"' },
-  { t: 1.46, nome: 'Pousa no "i": a perna amassa' },
-  { t: 1.6, nome: 'Olha para baixo, curioso (um olho maior)' },
-  { t: 1.86, nome: 'Olha para cima: falta o pingo! "!"' },
-  { t: 2.08, nome: 'Pulinho de teste: boing' },
-  { t: 2.42, nome: 'Agacha fundo, olhar decidido' },
-  { t: 2.62, nome: 'Salto alto, rindo (> <), mãos abertas' },
-  { t: 2.78, nome: 'Mortal no ar' },
-  { t: 3.08, nome: 'Pancada: o "i" amassa, as letras pulam' },
-  { t: 3.22, nome: 'A perna devolve: fica tonto (@ @)' },
-  { t: 3.31, nome: 'Sobe com o impulso' },
-  { t: 3.46, nome: 'Trava no lugar do pingo: luz e faíscas' },
-  { t: 3.75, nome: 'Olha para você e pisca' },
-  { t: 4.0, nome: 'Pulinho de alegria' },
-  { t: 4.4, nome: 'Acena: marca pronta, ovion' },
-];

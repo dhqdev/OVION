@@ -189,35 +189,6 @@
   margin-bottom: 12px;
 }
 
-.player-buttons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.player-buttons button {
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
-  color: #fff;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.player-buttons button:hover {
-  background: rgba(139, 92, 246, 0.3);
-  border-color: rgba(139, 92, 246, 0.5);
-}
-
-.error-hint {
-  color: #666;
-  font-size: 0.85rem;
-  text-align: center;
-}
-
 /* Controls */
 .player-controls {
   position: absolute;
@@ -275,11 +246,6 @@
 .top-actions {
   display: flex;
   gap: 8px;
-}
-
-/* External player dropdown */
-.external-menu-wrapper {
-  position: relative;
 }
 
 .external-dropdown {
@@ -517,27 +483,6 @@
   letter-spacing: 0.5px;
 }
 
-/* Speed select */
-.speed-select {
-  background: rgba(255, 255, 255, 0.1);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  padding: 6px 10px;
-  font-size: 0.85rem;
-  cursor: pointer;
-  outline: none;
-}
-
-.speed-select:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.speed-select option {
-  background: #1a1a2e;
-  color: #fff;
-}
-
 /* Mobile adjustments */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .controls-top {
@@ -570,11 +515,6 @@
 
   .time-display {
     font-size: 0.75rem;
-  }
-
-  .speed-select {
-    padding: 4px 8px;
-    font-size: 0.8rem;
   }
 }
 
@@ -799,11 +739,6 @@
   color: #fff;
 }
 
-/* Settings Menu */
-.settings-menu-wrapper {
-  position: relative;
-}
-
 .settings-dropdown {
   position: absolute;
   bottom: 100%;
@@ -833,107 +768,10 @@
   }
 }
 
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 0;
-}
-
-.settings-section label {
-  font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.7);
-  font-weight: 500;
-}
-
-.settings-section select {
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  color: #fff;
-  font-size: 0.9rem;
-  cursor: pointer;
-  outline: none;
-  transition: all 0.2s ease;
-}
-
-.settings-section select:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.2);
-}
-
-.settings-section select:focus {
-  border-color: #8b5cf6;
-}
-
-.settings-slider {
-  width: 100%;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
-  outline: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-
-.settings-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  background: #8b5cf6;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.settings-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-}
-
 .settings-dropdown hr {
   border: none;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   margin: 8px 0;
-}
-
-.settings-shortcuts {
-  padding: 8px 0;
-}
-
-.settings-shortcuts h4 {
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.9);
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.settings-shortcuts ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.settings-shortcuts li {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.6);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.settings-shortcuts kbd {
-  display: inline-block;
-  padding: 2px 6px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-  font-family: monospace;
-  font-size: 0.7rem;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 /* Speed Indicator */
@@ -944,26 +782,6 @@
   font-size: 0.75rem;
   font-weight: 600;
   color: #fff;
-}
-
-/* Aspect Ratio Classes */
-.movie-video.aspect-auto {
-  object-fit: contain;
-}
-
-.movie-video.aspect-16\:9 {
-  object-fit: fill;
-  aspect-ratio: 16/9;
-}
-
-.movie-video.aspect-4\:3 {
-  object-fit: fill;
-  aspect-ratio: 4/3;
-}
-
-.movie-video.aspect-21\:9 {
-  object-fit: fill;
-  aspect-ratio: 21/9;
 }
 
 /* Mobile Adjustments for Next Episode */
@@ -1024,10 +842,6 @@
     right: -60px;
     min-width: 220px;
     max-height: 300px;
-  }
-
-  .settings-shortcuts {
-    display: none;
   }
 }
 
@@ -1281,13 +1095,6 @@
 .player-controls.com-erro .controls-bottom { visibility: hidden; }
 .player-overlay.aviso > :last-child { margin-bottom: auto; }
 
-.player-overlay.aviso .aviso-icone {
-  width: 46px;
-  height: 46px;
-  color: #a78bfa;
-  margin-bottom: 14px;
-}
-
 .player-overlay.aviso h3 {
   font-size: 1.45rem;
   font-weight: 600;
@@ -1304,102 +1111,8 @@
   margin: 0 0 22px;
 }
 
-.aviso-botao {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 34px;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #fff;
-  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-  border: none;
-  border-radius: 14px;
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(109, 40, 217, 0.45);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.aviso-botao svg {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  color: currentColor;
-}
-
-.aviso-botao:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 38px rgba(109, 40, 217, 0.55);
-}
-
-.aviso-dica {
-  color: #8a8a98;
-  font-size: 0.85rem;
-  margin: 14px 0 0;
-  text-align: center;
-}
-
-.aviso-fontes {
-  margin-top: 26px;
-  width: 100%;
-  max-width: 640px;
-  text-align: center;
-}
-
-.aviso-fontes > p {
-  color: #8a8a98;
-  font-size: 0.85rem;
-  margin: 0 0 10px;
-}
-
-.aviso-fontes-lista {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.aviso-fontes-lista button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 14px;
-  min-width: 150px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  color: #e7e7ee;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.aviso-fontes-lista button:hover {
-  background: rgba(255, 255, 255, 0.13);
-}
-
-.aviso-fontes-lista button.atual {
-  border-color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.18);
-}
-
-.aviso-fontes-lista strong {
-  font-size: 0.86rem;
-  font-weight: 600;
-}
-
-.aviso-fontes-lista span {
-  font-size: 0.75rem;
-  color: #9a9aa8;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 640px) {
   .player-overlay.aviso h3 { font-size: 1.15rem; }
-  .aviso-botao { width: 100%; justify-content: center; padding: 16px 20px; }
 }
 
 /* ========================================================================
@@ -1701,10 +1414,6 @@
     gap: 0.6rem;
   }
 
-  .top-actions .external-menu-wrapper {
-    display: none;
-  }
-
   .movie-title-bar h2 {
     font-size: 0.95rem;
   }
@@ -1722,13 +1431,6 @@
   font-size: 1.25em;
   line-height: 1.3;
   text-shadow: none;
-}
-
-.legenda-msg {
-  display: block;
-  margin-top: 6px;
-  color: #a3a3a3;
-  font-size: 12px;
 }
 
 /* Badge de seleção de fonte / servidor (estilo TV ao vivo) */
@@ -2003,7 +1705,7 @@
    Botão de ajustes (o modal fica em AjustesDoPlayer.css)
    ======================================== */
 .ajustes-btn { position: relative; }
-.ajustes-btn.active { color: var(--saimo-acento); }
+.ajustes-btn.active { color: var(--ovion-acento); }
 .ajustes-btn-cc {
   position: absolute; top: 2px; right: 0;
   padding: 0 3px; border-radius: 4px;
@@ -2032,9 +1734,7 @@
 .movie-player.mini .episode-browser-backdrop,
 .movie-player.mini .cast-message,
 .movie-player.mini .cast-active-indicator,
-.movie-player.mini .error-actions,
-.movie-player.mini .error-hint,
-.movie-player.mini .aviso-app {
+.movie-player.mini .error-actions {
   display: none !important;
 }
 

@@ -8,7 +8,7 @@ import {
   cadastrar, definirSenha, entrarComSenha, ErroConta, EVENTO_CONTA_MUDOU, infoDoServidor, minhaConta, pedirCodigo, sair,
   type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
-import { useConta } from '../conta/ContaSaimo';
+import { useConta } from '../conta/ContaOvion';
 import { ehTv } from '../plataforma/tv';
 import { PorQr } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';

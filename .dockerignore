@@ -4,7 +4,6 @@ node_modules
 **/node_modules
 dist
 dist-ssr
-dist-tv
 build
 backend/.venv
 backend/data
@@ -16,8 +15,5 @@ backend/tests
 !.env.example
 data
 tv
-tv-native
-docs
-desktop
 *.log
 apps

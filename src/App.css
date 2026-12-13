@@ -134,21 +134,6 @@
   transform: scale(1.1);
 }
 
-.multitela-cartao-flutuante {
-  position: absolute;
-  bottom: 80px;
-  right: 22px;
-  z-index: 120;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease, padding-left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.multitela-cartao-flutuante.visivel {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 /* ── Placeholder de escolha para Tela 2 ── */
 .multitela-lado-mac.vazio {
   background: #080c14;
@@ -298,21 +283,6 @@
   min-height: 0;
 }
 
-/* Desktop only class */
-.desktop-only {
-  display: flex;
-}
-
-/* Mobile overlay */
-.mobile-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  z-index: 99;
-  animation: fadeIn 0.2s ease;
-}
-
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -353,10 +323,6 @@
 
   .movies-page.playing {
     padding-top: 52px;
-  }
-
-  .desktop-only {
-    display: none !important;
   }
 
   .mobile-content {
@@ -416,10 +382,6 @@
     background: #0a0a0a;
   }
 
-  .mobile-overlay {
-    display: block;
-  }
-
   .sidebar-wrapper {
     position: fixed;
     left: 0;
@@ -437,13 +399,6 @@
     flex: 1;
     min-height: 0;
   }
-}
-
-/* ========================================
-   THEATER MODE OVERRIDES
-   ======================================== */
-.theater-mode .app-header {
-  display: none;
 }
 
 /* ========================================
@@ -486,9 +441,6 @@
    nada tocando, a lista de celular; com um canal ou filme, o vídeo toma a
    tela inteira, como no app — em pé, a lista volta.
    ======================================== */
-.tv-page.deitado .desktop-only {
-  display: none !important;
-}
 
 .tv-page.deitado .mobile-content {
   display: flex;
@@ -525,8 +477,7 @@
   height: 100%;
 }
 
-.tv-page.deitado.tocando .mobile-canais,
-.tv-page.deitado.tocando .app-header {
+.tv-page.deitado.tocando .mobile-canais {
   display: none;
 }
 
@@ -543,7 +494,7 @@ html[data-upscaling="hd"] video.movie-video:not([data-nativo="1"]),
 html[data-upscaling="hd"] .movie-video:not([data-nativo="1"]),
 html[data-upscaling="hd"] :fullscreen video:not([data-nativo="1"]),
 html[data-upscaling="hd"] video:fullscreen:not([data-nativo="1"]) {
-  filter: url(#saimo-upscale-hd) contrast(1.02) saturate(1.03);
+  filter: url(#ovion-upscale-hd) contrast(1.02) saturate(1.03);
 }
 
 html[data-upscaling="4k"] .video-element:not([data-nativo="1"]),
@@ -552,7 +503,7 @@ html[data-upscaling="4k"] video.movie-video:not([data-nativo="1"]),
 html[data-upscaling="4k"] .movie-video:not([data-nativo="1"]),
 html[data-upscaling="4k"] :fullscreen video:not([data-nativo="1"]),
 html[data-upscaling="4k"] video:fullscreen:not([data-nativo="1"]) {
-  filter: url(#saimo-upscale-4k) contrast(1.04) saturate(1.05);
+  filter: url(#ovion-upscale-4k) contrast(1.04) saturate(1.05);
 }
 
 

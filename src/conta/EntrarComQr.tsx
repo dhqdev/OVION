@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { conferirAprovacao, pedirCodigoDaTv } from './conta';
-import { EntrarComEmail } from './ContaSaimo';
+import { EntrarComEmail } from './ContaOvion';
 import { buildQrSvg } from '../utils/qrCode';
 import { ehTv } from '../plataforma/tv';
 

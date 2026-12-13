@@ -1,18 +1,14 @@
 /**
  * Endereços de reprodução que o navegador consegue abrir.
  *
- * O `fetch` do navegador não deixa mandar Referer nem User-Agent, recusa HTTP
- * numa página HTTPS e obedece ao CORS — três liberdades que o app Android tem e
- * o site não. O proxy da própria origem resolve as três, mas não sai de graça:
- * os IPs de datacenter da Cloudflare são recusados por parte dos CDNs desta
- * lista, que respondem 403 a quem não vem de uma conexão residencial. Por isso a
- * regra é tentar direto primeiro e só cair no proxy quando o direto não puder
- * funcionar — e nunca o contrário.
+ * O `fetch` do navegador não deixa mandar Referer nem User-Agent, recusa HTTP numa página HTTPS e
+ * obedece ao CORS. O proxy do servidor resolve os três, mas gasta a banda dele, e parte dos CDNs
+ * recusa IP de datacenter. Por isso a regra é tentar direto primeiro e só cair no proxy quando o
+ * direto não puder funcionar.
  */
 
 import type { ChannelSource } from '../types/channel';
 import { httpsFirst } from './sourceOrder';
-import { ehAppDaTv, hlsNativo } from '../plataforma/tv';
 
 export function isDash(url: string): boolean {
   return url.toLowerCase().includes('.mpd');
@@ -34,9 +30,6 @@ export function isMpegTs(url: string): boolean {
  * uma tentativa direta antes do proxy.
  */
 export function needsProxy(source: ChannelSource | { url: string }): boolean {
-  // Na TV o app é instalado: não existe conteúdo misto nem CORS de página. O vídeo
-  // abre direto, inclusive http, e o proxy só entra como última tentativa (buildAttempts).
-  if (ehAppDaTv()) return false;
   // Streams do provedor cloudfront-net.lat (EmbedTV) têm CORS (*) liberado e abrem direto sem proxy.
   if (source.url.includes('cloudfront-net.lat')) return false;
   // Masters `.txt` costumam vir como text/plain e sem CORS. Começar pelo proxy evita uma tentativa direta que o browser
@@ -46,59 +39,19 @@ export function needsProxy(source: ChannelSource | { url: string }): boolean {
 }
 
 /**
- * Onde o proxy atende.
- *
- * No site é a própria origem da página, que serve `/api/proxy` como função da
- * Cloudflare. No aplicativo de janela não há origem de site: quem atende é um
- * servidor local, e o endereço dele é injetado antes do primeiro script rodar.
- * O contrato dos dois é o mesmo de propósito — a correção feita para um vale
- * para o outro sem virar duas implementações.
+ * Onde o proxy atende: a origem que o servidor do Ovion injeta na página (backend/ovion/estatico.py).
+ * Sem ele (o `vite` sozinho, em desenvolvimento), a própria página ou VITE_PROXY_BASE.
  */
 export function proxyBase(): string {
   const injetado = (globalThis as { __SAIMO_PROXY__?: string }).__SAIMO_PROXY__;
   if (injetado) return injetado;
-  // Parte dos CDNs recusa os IPs da Cloudflare, que é onde o site mora: para
-  // eles o proxy da própria origem responde 403 e o canal não abre de jeito
-  // nenhum. Apontar esta variável para um proxy hospedado fora da Cloudflare
-  // resolve sem mexer no resto — o contrato de `/api/proxy` é o mesmo.
   const externo = import.meta.env.VITE_PROXY_BASE;
   if (externo) return externo.replace(/\/$/, '');
-  // Pacote de TV: a origem é local (file://), então o proxy de reserva é o do site.
-  const principal = ehAppDaTv()
-    ? PROXY_PRINCIPAL
-    : (typeof window !== 'undefined' ? window.location.origin : '');
-  // O plano gratuito da Cloudflare corta as funções do site (e com elas o proxy) depois de 100 mil
-  // pedidos no dia: aí `/api/proxy` devolve a página inicial. Quando a sondagem acusa isso, o proxy
-  // de reserva (outra conta, sem esse corte) atende no lugar.
-  if (proxyPrincipalCaido && principal !== PROXY_RESERVA) return PROXY_RESERVA;
-  return principal;
+  return typeof window !== 'undefined' ? window.location.origin : '';
 }
 
-const PROXY_PRINCIPAL = 'https://saimo-tv.pages.dev';
-const PROXY_RESERVA = 'https://saimo-tv2.pages.dev';
-let proxyPrincipalCaido = false;
-
-/**
- * Confere se o proxy principal está de pé. Sem o parâmetro `url` um proxy vivo responde 400 em
- * JSON; um proxy cortado (cota do dia) responde a página do site. Chamar ao abrir e de tempos em
- * tempos: custa um pedido.
- */
-export async function sondarProxy(): Promise<void> {
-  // O proxy do site saiu (3.3): nada a sondar. Fica para quem ainda importa.
-}
-
-/**
- * Se o vídeo pode passar pelo proxy.
- *
- * No site, não: cada pedaço de vídeo que passa por `/api/proxy` é um pedido
- * cobrado na Cloudflare, e um canal aberto gera milhares por hora. Canal que só
- * abre pelo proxy (Referer/User-Agent obrigatório, servidor sem CORS) fica para
- * o aplicativo. Continuam usando: o app da TV (Samsung/LG), que não tem outro
- * caminho, e o app de janela, cujo proxy é local e não custa nada.
- */
+/** Se o vídeo pode passar pelo proxy: só quando a página veio do servidor do Ovion, que tem `/api/proxy`. */
 export function proxyDeVideoLiberado(): boolean {
-  // Desde a 3.3 o proxy do site (/api/proxy) não existe mais: o custo era dele.
-  // Só o app de janela, que tem proxy próprio no computador, continua usando.
   return !!(globalThis as { __SAIMO_PROXY__?: string }).__SAIMO_PROXY__;
 }
 
@@ -126,8 +79,6 @@ export interface Attempt {
   source: ChannelSource;
   url: string;
   viaProxy: boolean;
-  /** Na TV: entrega o endereço ao decodificador da própria TV (HLS nativo), sem hls.js. */
-  nativo?: boolean;
 }
 
 /*
@@ -176,28 +127,16 @@ function precisaComecarPeloProxy(source: ChannelSource): boolean {
  */
 export function buildAttempts(sources: ChannelSource[]): Attempt[] {
   const out: Attempt[] = [];
-  const tv = ehAppDaTv();
   for (const source of httpsFirst(sources)) {
-    // No app da TV a tentativa direta vale para qualquer endereço (http, .txt): primeiro
-    // pelo hls.js (o mesmo caminho do site, que já se provou), depois pelo decodificador da
-    // própria TV (sem CORS), e por último o proxy. Muitas TVs dizem que tocam HLS sozinhas e
-    // depois recusam ("The element has no supported sources").
-    // Fonte que exige Referer ou User-Agent só abre pelo proxy: o navegador da TV não deixa
-    // definir esses cabeçalhos, e a tentativa direta sempre leva 403 (ex.: cdn13embed).
-    const direta = tv && !source.referer && !source.userAgent;
-    if (direta) out.push({ source, url: source.url, viaProxy: false });
-    if (direta && isHls(source.url) && hlsNativo()) out.push({ source, url: source.url, viaProxy: false, nativo: true });
     if (!proxyDeVideoLiberado()) {
-      // Site: só a tentativa direta. Fonte http entra na lista (o aviso de página
-      // separada depende dela) mas nunca é tentada; fonte com cabeçalho obrigatório
-      // ou CDN sem CORS para origens externas (mais.uol.com.br) não abre no navegador
-      // e fica de fora: o canal aparece como "só no aplicativo".
-      if (!direta && !exigeCabecalho(source) && !source.url.includes('mais.uol.com.br')) {
+      // Sem o servidor: só a tentativa direta. Fonte com cabeçalho obrigatório ou CDN sem CORS
+      // para origens externas (mais.uol.com.br) não abre no navegador e fica de fora.
+      if (!exigeCabecalho(source) && !source.url.includes('mais.uol.com.br')) {
         out.push({ source, url: source.url, viaProxy: false });
       }
       continue;
     }
-    if (!tv && !needsProxy(source) && !precisaComecarPeloProxy(source)) {
+    if (!needsProxy(source) && !precisaComecarPeloProxy(source)) {
       out.push({ source, url: source.url, viaProxy: false });
     }
     out.push({ source, url: proxyUrl(source), viaProxy: true });
@@ -252,19 +191,4 @@ export function fixNestedPath(manifestUrl: string, requestUrl: string): string {
 
   const corrected = nestedDir + request.pathname.slice(manifestDir.length);
   return `${request.protocol}//${request.host}${corrected}${request.search}${request.hash}`;
-}
-
-/**
- * Converte hexadecimal em base64url, que é o formato que o EME do navegador
- * pede para o KID e a chave do ClearKey.
- */
-export function hexToBase64Url(hex: string): string {
-  const clean = hex.replace(/-/g, '').trim();
-  const bytes = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = parseInt(clean.substring(i * 2, i * 2 + 2), 16);
-  }
-  let binary = '';
-  bytes.forEach((b) => { binary += String.fromCharCode(b); });
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

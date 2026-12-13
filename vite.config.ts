@@ -45,40 +45,40 @@ function versaoDoBuild() {
 
 /**
  * Cor do sistema: troca as cores de destaque escritas à mão no CSS por
- * variáveis (`var(--saimo-acento, #4fe3d0)`). As variáveis têm um valor só,
+ * variáveis (`var(--ovion-acento, #4fe3d0)`). As variáveis têm um valor só,
  * fixo, definido em `src/index.css` (:root): o gradiente violeta do Ovion.
  * A pessoa não escolhe cor. A página de apresentação (landing) tem paleta
  * própria e fica de fora.
  */
 function temaCss() {
   const HEX: Record<string, string> = {
-    '#4fe3d0': '--saimo-acento',
-    '#4ff3e0': '--saimo-acento',
-    '#2dd4bf': '--saimo-acento',
-    '#5eead4': '--saimo-acento',
-    '#06b6d4': '--saimo-acento',
-    '#a35cf0': '--saimo-roxo',
-    '#8b5cf6': '--saimo-roxo',
-    '#a855f7': '--saimo-roxo',
-    '#a78bfa': '--saimo-roxo-claro',
-    '#c4b5fd': '--saimo-roxo-claro',
-    '#7c3aed': '--saimo-roxo-escuro',
-    '#6d28d9': '--saimo-roxo-escuro',
-    '#0a0a0a': '--saimo-fundo',
-    '#070709': '--saimo-fundo',
+    '#4fe3d0': '--ovion-acento',
+    '#4ff3e0': '--ovion-acento',
+    '#2dd4bf': '--ovion-acento',
+    '#5eead4': '--ovion-acento',
+    '#06b6d4': '--ovion-acento',
+    '#a35cf0': '--ovion-roxo',
+    '#8b5cf6': '--ovion-roxo',
+    '#a855f7': '--ovion-roxo',
+    '#a78bfa': '--ovion-roxo-claro',
+    '#c4b5fd': '--ovion-roxo-claro',
+    '#7c3aed': '--ovion-roxo-escuro',
+    '#6d28d9': '--ovion-roxo-escuro',
+    '#0a0a0a': '--ovion-fundo',
+    '#070709': '--ovion-fundo',
   }
   const RGB: [RegExp, string, string][] = [
-    [/\b(rgba?)\(\s*79\s*,\s*227\s*,\s*208\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-acento-rgb', '79, 227, 208'],
-    [/\b(rgba?)\(\s*139\s*,\s*92\s*,\s*246\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-roxo-rgb', '139, 92, 246'],
-    [/\b(rgba?)\(\s*168\s*,\s*85\s*,\s*247\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-roxo-rgb', '139, 92, 246'],
-    [/\b(rgba?)\(\s*79\s*,\s*243\s*,\s*224\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-acento-rgb', '79, 227, 208'],
-    [/\b(rgba?)\(\s*163\s*,\s*92\s*,\s*240\s*(,\s*[\d.]+\s*)?\)/gi, '--saimo-roxo-rgb', '139, 92, 246'],
+    [/\b(rgba?)\(\s*79\s*,\s*227\s*,\s*208\s*(,\s*[\d.]+\s*)?\)/gi, '--ovion-acento-rgb', '79, 227, 208'],
+    [/\b(rgba?)\(\s*139\s*,\s*92\s*,\s*246\s*(,\s*[\d.]+\s*)?\)/gi, '--ovion-roxo-rgb', '139, 92, 246'],
+    [/\b(rgba?)\(\s*168\s*,\s*85\s*,\s*247\s*(,\s*[\d.]+\s*)?\)/gi, '--ovion-roxo-rgb', '139, 92, 246'],
+    [/\b(rgba?)\(\s*79\s*,\s*243\s*,\s*224\s*(,\s*[\d.]+\s*)?\)/gi, '--ovion-acento-rgb', '79, 227, 208'],
+    [/\b(rgba?)\(\s*163\s*,\s*92\s*,\s*240\s*(,\s*[\d.]+\s*)?\)/gi, '--ovion-roxo-rgb', '139, 92, 246'],
   ]
   return {
-    postcssPlugin: 'saimo-tema',
+    postcssPlugin: 'ovion-tema',
     Declaration(decl: { value: string; source?: { input?: { file?: string } } }) {
       const arquivo = decl.source?.input?.file ?? ''
-      if (arquivo.includes('/landing/') || decl.value.includes('--saimo-')) return
+      if (arquivo.includes('/landing/') || /--ovion-(acento|roxo|fundo)/.test(decl.value)) return
       let v = decl.value
       for (const [hex, nome] of Object.entries(HEX)) {
         v = v.replace(new RegExp(hex + '(?![0-9a-f])', 'gi'), `var(${nome}, ${hex})`)

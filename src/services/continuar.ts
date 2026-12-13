@@ -31,14 +31,6 @@ function gravar(lista: Andamento[]): void {
   avisar();
 }
 
-/** Seções da fileira, na ordem em que aparecem. */
-export const TIPOS_ANDAMENTO = [
-  { tipo: 'f', titulo: 'Filmes' },
-  { tipo: 's', titulo: 'Séries' },
-  { tipo: 'a', titulo: 'Animes' },
-  { tipo: 'd', titulo: 'Doramas' },
-] as const;
-
 /** A seção de um título em andamento ('f', 's', 'a' ou 'd'; tipo desconhecido vira série). */
 export function tipoDoAndamento(a: Andamento): 'f' | 's' | 'a' | 'd' {
   const t = a.origem.tipo;

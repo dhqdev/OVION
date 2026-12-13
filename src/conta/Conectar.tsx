@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { EntrarComEmail, useConta } from './ContaSaimo';
+import { EntrarComEmail, useConta } from './ContaOvion';
 import { ConectarTv } from './ConectarTv';
 import { codigoDoQr } from './conta';
 import { MarcaOvion } from '../ovion/Logo';

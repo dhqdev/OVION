@@ -83,12 +83,3 @@ export function MarcaOvion({ tamanho = 40, className, comNome }: { tamanho?: num
   );
 }
 
-/** Marca + nome, lado a lado. */
-export function LogoOvion({ tamanho = 36 }: { tamanho?: number }) {
-  return (
-    <span className="ovion-logo" style={{ display: 'inline-flex', alignItems: 'center', gap: tamanho * 0.3 }}>
-      <MarcaOvion tamanho={tamanho} />
-      <span style={{ fontWeight: 800, letterSpacing: '0.14em', fontSize: tamanho * 0.62, color: '#fff' }}>OVION</span>
-    </span>
-  );
-}

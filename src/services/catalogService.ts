@@ -24,8 +24,6 @@ export { normalise };
 
 const CACHE_KEY = 'saimo-catalogo-v2';
 const CACHE_RESTRITOS = 'saimo-restritos-v1';
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-
 interface ParsedChannel {
   name: string;
   logo?: string;
@@ -318,12 +316,6 @@ export function cachedChannels(): Channel[] | null {
   if (!cache) return null;
   const channels = montar(cache.catalogo, cache.canais);
   return channels.length ? channels : null;
-}
-
-/** Verdadeiro quando o que está em cache é velho o bastante para valer rebuscar. */
-export function cacheIsStale(): boolean {
-  const cache = readCache();
-  return !cache || Date.now() - cache.at > CACHE_TTL_MS;
 }
 
 /**

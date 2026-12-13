@@ -190,7 +190,7 @@ export function AprovarTv({ inicial = '', aoAprovar }: { inicial?: string; aoApr
  * Ajustes > Conta Ovion (opcional). Sem conta: entrar com o e-mail. Com conta:
  * sincroniza perfis, onde parou, favoritos, listas e addons, e aprova TVs.
  */
-export function ContaSaimo() {
+export function ContaOvion() {
   const conta = useConta();
   const [aviso, setAviso] = useState('');
   const [mexendoNaSenha, setMexendoNaSenha] = useState(false);

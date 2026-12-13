@@ -10,7 +10,7 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useConta } from '../conta/ContaSaimo';
+import { useConta } from '../conta/ContaOvion';
 import { agendar, DIAS_PARA_RENOVAR, infoDoServidor, planosPublicos } from '../conta/conta';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MarcaOvion } from '../ovion/Logo';

@@ -65,7 +65,7 @@ async function conferir(abrindo: boolean): Promise<void> {
 
 /** Puxar para atualizar: se já saiu versão nova do site, recarrega para pegá-la. */
 export function conferirAtualizacao(): Promise<void> {
-  if (!BUILD || !import.meta.env.PROD || import.meta.env.VITE_TV) return Promise.resolve();
+  if (!BUILD || !import.meta.env.PROD) return Promise.resolve();
   if (location.protocol !== 'https:' && location.protocol !== 'http:') return Promise.resolve();
   return conferir(false);
 }
@@ -78,7 +78,7 @@ export function vigiarAtualizacao(): void {
 
   // Só no site/servidor (http/https) e com build de produção. App de desktop
   // (tauri://) e TVs têm o próprio atualizador.
-  if (!BUILD || !import.meta.env.PROD || import.meta.env.VITE_TV) return;
+  if (!BUILD || !import.meta.env.PROD) return;
   if (location.protocol !== 'https:' && location.protocol !== 'http:') return;
 
   void conferir(true);

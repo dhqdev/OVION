@@ -1,5 +1,5 @@
 /**
- * Perfil Kids: o que aparece. Contrato em SaimoPlayer/docs/perfis.md.
+ * Perfil Kids: o que aparece. Contrato em backend/ovion/rotas/conta.py.
  *
  * Filmes e séries só com classificação indicativa conhecida de Livre até a faixa
  * do perfil (idadeMax: Livre, 10, 12, 14 ou 16; padrão 12)

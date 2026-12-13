@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAdultMode } from '../contexts/adultoContexto';
 import { assinar, atual as atualRadio, parar as pararRadio } from '../services/radioPlayer';
-import './AppHeader.css';
+import './PinAdulto.css';
 import './BarraTopo.css';
 import { abrirEscolha, assinar as assinarPerfis, ativo as perfilAtivo, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';

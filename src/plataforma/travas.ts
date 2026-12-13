@@ -84,5 +84,5 @@ export function iniciarTravas(): void {
   if (typeof window === 'undefined') return
   document.documentElement.classList.add('travado')
   travarZoom()
-  if (!import.meta.env.VITE_TV && !modoDev()) travarDevtools()
+  if (!modoDev()) travarDevtools()
 }

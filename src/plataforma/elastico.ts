@@ -196,7 +196,7 @@ function iniciarNoIos(): void {
 }
 
 export function iniciarElastico(): void {
-  if (import.meta.env.VITE_TV || typeof window === 'undefined') return
+  if (typeof window === 'undefined') return
   if (document.documentElement.classList.contains('modo-tv')) return
 
   const toque = ehToque()

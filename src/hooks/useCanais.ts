@@ -84,7 +84,7 @@ export function useCanais(): Channel[] {
 
   useEffect(() => aoMudar(() => setPersonalizados(locais())), []);
 
-  const categoriasSaimo = useMemo(() => {
+  const categoriasDaLista = useMemo(() => {
     const mapa = new Map<string, string>();
     for (const c of doLink ?? VAZIO) {
       if (c.category && c.category !== 'Outros') {
@@ -97,7 +97,7 @@ export function useCanais(): Channel[] {
   useEffect(() => {
     let vivo = true;
     const ler = () => {
-      void canaisDasListas(isAdultUnlocked, categoriasSaimo).then((l) => {
+      void canaisDasListas(isAdultUnlocked, categoriasDaLista).then((l) => {
         if (vivo) setMinhas(l.length ? l : VAZIO);
       });
     };
@@ -105,7 +105,7 @@ export function useCanais(): Channel[] {
     const sair = aoMudarMinhasListas(ler);
     void atualizarVencidas();
     return () => { vivo = false; sair(); };
-  }, [isAdultUnlocked, categoriasSaimo]);
+  }, [isAdultUnlocked, categoriasDaLista]);
 
   const canais = useMemo(() => {
     const base = doLink ?? VAZIO;

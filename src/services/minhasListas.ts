@@ -488,7 +488,7 @@ export function paraCanais(
   lista: MinhaLista,
   lidos: CanalLido[],
   desbloqueado: boolean,
-  categoriasSaimoPorCanal?: ReadonlyMap<string, string>,
+  categoriasDaListaPorCanal?: ReadonlyMap<string, string>,
 ): Channel[] {
   const saida: Channel[] = [];
   for (const c of lidos) {
@@ -506,7 +506,7 @@ export function paraCanais(
       name: c.nome,
       url: sources[0]?.url ?? '',
       logo: c.logo ?? undefined,
-      category: resolverCategoriaDoCanal(c, categoriasSaimoPorCanal),
+      category: resolverCategoriaDoCanal(c, categoriasDaListaPorCanal),
       sources,
     });
   }
@@ -516,13 +516,13 @@ export function paraCanais(
 /** Os canais ao vivo de todas as listas ativas, nas categorias corretas. */
 export async function canaisDasListas(
   desbloqueado: boolean,
-  categoriasSaimoPorCanal?: ReadonlyMap<string, string>,
+  categoriasDaListaPorCanal?: ReadonlyMap<string, string>,
 ): Promise<Channel[]> {
   await garantirListasMigradas();
   const todos: Channel[] = [];
   for (const l of listas()) {
     if (!l.ativa) continue;
-    todos.push(...paraCanais(l, await lerCanaisBrutos(l.id), desbloqueado, categoriasSaimoPorCanal));
+    todos.push(...paraCanais(l, await lerCanaisBrutos(l.id), desbloqueado, categoriasDaListaPorCanal));
   }
   return todos;
 }

@@ -2,113 +2,6 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <!-- Endereços antigos (saimo-tv.pages.dev, saimo-tv-f2w, saimo-tv2 e o www) levam ao saimo-tv.com.br com os dados do aparelho -->
-    <script>
-      (function () {
-        var host = (location.hostname || '').toLowerCase();
-        var CHAVES = [
-          'tv-favorites', 'tv-last-channel', 'tv-volume', 'movie-volume', 'movie-skip-time',
-          'current-movie-id', 'saimo-vod-favoritos', 'saimo-continuar', 'saimo-canais-personalizados',
-          'saimo-ao-iniciar', 'saimo-upscaling', 'saimo-upscale-4k', 'saimo-upscale-hd',
-          'saimo-zero-delay', 'saimo-audio-inteligente', 'saimo-buscas-recentes',
-          'saimo-radios-recentes', 'saimo-entrada', 'saimo-telemetria-id', 'adult-mode-global'
-        ];
-        var PREFIXO = 'movie-progress-';
-
-        // 1. ORIGEM: nos endereços antigos, exporta dados do localStorage e redireciona
-        if (host === 'saimo-tv.pages.dev' || host === 'saimo-tv-f2w.pages.dev' || host === 'saimo-tv2.pages.dev' ||
-            host === 'www.saimo-tv.com.br') {
-          var dados = {};
-          var temDados = false;
-          try {
-            for (var i = 0; i < CHAVES.length; i++) {
-              var k = CHAVES[i];
-              var v = localStorage.getItem(k);
-              if (v !== null && typeof v === 'string' && v.length <= 200000) {
-                dados[k] = v;
-                temDados = true;
-              }
-            }
-            for (var j = 0; j < localStorage.length; j++) {
-              var lk = localStorage.key(j);
-              if (lk && lk.indexOf(PREFIXO) === 0 && lk.length < 80) {
-                var lv = localStorage.getItem(lk);
-                if (lv !== null && typeof lv === 'string' && lv.length <= 100) {
-                  dados[lk] = lv;
-                  temDados = true;
-                }
-              }
-            }
-          } catch (e) {}
-
-          var hash = location.hash || '';
-          if (temDados) {
-            try {
-              var jsonStr = JSON.stringify(dados);
-              var b64 = btoa(unescape(encodeURIComponent(jsonStr)))
-                .replace(/\+/g, '-')
-                .replace(/\//g, '_')
-                .replace(/=+$/, '');
-              hash = '#migrar=1.' + b64;
-            } catch (e) {}
-          }
-
-          var destino = 'https://saimo-tv.com.br' + location.pathname + location.search + hash;
-          location.replace(destino);
-          return;
-        }
-
-        // 2. DESTINO: Se recebeu migração via hash (#migrar=1....), aplica automaticamente
-        var h = location.hash || '';
-        if (h.indexOf('#migrar=1.') === 0) {
-          function limparHash() {
-            try {
-              history.replaceState(null, '', location.pathname + location.search);
-            } catch (e) {}
-          }
-          try {
-            var b = h.slice(10).replace(/-/g, '+').replace(/_/g, '/');
-            while (b.length % 4) b += '=';
-            var recebidos = JSON.parse(decodeURIComponent(escape(atob(b))));
-            if (recebidos && typeof recebidos === 'object') {
-              for (var chave in recebidos) {
-                if (!Object.prototype.hasOwnProperty.call(recebidos, chave)) continue;
-                var ok = CHAVES.indexOf(chave) >= 0 || (chave.indexOf(PREFIXO) === 0 && chave.length < 80);
-                if (!ok) continue;
-                var valor = recebidos[chave];
-                if (typeof valor !== 'string' || valor.length > 200000) continue;
-                var atual = localStorage.getItem(chave);
-                if (atual === null) {
-                  localStorage.setItem(chave, valor);
-                } else if (chave.indexOf(PREFIXO) === 0) {
-                  var nAtual = Number(atual) || 0;
-                  var nNovo = Number(valor) || 0;
-                  if (nNovo > nAtual) localStorage.setItem(chave, valor);
-                } else {
-                  try {
-                    var arrAtual = JSON.parse(atual);
-                    var arrNovo = JSON.parse(valor);
-                    if (Array.isArray(arrAtual) && Array.isArray(arrNovo)) {
-                      var vistos = {};
-                      var combinados = [];
-                      arrAtual.concat(arrNovo).forEach(function (x) {
-                        var id = (x && typeof x === 'object') ? (x.id || (x.origem && x.origem.id) || JSON.stringify(x)) : String(x);
-                        if (!vistos[id]) {
-                          vistos[id] = 1;
-                          combinados.push(x);
-                        }
-                      });
-                      localStorage.setItem(chave, JSON.stringify(combinados));
-                    }
-                  } catch (e) {}
-                }
-              }
-            }
-          } catch (e) {}
-          limparHash();
-        }
-      })();
-    </script>
     <link rel="icon" type="image/png" href="%BASE_URL%favicon.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
@@ -119,15 +12,15 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <meta name="description" content="Ovion: player leve e gratuito para assistir TV ao vivo, filmes, séries, animes, doramas e rádios com as suas listas M3U e addons — direto no navegador, Android TV, TV Box, Celular, Windows, Mac, Linux e Roku." />
-    <meta name="keywords" content="Ovion, player M3U, player IPTV, TV ao vivo no navegador, aplicativo Ovion, Android TV, TV Box, Roku, Smart TV Samsung LG, player de listas" />
+    <meta name="description" content="Ovion: player leve e gratuito para assistir TV ao vivo, filmes, séries, animes, doramas e rádios com as suas listas M3U e addons — direto no navegador, Android TV, TV Box, Celular, Windows, Mac e Linux." />
+    <meta name="keywords" content="Ovion, player M3U, player IPTV, TV ao vivo no navegador, aplicativo Ovion, Android TV, TV Box, Smart TV Samsung LG, player de listas" />
     <meta name="author" content="Ovion" />
     <meta name="application-name" content="Ovion" />
     <meta name="apple-mobile-web-app-title" content="Ovion" />
     <!-- Prévia do link no WhatsApp e redes sociais. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Ovion" />
-    <meta property="og:title" content="Ovion — Player para Navegador, TV Box, Celular, PC e Roku" />
+    <meta property="og:title" content="Ovion — Player para Navegador, TV Box, Celular e PC" />
     <meta property="og:description" content="Um player rápido e gratuito para as listas e os links que você mesmo adiciona — no navegador, na TV, no celular e no computador." />
     <meta property="og:url" content="https://ovion.tekvosoft.com/" />
     <!-- Absoluto: WhatsApp e redes sociais não resolvem caminho relativo. -->
@@ -139,7 +32,7 @@
     <meta property="og:image:alt" content="Ovion" />
     <meta property="og:locale" content="pt_BR" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Ovion — Player para Navegador, TV Box, Celular, PC e Roku" />
+    <meta name="twitter:title" content="Ovion — Player para Navegador, TV Box, Celular e PC" />
     <meta name="twitter:description" content="Um player rápido e gratuito para as listas e os links que você mesmo adiciona — no navegador, na TV, no celular e no computador." />
     <meta name="twitter:image" content="https://ovion.tekvosoft.com/og-ovion.jpg" />
     <link rel="canonical" href="https://ovion.tekvosoft.com/" />
@@ -156,7 +49,7 @@
             "@id": "https://ovion.tekvosoft.com/#website",
             "url": "https://ovion.tekvosoft.com/",
             "name": "Ovion",
-                        "description": "Player multiplataforma para listas M3U, canais ao vivo, filmes, séries e rádios no navegador, Android TV, TV Box, celular, Windows, macOS, Linux e Roku.",
+                        "description": "Player multiplataforma para listas M3U, canais ao vivo, filmes, séries e rádios no navegador, Android TV, TV Box, celular, Windows, macOS e Linux.",
             "inLanguage": "pt-BR"
           },
           {
@@ -165,7 +58,7 @@
             "name": "Ovion",
             "url": "https://ovion.tekvosoft.com/app",
             "applicationCategory": "MultimediaApplication",
-            "operatingSystem": "Web, Android TV, Android, Windows, macOS, Linux, Roku, Tizen, webOS",
+            "operatingSystem": "Web, Android TV, Android, Windows, macOS, Linux, Tizen, webOS",
             "offers": {
               "@type": "Offer",
               "price": "0",
@@ -184,7 +77,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <!-- O SDK do Chromecast só é baixado quando alguém usa o player (castService). -->
-    <title>Ovion — Player para Navegador, TV Box, Celular, PC e Roku</title>
+    <title>Ovion — Player para Navegador, TV Box, Celular e PC</title>
     <!-- Navegador antigo (TVs LG e Samsung de 2016 a 2019): marca no <html> o que falta, e o
          CSS de reserva (vite/cssLegado.ts) entra só aí. Navegador novo não ganha classe nenhuma. -->
     <script>
@@ -362,14 +255,14 @@
     <div id="root"></div>
     <noscript>
       <main style="padding:32px;max-width:720px;margin:0 auto;font-family:system-ui,sans-serif;color:#fff;background:#0a0a0a">
-        <h1>Ovion — Player para Navegador, TV Box, Celular, PC e Roku</h1>
+        <h1>Ovion — Player para Navegador, TV Box, Celular e PC</h1>
         <p>O Ovion é um reprodutor multiplataforma para listas M3U, canais ao vivo, filmes, séries e rádios que você mesmo adiciona.</p>
         <nav>
           <ul>
             <li><a href="https://ovion.tekvosoft.com/home">Abrir Ovion no Navegador</a></li>
             <li><a href="https://ovion.tekvosoft.com/tv">Canais de TV ao Vivo</a></li>
             <li><a href="https://ovion.tekvosoft.com/movies">Catálogo de Filmes e Séries</a></li>
-            <li><a href="https://ovion.tekvosoft.com/app">Baixar Aplicativo Ovion (Android TV, TV Box, Celular, Windows, Mac, Linux e Roku)</a></li>
+            <li><a href="https://ovion.tekvosoft.com/app">Baixar Aplicativo Ovion (Android TV, TV Box, Celular, Windows, Mac e Linux)</a></li>
             <li><a href="https://ovion.tekvosoft.com/radios">Rádios ao Vivo</a></li>
             <li><a href="https://ovion.tekvosoft.com/suporte">Suporte e Ajuda</a></li>
           </ul>

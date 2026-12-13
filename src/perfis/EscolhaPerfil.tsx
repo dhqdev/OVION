@@ -386,8 +386,28 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
   const so4 = (v: string) => v.replace(/\D/g, '').slice(0, 4);
   const rotuloIdade = (n: number) => (n === 0 ? 'Livre' : `${n} anos`);
 
+  // Na TV os botões ficam ao lado, sempre à vista; nas outras telas, no fim do formulário.
+  const naTv = ehTv();
+  const acoes = (
+    <div className="perfis-acoes">
+      <button type="button" className="perfis-botao principal" data-focusable="true" disabled={!valido} onClick={salvar}>Salvar</button>
+      <button type="button" className="perfis-botao" data-focusable="true" onClick={aoVoltar}>Cancelar</button>
+      {perfil && perfil.id !== PRINCIPAL && !travado && (
+        confirmar ? (
+          <button type="button" className="perfis-botao perigo" data-focusable="true" autoFocus
+            onClick={() => { apagar(perfil.id); aoSalvar(); }}>
+            Apagar mesmo (favoritos e progresso somem)
+          </button>
+        ) : (
+          <button type="button" className="perfis-botao perigo" data-focusable="true" onClick={() => setConfirmar(true)}>Apagar perfil</button>
+        )
+      )}
+    </div>
+  );
+
   return (
     <div className="perfis-caixa perfis-editar">
+      <div className="perfis-editar-lado">
       <h1 id="perfis-titulo">{perfil ? 'Editar perfil' : 'Novo perfil'}</h1>
       <div className="perfis-editar-topo">
         <Avatar perfil={{ nome: nome || '?', avatar }} tamanho={104} />
@@ -404,6 +424,12 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
           />
         </label>
       </div>
+      {naTv && <>
+        <p className="perfis-aviso" role="alert">{aviso}</p>
+        {acoes}
+      </>}
+      </div>
+      <div className="perfis-editar-corpo">
       <p className="perfis-sub">Escolha um herói</p>
       <div className="perfis-avatares" role="radiogroup" aria-label="Avatar">
         {AVATARES.map((a) => (
@@ -475,20 +501,8 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
         </button>
       )}
       </>)}
-      <p className="perfis-aviso" role="alert">{aviso}</p>
-      <div className="perfis-acoes">
-        <button type="button" className="perfis-botao principal" data-focusable="true" disabled={!valido} onClick={salvar}>Salvar</button>
-        <button type="button" className="perfis-botao" data-focusable="true" onClick={aoVoltar}>Cancelar</button>
-        {perfil && perfil.id !== PRINCIPAL && !travado && (
-          confirmar ? (
-            <button type="button" className="perfis-botao perigo" data-focusable="true" autoFocus
-              onClick={() => { apagar(perfil.id); aoSalvar(); }}>
-              Apagar mesmo (favoritos e progresso somem)
-            </button>
-          ) : (
-            <button type="button" className="perfis-botao perigo" data-focusable="true" onClick={() => setConfirmar(true)}>Apagar perfil</button>
-          )
-        )}
+      {!naTv && <p className="perfis-aviso" role="alert">{aviso}</p>}
+      {!naTv && acoes}
       </div>
     </div>
   );

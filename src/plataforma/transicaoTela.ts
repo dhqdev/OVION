@@ -24,7 +24,7 @@ function semAnimacao(): boolean {
  * (só esmaece).
  */
 export function trocarTela(trocar: () => void, direcao: -1 | 0 | 1 = 0): void {
-  if (import.meta.env.VITE_TV || semAnimacao()) { trocar(); return }
+  if (semAnimacao()) { trocar(); return }
   pendente = direcao > 0 ? 'frente' : direcao < 0 ? 'tras' : null
   trocar()
 }

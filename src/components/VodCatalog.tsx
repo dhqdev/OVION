@@ -1,5 +1,5 @@
 /**
- * Tela On Demand - Paridade 100% com o aplicativo do macOS (SaimoPlayer)
+ * Tela On Demand
  *
  * Arquitetura em Fileiras (TelaEmFileiras):
  * - Hero Destaque no topo (DestaqueTopo) com imagem larga ao fundo (FundoDoDestaque)
@@ -368,7 +368,7 @@ export function VodCatalog({
   // memória e, as fileiras, do armazenamento); a busca por novidade roda em
   // segundo plano e só troca o que mudou.
   const temVodListas = useTemVodDeListas();
-  const temSaimoFilmes = Boolean(linkFilmes());
+  const temLinkFilmes = Boolean(linkFilmes());
   const chaveCacheVod = `${linkFilmes()}|${assinaturaVodListas()}`;
   const guardado = useMemo(() => lerCacheOnDemand(chaveCacheVod), [chaveCacheVod]);
   const [filasDestaque, setFilasDestaqueBruto] = useState<FilaDestaque[]>(guardado.filasDestaque ?? []);
@@ -525,12 +525,12 @@ export function VodCatalog({
           : Promise.resolve({ sources: [] as MovieSource[], imdbId: item.imdbId });
 
         const [dados, addonRes] = await Promise.all([dadosProm, addonProm]);
-        const saimoFontes: MovieSource[] = Object.entries(dados?.fontes ?? {}).flatMap(([versao, urls]) =>
+        const fontesDoLink: MovieSource[] = Object.entries(dados?.fontes ?? {}).flatMap(([versao, urls]) =>
           urls.map((url) => ({ url, versao })),
         );
         const vistas = new Set<string>();
         const combinadas: MovieSource[] = [];
-        for (const f of [...httpsFirst(saimoFontes), ...addonRes.sources]) {
+        for (const f of [...httpsFirst(fontesDoLink), ...addonRes.sources]) {
           if (!f.url || vistas.has(f.url)) continue;
           vistas.add(f.url);
           combinadas.push(f);
@@ -696,7 +696,7 @@ export function VodCatalog({
   // Carregamento principal (catálogo Ovion + listas M3U + trilhos de Addons / TMDB Discovery)
   const addons = useAddons();
   const temAddons = useTemAddons();
-  const temListaFilmes = temSaimoFilmes || temVodListas;
+  const temListaFilmes = temLinkFilmes || temVodListas;
 
   // Aberto do Início (ou de outra tela) direto num título: só a ficha monta.
   // O catálogo inteiro (fileiras, coleções de 15 MB, índice de 30 mil títulos)
@@ -722,14 +722,14 @@ export function VodCatalog({
     if (!memoriaOnDemand.filasDestaque?.length) setCarregandoDados(true);
     void (async () => {
       try {
-        const [destaquesSaimo, addonRails, tmdbRails] = await Promise.all([
+        const [destaquesDoLink, addonRails, tmdbRails] = await Promise.all([
           temListaFilmes ? destaques().catch(() => [] as FilaDestaque[]) : Promise.resolve([] as FilaDestaque[]),
           temAddons ? loadAddonCatalogRails(6).catch(() => []) : Promise.resolve([]),
           !temListaFilmes && temAddons ? discoverTmdbPopular().catch(() => []) : Promise.resolve([]),
         ]);
         if (!ativo) return;
 
-        const todasFilas: FilaDestaque[] = [...destaquesSaimo];
+        const todasFilas: FilaDestaque[] = [...destaquesDoLink];
         for (const r of addonRails) {
           todasFilas.push({ titulo: r.titulo, itens: r.itens });
         }
@@ -852,10 +852,10 @@ export function VodCatalog({
 
   // Totais para exibição nos cartões de categoria e Hero
   const contagens = useMemo(() => {
-    const totalFilmes = gavetas.reduce((acc, g) => acc + (g.filmes || 0), 0) || todosFilmes.length || (temSaimoFilmes ? 24500 : 0);
-    const totalSeries = gavetas.reduce((acc, g) => acc + (g.series || 0), 0) || todasSeries.length || (temSaimoFilmes ? 7200 : 0);
-    const totalAnimes = animesColecao.length + acervoDaSecao.animes.length || (temSaimoFilmes ? 1050 : 0);
-    const totalDoramas = doramasColecao.length + acervoDaSecao.doramas.length || (temSaimoFilmes ? 580 : 0);
+    const totalFilmes = gavetas.reduce((acc, g) => acc + (g.filmes || 0), 0) || todosFilmes.length || (temLinkFilmes ? 24500 : 0);
+    const totalSeries = gavetas.reduce((acc, g) => acc + (g.series || 0), 0) || todasSeries.length || (temLinkFilmes ? 7200 : 0);
+    const totalAnimes = animesColecao.length + acervoDaSecao.animes.length || (temLinkFilmes ? 1050 : 0);
+    const totalDoramas = doramasColecao.length + acervoDaSecao.doramas.length || (temLinkFilmes ? 580 : 0);
     const totalExtras = gavetas.reduce((acc, g) => acc + (g.reservados || 0), 0);
     const totalGeral = totalFilmes + totalSeries + totalAnimes + totalDoramas;
     return {
@@ -1933,7 +1933,7 @@ export function VodCatalog({
                     </div>
                     <div className="vod-card-secao-veu" />
                     <div className="vod-card-secao-info">
-                      <div className="vod-card-secao-icone" style={{ background: 'var(--saimo-acento)' }}>
+                      <div className="vod-card-secao-icone" style={{ background: 'var(--ovion-acento)' }}>
                         <svg viewBox="0 0 24 24" fill="currentColor">
                           <path d="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 2v3h3V5H6zm5 0v3h3V5h-3zm5 0v3h3V5h-3zM4 10v4h16v-4H4zm2 6v3h3v-3H6zm5 0v3h3v-3h-3zm5 0v3h3v-3h-3z" />
                         </svg>
@@ -2200,7 +2200,7 @@ export function VodCatalog({
                   onClick={() => { setSecao('filmes'); setModo('explorar'); }}
                 >
                   <div className="vod-card-secao-info">
-                    <div className="vod-card-secao-icone" style={{ background: 'var(--saimo-acento)' }}>
+                    <div className="vod-card-secao-icone" style={{ background: 'var(--ovion-acento)' }}>
                       <span style={{ fontSize: '1.2rem', fontWeight: 800 }}>A-Z</span>
                     </div>
                     <div>

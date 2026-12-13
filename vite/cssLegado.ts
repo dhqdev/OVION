@@ -304,6 +304,8 @@ function prender(sel: string, classe: string): string {
     const t = s.trim();
     if (/^:root\b/i.test(t)) return t.replace(/^:root/i, `html.${classe}`);
     if (/^html\b/i.test(t)) return t.replace(/^html/i, `html.${classe}`);
+    // modo-tv e tv-<marca> ficam no próprio <html>: `html.sem-gap .modo-tv .x` não acharia nada.
+    if (/^\.(modo-tv|tv-(webos|tizen|android))\b/.test(t)) return `html.${classe}${t}`;
     return `html.${classe} ${t}`;
   }).join(', ');
 }

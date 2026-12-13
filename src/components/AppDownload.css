@@ -263,13 +263,6 @@
   box-shadow: 0 14px 34px -10px rgba(236, 72, 153, 0.75);
 }
 
-.download-meta {
-  margin-top: 8px;
-  text-align: center;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 0.85rem;
-}
-
 .download-short {
   margin-top: 16px;
   padding: 12px 14px;

@@ -54,8 +54,7 @@ html {
    No toque a fileira já corre com o dedo, e as setas (que acendiam com o
    :hover "grudado" do primeiro toque) cobriam os cartões das pontas. */
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse), (hover: none) and (pointer: coarse) {
-  .fileira-seta,
-  .vod-fileira-seta {
+  .fileira-seta {
     display: none !important;
   }
 }

@@ -31,16 +31,6 @@ async function carregarShaka(): Promise<any> {
   return shaka;
 }
 
-/** Verdadeiro quando este navegador tem EME e Media Source para o DASH cifrado. */
-export async function suportaDash(): Promise<boolean> {
-  try {
-    const shaka = await carregarShaka();
-    return Boolean(shaka.Player.isBrowserSupported());
-  } catch {
-    return false;
-  }
-}
-
 export interface DashHandle {
   destroy: () => void;
 }

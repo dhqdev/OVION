@@ -4,6 +4,7 @@ import { buildSync } from 'esbuild';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 
 // localStorage em memória antes de carregar o módulo.
@@ -20,7 +21,7 @@ buildSync({
   stdin: { contents: "export * from './src/perfis/perfis.ts';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, format: 'esm', platform: 'node', outfile: saida, logLevel: 'error',
 });
-const P = await import(saida);
+const P = await import(pathToFileURL(saida).href);
 const sha = (t) => createHash('sha256').update(t).digest('hex');
 
 test('PIN em perfil comum e no principal usa o mesmo hash do Kids', () => {

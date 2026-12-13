@@ -1,12 +1,11 @@
 /**
- * Conta Ovion (opcional) no site e no app da Samsung e da LG (tv-native).
+ * Conta Ovion no site e nos apps (todos abrem o próprio site).
  *
  * Sem conta, nada muda: os dados ficam no aparelho. Com conta, perfis, onde
- * parou, favoritos, listas e addons vão para o servidor (SaimoConta, um
- * Cloudflare Worker) e voltam em qualquer aparelho. O que viaja é o mesmo
- * pacote do Ovion Connect (`{t:"dados"}`, SaimoPlayer/docs/perfis.md); cada app
- * diz como ler e gravar os seus dados por um `Adaptador` (site: ./site.ts;
- * Samsung e LG: tv-native/src/core/ContaTv.ts).
+ * parou, favoritos, listas e addons vão para o servidor (backend/ovion)
+ * e voltam em qualquer aparelho. O que viaja é o mesmo
+ * pacote do Ovion Connect (`{t:"dados"}`, backend/ovion/rotas/conta.py); como
+ * ler e gravar os dados do aparelho fica no `Adaptador` (./site.ts).
  *
  * Site: entra com o e-mail (código de 6 números) e aprova TVs pelo código do QR.
  * TV: mostra o QR (pedirCodigoDaTv) e espera o celular aprovar (conferirAprovacao).
@@ -132,11 +131,6 @@ const nome = () => (adaptador?.nomeDoAparelho() || 'Ovion').slice(0, 60);
 /** Manda o código de 6 números para o e-mail. Em teste o servidor devolve o código (`codigoDev`). */
 export function pedirCodigo(email: string): Promise<{ codigoDev?: string }> {
   return api('POST', '/v1/email/codigo', { email: email.trim() }, null);
-}
-
-export async function entrarComCodigo(email: string, codigo: string): Promise<void> {
-  const j = await api('POST', '/v1/email/entrar', { email: email.trim(), codigo: codigo.trim(), aparelho: nome() }, null);
-  entrou(j.token, j.conta?.email ?? email.trim().toLowerCase());
 }
 
 /** Entrar com e-mail e senha (para quem criou uma). */
@@ -470,9 +464,6 @@ function ligarAoVivo(): void {
     }
   })();
 }
-
-/** Ligado ao servidor em tempo real agora? (Ajustes > Conta pode mostrar.) */
-export function aoVivoLigado(): boolean { return aoVivoConectado; }
 
 let iniciada = false;
 /** Na abertura: liga a sincronia (abrir, voltar para o app, trocar de tela, mudanças e o aviso ao vivo). */

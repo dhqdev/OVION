@@ -78,7 +78,3 @@ export interface SeriesEpisodeInfo {
   seriesName: string;
 }
 
-export interface MovieCategory {
-  name: string;
-  movies: Movie[];
-}

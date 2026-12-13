@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { descreverAparelho } from '../services/telemetria';
+import { descreverAparelho } from '../plataforma/aparelho';
 import { BarraTopo } from './BarraTopo';
 import { GuiaInstalacao, type TvInstalavel } from './GuiaInstalacao';
 import './AppDownload.css';

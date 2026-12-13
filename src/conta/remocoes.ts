@@ -1,8 +1,8 @@
 /**
  * Registro do que foi removido ("onde parou", favoritos, Minhas listas), para a
- * sincronia não trazer de volta. Contrato em SaimoPlayer/docs/perfis.md:
+ * sincronia não trazer de volta. Contrato em backend/ovion/rotas/conta.py:
  * cada remoção é `{…, em}` e um item só fica se for mais novo que ela (o item
- * sem `em` conta como 0). As mesmas regras do servidor (SaimoConta/src/juntar.ts).
+ * sem `em` conta como 0). As mesmas regras do servidor (backend/ovion).
  *
  * - Por perfil (`saimo-remocoes`): `prog` e `fav` ({tipo, titulo, ano, em};
  *   ano vazio vale para qualquer ano), `canal` ({nome, em}), e quando cada

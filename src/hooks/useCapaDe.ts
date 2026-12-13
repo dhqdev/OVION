@@ -43,15 +43,6 @@ function guardar(i: ItemDestaque, capa: string): void {
   try { localStorage.setItem(CHAVE, JSON.stringify(m)); } catch { /* cheio: fica só na memória */ }
 }
 
-/** A capa que já se conhece, sem esperar nada (a do item, a guardada ou a do arquivo de fichas já lido). */
-export function capaConhecida(i: ItemDestaque): string | null {
-  if (i.capa) return i.capa;
-  const g = guardadas()[chaveDe(i)];
-  if (g) return g;
-  if (fichasLidas) return capaDaFicha(fichasLidas, i.titulo, i.tipo !== 'f', (i as { tmdbId?: string | number }).tmdbId);
-  return null;
-}
-
 /**
  * O arquivo de fichas (undefined enquanto carrega; null quando não há catálogo). Só é lido
  * quando o cartão precisa (`precisa`): o Início quase todo já vem com capa, e ler as fichas

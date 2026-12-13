@@ -14,10 +14,9 @@ import { playDash, type DashHandle } from '../services/dashPlayer';
 import { audioInteligenteService } from '../services/audioInteligente';
 import { zeroDelayService, EVENTO_ZERO_DELAY, type ModoZeroDelay } from '../services/zeroDelay';
 import { iniciarVigiaAoVivo, type VigiaAoVivoHandle, type LatenciaInfo } from '../utils/vigiaAoVivo';
-import * as telemetria from '../services/telemetria';
 import './VideoPlayer.css';
 import './AvisoApp.css';
-import { ehAppDaTv, ehTv } from '../plataforma/tv';
+import { ehTv } from '../plataforma/tv';
 import { BotaoModoTela } from './BotaoModoTela';
 import { ErroPlayer } from './ErroPlayer';
 import { useModoTela } from '../hooks/useModoTela';
@@ -46,7 +45,6 @@ interface VideoPlayerProps {
   hideFloatingCartao?: boolean;
 }
 
-const CHAVE_DICA_APP = 'saimo-dica-app-fechada';
 
 /** Erros fatais do hls.js em que a playlist não abre: insistir na mesma fonte não adianta. */
 const PLAYLIST_FATAL = new Set<string>([
@@ -54,18 +52,6 @@ const PLAYLIST_FATAL = new Set<string>([
   Hls.ErrorDetails.MANIFEST_PARSING_ERROR, Hls.ErrorDetails.LEVEL_LOAD_ERROR,
   Hls.ErrorDetails.LEVEL_EMPTY_ERROR,
 ]);
-
-/** O aviso do app some por 7 dias depois de fechado. */
-function dicaAppLiberada(): boolean {
-  try {
-    const em = Number(localStorage.getItem(CHAVE_DICA_APP) || 0);
-    return Date.now() - em > 7 * 24 * 60 * 60 * 1000;
-  } catch { return true; }
-}
-
-function fecharDicaApp(): void {
-  try { localStorage.setItem(CHAVE_DICA_APP, String(Date.now())); } catch { /* sem armazenamento */ }
-}
 
 export const VideoPlayer = memo(function VideoPlayer({
   channel,
@@ -90,9 +76,6 @@ export const VideoPlayer = memo(function VideoPlayer({
   const hlsRef = useRef<Hls | null>(null);
   const mpegtsRef = useRef<mpegts.Player | null>(null);
   const dashRef = useRef<DashHandle | null>(null);
-  /** Para o monitor: qual abertura é esta e se ela já avisou que tocou. */
-  const aberturaRef = useRef('');
-  const tentativaRef = useRef<{ titulo: string; url: string; fonte: number; desde: number; avisado: boolean } | null>(null);
   
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
@@ -156,7 +139,6 @@ export const VideoPlayer = memo(function VideoPlayer({
   const vigiaRef = useRef<VigiaAoVivoHandle | null>(null);
   const [toastZeroDelay, setToastZeroDelay] = useState<string | null>(null);
   // Canal pelo proxy do site: sugere o app, que toca direto (e não gasta o proxy).
-  const [dicaApp, setDicaApp] = useState(false);
   const toastTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -269,8 +251,7 @@ export const VideoPlayer = memo(function VideoPlayer({
    * mesmo, então essa tentativa vale.
    */
   const tentavel = useCallback(
-    // Na TV o app é instalado: http abre direto, sem a regra da página https.
-    (a: Attempt | undefined) => !!a && (ehAppDaTv() || a.viaProxy || !a.source.url.startsWith('http://')),
+    (a: Attempt | undefined) => !!a && (a.viaProxy || !a.source.url.startsWith('http://')),
     [],
   );
   const semCaminhoNoSite = attempts.length > 0 && !attempts.some(tentavel);
@@ -286,10 +267,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   // Trocar de canal recomeça pela fonte preferida, não pela que sobrou da última.
   useEffect(() => {
     setSourceIndex(0);
-    if (!channel) telemetria.parou();
-  }, [channel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => () => telemetria.parou(), []);
+  }, [channel?.id]);
 
   /*
    * Reprodução do canal, uma fonte por vez.
@@ -354,17 +332,7 @@ export const VideoPlayer = memo(function VideoPlayer({
       setIsLoading(false);
       return;
     }
-    const { source, url, viaProxy, nativo } = attempt;
-    setDicaApp(viaProxy && !ehAppDaTv() && !isMultiScreen && dicaAppLiberada());
-
-    // Monitor: trocar de canal ou escolher fonte à mão é uma abertura; descer
-    // para a próxima tentativa depois de uma falha, não.
-    const urlsDasFontes = [...new Set(attempts.map((a) => a.source.url))];
-    const posicaoDaFonte = urlsDasFontes.indexOf(source.url) + 1;
-    const chaveAbertura = `${channel.id}|${reloadTick}`;
-    telemetria.comecou('live', channel.name, source.url, posicaoDaFonte, aberturaRef.current !== chaveAbertura);
-    aberturaRef.current = chaveAbertura;
-    tentativaRef.current = { titulo: channel.name, url: source.url, fonte: posicaoDaFonte, desde: performance.now(), avisado: false };
+    const { source, url, viaProxy } = attempt;
 
     let cancelado = false;
 
@@ -434,11 +402,6 @@ export const VideoPlayer = memo(function VideoPlayer({
     const descer = (motivo: string) => {
       if (cancelado) return;
       pararRelogio();
-      // A tentativa direta que cai para a mesma fonte pelo proxy é bastidor,
-      // não falha do servidor — contá-la sujaria a taxa de falha dele.
-      if (attempts[sourceIndex + 1]?.source.url !== source.url) {
-        telemetria.falhou('live', channel.name, source.url, posicaoDaFonte, motivo);
-      }
       // Falhou direto e existe a mesma fonte pelo proxy: da próxima vez começa
       // por ela, em vez de gastar o relógio de novo no mesmo tropeço.
       if (!viaProxy) marcarSemCors(source.url);
@@ -450,7 +413,6 @@ export const VideoPlayer = memo(function VideoPlayer({
         setSourceIndex(seguinte);
         return;
       }
-      telemetria.caiu('live', channel.name, urlsDasFontes.length);
       setError('Erro ao carregar o canal. Tente novamente.');
       setIsLoading(false);
     };
@@ -510,18 +472,7 @@ export const VideoPlayer = memo(function VideoPlayer({
       });
     };
 
-    if (nativo) {
-      // TV: o decodificador da TV abre o HLS sozinho (sem CORS, com aceleração).
-      video.src = url;
-      video.addEventListener('loadedmetadata', () => {
-        setIsLoading(false);
-        video.muted = forceMutedRef.current || isMutedRef.current;
-        tocar();
-      }, { once: true });
-      video.addEventListener('error', () => falhar('nativo'), { once: true });
-      video.load();
-      retomar = () => { try { void video.play(); } catch { /* o vigia decide depois */ } };
-    } else if (isDash(source.url)) {
+    if (isDash(source.url)) {
       playDash(video, url, source, falhar, modoZeroDelayRef.current)
         .then((handle) => {
           if (cancelado) { handle.destroy(); return; }
@@ -655,7 +606,7 @@ export const VideoPlayer = memo(function VideoPlayer({
       window.clearInterval(timerLatencia);
       video.removeEventListener('timeupdate', marcarAvanco);
       limpar();
-      if (nativo || document.visibilityState === 'hidden') { video.removeAttribute('src'); video.load(); }
+      if (document.visibilityState === 'hidden') { video.removeAttribute('src'); video.load(); }
     };
   }, [channel, attempts, sourceIndex, reloadTick, semCaminhoNoSite, soNoApp, tentavel, suspenso]);
 
@@ -708,11 +659,6 @@ export const VideoPlayer = memo(function VideoPlayer({
     
     // Evento quando o vídeo está reproduzindo dados (frames)
     const handlePlaying = () => {
-      const t = tentativaRef.current;
-      if (t && !t.avisado) {
-        t.avisado = true;
-        telemetria.tocou('live', t.titulo, t.url, t.fonte, performance.now() - t.desde);
-      }
       setIsLoading(false);
       setError(null); // Limpa erro - vídeo está definitivamente funcionando
       recoveryAttemptsRef.current = 0;
@@ -1096,7 +1042,6 @@ export const VideoPlayer = memo(function VideoPlayer({
 
           <video
             ref={videoRef}
-            data-monitor="1"
             className={`video-element ${classeDoModo(modoTela)} ${isMirrored ? 'mirrored' : ''}`}
             playsInline
             onClick={handleVideoClick}
@@ -1429,21 +1374,6 @@ export const VideoPlayer = memo(function VideoPlayer({
           )}
 
           {/* Notificação flutuante de Zero Delay */}
-          {dicaApp && !error && (
-            <div className="dica-app" onClick={(e) => e.stopPropagation()}>
-              <span>Este canal toca mais leve no app grátis</span>
-              <a href="/app">Baixar app</a>
-              <button
-                type="button"
-                aria-label="Fechar aviso"
-                onClick={() => { fecharDicaApp(); setDicaApp(false); }}
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-                </svg>
-              </button>
-            </div>
-          )}
           {toastZeroDelay && (
             <div className="zero-delay-toast">
               <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">

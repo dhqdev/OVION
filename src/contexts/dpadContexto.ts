@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext } from 'react';
 
 /*
  * O contexto da navegação por controle e os hooks que o usam, fora do arquivo
@@ -38,51 +38,6 @@ export function useDpad() {
     throw new Error('useDpad must be used within a DpadNavigationProvider');
   }
   return context;
-}
-
-// Hook para tornar um elemento focável
-export function useFocusable(options: {
-  focusKey?: string;
-  disabled?: boolean;
-  onFocus?: () => void;
-  onBlur?: () => void;
-  autoFocus?: boolean;
-} = {}) {
-  const ref = useRef<HTMLElement>(null);
-  const { setFocus, isUsingDpad } = useDpad();
-  const { focusKey, disabled, onFocus, onBlur, autoFocus } = options;
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-
-    // Marca como focável
-    element.setAttribute('data-focusable', disabled ? 'false' : 'true');
-    element.setAttribute('tabindex', disabled ? '-1' : '0');
-    
-    if (focusKey) {
-      element.setAttribute('data-focus-key', focusKey);
-    }
-
-    // Auto focus
-    if (autoFocus && isUsingDpad && !disabled) {
-      setTimeout(() => setFocus(element), 100);
-    }
-
-    // Event listeners
-    const handleFocus = () => onFocus?.();
-    const handleBlur = () => onBlur?.();
-
-    element.addEventListener('focus', handleFocus);
-    element.addEventListener('blur', handleBlur);
-
-    return () => {
-      element.removeEventListener('focus', handleFocus);
-      element.removeEventListener('blur', handleBlur);
-    };
-  }, [focusKey, disabled, onFocus, onBlur, autoFocus, setFocus, isUsingDpad]);
-
-  return ref;
 }
 
 // Componente wrapper para tornar filhos focáveis

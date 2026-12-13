@@ -18,7 +18,6 @@ import { compararPt } from '../utils/ordem';
 import { filtrarKids, ehKids } from '../perfis/kids';
 import { linkFilmes } from './listas';
 import { acervosDasListas, assinaturaVodListas, chaveDoNome } from './minhasListas';
-import { melhorMatch, posterUrl, type TmdbTipo } from './tmdbService';
 import { peneirar as semDesligados } from './fontesDesativadas';
 import { conferirErro, conferirResposta } from '../plataforma/statusServicos';
 import { ehTv } from '../plataforma/tv';
@@ -116,11 +115,6 @@ function sincronizar(): string {
   }
   if (!memoriaLidaEm) memoriaLidaEm = agora;
   return base;
-}
-
-/** Puxar para atualizar: a próxima leitura busca o catálogo de novo (se já tem mais de 1 minuto). */
-export function esquecerCatalogo(): void {
-  if (memoriaLidaEm > 0 && Date.now() - memoriaLidaEm > 60 * 1000) baseDaMemoria = '';
 }
 
 function gaveta(letra: string): string {
@@ -824,24 +818,6 @@ async function colecaoBruto(tipo: ColecaoVod): Promise<SerieColecao[]> {
 // ============================================================
 // CAPAS
 // ============================================================
-
-/// Título -> capa. Vazio quer dizer procurado e não achado, e é guardado
-/// também: sem isso a mesma busca infrutífera se repetiria a cada rolagem.
-const capasEmMemoria = new Map<string, Promise<string | null>>();
-
-export function capa(titulo: string, serieBool: boolean): Promise<string | null> {
-  const chave = `${serieBool ? 's' : 'f'}:${titulo}`;
-  const existente = capasEmMemoria.get(chave);
-  if (existente) return existente;
-
-  const tipo: TmdbTipo = serieBool ? 'tv' : 'movie';
-  const promessa = melhorMatch(titulo, tipo)
-    .then((match) => posterUrl(match?.resultado.poster_path))
-    .catch(() => null);
-
-  capasEmMemoria.set(chave, promessa);
-  return promessa;
-}
 
 /**
  * As fileiras da tela inicial, prontas para desenhar.

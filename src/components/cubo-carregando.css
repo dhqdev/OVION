@@ -102,13 +102,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cubo { animation: none; transform: rotateX(-24deg) rotateY(38deg); }
 }
-
-/* Troca de tela (App.tsx, Suspense): área inteira, fundo do app. */
-.carregando-tela-cheia {
-  display: flex;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: var(--saimo-fundo, #0b0a12);
-}
 /* Dentro do player: sobre o vídeo escuro, texto branco e sem esticar. */
 .cubo-no-player { min-height: 0; flex: 0 0 auto; color: rgba(255, 255, 255, 0.86); }

@@ -11,7 +11,6 @@
 .modo-tv .barra-abas { gap: 8px; padding: 5px; border-radius: 32px; }
 .modo-tv .barra-abas button { height: 58px; padding: 0 26px; font-size: 1.02rem; gap: 10px; border-radius: 29px; }
 .modo-tv .barra-abas button svg { width: 26px; height: 26px; }
-.modo-tv .barra-capsula { height: 58px; border-radius: 29px; }
 .modo-tv .barra-direita { gap: 14px; font-size: 1.05rem; }
 .modo-tv .barra-direita svg { width: 28px; height: 28px; }
 /* Sem barra no topo: o menu da TV fica na lateral esquerda (MenuLateralTv.css). */

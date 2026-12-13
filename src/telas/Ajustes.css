@@ -35,7 +35,7 @@
 .parental-trancado { align-items: flex-start; }
 .parental-cadeado {
   display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px;
-  background: rgba(var(--saimo-acento-rgb), 0.16); color: var(--saimo-acento);
+  background: rgba(var(--ovion-acento-rgb), 0.16); color: var(--ovion-acento);
 }
 .parental-cadeado svg { width: 24px; height: 24px; }
 .parental-perfis { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -59,7 +59,7 @@
 /* Estatísticas e legendas */
 .estat-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
 .estat-cartao { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); }
-.estat-cartao strong { font-size: 1.45rem; line-height: 1.15; color: var(--saimo-acento, #4fe3d0); }
+.estat-cartao strong { font-size: 1.45rem; line-height: 1.15; color: var(--ovion-acento, #4fe3d0); }
 .estat-cartao span { font-size: 0.8rem; color: rgba(255, 255, 255, 0.65); }
 .estat-cartao.largo { grid-column: span 2; }
 .estat-cartao.largo strong { font-size: 1.05rem; color: #fff; }
@@ -88,8 +88,8 @@
 .ajustes-perfil-cartao .perfil-avatar { border-radius: 16px; }
 .ajustes-perfil-cartao strong { font-size: 0.92rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ajustes-perfil-cartao span { font-size: 0.74rem; color: rgba(255, 255, 255, 0.55); }
-.ajustes-perfil-cartao.atual { border-color: var(--saimo-acento, #4fe3d0); background: rgba(79, 227, 208, 0.08); }
-.ajustes-perfil-cartao.atual span { color: var(--saimo-acento, #4fe3d0); font-weight: 700; }
+.ajustes-perfil-cartao.atual { border-color: var(--ovion-acento, #4fe3d0); background: rgba(79, 227, 208, 0.08); }
+.ajustes-perfil-cartao.atual span { color: var(--ovion-acento, #4fe3d0); font-weight: 700; }
 .ajustes-perfil-mais {
   display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; font-size: 30px !important;
   color: rgba(255, 255, 255, 0.7) !important; border: 2px dashed rgba(255, 255, 255, 0.25);
@@ -135,11 +135,11 @@
 .legenda-campo .ajustes-rotulo::before {
   content: '';
   width: 4px; height: 14px; border-radius: 2px;
-  background: linear-gradient(180deg, var(--saimo-acento, #4fe3d0), var(--saimo-roxo, #a35cf0));
+  background: linear-gradient(180deg, var(--ovion-acento, #4fe3d0), var(--ovion-roxo, #a35cf0));
 }
 .legenda-campo-valor {
   font-size: 0.8rem; font-weight: 600;
-  color: var(--saimo-acento, #4fe3d0);
+  color: var(--ovion-acento, #4fe3d0);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .legenda-campo .pilulas { gap: 8px 10px; }
@@ -257,7 +257,7 @@
 .ajc-perfil-texto strong { font-size: 1.7rem; font-weight: 800; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ajc-selo {
   display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 3px 11px; border-radius: 999px;
-  font-size: 0.76rem; font-weight: 700; color: var(--saimo-roxo-claro);
+  font-size: 0.76rem; font-weight: 700; color: var(--ovion-roxo-claro);
   background: rgba(139, 92, 246, 0.2); border: 1px solid rgba(167, 139, 250, 0.45);
 }
 .ajc-selo svg { font-size: 0.85rem; }
@@ -378,7 +378,7 @@
 .pd-lista small { font-size: 0.8rem; line-height: 1.45; color: rgba(255, 255, 255, 0.6); }
 .pd-lista-icone {
   display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; font-size: 17px;
-  color: var(--saimo-roxo-claro); background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(167, 139, 250, 0.2);
+  color: var(--ovion-roxo-claro); background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(167, 139, 250, 0.2);
 }
 .pd-acoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .pd-acao, .pd-doc {

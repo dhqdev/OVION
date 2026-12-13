@@ -142,16 +142,3 @@ export function prepararProximaVitrine(atual: ItemVitrine, itens: ItemVitrine[])
   window.setTimeout(() => { if (ocioso) ocioso(baixar, { timeout: 8000 }); else baixar(); }, 3000);
 }
 
-/** Só mostra a imagem depois de carregada (entra com fade, sem pintar pela metade). */
-export function useImagemPronta(url: string | undefined): boolean {
-  const [pronta, setPronta] = useState<string | null>(null);
-  useEffect(() => {
-    if (!url) return;
-    let vivo = true;
-    const img = new Image();
-    img.onload = () => { if (vivo) setPronta(url); };
-    img.src = url;
-    return () => { vivo = false; };
-  }, [url]);
-  return !!url && pronta === url;
-}

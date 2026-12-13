@@ -1,7 +1,7 @@
 /**
  * Perfis: cada um com os seus favoritos, onde parou e recentes; as listas, as
  * fontes e os ajustes são do aparelho todo. Contrato comum dos apps em
- * SaimoPlayer/docs/perfis.md.
+ * backend/ovion/rotas/conta.py.
  *
  * Como o site guarda: o perfil principal usa as chaves de sempre (quem já usava
  * não perde nada); os outros, a mesma chave com o sufixo `@<id>`. Em vez de
@@ -131,9 +131,6 @@ const DO_PERFIL = new Set([
   'tv-favorites', 'tv-last-channel', 'saimo-vod-favoritos', 'saimo-continuar', 'saimo-buscas-recentes',
   'saimo-radios-recentes', 'saimo-radios-favoritas', 'saimo-novelinhas-progresso', 'current-movie-id', 'saimo-assistidos', 'saimo-novos-episodios', 'saimo-remocoes',
   'saimo-curtidas', 'ovion-gostos', 'ovion-destaque-v1', 'ovion-sugestoes-v1',
-  // App da Samsung e da LG (tv-native), que usa este mesmo módulo.
-  'saimo_tv_fav_channels', 'saimo_tv_fav_vod', 'saimo_tv_vod_progress', 'saimo_tv_ultimo_canal',
-  'saimo_novelinhas_parada',
 ]);
 const PREFIXOS_DO_PERFIL = ['movie-progress-'];
 
@@ -309,8 +306,6 @@ export function entrar(id: string): void {
 
 /** Onde ficam as imagens: o site serve os SVG em /avatares; o app da TV leva PNG em img/avatares. */
 let caminhoAvatar = (id: string) => `/avatares/${id}.svg`;
-export function definirCaminhoAvatar(f: (id: string) => string): void { caminhoAvatar = f; }
-
 export function avatarUrl(avatar: string): string {
   return avatarValido(avatar) ? caminhoAvatar(avatar) : '';
 }
@@ -380,7 +375,7 @@ export function gravarNoPerfil(chave: string, id: string, valor: string): void {
 
 /**
  * Junta os perfis que vieram de outro aparelho (Ovion Connect ou Conta Ovion),
- * com as regras de SaimoPlayer/docs/perfis.md: remoção mais nova que o perfil
+ * com as regras de backend/ovion/rotas/conta.py: remoção mais nova que o perfil
  * apaga; perfil novo entra se houver vaga; nome, avatar e Kids ficam com o `em`
  * maior. Devolve os ids que existem aqui depois de juntar.
  */

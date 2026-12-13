@@ -1,8 +1,5 @@
 /**
  * Cliente compartilhado de Addons Stremio, Bridge TMDB <-> IMDb e Sync (`{t: "dados"}`).
- *
- * ES5-safe (compatível com Chromium 38+ via Babel/tv_es5 e Node) e compartilhado entre
- * Web (`src/services/addons.ts`) e Smart TV nativa (`tv-native/src/core/Addons.ts`).
  */
 
 import {

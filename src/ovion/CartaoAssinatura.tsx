@@ -9,7 +9,7 @@ import {
   DIAS_PARA_RENOVAR, infoDoServidor, meusPagamentos, minhaConta,
   type AssinaturaOvion, type ContaOvion, type InfoDoServidor, type PagamentoOvion,
 } from '../conta/conta';
-import { useConta } from '../conta/ContaSaimo';
+import { useConta } from '../conta/ContaOvion';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { abrirEscolha, assinar, ativo, sairDoPerfil, versaoAtual } from '../perfis/perfis';

@@ -17,6 +17,3 @@ export function needsProxy(url: string): boolean {
   return sourceNeedsProxy({ url });
 }
 
-export function isProd(): boolean {
-  return import.meta.env.PROD;
-}

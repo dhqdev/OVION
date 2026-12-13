@@ -6,7 +6,7 @@
  * a Conta Ovion continua sendo a primeira opção em Ajustes.
  */
 import { useState } from 'react';
-import { useConta } from './ContaSaimo';
+import { useConta } from './ContaOvion';
 import { EntrarComQrOuEmail } from './EntrarComQr';
 import './boasvindas.css';
 

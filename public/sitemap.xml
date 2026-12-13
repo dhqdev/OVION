@@ -31,16 +31,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://ovion.tekvosoft.com/eventos</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://ovion.tekvosoft.com/formato</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
     <loc>https://ovion.tekvosoft.com/suporte</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

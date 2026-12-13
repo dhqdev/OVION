@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { buildQrSvg } from '../../utils/qrCode';
 import { EVENTO_CHAT, minhaConta, sair, type ContaOvion } from '../../conta/conta';
 import { Mensagens } from './Mensagens';
-import { useConta } from '../../conta/ContaSaimo';
+import { useConta } from '../../conta/ContaOvion';
 import { MarcaOvion } from '../Logo';
 import { TelaEntrada } from '../Portao';
 import { entrarComo } from '../entrarComo';

@@ -28,11 +28,11 @@
 /* Aberta: borda acesa, a lupa na cor do Ovion e o × para fechar. */
 .busca-universal.aberta {
   color: #fff;
-  border-color: rgba(var(--saimo-acento-rgb), 0.7);
+  border-color: rgba(var(--ovion-acento-rgb), 0.7);
   background: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 0 0 4px rgba(var(--saimo-acento-rgb), 0.14);
+  box-shadow: 0 0 0 4px rgba(var(--ovion-acento-rgb), 0.14);
 }
-.busca-universal.aberta svg { color: var(--saimo-acento); }
+.busca-universal.aberta svg { color: var(--ovion-acento); }
 .busca-universal-fechar {
   flex: none; width: 30px; height: 30px; margin-right: -6px;
   display: grid; place-items: center; border-radius: 50%;
@@ -104,7 +104,7 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
 .busca-painel {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 950;
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  background: var(--saimo-fundo);
+  background: var(--ovion-fundo);
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
   animation: busca-painel-entra 0.22s ease-out both;
 }
@@ -121,7 +121,7 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
 .modo-tv .busca-miolo { padding-left: 7%; max-width: 1000px; }
 .busca-dica { color: rgba(255, 255, 255, 0.5); font-size: 0.92rem; margin: 0.6rem 0 1rem; }
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .busca-painel { background: var(--saimo-fundo); }
+  .busca-painel { background: var(--ovion-fundo); }
   .busca-painel .tela-miolo { padding-left: 16px; padding-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

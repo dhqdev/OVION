@@ -8,18 +8,9 @@
  * contraste…), para todo mundo ver o mesmo Ovion.
  */
 
-/** O gradiente do Ovion: lilás → violeta. Para quem desenha fora do CSS (SVG, canvas). */
-export const COR_DO_OVION = {
-  inicio: '#a78bfa',
-  fim: '#7c3aed',
-  acento: '#a78bfa',
-  roxo: '#8b5cf6',
-  fundo: '#0b0a12',
-} as const;
-
 const CHAVE_ANTIGA = 'saimo-tema';
 const MARCAS_ANTIGAS = ['tamanho', 'negrito', 'contraste', 'focoForte', 'espacado', 'legivel', 'destacar', 'animacoes'];
-const VARIAVEIS_ANTIGAS = ['--saimo-acento', '--saimo-acento-rgb', '--saimo-roxo', '--saimo-roxo-rgb', '--saimo-roxo-claro', '--saimo-roxo-escuro', '--saimo-fundo'];
+const VARIAVEIS_ANTIGAS = ['--ovion-acento', '--ovion-acento-rgb', '--ovion-roxo', '--ovion-roxo-rgb', '--ovion-roxo-claro', '--ovion-roxo-escuro', '--ovion-fundo'];
 
 export function iniciarTema(): void {
   if (typeof document === 'undefined') return;

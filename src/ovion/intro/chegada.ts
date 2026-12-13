@@ -283,9 +283,3 @@ export function chegadaEm(tipo: TipoChegada, t: number, xEntrada: number): PoseC
   return { mochi, pecas };
 }
 
-/** Quando a chegada faz barulho (tempo real): para o som (scripts/intro/som/compor.py usa a mesma tabela). */
-export const SONS_DA_CHEGADA: Record<TipoChegada, { pop: number }> = {
-  cometa: { pop: 0.5 }, presente: { pop: 0.56 }, foguete: { pop: 0.46 }, canhao: { pop: 0.6 }, ovo: { pop: 0.62 },
-  flor: { pop: 0.56 }, 'balao-coracao': { pop: PRELUDIO }, 'balao-junino': { pop: PRELUDIO }, aviao: { pop: PRELUDIO },
-  bolha: { pop: 0.7 }, fumaca: { pop: 0.4 },
-};

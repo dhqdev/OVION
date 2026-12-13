@@ -19,8 +19,6 @@ type JanelaTv = Window & {
   webOS?: unknown;
   PalmSystem?: unknown;
   /** Marca gravada por um pacote antigo que roda o app de dentro dele (file://). */
-  __SAIMO_TV__?: string;
-  __OVION_TV__?: string;
   /** Ponte do app Ovion TV para Android (tv/android): sair do app. */
   OvionApp?: { sair?: () => void };
 };
@@ -61,8 +59,6 @@ function marcaPedida(): MarcaTv {
 export function marcaTv(): MarcaTv {
   const w = janela();
   if (!w) return null;
-  const gravada = w.__OVION_TV__ || w.__SAIMO_TV__;
-  if (gravada && MARCAS.indexOf(gravada) >= 0) return gravada as MarcaTv;
   const pedida = marcaPedida();
   if (pedida) return pedida;
   const ua = navigator.userAgent;
@@ -73,18 +69,6 @@ export function marcaTv(): MarcaTv {
 }
 
 export function ehTv(): boolean {
-  return marcaTv() !== null;
-}
-
-/**
- * O app rodando de dentro do pacote (file://), e não de um endereço https. Só aí o app
- * escapa das regras de página https (vídeo http, CORS). Os apps Ovion das TVs (Samsung, LG
- * e Android) abrem o próprio site em https: seguem as mesmas regras do notebook, com o
- * proxy do servidor do Ovion.
- */
-export function ehAppDaTv(): boolean {
-  const w = janela();
-  if (!w || typeof location === 'undefined' || location.protocol !== 'file:') return false;
   return marcaTv() !== null;
 }
 
@@ -119,12 +103,6 @@ const POR_CODIGO: Record<number, string> = { 37: 'ArrowLeft', 38: 'ArrowUp', 39:
 let ultimaSeta = 0;
 export function setaRecente(ms = 400): boolean {
   return Date.now() - ultimaSeta < ms;
-}
-
-/** Ação de mídia que a LG fez da seta (sem a tecla ter chegado): vira a seta. */
-export function setaPelaMidia(key: 'ArrowLeft' | 'ArrowRight'): void {
-  if (setaRecente()) return;
-  tecla(document.activeElement ?? document, key, key === 'ArrowLeft' ? 37 : 39);
 }
 
 function aoApertar(e: KeyboardEvent): void {
@@ -254,25 +232,4 @@ export function iniciarTv(): void {
     const tratado = tecla(document.activeElement ?? document, 'Escape', 27);
     if (!tratado) pedirParaSair();
   };
-}
-
-/**
- * A TV toca HLS pelo próprio decodificador, sem passar por CORS nem por MSE: é o
- * caminho mais confiável para http e para os servidores que exigem cabeçalhos.
- */
-export function hlsNativo(): boolean {
-  if (!ehAppDaTv() || typeof document === 'undefined') return false;
-  try {
-    return !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
-  } catch { return false; }
-}
-
-/**
- * Dentro de um app Ovion (TV, TV Box, celular Android, computador): aí não faz
- * sentido sugerir "baixe o aplicativo". Os apps abrem o site com a marca no
- * navegador (OvionTV/OvionApp) ou com ?tv=; o de computador tem proxy próprio.
- */
-export function noAppOvion(): boolean {
-  if (typeof navigator !== 'undefined' && /\bOvion(App|TV)\//.test(navigator.userAgent)) return true;
-  return marcaTv() !== null || !!(globalThis as { __SAIMO_PROXY__?: string }).__SAIMO_PROXY__;
 }

@@ -19,7 +19,7 @@
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: var(--saimo-fundo, #0a0a0a);
+  background: var(--ovion-fundo, #0a0a0a);
   opacity: 0;
   pointer-events: none;
   transition: opacity 300ms ease;

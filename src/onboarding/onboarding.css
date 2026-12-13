@@ -105,7 +105,6 @@
 .onb h1 { font-size: clamp(34px, 6vw, 56px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; margin: 22px 0 0; }
 .onb h2 { font-size: clamp(26px, 4.4vw, 36px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
 .onb-sub { margin: 10px 0 0; color: rgba(255, 255, 255, 0.66); font-size: 16px; line-height: 1.5; }
-.onb-rotulo { margin: 26px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
 .onb-grad { background: linear-gradient(100deg, var(--ciano), #7aa8ff 50%, var(--roxo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ── boas-vindas e pronto ── */
@@ -199,7 +198,7 @@
   position: absolute; top: -7px; right: -7px; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 0;
   background: #fff; color: #111; font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }
-.onb-selo-kids, .perfis-selo-kids-onb {
+.onb-selo-kids {
   position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 3px 8px; border-radius: 999px;
   background: linear-gradient(90deg, #ffd23f, #ff7eb3); color: #2a0b1c; font-size: 10px; font-weight: 900; letter-spacing: 0.06em;
 }
@@ -213,12 +212,6 @@
 .onb-chave input:focus-visible + .onb-chave-trilho { box-shadow: 0 0 0 3px rgba(79, 227, 208, 0.4); }
 .onb-pin { letter-spacing: 0.3em; }
 .onb-aviso { margin: 12px 0 0; color: #ffb3b3; font-size: 14px; }
-.onb-ligados {
-  display: flex; align-items: center; gap: 10px; margin: 22px 0 0; padding: 12px 14px; border-radius: 14px;
-  background: rgba(79, 227, 208, 0.08); border: 1px solid rgba(79, 227, 208, 0.22); color: rgba(255, 255, 255, 0.8); font-size: 14px; line-height: 1.4;
-}
-.onb-ligados svg { flex: none; width: 20px; height: 20px; fill: var(--ciano); }
-.onb-ligados strong { color: #fff; word-break: break-all; }
 
 /* ── gostos ── */
 .onb-generos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 22px; }
@@ -269,16 +262,6 @@
 .onb-pronto-perfis { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 26px 0 0; padding: 0; }
 .onb-pronto-perfis li { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.8); animation: onb-surge 0.5s calc(0.4s + var(--k) * 80ms) ease both; }
 .onb-pronto-perfis .perfil-avatar { border-radius: 26%; }
-.onb-dicas { list-style: none; display: grid; gap: 10px; margin: 28px auto 0; padding: 0; max-width: 420px; text-align: left; animation: onb-sobe-texto 0.6s 0.6s ease both; }
-.onb-dicas li {
-  padding: 12px 16px 12px 44px; position: relative; border-radius: 14px; background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.72); font-size: 15px; line-height: 1.4;
-}
-.onb-dicas li::before {
-  content: ''; position: absolute; left: 16px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
-  background: linear-gradient(135deg, var(--ciano), var(--roxo));
-}
-.onb-dicas strong { color: #fff; }
 .onb-pronto .onb-botao { margin-top: 30px; min-width: 260px; animation: onb-sobe-texto 0.6s 0.75s ease both; }
 
 @media (max-width: 560px) {
@@ -293,8 +276,6 @@
   .onb-check svg { width: 40px; height: 40px; }
   .onb-pronto h1 { margin-top: 16px; }
   .onb-pronto-perfis { margin-top: 18px; }
-  .onb-dicas { margin-top: 18px; gap: 8px; }
-  .onb-dicas li { padding: 10px 14px 10px 40px; font-size: 14px; }
   .onb-pronto .onb-botao { margin-top: 22px; width: 100%; }
 }
 
@@ -353,8 +334,6 @@
 
 /* ── espera: só abre com as imagens baixadas ── */
 .onb-esperando { display: grid; place-items: center; }
-.onb-pulsa { animation: onb-pulsa 1.2s ease-in-out infinite; filter: drop-shadow(0 10px 40px rgba(139, 92, 246, 0.45)); }
-@keyframes onb-pulsa { 50% { opacity: 0.5; transform: scale(0.92); } }
 
 /* ── botões do passo (rodapé) ── */
 .onb-rodape { display: flex; gap: 10px; margin-top: 26px; animation: onb-rodape 0.45s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -399,7 +378,7 @@
   .onb-boas p { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .onb-rodape, .onb-genero.on, .onb-cartao h2, .onb-pronto-perfis li, .onb-pulsa { animation: none; }
+  .onb-rodape, .onb-genero.on, .onb-cartao h2, .onb-pronto-perfis li { animation: none; }
 }
 .onb-rodape .onb-botao:disabled { opacity: 1; background: #24273d; color: rgba(255, 255, 255, 0.55); }
 

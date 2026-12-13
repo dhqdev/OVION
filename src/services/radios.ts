@@ -1,5 +1,5 @@
 /**
- * A lista de rádios: `vod/radios.txt` do SaimoPlayer, uma por linha,
+ * A lista de rádios: `vod/radios.txt`, uma por linha,
  * `nome|endereço|logo|país` (logo e país são opcionais; o país é o código de
  * duas letras, como `br` ou `pt`). Porte de `Radios.kt`.
  *
