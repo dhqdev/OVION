@@ -89,6 +89,9 @@ const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semK
   { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
 ];
 
+/** Na TV ficam só os ajustes que se usam com o controle: conta, privacidade e "Mais" saem da lista. */
+const FORA_DA_TV = new Set<IdGrupo>(['conta', 'privacidade', 'mais']);
+
 /** Falar com o suporte: abre o chat por cima (com o número de mensagens novas). */
 function CartaoSuporte() {
   const c = useChat();
@@ -231,7 +234,8 @@ function AjustesConteudo() {
   }, [grupoAberto]);
 
   const abrirGrupo = (id: IdGrupo) => navigate(`/ajustes#${id}`, { state: { deGrupos: true } });
-  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids));
+  const naTv = ehTv();
+  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
 
   return (
     <div className="tela tela-com-barra">

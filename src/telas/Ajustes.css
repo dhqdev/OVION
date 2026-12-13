@@ -444,23 +444,33 @@
 .modo-tv .ajustes::before { display: none; }
 .modo-tv .ajustes-titulo { font-size: 56px; line-height: 1.1; margin: 8px 0 28px; letter-spacing: 0; }
 
-/* Cartão de quem assiste */
+/* Cartão de quem assiste: uma linha só, tudo centrado na altura. Avatar, o nome com o rótulo
+   em cima, e do lado direito o estado e os botões, lado a lado. Margens no lugar de gap (TV antiga). */
 .modo-tv .ajc-perfil {
-  padding: 28px 36px; border-radius: 26px; gap: 32px; box-shadow: none;
+  display: flex; align-items: center; gap: 0; min-height: 172px; box-sizing: border-box;
+  padding: 28px 40px; border-radius: 26px; box-shadow: none;
   background: #171a2b; border: 2px solid #262a40;
 }
+.modo-tv .ajc-perfil-divisor { display: none; }
+.modo-tv .ajc-perfil-avatar { margin-right: 32px; }
 .modo-tv .ajc-perfil-avatar .perfil-avatar { width: 112px !important; height: 112px !important; border-radius: 26px; box-shadow: none; }
-.modo-tv .ajc-perfil-texto small { font-size: 17px; }
-.modo-tv .ajc-perfil-texto strong { font-size: 42px; }
-.modo-tv .ajc-selo { font-size: 18px; padding: 5px 14px; margin-top: 6px; }
-.modo-tv .ajc-estado { font-size: 18px; padding: 7px 16px; background: #0f1120; }
+.modo-tv .ajc-perfil-texto { gap: 0; }
+.modo-tv .ajc-perfil-texto small {
+  font-size: 20px; font-weight: 600; text-transform: none; letter-spacing: 0; color: rgba(255, 255, 255, 0.6); margin-bottom: 2px;
+}
+.modo-tv .ajc-perfil-texto strong { font-size: 44px; line-height: 1.12; }
+.modo-tv .ajc-selo { font-size: 18px; padding: 5px 14px; margin-top: 10px; }
+.modo-tv .ajc-perfil-lado { flex-direction: row; align-items: center; gap: 0; margin-left: 32px; }
+.modo-tv .ajc-estado { height: 48px; box-sizing: border-box; margin-right: 24px; font-size: 18px; padding: 0 18px; background: #0f1120; }
 .modo-tv .ajc-estado.on i { box-shadow: none; }
+.modo-tv .ajc-perfil-botoes { gap: 0; }
+.modo-tv .ajc-perfil-botoes .ajc-botao + .ajc-botao { margin-left: 14px; }
 .modo-tv .ajc-botao { height: 62px; padding: 0 28px; border-radius: 31px; font-size: 22px; transition: none; background: #23263c; border: 2px solid #2e3250; }
 .modo-tv .ajc-botao svg { font-size: 28px; }
 .modo-tv .ajc-sair { width: 62px; padding: 0; }
 
-/* Os grupos: três cartões por linha, todos da mesma altura */
-.modo-tv .ajc-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 32px 0 48px; }
+/* Os grupos: dois cartões largos por linha, todos da mesma altura */
+.modo-tv .ajc-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 32px 0 48px; }
 .modo-tv .ajc-cartao {
   height: 210px; min-height: 0; padding: 30px 34px; gap: 0; border-radius: 26px;
   justify-content: space-between; box-shadow: none; transition: none;
