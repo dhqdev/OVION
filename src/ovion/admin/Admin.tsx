@@ -2,7 +2,7 @@
  * Painel do super admin (/admin): usuários (com assinatura e perfis dentro de cada um), planos, curtidas e acessos.
  * Conversa com o backend em Python por /api/admin/* usando a sessão da conta.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { buildQrSvg } from '../../utils/qrCode';
 import { EVENTO_CHAT, minhaConta, sair, type ContaOvion } from '../../conta/conta';
@@ -45,7 +45,44 @@ const Icone = {
   sair: <svg {...IC}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
   voltar: <svg {...IC}><path d="m15 18-6-6 6-6" /></svg>,
   seta: <svg {...IC}><path d="m9 18 6-6-6-6" /></svg>,
+  entrarComo: <svg {...IC}><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="m9 17 5-5-5-5M14 12H3" /></svg>,
+  pausar: <svg {...IC}><circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" /></svg>,
+  reativar: <svg {...IC}><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5 3.5-5 3.5z" /></svg>,
+  apagar: <svg {...IC}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>,
 };
+
+/**
+ * Caixa das tabelas: mostra a tabela só quando ela cabe inteira na largura (sem rolar para o lado).
+ * Quando não cabe (iPad, notebook pequeno, celular, coluna estreita do resumo), cada linha vira uma ficha.
+ */
+function Rolagem({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const largura = useRef(-1);
+  const medir = useCallback((forcar?: boolean) => {
+    const el = ref.current;
+    const t = el?.querySelector('table');
+    if (!el || !t) return;
+    const w = el.clientWidth;
+    if (!forcar && w === largura.current) return;
+    largura.current = w;
+    el.classList.remove('empilhada');
+    el.classList.add('medindo');
+    const precisa = t.offsetWidth;
+    el.classList.remove('medindo');
+    el.classList.toggle('empilhada', precisa > w + 1);
+  }, []);
+  // A cada mudança dos dados confere de novo (uma linha nova pode ser mais larga).
+  useLayoutEffect(() => { medir(true); });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => medir());
+    ro.observe(el);
+    void document.fonts?.ready.then(() => medir(true));
+    return () => ro.disconnect();
+  }, [medir]);
+  return <div ref={ref} className="adm-rolagem">{children}</div>;
+}
 
 const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: ReactNode }[] = [
   { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
@@ -365,9 +402,9 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
         <button className="adm-primario" onClick={() => setNovo(true)}>+ Novo usuário</button>
       </div>
       {!lista ? <EsqueletoLinhas linhas={6} /> : lista.length === 0 ? <Vazio texto="Nenhum usuário encontrado." /> : (
-        <div className="adm-rolagem">
+        <Rolagem>
           <table className="adm-tabela clicavel">
-            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Plano</th><th>Telas</th><th>Vence</th><th>Último acesso</th><th>Conectados</th><th title="Dados que passaram pelo servidor nos últimos 30 dias">Uso 30 dias</th><th /></tr></thead>
+            <thead><tr><th>Usuário</th><th>Assinatura</th><th>Vence</th><th>Último acesso</th><th title="Dados que passaram pelo servidor nos últimos 30 dias">Uso 30 dias</th><th /></tr></thead>
             <tbody>
               {lista.map((u) => (
                 <tr key={u.id} onClick={() => abrir(u.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && abrir(u.id)}>
@@ -375,29 +412,31 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
                     <div className="adm-pessoa">
                       <span className="adm-avatar">{(u.nome || u.email).charAt(0).toUpperCase()}</span>
                       <div><strong>{u.nome || u.email.split('@')[0]}</strong> <Papel p={u.papel} />{!u.ativo && <span className="adm-selo vermelho">Suspenso</span>}
-                        <small className="adm-fraco">{u.email}</small></div>
+                        <small className="adm-fraco" title={u.email}>{u.email}</small></div>
                     </div>
                   </td>
-                  <td data-rotulo="Assinatura">{u.papel === 'usuario' ? <Selo s={u.assinatura} /> : <span className="adm-fraco">Livre</span>}</td>
-                  <td data-rotulo="Plano">{u.assinatura?.plano?.nome ?? '—'}</td>
-                  <td data-rotulo="Telas">{u.papel === 'usuario' ? textoTelas(u.assinatura) : '—'}</td>
+                  <td data-rotulo="Assinatura">
+                    {u.papel === 'usuario' ? <Selo s={u.assinatura} /> : <span className="adm-fraco">Livre</span>}
+                    {u.papel === 'usuario' && u.assinatura && (
+                      <small className="adm-fraco adm-curto" title={u.assinatura.plano?.nome ?? 'Personalizada'}>{u.assinatura.plano?.nome ?? 'Personalizada'} · {u.assinatura.telas ? `${u.assinatura.telas} tela${u.assinatura.telas === 1 ? '' : 's'}` : 'telas livres'}</small>
+                    )}
+                  </td>
                   <td data-rotulo="Vence"><Vencimento a={u.assinatura} /></td>
-                  <td data-rotulo="Último acesso">{dataHora(u.ultimoAcessoEm)}</td>
-                  <td data-rotulo="Conectados">{u.sessoes}</td>
+                  <td data-rotulo="Último acesso">{dataHora(u.ultimoAcessoEm)}<small className="adm-fraco">{u.sessoes} conectado{u.sessoes === 1 ? '' : 's'}</small></td>
                   <td data-rotulo="Uso 30 dias">{u.trafego30Dias ? tamanho(u.trafego30Dias) : '—'}</td>
-                  <td className="adm-acoes-celula"><div className="adm-botoes">
+                  <td className="adm-acoes-celula"><div className="adm-botoes adm-botoes-icone">
                     {u.papel === 'usuario' && (
-                      <button className="adm-entrar" title="Abrir o app logado como este cliente"
-                        onClick={(e) => { e.stopPropagation(); void entrarNoCliente(u, eu.email ?? ''); }}>Entrar como</button>
+                      <button className="adm-entrar" title="Entrar como: abrir o app logado como este cliente" aria-label="Entrar como este cliente"
+                        onClick={(e) => { e.stopPropagation(); void entrarNoCliente(u, eu.email ?? ''); }}>{Icone.entrarComo}<span>Entrar como</span></button>
                     )}
                     {u.papel === 'usuario' && (
-                      <button title={u.ativo ? 'Suspender o acesso deste cliente' : 'Reativar este cliente'}
+                      <button title={u.ativo ? 'Suspender o acesso deste cliente' : 'Reativar este cliente'} aria-label={u.ativo ? 'Suspender' : 'Reativar'}
                         onClick={(e) => { e.stopPropagation(); void alternarSuspensao(u).then((ok) => ok && carregar()); }}>
-                        {u.ativo ? 'Suspender' : 'Reativar'}</button>
+                        {u.ativo ? Icone.pausar : Icone.reativar}<span>{u.ativo ? 'Suspender' : 'Reativar'}</span></button>
                     )}
                     {u.email !== eu.email && (
-                      <button className="perigo" title={u.papel === 'superadmin' ? 'Apagar este super admin' : 'Apagar este cliente'}
-                        onClick={(e) => { e.stopPropagation(); void apagarCliente(u).then((ok) => ok && carregar()); }}>Apagar</button>
+                      <button className="perigo" title={u.papel === 'superadmin' ? 'Apagar este super admin' : 'Apagar este cliente'} aria-label="Apagar"
+                        onClick={(e) => { e.stopPropagation(); void apagarCliente(u).then((ok) => ok && carregar()); }}>{Icone.apagar}<span>Apagar</span></button>
                     )}
                     <span className="adm-seta" aria-hidden="true">{Icone.seta}</span>
                   </div></td>
@@ -405,7 +444,7 @@ function Usuarios({ planos, filtro, aoFiltrar, abrir }: { planos: Plano[]; filtr
               ))}
             </tbody>
           </table>
-        </div>
+        </Rolagem>
       )}
       {novo && <NovoUsuario planos={planos} aoFechar={() => setNovo(false)} aoCriar={(id) => { setNovo(false); abrir(id); }} />}
     </>
@@ -807,7 +846,7 @@ function AcoesAssinatura({ a, aoMudar, aoEditar }: { a: Assinatura; aoMudar: () 
 function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]; aoMudar: () => void; semUsuario?: boolean }) {
   const [editando, setEditando] = useState<Assinatura | null>(null);
   return (
-    <div className="adm-rolagem">
+    <Rolagem>
       <table className="adm-tabela">
         <thead><tr>{!semUsuario && <th>Usuário</th>}<th>Plano</th><th>Situação</th><th>Telas</th><th>Início</th><th>Vence</th><th>Valor</th><th /></tr></thead>
         <tbody>
@@ -826,7 +865,7 @@ function TabelaAssinaturas({ lista, aoMudar, semUsuario }: { lista: Assinatura[]
         </tbody>
       </table>
       {editando && <EditarAssinatura a={editando} aoFechar={() => setEditando(null)} aoSalvar={() => { setEditando(null); aoMudar(); }} />}
-    </div>
+    </Rolagem>
   );
 }
 
@@ -1317,7 +1356,7 @@ const MOTIVOS: Record<string, string> = {
 
 function TabelaAcessos({ lista, compacta }: { lista: Acesso[]; compacta?: boolean }) {
   return (
-    <div className="adm-rolagem">
+    <Rolagem>
       <table className="adm-tabela">
         {!compacta && <thead><tr><th>Quando</th><th>E-mail</th><th>Resultado</th><th>Como</th><th>Aparelho</th><th>IP</th></tr></thead>}
         <tbody>
@@ -1333,7 +1372,7 @@ function TabelaAcessos({ lista, compacta }: { lista: Acesso[]; compacta?: boolea
           ))}
         </tbody>
       </table>
-    </div>
+    </Rolagem>
   );
 }
 
@@ -1341,14 +1380,14 @@ function TabelaSessoes({ lista, aoMudar, comEmail }: { lista: Sessao[]; aoMudar:
   const [agora] = useState(() => Date.now());
   if (lista.length === 0) return <Vazio texto="Nenhum aparelho conectado." />;
   return (
-    <div className="adm-rolagem">
+    <Rolagem>
       <table className="adm-tabela">
         <thead><tr>{comEmail && <th>Usuário</th>}<th>Aparelho</th><th>Visto</th><th>Entrou</th><th>IP</th><th /></tr></thead>
         <tbody>
           {lista.map((s) => (
             <tr key={s.id}>
               {comEmail && <td data-rotulo="Usuário">{s.email}</td>}
-              <td data-rotulo="Aparelho">{agora - s.vistaEm < 15 * 60_000 && <span className="adm-online" title="Online" />} {aparelhoCurto(s.agente, s.aparelho)} {s.porAdmin && <span className="adm-selo amarelo">Super admin</span>}
+              <td data-rotulo="Aparelho"><span className="adm-aparelho">{agora - s.vistaEm < 15 * 60_000 && <span className="adm-online" title="Online" />} {aparelhoCurto(s.agente, s.aparelho)} {s.porAdmin && <span className="adm-selo amarelo">Super admin</span>}</span>
                 {s.assistindo && <small className="adm-assistindo-agora">▶ {s.assistindo.titulo || 'Assistindo'}{s.assistindo.perfil ? ` · ${s.assistindo.perfil}` : ''}</small>}</td>
               <td data-rotulo="Visto">{dataHora(s.vistaEm)}</td>
               <td data-rotulo="Entrou">{dataHora(s.criadaEm)}</td>
@@ -1358,7 +1397,7 @@ function TabelaSessoes({ lista, aoMudar, comEmail }: { lista: Sessao[]; aoMudar:
           ))}
         </tbody>
       </table>
-    </div>
+    </Rolagem>
   );
 }
 
@@ -1438,7 +1477,7 @@ function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
       </div>
       {!r ? <EsqueletoLinhas linhas={6} /> : vista === 'recentes' ? (
         recentes.length === 0 ? <Vazio texto={r.total ? 'Nada com esse filtro.' : 'Nenhum cliente avaliou um título ainda.'} /> : (
-          <div className="adm-rolagem">
+          <Rolagem>
             <table className="adm-tabela clicavel">
               <thead><tr><th>Quando</th><th>Cliente</th><th>Perfil</th><th>Título</th><th>Avaliação</th></tr></thead>
               <tbody>
@@ -1454,11 +1493,11 @@ function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Rolagem>
         )
       ) : (
         titulos.length === 0 ? <Vazio texto={r.total ? 'Nada com esse filtro.' : 'Nenhum cliente avaliou um título ainda.'} /> : (
-          <div className="adm-rolagem">
+          <Rolagem>
             <table className="adm-tabela clicavel">
               <thead><tr><th>Título</th><th>Amei</th><th>Gostei</th><th>Não é pra mim</th><th>Última</th></tr></thead>
               <tbody>
@@ -1474,7 +1513,7 @@ function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Rolagem>
         )
       )}
       <p className="adm-fraco adm-nota">As avaliações chegam quando o aparelho do cliente sincroniza com a conta (só clientes logados). Tirar a nota some daqui.</p>
@@ -1506,7 +1545,7 @@ function UsoDoCliente({ uso, telas, nome }: { uso: UsoCliente; telas: number | n
       <div className="adm-duas">
         <section className="adm-bloco">
           <h3>Consumo</h3>
-          <div className="adm-rolagem">
+          <Rolagem>
             <table className="adm-tabela adm-uso-tabela">
               <thead><tr><th /><th>Hoje</th><th>7 dias</th><th>30 dias</th><th>Total</th></tr></thead>
               <tbody>
@@ -1516,7 +1555,7 @@ function UsoDoCliente({ uso, telas, nome }: { uso: UsoCliente; telas: number | n
                 ))}
               </tbody>
             </table>
-          </div>
+          </Rolagem>
           <p className="adm-fraco adm-nota">Telas assistindo agora: <strong className="adm-total">{uso.telasAgora}{telas ? ` de ${telas}` : ''}</strong>
             {uso.medindoDesde ? ` · medindo desde ${data(new Date(`${uso.medindoDesde}T12:00:00`).getTime())}` : ' · ainda sem uso medido'}</p>
         </section>

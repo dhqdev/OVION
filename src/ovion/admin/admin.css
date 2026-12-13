@@ -533,6 +533,53 @@ html.adm-travado, html.adm-travado body { overflow: hidden; overscroll-behavior:
 .adm-tabela .adm-botoes { flex-wrap: nowrap; }
 .adm-acoes-celula { width: 1%; white-space: nowrap; }
 
+/*
+ * Tabelas sem rolagem para o lado: o <Rolagem> mede a tabela (com .medindo, sem quebrar linha)
+ * e, quando ela não cabe na largura, põe .empilhada e cada linha vira uma ficha.
+ */
+.adm-rolagem { container-type: inline-size; }
+.adm-rolagem.medindo .adm-tabela { width: max-content; }
+.adm-rolagem.medindo .adm-tabela th, .adm-rolagem.medindo .adm-tabela td { white-space: nowrap; }
+/* Textos longos não alargam a tabela: cortam com reticências (o texto inteiro fica no detalhe). */
+.adm-rolagem:not(.empilhada) .adm-tabela td small { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-rolagem:not(.empilhada) .adm-pessoa > div { max-width: 240px; min-width: 0; }
+.adm-rolagem:not(.empilhada) .adm-tabela th, .adm-rolagem:not(.empilhada) .adm-tabela td { padding-left: 14px; padding-right: 14px; }
+.adm-rolagem:not(.empilhada) .adm-botoes-icone .adm-seta { display: none; }
+.adm-rolagem:not(.empilhada) .adm-tabela td small.adm-curto { max-width: 160px; }
+.adm-rolagem:not(.empilhada) .adm-pessoa small { max-width: none; }
+.adm-tabela td > small { margin-top: 3px; }
+/* Botões só com ícone na tabela; com o nome na ficha. */
+.adm-botoes-icone button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.adm-botoes-icone button svg { width: 18px; height: 18px; flex: none; }
+.adm-rolagem:not(.empilhada) .adm-botoes-icone button { width: 38px; min-height: 38px; padding: 0; border-radius: 10px; }
+.adm-rolagem:not(.empilhada) .adm-botoes-icone button span { display: none; }
+.adm-botoes-icone .adm-entrar { min-height: 38px; }
+.adm-botoes .adm-entrar { border: 0; }
+
+.adm-rolagem.empilhada { overflow: visible; }
+.adm-rolagem.empilhada .adm-tabela thead { display: none; }
+.adm-rolagem.empilhada .adm-tabela, .adm-rolagem.empilhada .adm-tabela tbody, .adm-rolagem.empilhada .adm-tabela tr, .adm-rolagem.empilhada .adm-tabela td { display: block; width: 100%; box-sizing: border-box; }
+.adm-rolagem.empilhada .adm-tabela tr { padding: 14px 16px; border-bottom: 1px solid var(--adm-borda); }
+.adm-rolagem.empilhada .adm-tabela tr:last-child { border-bottom: 0; }
+.adm-rolagem.empilhada .adm-tabela td { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 5px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
+.adm-rolagem.empilhada .adm-tabela td:first-child { text-align: left; }
+.adm-rolagem.empilhada .adm-tabela td[data-rotulo]::before { content: attr(data-rotulo); flex: none; color: var(--adm-fraco); font-size: 12px; text-align: left; }
+.adm-rolagem.empilhada .adm-tabela td small { display: inline; margin: 0; }
+.adm-rolagem.empilhada .adm-tabela td.adm-acoes-celula { width: 100%; padding-top: 10px; white-space: normal; }
+.adm-rolagem.empilhada .adm-tabela .adm-botoes { justify-content: flex-start; flex-wrap: wrap; }
+.adm-rolagem.empilhada .adm-tabela .adm-botoes button { min-height: 42px; padding: 9px 14px; font-size: 14px; }
+.adm-rolagem.empilhada .adm-tabela .adm-seta { margin-left: auto; }
+.adm-rolagem.empilhada .adm-pessoa small { display: block; overflow-wrap: anywhere; }
+/* Ficha larga (iPad, notebook): os dados lado a lado, com o nome em cima. */
+@container (min-width: 560px) {
+  .adm-rolagem.empilhada .adm-tabela tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 20px; padding: 16px 18px; }
+  .adm-rolagem.empilhada .adm-tabela td { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; padding: 0; text-align: left; min-width: 0; }
+  .adm-rolagem.empilhada .adm-tabela td:not([data-rotulo]), .adm-rolagem.empilhada .adm-tabela td.adm-acoes-celula { grid-column: 1 / -1; }
+  .adm-rolagem.empilhada .adm-tabela td.adm-acoes-celula { padding-top: 2px; }
+  .adm-rolagem.empilhada .adm-tabela td small { display: block; }
+  .adm-rolagem.empilhada .adm-tabela td.adm-mono { font-size: 12px; }
+}
+
 /* Celular: duas colunas de números e tabelas viram fichas empilhadas. */
 @media (max-width: 640px) {
   .adm-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -543,18 +590,6 @@ html.adm-travado, html.adm-travado body { overflow: hidden; overscroll-behavior:
   .adm-filtros button { white-space: nowrap; flex: none; }
   .adm-barra > .adm-primario { width: 100%; }
 
-  .adm-rolagem { overflow: visible; }
-  .adm-tabela thead { display: none; }
-  .adm-tabela, .adm-tabela tbody, .adm-tabela tr, .adm-tabela td { display: block; width: 100%; box-sizing: border-box; }
-  .adm-tabela tr { padding: 12px 14px; border-bottom: 1px solid var(--adm-borda); }
-  .adm-tabela tr:last-child { border-bottom: 0; }
-  .adm-tabela td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
-  .adm-tabela td:first-child { text-align: left; }
-  .adm-tabela td[data-rotulo]::before { content: attr(data-rotulo); flex: none; color: var(--adm-fraco); font-size: 12px; text-align: left; }
-  .adm-tabela td small { display: inline; }
-  .adm-tabela td.adm-acoes-celula { width: 100%; padding-top: 10px; }
-  .adm-tabela .adm-botoes { justify-content: flex-start; flex-wrap: wrap; }
-  .adm-tabela .adm-botoes button { min-height: 42px; padding: 9px 14px; font-size: 14px; }
   .adm-modal-corpo { padding: 16px 18px 18px; }
   .adm-modal-corpo > .adm-form > .adm-acoes:last-child, .adm-modal-corpo > .adm-acoes:last-child { bottom: -18px; margin: 4px -18px -18px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
   .adm-modal-corpo > .adm-form > .adm-acoes:last-child > button, .adm-modal-corpo > .adm-acoes:last-child > button { max-width: none; min-height: 50px; }
@@ -964,8 +999,6 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 @media (max-width: 640px) {
   .adm-cartoes { gap: 12px; margin-bottom: 18px; }
   .adm-cartao { padding: 15px 16px; gap: 6px; }
-  .adm-tabela td { gap: 16px; padding: 5px 0; }
-  .adm-tabela tr { padding: 14px 16px; }
 }
 @media (max-width: 360px) {
   .adm-conteudo { padding-left: 12px; padding-right: 12px; }
