@@ -224,25 +224,38 @@
         // TV antiga (Chromium 38): o navegador dela às vezes falha um arquivo do site sem motivo
         // (net::ERR_FAILED), a cada poucas aberturas. Na hora de abrir, isso era a tela de erro.
         var LEGADO = !('noModule' in document.createElement('script'));
-        // Arquivo base (CSS da página, polyfills) que falhou: recarrega sozinho, até 2 vezes em 3 min.
+        // Falha ao baixar o site na TV antiga: recarrega sozinho, até 2 vezes em 3 min. Depois
+        // disso (ou fora da TV antiga), a tela de erro.
         function recarregarSozinho() {
           try {
             var agora = new Date().getTime();
             var vezes = JSON.parse(sessionStorage.getItem('ovion-recarga-tv') || '[]').filter(function (t) { return agora - t < 180000; });
-            if (vezes.length >= 2) return;
+            if (vezes.length >= 2) return false;
             vezes.push(agora);
             sessionStorage.setItem('ovion-recarga-tv', JSON.stringify(vezes));
-          } catch (e) { return; }
+          } catch (e) { return false; }
           location.reload();
+          return true;
+        }
+        function abriu() {
+          var raiz = document.getElementById('root');
+          return !!raiz && raiz.childElementCount > 0 && !document.getElementById('saimo-erro');
+        }
+        // Só na abertura: com o app já na tela, um pedaço que falha depois não derruba tudo.
+        function falhouAoAbrir() {
+          if (abriu() || document.getElementById('saimo-erro')) return;
+          if (LEGADO && recarregarSozinho()) return;
+          mostrarErro();
         }
         if (LEGADO) {
           window.addEventListener('error', function (e) {
             var el = e.target;
             if (!el || el === window || !el.tagName) return;
-            if (el.id === 'vite-legacy-polyfill' || (el.tagName === 'LINK' && /stylesheet/i.test(el.rel) && el.parentNode === document.head && /\/assets\//.test(el.href))) recarregarSozinho();
+            if (el.id === 'vite-legacy-polyfill' || (el.tagName === 'LINK' && /stylesheet/i.test(el.rel) && el.parentNode === document.head && /\/assets\//.test(el.href))) falhouAoAbrir();
           }, true);
           // Pedaço do código (SystemJS) que falhou: tenta de novo, com outro endereço (fora do
-          // cache da TV), antes de desistir. O SystemJS chega no arquivo de polyfills.
+          // cache da TV), até 4 vezes em 10 s. A falha da TV vem em rajada de alguns segundos
+          // e derruba vários pedaços juntos. O SystemJS chega no arquivo de polyfills.
           try {
             Object.defineProperty(window, 'System', {
               configurable: true,
@@ -259,9 +272,10 @@
                     var n = 0;
                     function tentar(endereco) {
                       return Promise.resolve(original.apply(self, [endereco, pai].concat(resto))).catch(function (erro) {
-                        if (n >= 3 || !/\/assets\//.test(url)) throw erro;
+                        if (!/\/assets\//.test(url)) throw erro;
+                        if (n >= 4) { falhouAoAbrir(); throw erro; }
                         n++;
-                        return new Promise(function (ok) { setTimeout(ok, 500 * n); }).then(function () {
+                        return new Promise(function (ok) { setTimeout(ok, 1000 * n); }).then(function () {
                           return tentar(url + (url.indexOf('?') < 0 ? '?' : '&') + 'tentativa=' + n);
                         });
                       });
@@ -281,17 +295,26 @@
         }
         window.addEventListener('error', function (e) { erros.push((e.message || 'erro') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); }, true);
         window.addEventListener('unhandledrejection', function (e) { var r = e.reason; erros.push(String(r && (r.message || r) || 'promessa rejeitada')); });
-        setTimeout(function () {
+
+        function mostrarErro() {
           var raiz = document.getElementById('root');
-          if (!raiz || raiz.childElementCount > 0) return;
-          raiz.innerHTML = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;background:#0a0a0a;color:#fff;font-family:system-ui,sans-serif;text-align:center">' +
-            '<h1 style="font-size:24px;margin:0">O Ovion não conseguiu abrir</h1>' +
-            '<p style="max-width:560px;opacity:.8;margin:0;line-height:1.5">Algum dado guardado por uma versão anterior pode estar atrapalhando. Limpar os dados deste site resolve.</p>' +
-            '<pre id="saimo-erro" style="max-width:90vw;white-space:pre-wrap;font-size:12px;opacity:.6;background:#16161c;padding:12px;border-radius:8px;text-align:left"></pre>' +
-            '<div><button id="saimo-limpar" style="padding:12px 18px;border-radius:10px;border:0;background:#a78bfa;color:#120a24;font-weight:700;cursor:pointer">Limpar os dados do site e recarregar</button> ' +
-            '<button onclick="location.reload()" style="padding:12px 18px;border-radius:10px;border:1px solid #444;background:transparent;color:#fff;cursor:pointer">Tentar de novo</button></div></div>';
+          if (!raiz || document.getElementById('saimo-erro')) return;
+          var botao = 'padding:14px 22px;border-radius:10px;font:700 18px system-ui,sans-serif;cursor:pointer;margin:0 6px;outline:none;';
+          raiz.innerHTML = '<div style="min-height:100vh;display:flex;display:-webkit-flex;flex-direction:column;-webkit-flex-direction:column;align-items:center;-webkit-align-items:center;justify-content:center;-webkit-justify-content:center;padding:32px;box-sizing:border-box;background:#0a0a0a;color:#fff;font-family:system-ui,sans-serif;text-align:center">' +
+            '<h1 style="font-size:28px;margin:0 0 14px">O Ovion não conseguiu abrir</h1>' +
+            '<p style="max-width:620px;opacity:.8;margin:0 0 16px;line-height:1.5;font-size:18px">A conexão falhou ao baixar o Ovion. Tente de novo; se continuar, limpe os dados deste site.</p>' +
+            '<pre id="saimo-erro" style="max-width:90vw;max-height:30vh;overflow:hidden;white-space:pre-wrap;font-size:12px;opacity:.6;background:#16161c;padding:12px;border-radius:8px;text-align:left;margin:0 0 18px"></pre>' +
+            '<div><button id="saimo-tentar" style="' + botao + 'border:0;background:#a78bfa;color:#120a24">Tentar de novo</button>' +
+            '<button id="saimo-limpar" style="' + botao + 'border:1px solid #555;background:transparent;color:#fff">Limpar os dados do site e recarregar</button></div></div>';
           document.getElementById('saimo-erro').textContent = erros.join('\n') || 'Nenhum erro registrado (o código do site não carregou).';
-          document.getElementById('saimo-limpar').onclick = function () {
+          var tentar = document.getElementById('saimo-tentar');
+          var limpar = document.getElementById('saimo-limpar');
+          // Sem onclick no HTML: a CSP barra (o Chromium 38 das TVs não lê o 'unsafe-hashes').
+          tentar.addEventListener('click', function () {
+            try { sessionStorage.removeItem('ovion-recarga-tv'); } catch (e) {}
+            location.reload();
+          });
+          limpar.addEventListener('click', function () {
             try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
             var fim = function () { location.reload(); };
             try {
@@ -299,9 +322,37 @@
               var p2 = window.caches ? caches.keys().then(function (ns) { return Promise.all(ns.map(function (n) { return caches.delete(n); })); }) : Promise.resolve();
               Promise.all([p1, p2]).then(fim, fim);
             } catch (e) { fim(); }
-          };
+          });
+          // Controle remoto: o foco começa em "Tentar de novo", as setas trocam de botão e o OK aperta.
+          var botoes = [tentar, limpar];
+          function marcar(b) {
+            for (var i = 0; i < botoes.length; i++) botoes[i].style.boxShadow = botoes[i] === b ? '0 0 0 4px #fff' : 'none';
+          }
+          for (var i = 0; i < botoes.length; i++) {
+            botoes[i].addEventListener('focus', function (e) { marcar(e.target); });
+          }
+          document.addEventListener('keydown', function (e) {
+            var k = e.keyCode;
+            var atual = botoes.indexOf(document.activeElement);
+            if (k >= 37 && k <= 40) {
+              e.preventDefault();
+              botoes[atual === 0 ? 1 : 0].focus();
+            } else if (k === 13) {
+              e.preventDefault();
+              (atual >= 0 ? botoes[atual] : tentar).click();
+            } else if (k === 461 || k === 10009) {
+              // Voltar da TV (LG, Samsung): sai do app, como na tela inicial.
+              e.preventDefault();
+              try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); return; } } catch (x) {}
+              try { window.tizen.application.getCurrentApplication().exit(); } catch (x) {}
+            }
+          }, true);
+          tentar.focus();
+          marcar(tentar);
+        }
+        // Rede de segurança: nada desenhado até aqui é erro.
         // TV antiga (sem noModule) baixa e lê o pacote ES5, bem mais lento: espera mais.
-        }, 'noModule' in document.createElement('script') ? 10000 : 60000);
+        setTimeout(function () { if (!abriu()) mostrarErro(); }, LEGADO ? 60000 : 10000);
       })();
     </script>
   </head>

@@ -579,6 +579,13 @@ def test_front_sem_arquivos_escondidos_e_com_csp(tmp_path, monkeypatch):
         assert c.get("/assets/app.js.map").status_code == 404
         assert c.get("/.git/config").status_code == 404
         assert c.get("/assets/app.js").status_code == 200
+        # Cache de um ano para todos, menos a TV antiga (o cache dela falha: não guarda nada).
+        assert "immutable" in c.get("/assets/app.js").headers["cache-control"]
+        lg_antiga = ("Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) "
+                     "Chrome/38.0.2125.122 Safari/537.36 WebAppManager")
+        lg_nova = lg_antiga.replace("Chrome/38.0.2125.122", "Chrome/87.0.4280.88")
+        assert c.get("/assets/app.js", headers={"user-agent": lg_antiga}).headers["cache-control"] == "no-store"
+        assert "immutable" in c.get("/assets/app.js", headers={"user-agent": lg_nova}).headers["cache-control"]
         r = c.get("/")
         csp = r.headers["content-security-policy"]
         assert "script-src 'self' 'sha256-" in csp and "'unsafe-hashes'" in csp

@@ -68,6 +68,19 @@ def _proibido(caminho: str) -> bool:
 
 def _aceita_gzip(req: Request) -> bool:
     return "gzip" in req.headers.get("accept-encoding", "").lower()
+
+
+_TV = re.compile(r"Web0S|webOS|Tizen|SMART-TV|SmartTV", re.I)
+_CHROME = re.compile(r"Chrome/(\d+)\.")
+
+
+def _tv_antiga(req: Request) -> bool:
+    """TV com navegador antigo (LG webOS 3–4, Samsung Tizen 3–4: Chromium abaixo de 68, o do
+    pacote ES5). O cache dessas TVs falha ao reler arquivo grande guardado (net::ERR_FAILED,
+    uma abertura em quatro na LG webOS 3.4; com o cache desligado, nenhuma)."""
+    ua = req.headers.get("user-agent", "")
+    m = _CHROME.search(ua)
+    return bool(_TV.search(ua) and m and int(m.group(1)) < 68)
 _PREFIXOS_API = ("/api/", "/v1/", "/docs", "/openapi.json")
 
 
@@ -118,7 +131,11 @@ def montar(app: FastAPI, pasta: str) -> None:
                 else:
                     r = FileResponse(arquivo, media_type=_tipo(arquivo))
                 r.headers["vary"] = "Accept-Encoding"
-                if caminho.startswith("assets/"):
+                if caminho.startswith("assets/") and _tv_antiga(req):
+                    # A TV antiga baixa de novo a cada abertura, mas não tropeça no próprio cache.
+                    r.headers["cache-control"] = "no-store"
+                    r.headers["vary"] = "Accept-Encoding, User-Agent"
+                elif caminho.startswith("assets/"):
                     r.headers["cache-control"] = "public, max-age=31536000, immutable"
                 elif caminho.startswith("apps/"):
                     # Apps de TV (OvionTV.apk, .wgt, .ipk): sempre a versão da imagem atual, como download.
