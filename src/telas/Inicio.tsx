@@ -283,7 +283,8 @@ export function Inicio() {
     (async () => {
       const serie = ultimo.tipo === 's';
       let id: number | null = null;
-      if (temVod) {
+      // TV antiga: sem ler as fichas (3 MB) só para achar o id; vem dos famosos na tela.
+      if (temVod && !import.meta.env.LEGACY) {
         const g = await lerGeneros().catch(() => null);
         if (g) id = idDaFicha(g, ultimo.titulo, serie);
       }

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { generos as lerGeneros, idDaFicha, type ItemDestaque } from '../services/vodService';
 import { ficha as buscarFicha, melhorMatch, type Ficha } from '../services/tmdbService';
 
+/** Pacote das TVs antigas (LG webOS 3–4, Samsung Tizen 3–4): processador fraco. */
+const TV_ANTIGA = !!import.meta.env.LEGACY;
+
 /** Ids achados por nome no TMDB (títulos fora do arquivo de fichas), para não buscar de novo. */
 const idsPorNome = new Map<string, Promise<number | null>>();
 
@@ -30,15 +33,18 @@ export function useFichaDe(item: ItemDestaque | null): Ficha | null {
     if (!item || !chave) return;
     let vivo = true;
     const serie = item.tipo !== 'f';
+    const tmdbId = (item as { tmdbId?: number | string }).tmdbId;
+    const direto = tmdbId ? Number(tmdbId) : null;
+    const comId = !!direto && Number.isFinite(direto);
     const espera = window.setTimeout(() => {
-      lerGeneros()
+      // Com o id do TMDB no item, as fichas (3 MB) nem são lidas. Na TV antiga também não:
+      // lê-las travava a tela; o id sai da busca pelo nome no TMDB.
+      (comId || TV_ANTIGA ? Promise.resolve(null) : lerGeneros())
         .catch(() => null)
         .then(async (g) => {
           // Sem id no arquivo de fichas (listas próprias, addons), procura pelo nome:
           // antes o destaque ficava só com a capa pequena borrada.
-          const tmdbId = (item as { tmdbId?: number | string }).tmdbId;
-          const direto = tmdbId ? Number(tmdbId) : null;
-          const id = (direto && Number.isFinite(direto) ? direto : null)
+          const id = (comId ? direto : null)
             ?? (g ? idDaFicha(g, item.titulo, serie) : null)
             ?? (await idPeloNome(item.titulo, serie));
           return id ? buscarFicha(id, serie) : null;

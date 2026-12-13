@@ -52,24 +52,32 @@ export function capaConhecida(i: ItemDestaque): string | null {
   return null;
 }
 
-/** O arquivo de fichas (undefined enquanto carrega; null quando não há catálogo). */
-function useFichas(): Generos | null | undefined {
+/**
+ * O arquivo de fichas (undefined enquanto carrega; null quando não há catálogo). Só é lido
+ * quando o cartão precisa (`precisa`): o Início quase todo já vem com capa, e ler as fichas
+ * (3 MB, 40 mil títulos) travava a TV antiga por segundos só para montar a tela.
+ */
+function useFichas(precisa: boolean): Generos | null | undefined {
   const [g, setG] = useState<Generos | null | undefined>(fichasLidas);
   useEffect(() => {
-    if (fichasLidas !== undefined) return;
+    if (!precisa || fichasLidas !== undefined) return;
     let vivo = true;
     pedidoFichas ??= lerGeneros().catch(() => null).then((x) => { fichasLidas = x; return x; });
     void pedidoFichas.then((x) => { if (vivo) setG(x); });
     return () => { vivo = false; };
-  }, []);
-  return g;
+  }, [precisa]);
+  return g !== undefined ? g : fichasLidas;
 }
+
+/** TV antiga (pacote legacy): nunca lê as fichas para um cartão; a capa que falta vem do TMDB. */
+const TV_ANTIGA = !!import.meta.env.LEGACY;
 
 /** A capa do título; sem ela no item, procura (fichas e TMDB) e guarda o que achar. */
 export function useCapaDe(item: ItemDestaque): string | null {
-  const fichas = useFichas();
-  const local = item.capa
-    || guardadas()[chaveDe(item)]
+  const conhecida = item.capa || guardadas()[chaveDe(item)] || '';
+  const fichasLidasAqui = useFichas(!conhecida && !TV_ANTIGA);
+  const fichas = TV_ANTIGA ? null : fichasLidasAqui;
+  const local = conhecida
     || (fichas ? capaDaFicha(fichas, item.titulo, item.tipo !== 'f', (item as { tmdbId?: string | number }).tmdbId) : null);
   // Só pergunta ao TMDB quando as fichas já foram lidas e não tinham a capa.
   const ficha = useFichaDe(local || fichas === undefined ? null : item);

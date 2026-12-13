@@ -15,7 +15,11 @@
  */
 import { tmdbFetch } from './tmdbApi';
 import { generos, todos, type Achado, type ItemDestaque } from './vodService';
-import { ehKids } from '../perfis/kids';
+import { ehKids, filtrarKids } from '../perfis/kids';
+import { enderecoPadrao, linkFilmes } from './listas';
+import { temVodDeListas } from './minhasListas';
+import { CONTA_API, estadoConta } from '../conta/conta';
+import { ehTv } from '../plataforma/tv';
 import { idConfere, normalizarNome } from '../utils/casarTitulo';
 
 const IMG = 'https://image.tmdb.org/t/p/';
@@ -243,6 +247,46 @@ function gravarCasados(m: MemoCasados): void {
   } catch { /* cheio: só não fica guardado */ }
 }
 
+/** Pacote das TVs antigas (LG webOS 3–4, Samsung Tizen 3–4): processador fraco. */
+const TV_ANTIGA = !!import.meta.env.LEGACY;
+
+/**
+ * Pergunta ao servidor quais destes títulos do TMDB existem no acervo (backend/ovion/rotas/acervo.py).
+ * Só vale para o acervo padrão e sem Minhas listas com filmes (o servidor não as conhece).
+ * O filtro do perfil Kids é aplicado aqui, como o `todos()` faz no casador local.
+ * null quando não dá (servidor fora, acervo trocado em Ajustes): quem chamou decide.
+ */
+async function casarNoServidor(titulos: Bruto[]): Promise<Record<string, Casado> | null> {
+  const base = linkFilmes();
+  if (!base || base !== enderecoPadrao('filmes') || temVodDeListas()) return null;
+  const token = estadoConta().token;
+  if (!token) return null;
+  try {
+    const r = await fetch(`${CONTA_API}/api/acervo/casar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ titulos: titulos.map((b) => ({ id: b.id, serie: b.serie, titulo: b.titulo, original: b.original, ano: b.ano })) }),
+    });
+    if (!r.ok) return null;
+    const dados = (await r.json()) as { r?: Record<string, Casado> };
+    if (!dados.r) return null;
+    const resposta = dados.r;
+    if (ehKids()) {
+      const achados = Object.keys(resposta).filter((k) => resposta[k]).map((k) => {
+        const [titulo, letra, ano] = resposta[k] as [string, string, string];
+        return { marca: k, a: { titulo, serie: k.charAt(0) === 's', letra, ano, nomeCompleto: ano.trim() ? `${titulo} (${ano})` : titulo } };
+      });
+      const liberados = new Set(
+        (await filtrarKids(achados, (x) => x.a.titulo, (x) => x.a.serie, (x) => x.a.nomeCompleto)).map((x) => x.marca),
+      );
+      for (const { marca } of achados) if (!liberados.has(marca)) resposta[marca] = 0;
+    }
+    return resposta;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Um casador para estes títulos do TMDB: das respostas guardadas quando todos já têm uma;
  * senão monta o casador de verdade e guarda as respostas de todos eles.
@@ -251,7 +295,20 @@ async function casadorPara(chave: string, titulos: Bruto[]): Promise<Casador> {
   const memo = lerCasados(`${chave}|${ehKids() ? 'kids' : ''}`);
   const falta = titulos.filter((b) => !(marcaDe(b) in memo.r));
   let completo: Casador | null = null;
-  if (falta.length) {
+  // TV: quem casa é o servidor. Montar o casador aqui lê o acervo inteiro (4,5 MB, 40 mil
+  // títulos), e a LG antiga ficava dezenas de segundos travada, sem responder ao controle.
+  if (falta.length && ehTv()) {
+    const doServidor = await casarNoServidor(falta);
+    if (doServidor) {
+      for (const b of falta) memo.r[marcaDe(b)] = doServidor[marcaDe(b)] ?? 0;
+      gravarCasados(memo);
+    } else if (TV_ANTIGA) {
+      // Servidor fora: na TV antiga, melhor fileira vazia (os destaques do acervo continuam
+      // no Início) do que a tela travada. Nada fica guardado: na próxima abertura tenta de novo.
+      completo = { vazio: true, casar: () => null };
+    }
+  }
+  if (falta.some((b) => !(marcaDe(b) in memo.r)) && !completo) {
     completo = await criarCasador(chave);
     // Sem acervo (falhou ao baixar), "não existe" seria mentira guardada: responde só desta vez.
     if (completo.vazio) return completo;
@@ -507,6 +564,9 @@ export async function parecidosNoAcervo(
   serie: boolean,
   opcoes: { chaveAcervo: string; generos?: string[]; excluir?: Set<string>; quantos?: number },
 ): Promise<ItemPopular[]> {
+  // TV antiga: isto lê o acervo inteiro (fichas e índice de busca) e travava a TV. Lá os
+  // semelhantes vêm só do TMDB (parecidosCom, casado pelo servidor).
+  if (TV_ANTIGA) return [];
   const [g, casador] = await Promise.all([generos().catch(() => null), criarCasador(opcoes.chaveAcervo)]);
   if (!g) return [];
   const m = serie ? 's' : 'f';
