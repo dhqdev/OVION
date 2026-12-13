@@ -9,7 +9,7 @@
  * vão sendo pré-carregadas (plataforma/preCarregar.ts), para tudo estar pronto
  * quando ela acabar.
  */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { deveEscolherAoAbrir } from '../../perfis/perfis';
 import { onboardingPendente } from '../../onboarding/estado';
 import { estadoConta } from '../../conta/conta';
@@ -22,8 +22,18 @@ import { preCarregarTelas } from '../../plataforma/preCarregar';
  * A intro (desenhos, roteiro, enfeites de cada época: um quarto do código de abertura) vem à
  * parte, baixada enquanto a escolha de perfil está na tela.
  */
-const carregarIntro = () => import('./IntroOvion');
+let IntroPronta: typeof import('./IntroOvion').IntroOvion | null = null;
+const carregarIntro = () => import('./IntroOvion').then((m) => { IntroPronta = m.IntroOvion; return m; });
 const IntroOvion = lazy(() => carregarIntro().then((m) => ({ default: m.IntroOvion })));
+
+/**
+ * Cobre a tela enquanto o arquivo da intro ainda não chegou. Sem ela, a escolha de perfil
+ * fechava, o Início aparecia com os filmes e só depois a intro entrava por cima.
+ */
+const CAPA: CSSProperties = {
+  position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10000,
+  background: 'linear-gradient(170deg, #15103b, #08061c 70%)',
+};
 
 /**
  * TV antiga (pacote legacy, Chromium 38 a 67): sem intro. O el.animate de lá não tem
@@ -75,13 +85,19 @@ export function IntroAoEntrar({ naTelaDoApp }: { naTelaDoApp: boolean }) {
   }, []);
 
   if (estado !== 'tocando') return null;
+  const aoAcabar = (pulou: boolean) => {
+    if (!depois) { setEstado('feita'); return; }
+    marcarSeguimento(pulou ? 'pulou' : 'fim');
+    depois.f();
+  };
+  const chave = depois ? 'trocando' : 'entrando';
+  // Já baixada (o normal: ela baixa enquanto a escolha de perfil está aberta): entra no mesmo
+  // quadro em que a escolha fecha. Pelo lazy, o React esperava um instante (uns 400 ms) com o
+  // Início à mostra antes de pôr a intro.
+  if (IntroPronta) return <IntroPronta key={chave} segurarNoFim={!!depois} aoAcabar={aoAcabar} />;
   return (
-    <Suspense fallback={null}>
-    <IntroOvion key={depois ? 'trocando' : 'entrando'} segurarNoFim={!!depois} aoAcabar={(pulou) => {
-      if (!depois) { setEstado('feita'); return; }
-      marcarSeguimento(pulou ? 'pulou' : 'fim');
-      depois.f();
-    }} />
+    <Suspense fallback={<div style={CAPA} aria-hidden="true" data-intro-capa="" />}>
+      <IntroOvion key={chave} segurarNoFim={!!depois} aoAcabar={aoAcabar} />
     </Suspense>
   );
 }
