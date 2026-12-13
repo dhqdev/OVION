@@ -24,12 +24,12 @@ from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
 from .. import avisos, chat, pix, whatsapp
-from ..modelos import CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Sessao, Usuario
+from ..modelos import Acesso, CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Reproducao, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
-from ..servicos import (TelaRecusada, apagar_usuario_e_rastros, conta_json, criar_sessao, dar_teste_gratis, email_valido,
-                        max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
+from ..servicos import (REPRODUCAO_VALE_MS, TelaRecusada, apagar_usuario_e_rastros, conta_json, criar_sessao, dar_teste_gratis,
+                        email_valido, max_aparelhos, max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
                         sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
@@ -330,6 +330,52 @@ async def assistindo(req: Request, s: Sessao = Depends(sessao_atual), db: Sessio
 def parou(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
     soltar_tela(db, s)
     return {"ok": True}
+
+
+# ───────────── aparelhos e acessos (o dono da conta cuida pelo celular) ─────────────
+
+def _sessoes_do_cliente(db: Session, uid: int) -> list[Sessao]:
+    """Os aparelhos do próprio cliente: o "entrar como" do super admin fica de fora."""
+    return list(db.scalars(select(Sessao).where(Sessao.usuario_id == uid, Sessao.por_admin_id.is_(None))
+                           .order_by(Sessao.vista_em.desc())))
+
+
+@rotas.get("/aparelhos")
+def meus_aparelhos(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    """Onde a conta está aberta, o que cada aparelho assiste agora e o limite do plano."""
+    vendo = {r.sessao_id: r for r in db.scalars(select(Reproducao).where(
+        Reproducao.usuario_id == s.usuario_id, Reproducao.vista_em > agora_ms() - REPRODUCAO_VALE_MS))}
+    lista = []
+    for x in _sessoes_do_cliente(db, s.usuario_id):
+        r = vendo.get(x.id)
+        lista.append({"id": x.id, "aparelho": x.aparelho or "Aparelho", "criadaEm": x.criada_em, "vistaEm": x.vista_em,
+                      "este": x.id == s.id,
+                      "assistindo": {"titulo": r.titulo, "perfil": r.perfil_nome, "desde": r.iniciada_em} if r else None})
+    return {"aparelhos": lista, "limite": max_aparelhos(db, s.usuario)}
+
+
+@rotas.delete("/aparelhos/{sid}")
+def tirar_aparelho(sid: int, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    """Tira a conta de um aparelho: ele sai na próxima chamada e o vídeo dele para."""
+    if s.por_admin_id is not None:
+        raise Erro(403, "Entrando como o cliente, os aparelhos dele não podem ser tirados daqui", "admin")
+    alvo = db.get(Sessao, sid)
+    if alvo is None or alvo.usuario_id != s.usuario_id or alvo.por_admin_id is not None:
+        raise Erro(404, "Esse aparelho já saiu da conta", "aparelho")
+    if alvo.id == s.id:
+        raise Erro(400, "Para tirar este aparelho, use Sair da conta", "este")
+    db.execute(delete(Reproducao).where(Reproducao.sessao_id == alvo.id))
+    db.delete(alvo)
+    db.commit()
+    return {"ok": True}
+
+
+@rotas.get("/acessos")
+def meus_acessos(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+    """As últimas tentativas de entrar na conta (certas e erradas), para o dono conferir."""
+    acessos = db.scalars(select(Acesso).where(Acesso.usuario_id == u.id).order_by(Acesso.em.desc()).limit(30))
+    return {"acessos": [{"id": a.id, "em": a.em, "sucesso": a.sucesso, "metodo": a.metodo, "motivo": a.motivo,
+                         "aparelho": a.aparelho, "ip": a.ip} for a in acessos]}
 
 
 @rotas.get("/dados")

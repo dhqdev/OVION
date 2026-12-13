@@ -910,3 +910,28 @@ def test_whatsapp_comandos_e_painel(cliente):
     finally:
         s.close()
     assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 30
+
+
+def test_dono_ve_e_tira_aparelhos(cliente):
+    t = entrar(cliente, *ADMIN)
+    mensal = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}["Mensal"]
+    cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "dono@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"]})
+    cel, tv = entrar(cliente, "dono@ex.com", "SenhaBoa123"), entrar(cliente, "dono@ex.com", "SenhaBoa123")
+    assert cliente.post("/v1/assistindo", headers=h(tv), json={"perfil": "principal", "titulo": "Filme"}).status_code == 200
+    j = cliente.get("/v1/aparelhos", headers=h(cel)).json()
+    assert j["limite"] == mensal["maxAparelhos"] and len(j["aparelhos"]) == 2
+    este = [a for a in j["aparelhos"] if a["este"]]
+    outro = [a for a in j["aparelhos"] if not a["este"]][0]
+    assert len(este) == 1 and outro["assistindo"]["titulo"] == "Filme"
+    # Não tira a si mesmo (isso é "Sair") nem aparelho de outra conta.
+    assert cliente.delete(f"/v1/aparelhos/{este[0]['id']}", headers=h(cel)).status_code == 400
+    adm_sess = cliente.get("/api/admin/sessoes", headers=h(t)).json()["sessoes"]
+    do_admin = [x for x in adm_sess if x["email"] == ADMIN[0]][0]
+    assert cliente.delete(f"/v1/aparelhos/{do_admin['id']}", headers=h(cel)).status_code == 404
+    # Tirou a TV: ela sai da conta.
+    assert cliente.delete(f"/v1/aparelhos/{outro['id']}", headers=h(cel)).status_code == 200
+    assert cliente.get("/v1/eu", headers=h(tv)).status_code == 401
+    assert len(cliente.get("/v1/aparelhos", headers=h(cel)).json()["aparelhos"]) == 1
+    # Os acessos da própria conta, e só dela.
+    acessos = cliente.get("/v1/acessos", headers=h(cel)).json()["acessos"]
+    assert len(acessos) == 2 and all(a["sucesso"] for a in acessos)

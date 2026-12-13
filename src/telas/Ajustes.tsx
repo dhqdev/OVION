@@ -28,6 +28,7 @@ import './Ajustes.css';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
 import { ContaOvion, useConta } from '../conta/ContaOvion';
+import { AparelhosDaConta } from '../conta/AparelhosDaConta';
 import { abrirEscolha, sairDoPerfil, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, entrar as entrarNoPerfil, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
@@ -74,11 +75,12 @@ export function Ajustes() {
   );
 }
 
-type IdGrupo = 'conta' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'privacidade' | 'mais' | 'parental';
+type IdGrupo = 'conta' | 'aparelhos' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'privacidade' | 'mais' | 'parental';
 
 /** Os grupos da tela de Ajustes, na ordem dos cartões. */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean; oculto?: boolean }[] = [
   { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'monitor', semKids: true },
+  { id: 'aparelhos', nome: 'Aparelhos e acessos', sobre: 'Onde a conta está aberta, tirar ou incluir aparelhos e as últimas entradas', icone: 'aparelho', semKids: true },
   { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
   { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, episódios novos e estatísticas', icone: 'grupo' },
@@ -90,7 +92,9 @@ const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semK
 ];
 
 /** Na TV ficam só os ajustes que se usam com o controle: conta, privacidade e "Mais" saem da lista. */
-const FORA_DA_TV = new Set<IdGrupo>(['conta', 'privacidade', 'mais']);
+const FORA_DA_TV = new Set<IdGrupo>(['conta', 'aparelhos', 'privacidade', 'mais']);
+/** Só o dono da conta (perfil principal, logado) cuida dos aparelhos. */
+const SO_DO_DONO = new Set<IdGrupo>(['aparelhos']);
 
 /** Falar com o suporte: abre o chat por cima (com o número de mensagens novas). */
 function CartaoSuporte() {
@@ -213,7 +217,8 @@ function AjustesConteudo() {
   };
 
   const grupoAberto = grupoDoEndereco(location.hash);
-  const g = GRUPOS.find((x) => x.id === grupoAberto && (!x.semKids || !perfil.kids));
+  const donoLogado = !!conta.token && ehDono();
+  const g = GRUPOS.find((x) => x.id === grupoAberto && (!x.semKids || !perfil.kids) && (!SO_DO_DONO.has(x.id) || (donoLogado && !ehTv())));
 
   // Ao entrar num grupo, o foco vai ao primeiro ajuste dele; ao sair, volta ao grupo na lista.
   useEffect(() => {
@@ -235,7 +240,8 @@ function AjustesConteudo() {
 
   const abrirGrupo = (id: IdGrupo) => navigate(`/ajustes#${id}`, { state: { deGrupos: true } });
   const naTv = ehTv();
-  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
+  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id))
+    && (!SO_DO_DONO.has(x.id) || donoLogado));
 
   return (
     <div className="tela tela-com-barra">
@@ -284,6 +290,11 @@ function AjustesConteudo() {
           </div>
           <div className="ajustes-grupo-corpo" data-grupo={g.id}>
           {g.id === 'assinatura' && <PainelAssinatura />}
+          {g.id === 'aparelhos' && (
+            <section className="ajustes-bloco" id="aparelhos">
+              <AparelhosDaConta />
+            </section>
+          )}
           {g.id === 'conta' && (
             <section className="ajustes-bloco" id="conta">
               <ContaOvion />

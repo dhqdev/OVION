@@ -192,6 +192,36 @@ export async function aprovarTv(codigo: string): Promise<string> {
   return String(j.aparelho ?? 'A TV');
 }
 
+/* ───────────── aparelhos e acessos (o dono cuida pelo celular) ───────────── */
+
+export interface AparelhoDaConta {
+  id: number; aparelho: string; criadaEm: number; vistaEm: number;
+  /** É o aparelho em que a pessoa está agora. */
+  este: boolean;
+  /** Com o Ovion aberto na TV e pronto para receber "abrir na TV". */
+  naTv?: boolean;
+  assistindo: { titulo: string; perfil: string; desde: number } | null;
+}
+
+export interface AcessoDaConta { id: number; em: number; sucesso: boolean; metodo: string; motivo: string; aparelho: string; ip: string }
+
+/** Onde a conta está aberta e o limite de aparelhos do plano (null = sem limite). */
+export async function aparelhosDaConta(): Promise<{ aparelhos: AparelhoDaConta[]; limite: number | null }> {
+  const j = await api('GET', '/v1/aparelhos');
+  return { aparelhos: Array.isArray(j.aparelhos) ? j.aparelhos : [], limite: typeof j.limite === 'number' ? j.limite : null };
+}
+
+/** Tira a conta de outro aparelho (ele sai e o vídeo dele para). */
+export async function tirarAparelho(id: number): Promise<void> {
+  await api('DELETE', `/v1/aparelhos/${id}`);
+}
+
+/** As últimas tentativas de entrar na conta. */
+export async function acessosDaConta(): Promise<AcessoDaConta[]> {
+  const j = await api('GET', '/v1/acessos');
+  return Array.isArray(j.acessos) ? j.acessos : [];
+}
+
 /** O código da TV num link do QR (…/conectar?c=ABCD2345) ou digitado (ABCD-2345). */
 export function codigoDoQr(texto: string): string | null {
   const m = /[?&]c=([A-Za-z0-9-]{8,9})/.exec(texto) ?? /^([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$/.exec(texto.trim());
