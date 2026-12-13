@@ -118,7 +118,25 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
 @keyframes busca-miolo-entra { from { transform: translateY(-6px); } }
 /* O campo e as buscas recentes alinham à esquerda, com as fileiras de resultados. */
 .busca-miolo { max-width: 860px; }
-.modo-tv .busca-miolo { padding-left: 7%; max-width: 1000px; }
+.modo-tv .busca-miolo { padding-left: 7%; max-width: 1500px; }
+/* TV: o campo da busca grande e firme, legível de longe. Fundo liso, sem desfoque. */
+.modo-tv .busca-campo-universal { animation: none; margin: 8px 0 28px; }
+.modo-tv .busca-campo-universal .campo-busca {
+  height: 92px; padding: 0 36px; border-radius: 46px; border: 3px solid #2e3250;
+  background: #1b1e30; backdrop-filter: none; -webkit-backdrop-filter: none; color: #c4b5fd;
+}
+.modo-tv .busca-campo-universal .campo-busca svg { width: 40px; height: 40px; margin-right: 20px; }
+.modo-tv .busca-campo-universal .campo-busca input { font-size: 34px; height: 86px; line-height: 86px; }
+.modo-tv .busca-campo-universal .campo-busca input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.modo-tv .busca-campo-universal .campo-busca button { font-size: 44px; padding: 0 8px; }
+.modo-tv .busca-campo-universal .campo-busca.dpad-campo { border-color: #a78bfa; }
+/* Sugestões, buscas recentes: pílulas grandes para o controle. */
+.modo-tv .busca-miolo .grade-titulo { font-size: 28px; margin: 18px 0 14px; }
+.modo-tv .busca-miolo .pilulas { margin: 0 0 18px; gap: 0; }
+.modo-tv .busca-miolo .pilulas button {
+  height: 60px; padding: 0 28px; margin: 0 14px 14px 0; border-radius: 30px; font-size: 24px;
+  background: #23263c; border: 0; color: #fff;
+}
 .busca-dica { color: rgba(255, 255, 255, 0.5); font-size: 0.92rem; margin: 0.6rem 0 1rem; }
 @media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .busca-painel { background: var(--ovion-fundo); }

@@ -25,7 +25,7 @@ import {
   type Generos, type ItemDestaque, type SerieColecao,
 } from '../services/vodService';
 import { chave } from '../services/radios';
-import { acervoNoServidor, buscarNaTv } from '../services/acervoTv';
+import { acervoNoServidor, buscarNaTv, secaoDaTv } from '../services/acervoTv';
 import { ROTULO_TIPO, useAbrirVod } from './compartilhado';
 
 const RECENTES = 'saimo-buscas-recentes';
@@ -37,6 +37,23 @@ const ABERTOS = 'ovion-busca-abertos';
 const lerAbertos = (): ItemDestaque[] => {
   try { const l = JSON.parse(localStorage.getItem(ABERTOS) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 };
+
+/** Sugestões antes de digitar: os nomes do topo de Filmes e de Séries, intercalados. */
+const MAX_SUGESTOES = 10;
+let sugestoesGuardadas: string[] | null = null;
+async function lerSugestoes(): Promise<string[]> {
+  if (sugestoesGuardadas) return sugestoesGuardadas;
+  const [f, s] = await Promise.all([secaoDaTv('filmes').catch(() => null), secaoDaTv('series').catch(() => null)]);
+  const nomes = (sec: typeof f) => (sec?.filas[0]?.itens ?? []).map((i) => semAno(i.titulo));
+  const a = nomes(f);
+  const b = nomes(s);
+  const out: string[] = [];
+  for (let i = 0; out.length < MAX_SUGESTOES && (i < a.length || i < b.length); i++) {
+    for (const n of [a[i], b[i]]) if (n && out.length < MAX_SUGESTOES && !out.includes(n)) out.push(n);
+  }
+  if (out.length) sugestoesGuardadas = out;
+  return out;
+}
 
 export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   termo: string;
@@ -60,6 +77,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   const [fichas, setFichas] = useState<Generos | null>(null);
   const [recentes, setRecentes] = useState(lerRecentes);
   const [abertos, setAbertos] = useState(lerAbertos);
+  const [sugestoes, setSugestoes] = useState<string[]>(() => sugestoesGuardadas ?? []);
   const t = termo.trim();
 
   // TV: quem procura é o servidor, e cada resultado já vem com a capa. Ler aqui as fichas e as
@@ -72,6 +90,14 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
       void Promise.all([colecao('animes'), colecao('doramas')]).then(([animes, doramas]) => setColecoes({ animes, doramas }));
     }
   }, [temVod, noServidor, links.filmes, assinaturaVod]);
+
+  // Antes de digitar: sugestões do acervo (o mesmo pedido que a tela de Filmes já fez, guardado).
+  useEffect(() => {
+    if (!noServidor || !podeVod || sugestoesGuardadas) return;
+    let vivo = true;
+    void lerSugestoes().then((l) => { if (vivo) setSugestoes(l); });
+    return () => { vivo = false; };
+  }, [noServidor, podeVod]);
 
   // O índice de nomes é pequeno; espera-se um instante entre as teclas.
   useEffect(() => {
@@ -192,6 +218,14 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   return (
     <>
       <div className="tela-miolo busca-miolo">
+        {!t && sugestoes.length > 0 && (
+          <>
+            <h2 className="grade-titulo">Sugestões</h2>
+            <div className="pilulas busca-sugestoes">
+              {sugestoes.map((s) => <button key={s} onClick={() => aoTrocarTermo(s)}>{s}</button>)}
+            </div>
+          </>
+        )}
         {!t && recentes.length > 0 && (
           <>
             <h2 className="grade-titulo">Buscas recentes</h2>
@@ -204,7 +238,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
             </div>
           </>
         )}
-        {!t && !recentes.length && !abertos.length && <p className="busca-dica">Filmes, séries, animes, doramas e canais.</p>}
+        {!t && !recentes.length && !abertos.length && !sugestoes.length && <p className="busca-dica">Filmes, séries, animes, doramas e canais.</p>}
         {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
         {!temVod && !temAddons && <SemLista tipo="filmes" />}
         {nada && (links.canais || temMinhas || podeVod) && <div className="tela-vazio"><h2>Nada encontrado</h2><p>Nada para “{t}”. Tente outro nome.</p></div>}
