@@ -7,7 +7,7 @@
 .vitrine-tv-imagens { position: absolute; top: 0; right: 0; width: 70%; height: 100%; }
 .vitrine-tv-fundo {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
-  animation: vitrine-tv-entra 0.5s ease both;
+  animation: vitrine-tv-entra 0.25s ease both;
 }
 .vitrine-tv-fundo.so-capa { object-fit: contain; object-position: 78% center; padding: 120px 0 30px; box-sizing: border-box; }
 @keyframes vitrine-tv-entra { from { opacity: 0; } to { opacity: 1; } }
@@ -18,11 +18,8 @@
     linear-gradient(0deg, #0b0d18 0%, rgba(11, 13, 24, 0) 26%),
     linear-gradient(180deg, rgba(11, 13, 24, 0.55) 0%, rgba(11, 13, 24, 0) 120px);
 }
-.vitrine-tv-texto {
-  position: absolute; left: 200px; top: 96px; width: 44%;
-  animation: vitrine-tv-texto 0.35s cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
-@keyframes vitrine-tv-texto { from { opacity: 0; transform: translate3d(-14px, 0, 0); } to { opacity: 1; transform: none; } }
+/* O texto troca na hora: animar a cada capa em foco era mais uma camada para a TV recompor. */
+.vitrine-tv-texto { position: absolute; left: 200px; top: 96px; width: 44%; }
 .vitrine-tv-texto h1 {
   margin: 0; font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; color: #fff;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -67,5 +64,5 @@
 .modo-tv .inicio-tv-fileiras .cartao-capa { width: 232px; }
 .modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) {
-  .vitrine-tv-fundo, .vitrine-tv-texto { animation: none; }
+  .vitrine-tv-fundo { animation: none; }
 }

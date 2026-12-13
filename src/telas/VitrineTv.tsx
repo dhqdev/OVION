@@ -18,6 +18,8 @@ import { useHeroiVod } from './compartilhado';
 import { assinarVitrine, esquecerVitrine, lerVitrine, mostrarNaVitrine } from './vitrineTvFoco';
 import './VitrineTv.css';
 
+const TV_ANTIGA = typeof document !== 'undefined' && document.documentElement.classList.contains('legado');
+
 export function VitrineTv({ padrao, logoPadrao, acoes, aoFocarTopo }: {
   padrao: Destaque | null;
   logoPadrao: string | null;
@@ -47,7 +49,8 @@ export function VitrineTv({ padrao, logoPadrao, acoes, aoFocarTopo }: {
   const logoAtual = item ? (logo && logo.de === chave ? logo.url : null) : logoPadrao;
 
   // A imagem nova entra esmaecendo por cima da anterior (sem piscar no escuro).
-  const fundo = d?.fundo ? tmdbNoTamanho(d.fundo, 'w1280') : d?.capa ? tmdbNoTamanho(d.capa, 'w780') : null;
+  // TV antiga (720p): a imagem de 780 px já enche a área e chega e abre bem mais rápido que a de 1280.
+  const fundo = d?.fundo ? tmdbNoTamanho(d.fundo, TV_ANTIGA ? 'w780' : 'w1280') : d?.capa ? tmdbNoTamanho(d.capa, 'w780') : null;
   const [camadas, setCamadas] = useState<{ src: string; soCapa: boolean }[]>([]);
   if (fundo && camadas[camadas.length - 1]?.src !== fundo) {
     setCamadas([...camadas.slice(-1), { src: fundo, soCapa: !d?.fundo }]);
