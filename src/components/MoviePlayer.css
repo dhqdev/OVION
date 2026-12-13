@@ -11,6 +11,18 @@
   overflow: hidden;
 }
 
+.movie-player {
+  /* Toque longo no iPad/iPhone não seleciona texto nem abre a lupa/menu do iOS. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.movie-player :is(input:not([type="range"]), textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .movie-player.hide-cursor {
   cursor: none;
 }
@@ -1952,6 +1964,34 @@
   color: #fff;
   background: rgba(0, 0, 0, 0.75);
   border-radius: 6px;
+}
+
+/* Segurando a barra: a bolinha aparece e cresce, mesmo sem hover (toque). */
+.progress-container.arrastando { height: 10px; }
+.progress-container.arrastando .progress-thumb {
+  opacity: 1;
+  width: 20px;
+  height: 20px;
+}
+
+/* Com o dedo, a prévia sobe acima da ponta do dedo e o tempo fica em cima da
+   imagem: antes o dedo (e a lupa do iOS) cobriam os dois. */
+.progress-container.dedo .progress-previa {
+  bottom: calc(100% + 46px);
+  flex-direction: column-reverse;
+}
+.progress-container.dedo .progress-previa-tempo {
+  font-size: 0.95rem;
+  padding: 3px 10px;
+}
+@media (pointer: coarse) and (min-width: 700px) {
+  .progress-container.dedo { --previa-meia: 104px; }
+  .progress-container.dedo .progress-previa { width: 208px; }
+  .progress-container.dedo .progress-previa-quadro { width: 208px; height: 117px; }
+}
+/* A barra fica mais fácil de pegar com o dedo. */
+@media (pointer: coarse) {
+  .progress-container::before { top: -16px; bottom: -16px; }
 }
 
 @media (max-width: 600px) {
