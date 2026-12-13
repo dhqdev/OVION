@@ -15,7 +15,7 @@ import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type AjustesPix, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -1439,6 +1439,84 @@ const nomeTitulo = (c: Pick<Curtida, 'titulo' | 'ano' | 'tipo'>) => (
   <><strong>{c.titulo}</strong>{c.ano && <small className="adm-fraco"> ({c.ano})</small>} <span className="adm-selo cinza">{c.tipo === 'f' ? 'Filme' : 'Série'}</span></>
 );
 
+/** As três notas na ordem do gráfico, da melhor para a pior. As cores são as dos selos. */
+const NOTAS_GRAFICO: NotaCurtida[] = ['amei', 'gostei', 'nao'];
+const pctAprovacao = (t: Record<NotaCurtida, number>) => {
+  const total = t.amei + t.gostei + t.nao;
+  return total ? Math.round(((t.amei + t.gostei) / total) * 100) : 0;
+};
+
+/**
+ * Os títulos mais curtidos: barras deitadas, uma por título, com Amei, Gostei e Não é pra mim
+ * empilhados na mesma escala. A ordem é por curtidas (Amei + Gostei); no empate, mais Amei e
+ * menos Não é pra mim. Passar o mouse (ou o foco) mostra os números; clicar abre quem avaliou.
+ */
+function GraficoCurtidas({ titulos, totais, aoEscolher }: {
+  titulos: CurtidasTitulo[];
+  totais: Record<NotaCurtida, number>;
+  aoEscolher: (t: CurtidasTitulo) => void;
+}) {
+  const [tipo, setTipo] = useState<'f' | 's' | ''>('f');
+  const top = useMemo(() => titulos
+    .filter((t) => (!tipo || t.tipo === tipo) && t.amei + t.gostei > 0)
+    .sort((x, y) => (y.amei + y.gostei) - (x.amei + x.gostei) || y.amei - x.amei || x.nao - y.nao || y.ultimaEm - x.ultimaEm)
+    .slice(0, 10), [titulos, tipo]);
+  const maior = Math.max(1, ...top.map((t) => t.amei + t.gostei + t.nao));
+  const geral = totais.amei + totais.gostei + totais.nao;
+  return (
+    <section className="adm-bloco adm-curtidas-grafico">
+      <div className="adm-uso-cabeca">
+        <div>
+          <h3>Mais curtidos</h3>
+          <small className="adm-fraco">Os 10 com mais Amei + Gostei</small>
+        </div>
+        <div className="adm-filtros">
+          {([['f', 'Filmes'], ['s', 'Séries'], ['', 'Todos']] as const).map(([v, rot]) => (
+            <button key={rot} className={tipo === v ? 'ativo' : ''} onClick={() => setTipo(v)}>{rot}</button>
+          ))}
+        </div>
+      </div>
+
+      {geral > 0 && (
+        <div className="adm-curt-geral">
+          <div className="adm-curt-geral-num"><strong>{pctAprovacao(totais)}%</strong><small className="adm-fraco">de aprovação em {geral} avaliaç{geral === 1 ? 'ão' : 'ões'}</small></div>
+          <div className="adm-curt-pilha grossa" role="img" aria-label={NOTAS_GRAFICO.map((n) => `${NOME_NOTA[n]}: ${totais[n]}`).join(', ')}>
+            {NOTAS_GRAFICO.map((n) => totais[n] > 0 && <i key={n} className={`seg-${n}`} style={{ flexGrow: totais[n] }} />)}
+          </div>
+        </div>
+      )}
+
+      <ul className="adm-curt-legenda" aria-hidden="true">
+        {NOTAS_GRAFICO.map((n) => <li key={n}><i className={`seg-${n}`} />{NOME_NOTA[n]}</li>)}
+      </ul>
+
+      {top.length === 0 ? <p className="adm-fraco adm-nota">Nenhum {tipo === 's' ? 'série curtida' : tipo === 'f' ? 'filme curtido' : 'título curtido'} ainda.</p> : (
+        <ol className="adm-curt-lista">
+          {top.map((t, i) => {
+            const total = t.amei + t.gostei + t.nao;
+            const leitura = `${NOME_NOTA.amei} ${t.amei} · ${NOME_NOTA.gostei} ${t.gostei} · ${NOME_NOTA.nao} ${t.nao} · ${pctAprovacao(t)}% de aprovação`;
+            return (
+              <li key={`${t.tipo}-${t.titulo}-${t.ano}`}>
+                <button type="button" className="adm-curt-linha" onClick={() => aoEscolher(t)} aria-label={`${nomeTitulo(t)}: ${leitura}. Ver quem avaliou`}>
+                  <span className="adm-curt-pos">{i + 1}</span>
+                  <span className="adm-curt-nome">{nomeTitulo(t)}</span>
+                  <span className="adm-curt-trilho">
+                    <span className="adm-curt-pilha" style={{ width: `${(total / maior) * 100}%` }}>
+                      {NOTAS_GRAFICO.map((n) => t[n] > 0 && <i key={n} className={`seg-${n}`} style={{ flexGrow: t[n] }} />)}
+                    </span>
+                  </span>
+                  <span className="adm-curt-valor"><strong>{t.amei + t.gostei}</strong><small className="adm-fraco">{pctAprovacao(t)}%</small></span>
+                  <span className="adm-curt-dica" role="tooltip">{leitura}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
   const [vista, setVista] = useState<'recentes' | 'titulos'>(inicial === 'titulos' ? 'titulos' : 'recentes');
   const [nota, setNota] = useState<NotaCurtida | ''>('');
@@ -1465,6 +1543,9 @@ function Curtidas({ inicial, irPara }: { inicial: string; irPara: IrPara }) {
           ))}
           <div className="adm-cartao"><span>Títulos avaliados</span><strong>{r.titulos.length}</strong><small>{r.total} avaliaç{r.total === 1 ? 'ão' : 'ões'} no total</small></div>
         </div>
+      )}
+      {r && r.titulos.length > 0 && (
+        <GraficoCurtidas titulos={r.titulos} totais={r.totais} aoEscolher={(t) => { setNota(''); setBusca(t.titulo); setVista('recentes'); }} />
       )}
       <div className="adm-barra">
         <input className="adm-busca" placeholder="Buscar por título, cliente ou perfil" value={busca} onChange={(e) => setBusca(e.target.value)} />
