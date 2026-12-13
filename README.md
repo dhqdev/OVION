@@ -409,8 +409,8 @@ O site serve os arquivos em `/apps/`, e a página Baixar o app (`/app`) aponta p
 
 Um workflow só: [`atualizar.yml`](.github/workflows/atualizar.yml).
 
-- **Push na `main` e pull request**: só os testes (servidor, build do site e telas em todos os aparelhos). Não publica nada.
-- **Botão** (**Actions → Atualizar → Run workflow**): testa tudo e, se passar, atualiza tudo:
+- **Pull request**: só os testes (servidor, build do site e telas em todos os aparelhos). Não publica nada.
+- **Push na `main`** (sozinho) ou o **botão** (**Actions → Atualizar → Run workflow**): testa tudo e, se passar, publica tudo:
   1. testes do servidor e do site, e as telas abertas em computador, notebook, celular (iPhone e Android),
      tablet (em pé e deitado), TV LG (1920 e a antiga 1280 x 720) e TV Samsung, com e sem conta
      (`tests/telas/telas.mjs`; fotos no artefato **telas** e tabela no resumo da execução);

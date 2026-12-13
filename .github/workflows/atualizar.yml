@@ -2,14 +2,14 @@ name: Atualizar
 
 # O único workflow do Ovion. Tudo num lugar só:
 #
-#   Botão "Run workflow" (Actions > Atualizar)  -> testa tudo e, se passar, atualiza tudo:
+#   Push na main, ou o botão "Run workflow" (Actions > Atualizar) -> testa tudo e, se passar, publica tudo:
 #       1. testes: servidor (Python), site (build), telas em todos os aparelhos
 #          (computador, notebook, celular, tablet, TV LG, TV LG antiga 1280x720, TV Samsung)
 #       2. apps de computador (Windows, Mac, Linux), só quando apps/desktop mudou (ou se pedir)
 #       3. imagem Docker nova (site + servidor + apps de TV e Android em /apps/)
 #       4. versão nova (tag vX.Y.Z) e release
 #       5. servidor no ar atualizado sozinho e conferido (telas de novo, no endereço público)
-#   Push na main e pull request -> só os testes (rápido; não publica nada).
+#   Pull request -> só os testes (rápido; não publica nada).
 #
 # As TVs (LG e Samsung) e os apps de celular/computador abrem o site: quando o servidor atualiza,
 # eles já pegam a versão nova sem reinstalar.
@@ -36,10 +36,11 @@ on:
     branches: [main]
   pull_request:
 
-# Botão: um por vez, sem cancelar. Push: o mais novo cancela o anterior (só testes).
+# Publicação (push na main e botão): uma por vez, sem cancelar a que está publicando; se chegarem
+# vários pushes, o GitHub deixa só o mais novo na fila (ele leva tudo). Pull request: o novo cancela.
 concurrency:
-  group: atualizar-${{ github.event_name == 'workflow_dispatch' && 'botao' || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: atualizar-${{ github.event_name == 'pull_request' && github.ref || 'publicar' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -139,7 +140,7 @@ jobs:
   # ───────────── plano (só no botão) ─────────────
   plano:
     name: Plano da atualização
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
@@ -289,8 +290,8 @@ jobs:
     needs: [servidor, site, plano, computador-publicar]
     # Sai se os testes passaram; apps de computador pulados ou com falha não seguram o site.
     if: >-
-      always() && github.event_name == 'workflow_dispatch'
-      && needs.servidor.result == 'success' && needs.site.result == 'success' && needs.plano.result == 'success'
+      always() && needs.plano.result == 'success'
+      && needs.servidor.result == 'success' && needs.site.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -434,7 +435,7 @@ jobs:
   no-ar:
     name: Servidor no ar
     needs: imagem
-    if: always() && needs.imagem.result == 'success' && inputs.servidor
+    if: always() && needs.imagem.result == 'success' && inputs.servidor != false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
