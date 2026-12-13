@@ -200,6 +200,8 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
   }, [isVisivel]);
 
   useEffect(() => {
+    // Na TV o menu lateral não tem relógio: nada de redesenhar a barra a cada 15 segundos.
+    if (ehTv()) return;
     const id = window.setInterval(() => setHora(relogio()), 15_000);
     return () => window.clearInterval(id);
   }, []);
@@ -281,8 +283,8 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
         </div>
   );
 
-  // TV: menu na lateral esquerda, só com os ícones. Com o foco do controle nele, ele
-  // se abre por cima da tela com os nomes, e a opção marcada cresce.
+  // TV: menu na lateral esquerda, só com os ícones e o perfil embaixo. Com o foco do controle
+  // nele, ele se abre por cima da tela com os nomes, e a opção marcada acende.
   if (ehTv()) {
     const ir = (a: Aba) => {
       const de = ABAS.findIndex((x) => ativa(x, pathname));
@@ -293,13 +295,11 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
     // position: fixed dentro dela (o menu rolaria junto com a página).
     return createPortal(
       <>
-        <nav className={`menu-tv${isVisivel ? '' : ' oculto'}`} aria-label="Menu"
+        {/* Aberto pela classe, e não por :focus-within: o Chromium antigo das TVs LG não conhece
+            essa, e lá o menu nunca abria com os nomes. */}
+        <nav className={`menu-tv${isVisivel ? '' : ' oculto'}${focoDentro ? ' aberto' : ''}`} aria-label="Menu"
           onFocus={() => setFocoDentro(true)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocoDentro(false); }}>
-          <button className="menu-tv-item menu-tv-perfil" onClick={() => abrirEscolha()} aria-label={`Perfil ${perfil.nome}. Trocar de perfil`}>
-            <span className="menu-tv-icone"><Avatar perfil={perfil} tamanho={44} /></span>
-            <span className="menu-tv-rotulo">{perfil.nome}<small>Trocar perfil</small></span>
-          </button>
           <div className="menu-tv-lista">
             <button className={`menu-tv-item${pathname === '/busca' ? ' on' : ''}`} onClick={() => navigate('/busca')}>
               <span className="menu-tv-icone">{LUPA}</span>
@@ -313,13 +313,12 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
               </button>
             ))}
           </div>
-          <button className="menu-tv-item menu-tv-marca" onClick={aoClicarLogo} aria-label="Ovion — início">
-            <span className="menu-tv-icone"><MarcaOvion tamanho={38} /></span>
-            <span className="menu-tv-rotulo">Ovion<small>{hora}</small></span>
+          <button className="menu-tv-item menu-tv-perfil" onClick={() => abrirEscolha()} aria-label={`Perfil ${perfil.nome}. Trocar de perfil`}>
+            <span className="menu-tv-icone"><Avatar perfil={perfil} tamanho={44} /></span>
+            <span className="menu-tv-rotulo">{perfil.nome}<small>Trocar perfil</small></span>
           </button>
         </nav>
         <div className="menu-tv-sombra" aria-hidden="true" />
-        {pedePin && pinModal}
       </>,
       document.body,
     );
