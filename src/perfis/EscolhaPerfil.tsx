@@ -155,7 +155,9 @@ export function EscolhaPerfil() {
     const linhaEmFoco = foco && lista.some((p) => p.id === foco) ? foco : (foco === '+' ? '+' : atual);
     return (
       <div className="perfis-fundo perfis-vitrine" role="dialog" aria-modal="true" aria-labelledby="perfis-titulo">
-        <FundoVitrine comInfo girar />
+        {/* TV: só a imagem, parada. O nome do título e a posição dele em alta ficam de fora (a
+            escolha de perfil não é vitrine), e trocar de imagem a cada tanto pesava na TV antiga. */}
+        {ehTv() ? <FundoVitrine /> : <FundoVitrine comInfo girar />}
         <div className="perfis-topo-marca" aria-hidden="true"><MarcaOvion tamanho={28} /><span>OVION</span></div>
         <aside className="perfis-lado">
           <div className="perfis-lado-marca"><MarcaOvion tamanho={30} /><span>OVION</span></div>

@@ -586,9 +586,6 @@
 .modo-tv .perfis-lado-rodape .perfis-botao { height: 64px; margin: 0 16px 0 0 !important; padding: 0 30px; font-size: 24px; color: #fff; background: rgba(255, 255, 255, 0.12); }
 .modo-tv .perfis-botao { gap: 0; }
 .modo-tv .perfis-botao svg { flex: none; width: 24px; height: 24px; margin-right: 12px; }
-.modo-tv .perfis-cena-info { right: 96px; bottom: 96px; max-width: 1000px; }
-.modo-tv .perfis-cena-titulo { font-size: 88px; }
-.modo-tv .perfis-cena-meta, .modo-tv .perfis-cena-top { font-size: 26px; }
 /* Desfocar a imagem inteira pesa na TV: ela só escurece mais. */
 .modo-tv .perfis-cena.apagado img { -webkit-filter: none; filter: none; }
 .modo-tv .perfis-cena.apagado::after { background: rgba(7, 8, 15, 0.9); }
