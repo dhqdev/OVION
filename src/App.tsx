@@ -196,7 +196,9 @@ function TVPage() {
     setLastChannelId(channel.id);
     marcarCanalVisto(channel);
     if (naTv) setIsChannelsPanelOpen(false);
-    showToast(isMultiScreen ? `Tela 1: ${channel.name}` : `Assistindo: ${channel.name}`, 'info');
+    // Na TV quem diz o canal é a faixa da troca (ZapTv): o aviso no alto ficava escrito por
+    // trás dela e sumia depois.
+    if (isMultiScreen || !naTv) showToast(isMultiScreen ? `Tela 1: ${channel.name}` : `Assistindo: ${channel.name}`, 'info');
   }, [isMultiScreen, activeSide, setLastChannelId, showToast, setSelectedChannel, naTv]);
 
   const handleToggleMultiScreen = useCallback(() => {

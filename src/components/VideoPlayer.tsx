@@ -117,7 +117,8 @@ export const VideoPlayer = memo(function VideoPlayer({
   const [showSources, setShowSources] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showControls, setShowControls] = useState(true);
+  // Na TV os controles começam escondidos: só aparecem quando pedidos (Configurações, OK).
+  const [showControls, setShowControls] = useState(() => !ehTv());
   const [videoResolution, setVideoResolution] = useState<string | null>(null);
   const modoTela = useModoTela();
   const [audioTracks, setAudioTracks] = useState<Array<{ id: number; label: string }>>([]);
@@ -938,17 +939,28 @@ export const VideoPlayer = memo(function VideoPlayer({
       setShowControls(true);
       onControlsVisibilityChange?.(true);
       if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    } else if (ehTv()) {
+      // TV: fechou a lista (escolheu o canal), o vídeo fica limpo.
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+      setShowControls(false);
+      onControlsVisibilityChange?.(false);
     } else {
       resetControlsTimeout();
     }
   }, [isChannelsPanelOpen, resetControlsTimeout, onControlsVisibilityChange]);
 
-  // Show controls on initial load
+  // Mostra os controles quando o canal abre. Na TV não: a cada troca o nome do programa e a
+  // barra apareciam no alto, por trás da faixa da troca (ZapTv), e sumiam logo depois.
   useEffect(() => {
-    if (channel) {
-      resetControlsTimeout();
-    }
-  }, [channel, resetControlsTimeout]);
+    if (!channel) return;
+    if (!ehTv()) { resetControlsTimeout(); return; }
+    if (isChannelsPanelOpen) return;
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    setShowControls(false);
+    onControlsVisibilityChange?.(false);
+    // Só na troca de canal; a lista abrindo e fechando tem o efeito dela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel]);
 
   // Listener para mostrar controles quando D-pad navegar para o player
   useEffect(() => {
