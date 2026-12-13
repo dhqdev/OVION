@@ -9,7 +9,7 @@
   "largeIcon": "largeIcon.png",
   "iconColor": "#1a1033",
   "splashBackground": "splash.png",
-  "bgColor": "#07060d",
+  "bgColor": "#0b0a12",
   "resolution": "1280x720",
   "disableBackHistoryAPI": true,
   "supportQuickStart": true,

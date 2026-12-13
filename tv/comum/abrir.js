@@ -16,6 +16,11 @@
   var tentar = document.getElementById('tentar');
   var LIMITE_MS = 8000;
   var proxima = null;
+  var tela = document.getElementById('tela');
+  // Nada de tela de carregando: abre direto no Ovion. A marca e o aviso só aparecem se a
+  // conferência demorar (internet lenta) ou falhar.
+  function mostrar() { tela.className = ''; }
+  var demorou = setTimeout(mostrar, 2500);
 
   // Samsung só entrega ao app as teclas que ele pede.
   if (MARCA === 'tizen') {
@@ -45,6 +50,8 @@
   }
 
   function semConexao() {
+    clearTimeout(demorou);
+    mostrar();
     aviso.textContent = 'Sem conexão com o Ovion. Confira a internet da TV.';
     tentar.hidden = false;
     try { tentar.focus(); } catch (e) { /* segue */ }

@@ -6,8 +6,7 @@
 <title>Ovion</title>
 <!-- CSS de navegador antigo de propósito (sem inset, gap, var): as TVs de 2016-2019 rodam Chromium 38. -->
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07060d;color:#fff;font-family:Inter,system-ui,sans-serif}
-body{background:#0d0b1a;background:radial-gradient(120% 140% at 20% 0%,#2a1a52 0%,#0d0b1a 55%,#07060d 100%)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0a12;color:#fff;font-family:Inter,system-ui,sans-serif}
 #tela{position:fixed;top:0;right:0;bottom:0;left:0;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
   -webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center}
 #marca{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
@@ -17,11 +16,13 @@ body{background:#0d0b1a;background:radial-gradient(120% 140% at 20% 0%,#2a1a52 0
 #tentar{margin-top:40px;font:700 30px Inter,system-ui,sans-serif;color:#fff;border:0;border-radius:18px;padding:20px 56px;
   background:#7c3aed;background:linear-gradient(135deg,#a78bfa,#7c3aed);outline:none;box-shadow:0 0 0 4px #fff}
 #tentar[hidden]{display:none}
+/* A tela fica vazia (só o fundo escuro, o mesmo do site) enquanto o Ovion abre: aparece só se demorar ou sem conexão. */
+#tela.escondida{visibility:hidden}
 </style>
 <script>window.__OVION_MARCA__='%MARCA%';window.__OVION_URL__='%OVION_URL%';</script>
 </head>
 <body>
-<div id="tela">
+<div id="tela" class="escondida">
   <div id="marca"><img src="icon.png" alt=""><span>OVION</span></div>
   <div id="aviso">Abrindo o Ovion…</div>
   <button id="tentar" hidden>Tentar de novo</button>
