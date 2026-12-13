@@ -588,10 +588,9 @@ def test_front_sem_arquivos_escondidos_e_com_csp(tmp_path, monkeypatch):
         import hashlib
         h_legado = base64.b64encode(hashlib.sha256(b"System.import(1)").digest()).decode()
         assert f"'sha256-{h_legado}'" in csp
-        # O app das TVs (página local, file:) abre o site num quadro; outro site, não.
-        assert "frame-ancestors 'self' file:;" in csp
-        assert "x-frame-options" not in {k.lower() for k in r.headers}
-        assert c.get("/api/saude").headers["x-frame-options"] == "SAMEORIGIN"
+        # Ninguém de fora abre o site num quadro.
+        assert "frame-ancestors 'self';" in csp
+        assert r.headers["x-frame-options"] == "SAMEORIGIN"
 
 
 def test_uso_do_cliente_trafego_tempo_e_armazenamento(cliente, monkeypatch):

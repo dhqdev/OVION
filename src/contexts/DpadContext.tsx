@@ -1,7 +1,23 @@
 import React, { useCallback, useRef, useState, useEffect } from 'react';
 import { DpadContext, type Direction, type DpadContextValue } from './dpadContexto';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ehTv } from '../plataforma/tv';
+import { ehTv, marcaTv } from '../plataforma/tv';
+
+/** Campo em que se digita texto (abre o teclado da TV). */
+function campoDeTexto(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement {
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  return ['text', 'search', 'email', 'url', 'tel', 'password', 'number', ''].indexOf((el as HTMLInputElement).type) >= 0;
+}
+
+/**
+ * LG (webOS): o campo com foco abre o teclado da TV, e o teclado fica com as setas do
+ * controle. Com o foco indo para o campo só por passar por ele, a seta para baixo caía no
+ * teclado e "Criar conta" e "Entrar pelo celular" ficavam inalcançáveis. Aqui o controle só
+ * marca o campo; o OK abre o teclado e, quando ele fecha, o campo solta o foco.
+ */
+const soMarcaCampos = () => marcaTv() === 'webos';
 
 /**
  * Os controles de jogo conectados, sempre como array. Na TV (webOS, Tizen) e em navegador
@@ -163,6 +179,8 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
   const [showHint, setShowHint] = useState(false);
   
   const currentFocusRef = useRef<HTMLElement | null>(null);
+  /** LG: o campo que a pessoa abriu para digitar (OK ou clique do Magic Remote). */
+  const editandoRef = useRef<HTMLElement | null>(null);
   const backHandlersRef = useRef<Array<() => boolean | void>>([]);
 
   // Função para verificar se um elemento está visível
@@ -308,8 +326,14 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       element.classList.add('dpad-focused');
       element.setAttribute('data-focused', 'true');
       
-      // Focus nativo para acessibilidade - SEM scroll
-      element.focus({ preventScroll: true });
+      if (campoDeTexto(element) && soMarcaCampos()) {
+        // Só marca (ver soMarcaCampos): o teclado abre no OK.
+        const ativo = document.activeElement as HTMLElement | null;
+        if (ativo && ativo !== element && ativo !== document.body) ativo.blur();
+      } else {
+        // Focus nativo para acessibilidade - SEM scroll
+        element.focus({ preventScroll: true });
+      }
 
       if (scrollIntoView) {
         requestAnimationFrame(() => rolarAteVer(element));
@@ -510,7 +534,8 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
         ['text', 'search', 'email', 'url', 'tel'].includes((target as HTMLInputElement).type);
       const isTextArea = target.tagName === 'TEXTAREA';
       
-      if ((isTextInput || isTextArea) && !['ArrowUp', 'ArrowDown', 'Escape'].includes(event.key)) {
+      if ((isTextInput || isTextArea) && !['ArrowUp', 'ArrowDown', 'Escape'].includes(event.key)
+        && !(event.key === 'Enter' && soMarcaCampos())) {
         return;
       }
 
@@ -548,6 +573,14 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
           break;
         }
         case 'Enter':
+          // LG: OK no campo marcado abre o teclado (foco nele); OK no campo já aberto fecha.
+          if (soMarcaCampos() && campoDeTexto(currentFocusRef.current)) {
+            const campo = currentFocusRef.current;
+            if (document.activeElement === campo) campo.blur();
+            else { editandoRef.current = campo; campo.focus({ preventScroll: true }); }
+            handled = true;
+            break;
+          }
           if (currentFocusRef.current) {
             // Dispara click no elemento focado
             currentFocusRef.current.click();
@@ -711,6 +744,58 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
     };
   }, [isEnabled, moveFocus, handleBack, isUsingDpad]);
+
+  // LG: campo de texto só fica com o foco quando a pessoa pediu (OK ou clique do Magic Remote).
+  // O foco que chega por outro caminho (autoFocus, foco inicial da tela) vira só a marca, e o
+  // teclado da TV não abre sozinho. Fechado o teclado, o campo solta o foco: as setas voltam
+  // ao app.
+  useEffect(() => {
+    if (!isEnabled || !soMarcaCampos()) return;
+    const aoApontar = (e: Event) => {
+      const alvo = e.target as Element | null;
+      const campo = alvo && alvo.closest ? alvo.closest('input, textarea') : null;
+      if (campoDeTexto(campo)) editandoRef.current = campo;
+    };
+    const aoFocar = (e: FocusEvent) => {
+      const campo = e.target as Element;
+      if (!campoDeTexto(campo) || campo === editandoRef.current) return;
+      campo.blur();
+      setFocus(campo, false);
+    };
+    const aoSoltar = (e: FocusEvent) => {
+      if (e.target === editandoRef.current) editandoRef.current = null;
+    };
+    const soltarCampo = () => {
+      const ativo = document.activeElement;
+      if (campoDeTexto(ativo)) ativo.blur();
+    };
+    // webOS avisa quando o teclado abre e fecha.
+    const aoMudarTeclado = (e: Event) => {
+      const visivel = (e as CustomEvent<{ visibility?: boolean }>).detail?.visibility;
+      if (visivel === false) soltarCampo();
+    };
+    // Reserva: o teclado encolhe a janela (bem mais larga que 16:9, como em ajustarEscalaTv);
+    // de volta à altura cheia, ele fechou.
+    const comTeclado = () => window.innerHeight < window.innerWidth * 0.5;
+    let tecladoAberto = comTeclado();
+    const aoRedimensionar = () => {
+      const agora = comTeclado();
+      if (tecladoAberto && !agora) soltarCampo();
+      tecladoAberto = agora;
+    };
+    document.addEventListener('mousedown', aoApontar, true);
+    document.addEventListener('focus', aoFocar, true);
+    document.addEventListener('blur', aoSoltar, true);
+    window.addEventListener('keyboardStateChange', aoMudarTeclado);
+    window.addEventListener('resize', aoRedimensionar);
+    return () => {
+      document.removeEventListener('mousedown', aoApontar, true);
+      document.removeEventListener('focus', aoFocar, true);
+      document.removeEventListener('blur', aoSoltar, true);
+      window.removeEventListener('keyboardStateChange', aoMudarTeclado);
+      window.removeEventListener('resize', aoRedimensionar);
+    };
+  }, [isEnabled, setFocus]);
 
   // Atualiza foco quando clica com mouse
   useEffect(() => {

@@ -221,6 +221,64 @@
     <script>
       (function () {
         var erros = [];
+        // TV antiga (Chromium 38): o navegador dela às vezes falha um arquivo do site sem motivo
+        // (net::ERR_FAILED), a cada poucas aberturas. Na hora de abrir, isso era a tela de erro.
+        var LEGADO = !('noModule' in document.createElement('script'));
+        // Arquivo base (CSS da página, polyfills) que falhou: recarrega sozinho, até 2 vezes em 3 min.
+        function recarregarSozinho() {
+          try {
+            var agora = new Date().getTime();
+            var vezes = JSON.parse(sessionStorage.getItem('ovion-recarga-tv') || '[]').filter(function (t) { return agora - t < 180000; });
+            if (vezes.length >= 2) return;
+            vezes.push(agora);
+            sessionStorage.setItem('ovion-recarga-tv', JSON.stringify(vezes));
+          } catch (e) { return; }
+          location.reload();
+        }
+        if (LEGADO) {
+          window.addEventListener('error', function (e) {
+            var el = e.target;
+            if (!el || el === window || !el.tagName) return;
+            if (el.id === 'vite-legacy-polyfill' || (el.tagName === 'LINK' && /stylesheet/i.test(el.rel) && el.parentNode === document.head && /\/assets\//.test(el.href))) recarregarSozinho();
+          }, true);
+          // Pedaço do código (SystemJS) que falhou: tenta de novo, com outro endereço (fora do
+          // cache da TV), antes de desistir. O SystemJS chega no arquivo de polyfills.
+          try {
+            Object.defineProperty(window, 'System', {
+              configurable: true,
+              get: function () { return undefined; },
+              set: function (s) {
+                Object.defineProperty(window, 'System', { configurable: true, writable: true, value: s });
+                var proto = Object.getPrototypeOf(s);
+                // O SystemJS cria o System antes de definir o instantiate (o que baixa o arquivo)
+                // e depois o embrulha mais vezes. Só o primeiro, o que baixa, ganha as tentativas.
+                function comTentativas(original) {
+                  return function (url, pai) {
+                    var self = this;
+                    var resto = Array.prototype.slice.call(arguments, 2);
+                    var n = 0;
+                    function tentar(endereco) {
+                      return Promise.resolve(original.apply(self, [endereco, pai].concat(resto))).catch(function (erro) {
+                        if (n >= 3 || !/\/assets\//.test(url)) throw erro;
+                        n++;
+                        return new Promise(function (ok) { setTimeout(ok, 500 * n); }).then(function () {
+                          return tentar(url + (url.indexOf('?') < 0 ? '?' : '&') + 'tentativa=' + n);
+                        });
+                      });
+                    }
+                    return tentar(url);
+                  };
+                }
+                var atual = null;
+                Object.defineProperty(proto, 'instantiate', {
+                  configurable: true,
+                  get: function () { return atual; },
+                  set: function (f) { atual = atual === null && typeof f === 'function' ? comTentativas(f) : f; },
+                });
+              },
+            });
+          } catch (e) { /* sem como vigiar: segue sem as novas tentativas */ }
+        }
         window.addEventListener('error', function (e) { erros.push((e.message || 'erro') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); }, true);
         window.addEventListener('unhandledrejection', function (e) { var r = e.reason; erros.push(String(r && (r.message || r) || 'promessa rejeitada')); });
         setTimeout(function () {

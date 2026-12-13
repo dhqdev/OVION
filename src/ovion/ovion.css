@@ -203,6 +203,27 @@
 /* Tela de assinatura (bloqueio): no celular e no computador os grupos não mudam nada. */
 .ovion-assin-info, .ovion-assin-rodape { display: contents; }
 
+/*
+ * Na TV, a tela de entrada (e a de erro de conexão) num cartão grande: a área é 1920 x 1080 e
+ * a TV fica longe. Os 400 px do celular eram um pedaço pequeno no meio da tela.
+ */
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) {
+  max-width: 760px; gap: 18px; padding: 52px 72px 44px; border-radius: 32px;
+}
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) > svg:first-child { width: 104px; height: 104px; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) h1 { font-size: 2.6rem; margin: 2px 0 10px; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-nome { font-size: 1.4rem; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-sub { font-size: 1.4rem; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-rotulo { font-size: 1.35rem; gap: 10px; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-campo { height: 76px; padding: 0 24px; border-radius: 16px; font-size: 1.75rem; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-botao { height: 80px; margin-top: 12px; border-radius: 16px; font-size: 1.7rem; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-link { font-size: 1.4rem; padding: 10px 18px; border-radius: 12px; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-erro,
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-ok { font-size: 1.3rem; }
+.modo-tv .ovion-cartao:not(.ovion-cartao-assinatura):not(.ovion-cadastro) .ovion-opcoes { gap: 6px 18px; }
+/* Na LG o controle só marca o campo (o teclado da TV abre no OK): a marca é a mesma do foco. */
+.modo-tv .ovion-campo.dpad-focused { border-color: #4fe3d0; box-shadow: 0 0 0 4px rgba(79, 227, 208, 0.35); }
+
 /* Na TV: tudo numa tela só, sem rolar. Texto e links à esquerda, Pix à direita. */
 .modo-tv .ovion-cartao-assinatura {
   max-width: 1560px; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);

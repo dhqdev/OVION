@@ -7,6 +7,8 @@
  * (que não são as do teclado) e sair do app. O resto do app é o mesmo do site.
  */
 
+import { ajustarVhNaTvAntiga } from './vhLegado';
+
 export type MarcaTv = 'tizen' | 'webos' | 'android' | null;
 
 type JanelaTv = Window & {
@@ -161,11 +163,6 @@ function aoApertar(e: KeyboardEvent): void {
 export function sairDoApp(): void {
   const w = janela() as (JanelaTv & { webOS?: { platformBack?: () => void }; PalmSystem?: { platformBack?: () => void } }) | null;
   if (!w) return;
-  // Dentro do quadro do app da TV (LG de tela 1280 x 720, ver tv/comum/abrir.js): quem fecha
-  // é a página do app, que tem acesso à TV.
-  try {
-    if (w.parent && w.parent !== w) { w.parent.postMessage('ovion:sair', '*'); return; }
-  } catch { /* cai no próximo */ }
   try {
     if (w.OvionApp?.sair) { w.OvionApp.sair(); return; }
   } catch { /* cai no próximo */ }
@@ -232,11 +229,6 @@ export function iniciarTv(): void {
   if (!marca) return;
   ligado = true;
   document.documentElement.classList.add('modo-tv', `tv-${marca}`);
-  // Dentro do quadro do app da TV (tv/comum/abrir.js): avisa que o site começou, e o app troca
-  // a tela "Abrindo o Ovion…" pelo quadro.
-  try {
-    if (w.parent && w.parent !== w) w.parent.postMessage('ovion:pronto', '*');
-  } catch { /* sem quadro */ }
   // Área de 1920 px de largura, como as TVs Samsung e LG já dão. Sem isto, o TV Box
   // Android abre a página com 960 px (tela 1080p com densidade 2): as regras de
   // tablet entravam (menu só com ícones, telas cortadas) e o zoom de 0,5 encolhia
@@ -245,6 +237,7 @@ export function iniciarTv(): void {
   const vp = document.querySelector('meta[name="viewport"]');
   if (vp) vp.setAttribute('content', 'width=1920, user-scalable=no');
   ajustarEscalaTv(w);
+  ajustarVhNaTvAntiga();
   w.addEventListener('resize', () => ajustarEscalaTv(w));
   // Algumas TVs só informam o tamanho final da janela depois de abrir.
   w.setTimeout(() => ajustarEscalaTv(w), 800);

@@ -53,9 +53,7 @@ def csp_da_pagina(html: str) -> str:
         "connect-src * data: blob:",
         "frame-src 'self' https:",
         "manifest-src 'self'",
-        # file: é o app Ovion das TVs (página local), que abre o site num quadro nas TVs cuja
-        # tela é menor que a janela do app (LG de 1280 x 720). Outro site continua barrado.
-        "frame-ancestors 'self' file:",
+        "frame-ancestors 'self'",
         "base-uri 'self'",
         "object-src 'none'",
         "form-action 'self'",

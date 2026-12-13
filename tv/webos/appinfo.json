@@ -10,7 +10,7 @@
   "iconColor": "#1a1033",
   "splashBackground": "splash.png",
   "bgColor": "#07060d",
-  "resolution": "1920x1080",
+  "resolution": "1280x720",
   "disableBackHistoryAPI": true,
   "supportQuickStart": true,
   "uiRevision": 2

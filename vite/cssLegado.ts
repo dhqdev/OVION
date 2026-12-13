@@ -381,7 +381,7 @@ interface InfoSeletor { display?: string; direcao?: string; quebra?: string; gap
 export function cssLegado(global: MapaDeVariaveis): Plugin {
   return {
     postcssPlugin: 'ovion-css-legado',
-    Once(root: Root) {
+    OnceExit(root: Root) {
       const arquivo = new Map<string, string>();
       const info = new Map<string, InfoSeletor>();
       const comPseudoElemento = new Set<string>();

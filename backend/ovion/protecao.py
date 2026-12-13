@@ -125,12 +125,7 @@ class Protecao:
             if msg["type"] == "http.response.start":
                 cab = [(k, v) for k, v in msg.get("headers", []) if k.lower() != b"server"]
                 existentes = {k.lower() for k, _ in cab}
-                propria_csp = b"content-security-policy" in existentes
                 for k, v in CABECALHOS:
-                    # A página do app traz a própria CSP, cujo frame-ancestors aceita o app das
-                    # TVs (file:). O X-Frame-Options não tem lista e barraria esse app: lá fica de fora.
-                    if k == b"x-frame-options" and propria_csp:
-                        continue
                     if k not in existentes:
                         cab.append((k, v))
                 if b"content-security-policy" not in existentes:
