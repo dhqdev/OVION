@@ -104,13 +104,17 @@ async function buscar(): Promise<boolean> {
   }
 }
 
-/** O servidor de um endereço, em minúsculas. */
+/** "http://usuario@servidor:porta/..." -> "servidor". */
+const SERVIDOR = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/?#@]*@)?(\[[^\]]*\]|[^/?#:]*)/i;
+
+/**
+ * O servidor de um endereço, em minúsculas. Direto do texto, sem `new URL`: isto roda em cada
+ * fonte de cada título (milhares por letra do acervo), e numa TV antiga, onde o URL é feito em
+ * JavaScript, abrir um filme ficava mais de dois minutos só aqui, com a tela travada.
+ */
 function servidor(url: string): string | null {
-  try {
-    return new URL(url, window.location.href).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
+  const m = SERVIDOR.exec(url.trim());
+  return m && m[1] ? m[1].toLowerCase() : null;
 }
 
 export function desligado(url: string): boolean {

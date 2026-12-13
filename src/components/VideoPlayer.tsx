@@ -1,5 +1,4 @@
 import { useRef, useEffect, useState, useCallback, useMemo, memo } from 'react';
-import { rota } from '../utils/rotas';
 import { useMediaSession } from '../hooks/useMediaSession';
 import Hls from 'hls.js';
 import { configQualidade, lembrarBanda } from '../utils/qualidadeHls';
@@ -18,8 +17,9 @@ import { iniciarVigiaAoVivo, type VigiaAoVivoHandle, type LatenciaInfo } from '.
 import * as telemetria from '../services/telemetria';
 import './VideoPlayer.css';
 import './AvisoApp.css';
-import { ehAppDaTv, ehTv, noAppOvion } from '../plataforma/tv';
+import { ehAppDaTv, ehTv } from '../plataforma/tv';
 import { BotaoModoTela } from './BotaoModoTela';
+import { ErroPlayer } from './ErroPlayer';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo } from '../utils/modoTela';
 import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, soltarOrientacao } from '../utils/telaCheia';
@@ -216,25 +216,6 @@ export const VideoPlayer = memo(function VideoPlayer({
 
   const [sourceIndex, setSourceIndex] = useState(0);
 
-  // Canais servidos por cloudfront-net.lat (EmbedTV) sofrem bloqueio de DNS nas operadoras (Anatel)
-  // e só abrem no navegador quando o DNS 1.1.1.1 (Somente DNS, sem túnel WARP) está ativo.
-  const exigeDns1111 = useMemo(
-    () => !ehAppDaTv() && (channel?.sources ?? []).some((s) => s.url.includes('cloudfront-net.lat')),
-    [channel],
-  );
-  const tentativaAtualDns1111 = useMemo(
-    () => !ehAppDaTv() && Boolean(attempts[sourceIndex]?.source.url.includes('cloudfront-net.lat')),
-    [attempts, sourceIndex],
-  );
-  const [copiouDns, setCopiouDns] = useState(false);
-  const copiarEndDns = useCallback(() => {
-    try {
-      void navigator.clipboard.writeText('chrome://settings/security');
-      setCopiouDns(true);
-      window.setTimeout(() => setCopiouDns(false), 3000);
-    } catch { /* sem área de transferência */ }
-  }, []);
-
   const [reloadTick, setReloadTick] = useState(0);
   /**
    * TV: o app foi para trás (menu da TV, outro app). A TV suspende o app mas o
@@ -283,38 +264,16 @@ export const VideoPlayer = memo(function VideoPlayer({
   );
 
   /*
-   * A primeira fonte http do canal. Numa página https o navegador bloqueia
-   * vídeo http, e quando nem o proxy consegue buscá-la não há o que fazer aqui
-   * dentro — mas aberta numa aba própria ela toca, porque ali não há página
-   * https em volta para bloquear.
-   */
-  const fonteHttp = useMemo(() => {
-    const atual = fontes[fontePos]?.source.url;
-    if (atual?.startsWith('http://')) return atual;
-    return fontes.find((f) => f.source.url.startsWith('http://'))?.source.url ?? null;
-  }, [fontes, fontePos]);
-
-  /*
-   * Fonte http não abre no site, ponto.
-   *
-   * O navegador recusa vídeo http dentro de uma página https, e o proxy, que
-   * existe justamente para contornar isso, leva 403 desses CDNs: eles recusam a
-   * faixa de IPs da Cloudflare, onde o site mora. Medido em todas as fontes
-   * http do catálogo — nenhuma passa. Então não vale gastar doze segundos de
-   * relógio em cada uma antes de dizer o que já se sabe: o caminho é a aba
-   * separada, e o aviso aparece de saída.
+   * Fonte http direto o navegador recusa dentro de uma página https: não vale gastar doze
+   * segundos nela. Pelo proxy do próprio servidor (viaProxy) ela chega em https e toca aqui
+   * mesmo, então essa tentativa vale.
    */
   const tentavel = useCallback(
     // Na TV o app é instalado: http abre direto, sem a regra da página https.
-    (a: Attempt | undefined) => !!a && (ehAppDaTv() || !a.source.url.startsWith('http://')),
+    (a: Attempt | undefined) => !!a && (ehAppDaTv() || a.viaProxy || !a.source.url.startsWith('http://')),
     [],
   );
   const semCaminhoNoSite = attempts.length > 0 && !attempts.some(tentavel);
-
-  const abrirEmAbaSeparada = useCallback(() => {
-    if (!fonteHttp) return;
-    window.open(fonteHttp, '_blank', 'noopener,noreferrer');
-  }, [fonteHttp]);
 
   const escolherFonte = useCallback((pos: number) => {
     const alvo = fontes[pos];
@@ -492,13 +451,7 @@ export const VideoPlayer = memo(function VideoPlayer({
         return;
       }
       telemetria.caiu('live', channel.name, urlsDasFontes.length);
-      if (exigeDns1111 && motivo.includes('/lula/')) {
-        setError('Este canal bloqueia o modo túnel VPN (WARP). No 1.1.1.1, mude de "1.1.1.1 with WARP" para "1.1.1.1 (Somente DNS)".');
-      } else if (exigeDns1111) {
-        setError('Este canal só funciona no site com o DNS 1.1.1.1 ativo (as operadoras bloqueiam o servidor no DNS padrão).');
-      } else {
-        setError('Erro ao carregar o canal. Tente novamente.');
-      }
+      setError('Erro ao carregar o canal. Tente novamente.');
       setIsLoading(false);
     };
 
@@ -1175,119 +1128,18 @@ export const VideoPlayer = memo(function VideoPlayer({
                   <i className="esq-b" /><i className="esq-b" /><i className="esq-b" />
                 </span>
               </div>
-              {tentativaAtualDns1111 && (
-                <span className="loading-dns-hint">
-                  Este canal requer o DNS <strong>1.1.1.1 (Somente DNS, sem WARP)</strong> ativo para abrir no site
-                </span>
-              )}
             </div>
           )}
 
-          {error && fonteHttp && !exigeDns1111 && (
-            <div className="error-overlay http-overlay" role="alert">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="13" rx="2" />
-                <path d="M8 21h8M12 17v4M9 9l6 4M15 9l-6 4" />
-              </svg>
-              <h2>Este canal toca numa página separada</h2>
-              <p className="http-explica">
-                O endereço dele é <strong>http</strong>, e o navegador não deixa um vídeo assim tocar
-                dentro de uma página segura. <strong>Fora daqui ele abre normalmente.</strong>
-              </p>
-              <button
-                onClick={abrirEmAbaSeparada}
-                className="http-open-btn"
-                data-focusable="true"
-                data-focus-key="btn-abrir-http"
-                autoFocus
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                  <polyline points="15 3 21 3 21 9" />
-                  <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
-                Abrir {channel.name} numa página separada
-              </button>
-              <p className="http-dica">
-                Se o navegador baixar um arquivo em vez de tocar, abra esse arquivo no VLC.
-              </p>
-              {!noAppOvion() && <div className="aviso-app">
-                <div>
-                  <strong>No aplicativo, este canal abre normalmente.</strong>
-                  <span>
-                    O Ovion para Windows, Mac, Android e TV Box fala direto com o servidor do
-                    canal, então não esbarra no bloqueio que existe aqui dentro do navegador.
-                  </span>
-                </div>
-                <a href={rota('/app')} className="aviso-app-botao" data-focusable="true">
-                  Baixar o aplicativo
-                </a>
-              </div>}
-              <button onClick={retryLoad} className="retry-btn retry-btn-secundario">
-                Tentar de novo aqui
-              </button>
-            </div>
-          )}
-
-          {error && (!fonteHttp || exigeDns1111) && (
-            <div className="error-overlay">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v4M12 16h.01" />
-              </svg>
-              <p>{error}</p>
-              {exigeDns1111 && (
-                <div className="aviso-app aviso-dns">
-                  <div>
-                    <strong>Este canal só funciona no site com o DNS 1.1.1.1 ativo</strong>
-                    <span>
-                      As operadoras bloqueiam o servidor deste canal no DNS padrão. Ative o{' '}
-                      <strong>1.1.1.1</strong> no modo <strong>&ldquo;Somente DNS (1.1.1.1)&rdquo;</strong>{' '}
-                      (sem o túnel &ldquo;with WARP&rdquo;), ou ligue o <strong>DNS seguro (Cloudflare 1.1.1.1)</strong>{' '}
-                      nas configurações de segurança do Chrome/Edge.
-                    </span>
-                  </div>
-                  <div className="aviso-dns-botoes">
-                    <button
-                      type="button"
-                      onClick={copiarEndDns}
-                      className="aviso-app-botao"
-                      data-focusable="true"
-                    >
-                      {copiouDns ? 'Copiado! Cole na barra do Chrome' : 'Copiar chrome://settings/security'}
-                    </button>
-                    <a
-                      href="https://one.one.one.one/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="aviso-app-botao"
-                      data-focusable="true"
-                    >
-                      App 1.1.1.1
-                    </a>
-                  </div>
-                </div>
-              )}
-              {!proxyDeVideoLiberado() && !noAppOvion() && (
-                <div className="aviso-app">
-                  <div>
-                    <strong>No aplicativo, este canal pode abrir normalmente.</strong>
-                    <span>
-                      O Ovion para Windows, Mac, Android e TV Box fala direto com o servidor do
-                      canal, sem os bloqueios que existem aqui dentro do navegador.
-                    </span>
-                  </div>
-                  <a href={rota('/app')} className="aviso-app-botao" data-focusable="true">
-                    Baixar o aplicativo
-                  </a>
-                </div>
-              )}
-              {!soNoApp && (
-                <button onClick={retryLoad} className="retry-btn">
-                  Tentar novamente
-                </button>
-              )}
-            </div>
+          {error && (
+            <ErroPlayer
+              titulo="Este canal está fora do ar agora"
+              texto="Já tentamos todas as fontes dele. Tente de novo daqui a pouco ou veja outro canal."
+              botoes={[
+                ...(onNextChannel ? [{ rotulo: 'Próximo canal', aoClicar: onNextChannel }] : []),
+                { rotulo: 'Tentar novamente', aoClicar: retryLoad },
+              ]}
+            />
           )}
 
           {/* Véu de degradê superior e inferior como no macOS ContentView.swift */}
@@ -1297,7 +1149,7 @@ export const VideoPlayer = memo(function VideoPlayer({
           {/* Pilha flutuante de controles com Cartão No Ar e Barra de Vidro */}
           <div
             className={`video-floating-stack ${showControls ? 'visible' : ''}`}
-            style={{ paddingLeft: isChannelsPanelOpen ? '420px' : '0px' }}
+            style={{ paddingLeft: isChannelsPanelOpen ? '430px' : undefined }}
             onMouseMove={resetControlsTimeout}
           >
             {/* Barra de vidro flutuante de controles (ControlBar) */}
@@ -1577,7 +1429,7 @@ export const VideoPlayer = memo(function VideoPlayer({
           )}
 
           {/* Notificação flutuante de Zero Delay */}
-          {dicaApp && (
+          {dicaApp && !error && (
             <div className="dica-app" onClick={(e) => e.stopPropagation()}>
               <span>Este canal toca mais leve no app grátis</span>
               <a href="/app">Baixar app</a>

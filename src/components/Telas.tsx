@@ -3,9 +3,11 @@
  * o destaque do alto, a fileira que corre para o lado com setas de vidro, e os
  * cartões. É a mesma linguagem visual do Mac e da TV Box, feita para o mouse.
  */
+import { FileiraTv } from './FileiraTv';
 import { ImagemLazy } from './ImagemLazy';
 import { srcsetCapa, srcsetFundo, tmdbNoTamanho } from '../services/tmdbService';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ehTv } from '../plataforma/tv';
 import { useNavigate } from 'react-router-dom';
 import './Telas.css';
 
@@ -136,13 +138,21 @@ export function CartaoRanking({ posicao, titulo, capa, aoAbrir, aoPassar }: {
   );
 }
 
-export function Fileira({ titulo, children, aoVerTodos, rotuloVerTodos = 'Ver todos', className = '' }: {
+interface PropsFileira {
   className?: string;
   titulo: string;
   children: ReactNode;
   aoVerTodos?: () => void;
   rotuloVerTodos?: string;
-}) {
+}
+
+/** A fileira que corre de lado. Na TV só monta o que está perto da tela (FileiraTv.tsx). */
+export function Fileira({ rotuloVerTodos = 'Ver todos', ...resto }: PropsFileira) {
+  const Uma = ehTv() ? FileiraTv : FileiraComSetas;
+  return <Uma rotuloVerTodos={rotuloVerTodos} {...resto} />;
+}
+
+function FileiraComSetas({ titulo, children, aoVerTodos, rotuloVerTodos, className = '' }: PropsFileira) {
   const trilho = useRef<HTMLDivElement>(null);
   const [borda, setBorda] = useState({ esq: false, dir: true });
 

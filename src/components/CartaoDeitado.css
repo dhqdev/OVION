@@ -66,27 +66,33 @@ html:not(.modo-tv) .cartao-deitado-abrir:focus-visible { outline: none; }
 html:not(.modo-tv) .cartao-deitado-abrir:focus-visible .cartao-deitado-img { box-shadow: 0 0 0 3px #a78bfa; }
 
 /* ═════════ TV ═════════
-   Medidas na área lógica de 1920 x 1080. O cartão com o foco do controle cresce,
-   os seguintes abrem espaço (só transform: o compositor faz, sem pesar na TV) e
-   embaixo aparece o painel com o nome, a linha do tipo e os gêneros. */
-.modo-tv .cartao-deitado { width: 326px; transform-origin: left top; transition-duration: 0.24s; }
-.modo-tv .fileira-deitada .fileira-trilho { gap: 12px; padding-top: 6px; margin-top: 0; padding-bottom: 160px; }
+   Medidas na área lógica de 1920 x 1080, todas fixas: a fileira longe da tela fica sem os
+   cartões (FileiraTv.tsx) e guarda o mesmo lugar. O cartão com o foco do controle cresce, os
+   seguintes abrem espaço e embaixo aparece o painel com a linha do tipo e os gêneros.
+   O foco vem da classe .dpad-focused (DpadContext), e não de :focus-within: a TV antiga não
+   conhece essa, e lá o cartão ficava sem destaque nenhum. */
+/* Sem z-index no cartão: com ele, o que cresce ficava preso lá dentro e o vizinho passava por cima. */
+.modo-tv .cartao-deitado { width: 326px; z-index: auto; transition: none; }
+.modo-tv .cartao-deitado-abrir { transform-origin: left top; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.modo-tv .cartao-deitado-img { height: 183px; border: 0; transition: none; }
+.modo-tv .fileira-deitada .fileira-trilho { gap: 12px; padding-top: 10px; margin-top: 0; padding-bottom: 156px; padding-left: 8px; margin-left: -8px; height: 349px; box-sizing: border-box; }
 /* O espaço do painel fica dentro da fileira (ela tem content-visibility, que corta o que
    passa dela) e a seguinte sobe por cima dele. */
 .modo-tv .tela-inicio .fileira.fileira-deitada { margin-bottom: -126px; }
-.modo-tv .fileira-deitada > header { margin-bottom: 4px; align-items: center; }
+.modo-tv .fileira-deitada > header { margin-bottom: 0; align-items: center; }
 /* A fileira com o foco passa por cima da seguinte: o painel do cartão cobre o título dela. */
-.modo-tv .fileira-deitada:focus-within { position: relative; z-index: 5; }
+.modo-tv .fileira-em-foco { position: relative; z-index: 5; }
 .modo-tv .fileira-deitada h2, .modo-tv .esq-fileira h2 { font-size: 1.75rem; font-weight: 700; margin-bottom: 10px; }
-.modo-tv .cartao-deitado:focus-within { transform: scale(1.22); z-index: 4; }
-.modo-tv .cartao-deitado:focus-within ~ .cartao-deitado { transform: translateX(74px); }
-.modo-tv .cartao-deitado:focus-within .cartao-deitado-img { border-color: #fff; border-radius: 6px 6px 0 0; box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.75); }
+.modo-tv .cartao-deitado-abrir.dpad-focused { position: relative; z-index: 4; transform: scale(1.16); }
+.modo-tv .cartao-deitado-abrir.dpad-focused .cartao-deitado-img { border-radius: 6px 6px 0 0; box-shadow: 0 0 0 4px #a78bfa; }
 .modo-tv .cartao-deitado-info {
-  position: absolute; left: 0; right: 0; top: 100%; display: block; padding: 10px 12px 12px;
-  background: #17172a; border-radius: 0 0 6px 6px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 0 4px rgba(167, 139, 250, 0.75);
-  opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity 0.2s ease, transform 0.24s ease;
+  position: absolute; left: 0; right: 0; top: 100%; display: none; padding: 10px 12px 12px;
+  background: #17172a; border-radius: 0 0 6px 6px; box-shadow: 0 0 0 4px #a78bfa;
+  pointer-events: none;
 }
-.modo-tv .cartao-deitado:focus-within .cartao-deitado-info { opacity: 1; transform: none; }
+/* Corta a moldura do painel onde ele encosta na imagem: uma borda só em volta dos dois. */
+.modo-tv .cartao-deitado-info::before { content: ''; position: absolute; left: 0; right: 0; top: -5px; height: 5px; background: #17172a; }
+.modo-tv .cartao-deitado-abrir.dpad-focused .cartao-deitado-info { display: block; }
 .modo-tv .cartao-deitado-info strong { display: none; font-size: 0.86rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .modo-tv .cartao-deitado-info small { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: rgba(255, 255, 255, 0.72); white-space: nowrap; overflow: hidden; }
 .cartao-deitado-idade { display: inline-grid; place-items: center; min-width: 20px; height: 17px; padding: 0 4px; border-radius: 3px; font-size: 0.62rem; font-weight: 800; color: #fff; background: #6b7280; }
@@ -99,8 +105,6 @@ html:not(.modo-tv) .cartao-deitado-abrir:focus-visible .cartao-deitado-img { box
 .cartao-deitado-generos { display: flex; flex-wrap: nowrap; overflow: hidden; margin-top: 5px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .cartao-deitado-generos i { font-style: normal; }
 .cartao-deitado-generos i + i::before { content: '•'; margin: 0 6px; color: rgba(255, 255, 255, 0.4); }
-.modo-tv .cartao-deitado-abrir.dpad-focused,
-.modo-tv .cartao-deitado-abrir.dpad-focused:focus { outline: none !important; box-shadow: none; }
 .modo-tv .cartao-deitado-nome { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) {
   .cartao-deitado, .cartao-deitado-info, .cartao-deitado-img:not(.carregou) { transition: none; animation: none; }

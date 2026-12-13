@@ -6,6 +6,7 @@
  *      e aproveita as categorias da própria lista quando o Ovion não tem aquela categoria.
  */
 
+import { compararPt } from './ordem.ts';
 import { chaveDoNome, ehRestrito, type CanalLido } from './leitorM3u.ts';
 
 export interface MarcaEpisodio {
@@ -665,8 +666,8 @@ export function montarAcervoDaLista(itens: ItemVodM3u[]): AcervoDaLista {
     );
   }
 
-  filmes.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
-  series.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+  filmes.sort((a, b) => compararPt(a.titulo, b.titulo));
+  series.sort((a, b) => compararPt(a.titulo, b.titulo));
   return { filmes, series };
 }
 

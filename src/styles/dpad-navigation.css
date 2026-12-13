@@ -696,18 +696,33 @@
 */
 
 
-/* TV (Samsung/LG): qualquer controle pode receber o foco do controle remoto, então o
-   destaque vale para todos, bem visível a três metros de distância. */
-.modo-tv .dpad-focused {
-  outline: 5px solid #a78bfa !important;
-  outline-offset: 3px;
-  border-radius: 10px;
-  box-shadow: 0 0 0 8px rgba(167, 139, 250, 0.28);
-  position: relative;
-  z-index: 5;
+/* TV (Samsung/LG): qualquer controle pode receber o foco do controle remoto, então o destaque
+   vale para todos. É um anel de box-shadow, e não outline: no Chromium das TVs (antes do 94) o
+   outline é sempre um retângulo reto, que não acompanha os cantos do botão. O box-shadow segue
+   o border-radius de cada um. O foco também não troca a posição nem os cantos do elemento:
+   o botão de fechar (position: absolute) saía do lugar ao ser marcado. */
+.modo-tv .dpad-focused,
+.modo-tv .dpad-focused:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px #0b0d18, 0 0 0 7px #a78bfa !important;
 }
 .modo-tv *:focus { outline: none; }
-.modo-tv .dpad-focused:focus { outline: 5px solid #a78bfa; }
+/* Campo dentro de uma caixa: o anel fica na caixa (ver setFocus no DpadContext). */
+.modo-tv .dpad-campo { box-shadow: 0 0 0 3px #0b0a12, 0 0 0 6px #a78bfa !important; }
+.modo-tv .dpad-campo .dpad-focused, .modo-tv .dpad-campo .dpad-focused:focus { box-shadow: none !important; outline: none !important; }
+.modo-tv [data-focusable="true"] { transition: none; }
+.modo-tv [data-focusable="true"].dpad-focused::before,
+.modo-tv [data-focusable="true"]:focus::before { display: none !important; }
+
+/* Cartões: o anel é na imagem (com os cantos dela), e não no botão inteiro. */
+.modo-tv .cartao-capa.dpad-focused,
+.modo-tv .cartao-ranking.dpad-focused,
+.modo-tv .cartao-deitado-abrir.dpad-focused { box-shadow: none !important; }
+.modo-tv .cartao-capa.dpad-focused .cartao-capa-img,
+.modo-tv .cartao-ranking.dpad-focused .cartao-capa-img {
+  transform: none; border-color: transparent;
+  box-shadow: 0 0 0 3px #0b0d18, 0 0 0 7px #a78bfa !important;
+}
 
 /* TV: o que não serve no controle remoto sai da barra do player. O volume é o da própria TV
    (o controle deslizante prendia as setas), e transmitir, picture-in-picture e tela cheia não
@@ -734,9 +749,7 @@
 .modo-tv .cartao-deitado-img:not(.carregou),
 .modo-tv .previa-generos-vazio i,
 .modo-tv .heroi-cartaz-vazio .heroi-cartaz-moldura,
-.modo-tv .dpad-focus-indicator .focus-ring,
-.modo-tv [data-focusable="true"].dpad-focused::before,
-.modo-tv [data-focusable="true"]:focus::before {
+.modo-tv .dpad-focus-indicator .focus-ring {
   animation: none !important;
 }
 

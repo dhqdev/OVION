@@ -1,3 +1,4 @@
+import { horaCurta } from '../utils/hora';
 import { useState, useEffect, memo, useCallback } from 'react';
 import type { Channel } from '../types/channel';
 import type { CurrentProgram, Program } from '../types/epg';
@@ -6,7 +7,7 @@ import './ProgramInfo.css';
 
 // Funções auxiliares de formatação
 const formatTime = (date: Date): string => {
-  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return horaCurta(date);
 };
 
 const formatDuration = (start: Date, end: Date): string => {

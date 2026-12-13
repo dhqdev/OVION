@@ -108,6 +108,11 @@ ol {
   /* Larger touch targets */
   button {
     min-height: 44px;
+  }
+  /* A largura mínima só nos botões de ícone. Num botão com texto ela tomava o lugar da largura do
+     próprio texto: numa linha apertada ele encolhia até 44px e o nome vazava por cima do vizinho
+     (as categorias do Ao vivo e os botões do player no iPad). */
+  button:where([aria-label], :has(> svg:only-child)) {
     min-width: 44px;
   }
 
@@ -192,3 +197,13 @@ video.tela-4x3 {
 video.tela-16x9 { aspect-ratio: 16 / 9; }
 video.tela-4x3 { aspect-ratio: 4 / 3; }
 
+/* Navegador sem o mínimo automático do flex (ver 4b em vite/cssLegado.ts): a imagem e o campo têm
+   tamanho próprio, e o mínimo pelo conteúdo os deixaria do tamanho do arquivo. Ícone não encolhe. */
+html.sem-min.sem-min.sem-min.sem-min img, html.sem-min.sem-min.sem-min.sem-min video,
+html.sem-min.sem-min.sem-min.sem-min canvas, html.sem-min.sem-min.sem-min.sem-min iframe,
+html.sem-min.sem-min.sem-min.sem-min input { min-width: 0; }
+html.sem-min.sem-min svg { flex-shrink: 0; }
+
+/* No Chromium antigo o botão nasce com align-items: flex-start: num cartão em coluna a capa
+   encolhia até virar uma linha de 3 px. Sem classe, para qualquer regra de cada botão ganhar. */
+button { -webkit-align-items: stretch; align-items: stretch; }

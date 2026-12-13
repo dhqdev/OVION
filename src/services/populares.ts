@@ -15,7 +15,8 @@
  */
 import { tmdbFetch } from './tmdbApi';
 import { generos, todos, type Achado, type ItemDestaque } from './vodService';
-import { ehKids, filtrarKids } from '../perfis/kids';
+import type { Credito } from './tmdbService';
+import { ehKids, idadeMaximaKids } from '../perfis/kids';
 import { enderecoPadrao, linkFilmes } from './listas';
 import { temVodDeListas } from './minhasListas';
 import { CONTA_API, estadoConta } from '../conta/conta';
@@ -253,10 +254,10 @@ const TV_ANTIGA = !!import.meta.env.LEGACY;
 /**
  * Pergunta ao servidor quais destes títulos do TMDB existem no acervo (backend/ovion/rotas/acervo.py).
  * Só vale para o acervo padrão e sem Minhas listas com filmes (o servidor não as conhece).
- * O filtro do perfil Kids é aplicado aqui, como o `todos()` faz no casador local.
+ * No perfil Kids a idade vai junto, e o servidor só devolve o que é liberado.
  * null quando não dá (servidor fora, acervo trocado em Ajustes): quem chamou decide.
  */
-async function casarNoServidor(titulos: Bruto[]): Promise<Record<string, Casado> | null> {
+async function casarNoServidor(titulos: Pick<Bruto, 'id' | 'serie' | 'titulo' | 'original' | 'ano'>[]): Promise<Record<string, Casado> | null> {
   const base = linkFilmes();
   if (!base || base !== enderecoPadrao('filmes') || temVodDeListas()) return null;
   const token = estadoConta().token;
@@ -265,26 +266,33 @@ async function casarNoServidor(titulos: Bruto[]): Promise<Record<string, Casado>
     const r = await fetch(`${CONTA_API}/api/acervo/casar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ titulos: titulos.map((b) => ({ id: b.id, serie: b.serie, titulo: b.titulo, original: b.original, ano: b.ano })) }),
+      body: JSON.stringify({
+        titulos: titulos.map((b) => ({ id: b.id, serie: b.serie, titulo: b.titulo, original: b.original, ano: b.ano })),
+        ...(ehKids() ? { idade: idadeMaximaKids() } : {}),
+      }),
     });
     if (!r.ok) return null;
     const dados = (await r.json()) as { r?: Record<string, Casado> };
     if (!dados.r) return null;
-    const resposta = dados.r;
-    if (ehKids()) {
-      const achados = Object.keys(resposta).filter((k) => resposta[k]).map((k) => {
-        const [titulo, letra, ano] = resposta[k] as [string, string, string];
-        return { marca: k, a: { titulo, serie: k.charAt(0) === 's', letra, ano, nomeCompleto: ano.trim() ? `${titulo} (${ano})` : titulo } };
-      });
-      const liberados = new Set(
-        (await filtrarKids(achados, (x) => x.a.titulo, (x) => x.a.serie, (x) => x.a.nomeCompleto)).map((x) => x.marca),
-      );
-      for (const { marca } of achados) if (!liberados.has(marca)) resposta[marca] = 0;
-    }
-    return resposta;
+    return dados.r;
   } catch {
     return null;
   }
+}
+
+/** Dos trabalhos de um ator, os que existem no acervo, perguntando ao servidor (ficha do ator na TV). */
+export async function casarCreditos(creditos: Credito[]): Promise<{ credito: Credito; titulo: string; letra: string; ano: string }[]> {
+  const achados = creditos.length ? await casarNoServidor(creditos.slice(0, 300)) : null;
+  if (!achados) return [];
+  const vistos = new Set<string>();
+  const out: { credito: Credito; titulo: string; letra: string; ano: string }[] = [];
+  for (const c of creditos) {
+    const a = achados[`${c.serie ? 's' : 'f'}${c.id}`];
+    if (!a || vistos.has(`${c.serie}|${a[0]}`)) continue;
+    vistos.add(`${c.serie}|${a[0]}`);
+    out.push({ credito: c, titulo: a[0], letra: a[1], ano: a[2] });
+  }
+  return out;
 }
 
 /**
@@ -292,7 +300,7 @@ async function casarNoServidor(titulos: Bruto[]): Promise<Record<string, Casado>
  * senão monta o casador de verdade e guarda as respostas de todos eles.
  */
 async function casadorPara(chave: string, titulos: Bruto[]): Promise<Casador> {
-  const memo = lerCasados(`${chave}|${ehKids() ? 'kids' : ''}`);
+  const memo = lerCasados(`${chave}|${ehKids() ? `kids${idadeMaximaKids()}` : ''}`);
   const falta = titulos.filter((b) => !(marcaDe(b) in memo.r));
   let completo: Casador | null = null;
   // TV: quem casa é o servidor. Montar o casador aqui lê o acervo inteiro (4,5 MB, 40 mil
@@ -566,7 +574,7 @@ export async function parecidosNoAcervo(
 ): Promise<ItemPopular[]> {
   // TV antiga: isto lê o acervo inteiro (fichas e índice de busca) e travava a TV. Lá os
   // semelhantes vêm só do TMDB (parecidosCom, casado pelo servidor).
-  if (TV_ANTIGA) return [];
+  if (TV_ANTIGA || ehTv()) return [];
   const [g, casador] = await Promise.all([generos().catch(() => null), criarCasador(opcoes.chaveAcervo)]);
   if (!g) return [];
   const m = serie ? 's' : 'f';

@@ -329,6 +329,12 @@ interface TmdbTrabalho {
   poster_path?: string | null;
   character?: string;
   job?: string;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  release_date?: string;
+  first_air_date?: string;
 }
 
 /** A classificação indicativa brasileira, quando o TMDB a conhece. */
@@ -413,6 +419,9 @@ export interface Credito {
   /** A capa que o TMDB já manda — a do arquivo de fichas falta para boa parte. */
   capa: string | null;
   papel: string;
+  titulo: string;
+  original: string;
+  ano: string;
 }
 
 /**
@@ -443,6 +452,9 @@ export async function creditosDe(ator: number): Promise<Credito[]> {
         serie,
         capa: posterUrl(trabalho?.poster_path, 'w342'),
         papel: trabalho?.character || trabalho?.job || '',
+        titulo: trabalho?.title || trabalho?.name || '',
+        original: trabalho?.original_title || trabalho?.original_name || '',
+        ano: (trabalho?.release_date || trabalho?.first_air_date || '').slice(0, 4),
       });
     }
     return saida;

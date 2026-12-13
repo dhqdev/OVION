@@ -221,6 +221,13 @@ async def casar_titulos(req: Request, db: Session = Depends(obter_db)) -> JSONRe
     titulos = corpo.get("titulos") if isinstance(corpo, dict) else None
     if not isinstance(titulos, list) or len(titulos) > MAX_TITULOS:
         raise Erro(400, "Pedido inválido", "pedido")
+    # Quem pergunta é a TV, no Início: Filmes e séries já fica pronto para quando ela entrar lá.
+    from . import acervo_tv
+    acervo_tv.aquecer()
+    # Perfil Kids: só o que é liberado para a idade dele.
+    idade = corpo.get("idade")
+    if not isinstance(idade, int) or isinstance(idade, bool):
+        idade = None
     ind = await indice()
     if ind is None or ind.vazio:
         return JSONResponse({"erro": "acervo", "mensagem": "Acervo indisponível"}, status_code=503)
@@ -237,5 +244,7 @@ async def casar_titulos(req: Request, db: Session = Depends(obter_db)) -> JSONRe
         serie = bool(t.get("serie"))
         a = casar(ind, id_tmdb, serie, str(t.get("titulo") or "")[:300], str(t.get("original") or "")[:300],
                   str(t.get("ano") or "")[:10])
+        if a and idade is not None and not await acervo_tv.permitido("s" if serie else "f", a[0], idade):
+            a = None
         r[f"{'s' if serie else 'f'}{id_tmdb}"] = list(a) if a else 0
     return JSONResponse({"r": r, "base": _base()}, headers={"cache-control": "no-store"})

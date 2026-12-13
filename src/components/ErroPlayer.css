@@ -1,0 +1,14 @@
+/* Aviso de "não abriu", igual no filme e no canal: curto, dentro do app, sem mandar para fora. */
+.erro-player { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; background: rgba(6, 6, 14, 0.94); }
+.erro-player-icone { width: 64px; height: 64px; margin-bottom: 20px; color: #a78bfa; flex: none; }
+.erro-player h3 { margin: 0; max-width: 620px; color: #fff; font-size: 1.5rem; line-height: 1.25; font-weight: 700; }
+.erro-player p { margin: 10px 0 0; max-width: 480px; color: rgba(255, 255, 255, 0.68); font-size: 1rem; line-height: 1.5; }
+.erro-player-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+.erro-player-botoes button { flex: none; min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.erro-player-botoes button.principal { background: #8b5cf6; }
+.erro-player-botoes button:hover { background: rgba(255, 255, 255, 0.18); }
+.erro-player-botoes button.principal:hover { background: #9d74f8; }
+.modo-tv .erro-player h3 { font-size: 40px; max-width: 1000px; }
+.modo-tv .erro-player p { font-size: 26px; max-width: 860px; }
+.modo-tv .erro-player-icone { width: 96px; height: 96px; }
+.modo-tv .erro-player-botoes button { min-height: 72px; padding: 0 40px; border-radius: 36px; font-size: 26px; }

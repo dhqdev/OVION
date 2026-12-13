@@ -22,6 +22,66 @@
     }
   }
 
+  // Listas de bytes (Uint8Array e as outras): até o Chromium 44 elas só têm set() e subarray().
+  // O hls.js lê o vídeo com indexOf, fill e slice: sem eles nenhum canal nem filme em HLS abria
+  // na TV. Laços simples, que isto roda em cada byte do vídeo.
+  var listas = ['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array',
+    'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array'];
+  function desde(n, tam, padrao) {
+    var v = n === undefined ? padrao : (n | 0);
+    return v < 0 ? Math.max(tam + v, 0) : Math.min(v, tam);
+  }
+  var metodos = {
+    indexOf: function (valor, de) {
+      for (var i = desde(de, this.length, 0), n = this.length; i < n; i++) if (this[i] === valor) return i;
+      return -1;
+    },
+    lastIndexOf: function (valor, de) {
+      var i = de === undefined ? this.length - 1 : (de < 0 ? this.length + de : Math.min(de, this.length - 1));
+      for (; i >= 0; i--) if (this[i] === valor) return i;
+      return -1;
+    },
+    includes: function (valor, de) { return this.indexOf(valor, de) !== -1; },
+    fill: function (valor, de, ate) {
+      for (var i = desde(de, this.length, 0), n = desde(ate, this.length, this.length); i < n; i++) this[i] = valor;
+      return this;
+    },
+    slice: function (de, ate) {
+      var i = desde(de, this.length, 0), n = desde(ate, this.length, this.length);
+      var copia = new this.constructor(Math.max(0, n - i));
+      if (n > i) copia.set(this.subarray(i, n));
+      return copia;
+    },
+    map: function (f, eu) {
+      var copia = new this.constructor(this.length);
+      for (var i = 0; i < this.length; i++) copia[i] = f.call(eu, this[i], i, this);
+      return copia;
+    },
+    find: function (f, eu) { for (var i = 0; i < this.length; i++) if (f.call(eu, this[i], i, this)) return this[i]; },
+    findIndex: function (f, eu) { for (var i = 0; i < this.length; i++) if (f.call(eu, this[i], i, this)) return i; return -1; },
+    reverse: function () {
+      for (var i = 0, j = this.length - 1; i < j; i++, j--) { var t = this[i]; this[i] = this[j]; this[j] = t; }
+      return this;
+    },
+    copyWithin: function (para, de, ate) {
+      var d0 = desde(para, this.length, 0), i = desde(de, this.length, 0), n = desde(ate, this.length, this.length);
+      n = Math.min(n, i + this.length - d0);
+      if (n > i) this.set(new this.constructor(this.subarray(i, n)), d0);
+      return this;
+    },
+    sort: function (f) { this.set(Array.prototype.slice.call(this).sort(f || function (x, y) { return x - y; })); return this; },
+    filter: function (f, eu) { return new this.constructor(Array.prototype.filter.call(this, f, eu)); }
+  };
+  ['forEach', 'some', 'every', 'reduce', 'reduceRight', 'join'].forEach(function (nome) { metodos[nome] = Array.prototype[nome]; });
+  listas.forEach(function (tipo) {
+    var T = w[tipo];
+    if (!T) return;
+    for (var nome in metodos) definir(T.prototype, nome, metodos[nome]);
+    definir(T, 'from', function (lista, f, eu) { return new this(f ? Array.prototype.map.call(Array.from(lista), f, eu) : Array.from(lista)); });
+    definir(T, 'of', function () { return new this(Array.prototype.slice.call(arguments)); });
+  });
+  if (w.ArrayBuffer) definir(w.ArrayBuffer.prototype, 'slice', function (de, ate) { return new Uint8Array(this).slice(de, ate).buffer; });
+
   // KeyboardEvent.key (Chrome 51): o controle remoto da TV manda keyCode. O app (D-pad,
   // player, atalhos) compara e.key: aqui ele nasce do keyCode.
   var TECLAS = {
@@ -154,6 +214,100 @@
           h.slice(8, 10).join('') + '-' + h.slice(10, 16).join('');
       };
     } catch (e) { /* segue sem randomUUID */ }
+  }
+
+  // URLSearchParams (Chrome 49) e url.searchParams (Chrome 51), sobre o URL da própria TV. O
+  // core-js, para dar isso, troca o URL inteiro por um leitor de endereços escrito em JavaScript
+  // (uns 20 ms por endereço numa LG de 2016): abrir um filme, que confere milhares de fontes,
+  // travava a tela por minutos.
+  if (!w.URLSearchParams) {
+    var ler = function (t) {
+      t = t.replace(/\+/g, ' ');
+      try { return decodeURIComponent(t); } catch (e) { return t; }
+    };
+    var escrever = function (t) {
+      return encodeURIComponent(t).replace(/[!'()~]/g, function (c) {
+        return '%' + c.charCodeAt(0).toString(16).toUpperCase();
+      }).replace(/%20/g, '+');
+    };
+    var Params = function (inicio) {
+      var p = [];
+      this._p = p;
+      this._url = null;
+      if (inicio === undefined || inicio === null) return;
+      if (inicio instanceof Params) {
+        inicio._p.forEach(function (x) { p.push([x[0], x[1]]); });
+      } else if (typeof inicio === 'object' && typeof inicio.forEach === 'function') {
+        inicio.forEach(function (x) { p.push([String(x[0]), String(x[1])]); });
+      } else if (typeof inicio === 'object') {
+        Object.keys(inicio).forEach(function (k) { p.push([k, String(inicio[k])]); });
+      } else {
+        String(inicio).replace(/^\?/, '').split('&').forEach(function (x) {
+          if (!x) return;
+          var i = x.indexOf('=');
+          p.push(i < 0 ? [ler(x), ''] : [ler(x.slice(0, i)), ler(x.slice(i + 1))]);
+        });
+      }
+    };
+    Params.prototype = {
+      constructor: Params,
+      _mudou: function () { if (this._url) this._url.search = this.toString(); },
+      append: function (k, v) { this._p.push([String(k), String(v)]); this._mudou(); },
+      'delete': function (k) { k = String(k); this._p = this._p.filter(function (x) { return x[0] !== k; }); this._mudou(); },
+      get: function (k) {
+        k = String(k);
+        for (var i = 0; i < this._p.length; i++) if (this._p[i][0] === k) return this._p[i][1];
+        return null;
+      },
+      getAll: function (k) {
+        k = String(k);
+        return this._p.filter(function (x) { return x[0] === k; }).map(function (x) { return x[1]; });
+      },
+      has: function (k) { return this.get(k) !== null; },
+      set: function (k, v) {
+        k = String(k);
+        var posto = false;
+        this._p = this._p.filter(function (x) {
+          if (x[0] !== k) return true;
+          if (posto) return false;
+          posto = true;
+          x[1] = String(v);
+          return true;
+        });
+        if (!posto) this._p.push([k, String(v)]);
+        this._mudou();
+      },
+      sort: function () { this._p.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; }); this._mudou(); },
+      forEach: function (f, t) { var eu = this; this._p.slice().forEach(function (x) { f.call(t, x[1], x[0], eu); }); },
+      toString: function () { return this._p.map(function (x) { return escrever(x[0]) + '=' + escrever(x[1]); }).join('&'); }
+    };
+    // Os iteradores são os das listas (o Chromium 38 tem Symbol.iterator nelas).
+    var iterador = function (pares) { return pares[w.Symbol && w.Symbol.iterator ? w.Symbol.iterator : 'entries'](); };
+    Params.prototype.entries = function () { return iterador(this._p.map(function (x) { return [x[0], x[1]]; })); };
+    Params.prototype.keys = function () { return iterador(this._p.map(function (x) { return x[0]; })); };
+    Params.prototype.values = function () { return iterador(this._p.map(function (x) { return x[1]; })); };
+    if (w.Symbol && w.Symbol.iterator) Params.prototype[w.Symbol.iterator] = Params.prototype.entries;
+    try { Object.defineProperty(Params.prototype, 'size', { configurable: true, get: function () { return this._p.length; } }); } catch (e) { /* sem size */ }
+    w.URLSearchParams = Params;
+    if (w.URL && w.URL.prototype && !('searchParams' in w.URL.prototype)) {
+      try {
+        Object.defineProperty(w.URL.prototype, 'searchParams', {
+          configurable: true,
+          get: function () {
+            // O mesmo objeto enquanto o endereço for o mesmo (append, set e delete voltam para ele).
+            if (!this._params || this._params.toString() !== new Params(this.search).toString()) {
+              var p = new Params(this.search);
+              p._url = this;
+              Object.defineProperty(this, '_params', { configurable: true, writable: true, value: p });
+            }
+            return this._params;
+          }
+        });
+      } catch (e) { /* segue sem searchParams */ }
+    }
+  }
+  if (w.URL && !w.URL.canParse) {
+    w.URL.canParse = function (u, b) { try { return !!(b === undefined ? new w.URL(u) : new w.URL(u, b)); } catch (e) { return false; } };
   }
 
   // matchMedia(...).addEventListener (Chrome 45 trouxe o EventTarget no MediaQueryList)

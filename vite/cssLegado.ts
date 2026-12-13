@@ -370,13 +370,19 @@ function regra(sel: string, decls: Record<string, string | undefined>): Rule {
   return r;
 }
 
+/**
+ * O seletor termina numa tag sem ::before (img, video...). É a tag, e não o fim do nome de uma
+ * classe: ".cartao-capa-img" é uma <div> e precisa da reserva da proporção.
+ */
+const SUBSTITUIDO = /(^|[\s>+~])(img|video|iframe|canvas|svg|picture)([.:#[][^\s>+~]*)?\s*$/i;
+
 const FLEX = (v: string) => ({ '-webkit-box-flex': undefined, '-webkit-flex': v, flex: v });
 
 // ---------------------------------------------------------------------------------------
 // O plugin
 // ---------------------------------------------------------------------------------------
 
-interface InfoSeletor { display?: string; direcao?: string; quebra?: string; gap?: { linha: string; coluna: string } }
+interface InfoSeletor { posicao?: string; display?: string; direcao?: string; quebra?: string; gap?: { linha: string; coluna: string } }
 
 export function cssLegado(global: MapaDeVariaveis): Plugin {
   return {
@@ -384,7 +390,8 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
     OnceExit(root: Root) {
       const arquivo = new Map<string, string>();
       const info = new Map<string, InfoSeletor>();
-      const comPseudoElemento = new Set<string>();
+      const comAntes = new Set<string>();
+      const comDepois = new Set<string>();
       // 1ª passada: variáveis do arquivo e o display de cada seletor (fora de @media).
       root.walkRules((r) => {
         if ((r.parent as AtRule | undefined)?.type === 'atrule' && /keyframes/i.test((r.parent as AtRule).name)) return;
@@ -393,11 +400,12 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
         for (const [p, v] of decls) if (p.startsWith('--') && !arquivo.has(p)) arquivo.set(p, v);
         for (const s of separar(r.selector, ',')) {
           const base = s.replace(/::?(before|after)$/i, '');
-          if (base !== s) comPseudoElemento.add(base);
+          if (base !== s) (/before$/i.test(s) ? comAntes : comDepois).add(base);
           const atual = info.get(s) ?? {};
           if (decls.has('display') && !atual.display) atual.display = decls.get('display');
           if (decls.has('flex-direction') && !atual.direcao) atual.direcao = decls.get('flex-direction');
           if (decls.has('flex-wrap') && !atual.quebra) atual.quebra = decls.get('flex-wrap');
+          if (decls.has('position') && !atual.posicao) atual.posicao = decls.get('position');
           const g = lerGap(decls);
           if (g && !atual.gap) atual.gap = g;
           info.set(s, atual);
@@ -493,7 +501,11 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
             cont.display = inline ? '-webkit-inline-flex' : '-webkit-flex';
             cont['display '] = inline ? 'inline-flex' : 'flex';
           }
-          if (umaColuna && !fluxoColuna) { cont['-webkit-flex-direction'] = 'column'; cont['flex-direction'] = 'column'; }
+          // Moldura com proporção (capa, miniatura): os filhos ficam um por cima do outro, e a reserva
+          // da proporção é um ::before. Em coluna, ele empurraria a imagem para baixo; em linha, não.
+          const moldura = umaColuna && decls.has('aspect-ratio');
+          if (moldura) { cont['-webkit-flex-direction'] = 'row'; cont['flex-direction'] = 'row'; }
+          else if (umaColuna && !fluxoColuna) { cont['-webkit-flex-direction'] = 'column'; cont['flex-direction'] = 'column'; }
           else { cont['-webkit-flex-wrap'] = fluxoColuna ? 'nowrap' : 'wrap'; cont['flex-wrap'] = fluxoColuna ? 'nowrap' : 'wrap'; }
           if (centro) {
             cont['-webkit-align-items'] = 'center'; cont['align-items'] = 'center';
@@ -508,7 +520,8 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
           const filhos = prender(cadaUm(selBase, ' > *:nth-child(n)'), 'sem-grid');
           if (umaColuna && !fluxoColuna) {
             // Desfaz larguras de colunas de uma regra anterior (ex.: 3 colunas que viram 1 no @media).
-            novas.push(regra(filhos, { ...FLEX('0 0 auto'), width: 'auto', 'margin-right': '0', 'margin-bottom': '0' }));
+            // (Na moldura com proporção quem manda na largura é a imagem, que a enche.)
+            if (!moldura) novas.push(regra(filhos, { ...FLEX('0 0 auto'), width: 'auto', 'margin-right': '0', 'margin-bottom': '0' }));
             novas.push(regra(prender(cadaUm(selBase, ' > * + *'), 'sem-grid'), { 'margin-top': ehZero(gr.linha) ? undefined : gr.linha }));
           } else if (fluxoColuna) {
             novas.push(regra(prender(cadaUm(selBase, ' > * + *'), 'sem-grid'), { 'margin-left': ehZero(gr.coluna) ? undefined : gr.coluna }));
@@ -524,7 +537,7 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
             fx.forEach((f, k) => {
               const sel = prender(cadaUm(selBase, ` > *:nth-child(${n}n+${k + 1})`), 'sem-grid');
               const ultimo = k === n - 1 ? '0' : undefined;
-              if (f.tipo === 'fr') novas.push(regra(sel, { ...FLEX('0 0 auto'), width: `calc(${resto} * ${Math.round((f.fr! / somaFr) * 10000) / 10000})`, 'margin-right': ultimo }));
+              if (f.tipo === 'fr') novas.push(regra(sel, { ...FLEX('0 0 auto'), width: `calc(${resto} * ${Math.round((f.fr! / somaFr) * 10000) / 10000}${n > 1 ? ' - 1px' : ''})`, 'margin-right': ultimo }));
               else if (f.tipo === 'fixo') novas.push(regra(sel, { ...FLEX('0 0 auto'), width: f.valor, 'margin-right': ultimo }));
               else novas.push(regra(sel, { ...FLEX('0 0 auto'), 'margin-right': ultimo }));
             });
@@ -553,6 +566,32 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
           }
         }
 
+        // 4b. O mínimo automático do flex (html.sem-min). No navegador de hoje um item de flex nunca
+        // encolhe menos que o seu conteúdo; no Chromium 38 encolhe até zero: as linhas de canal
+        // ficavam com 19 px, umas sobre as outras, e os textos saíam dos botões. Quem pede para
+        // encolher (min-width, overflow, largura máxima) continua encolhendo.
+        const FORTE = 'sem-min.sem-min.sem-min';
+        if (!temGrid && /flex/.test(display) && (decls.has('display') || decls.has('flex-direction') || decls.has('flex-wrap'))) {
+          const direcao = decls.get('flex-direction') ?? separar(selBase, ',').map((s) => info.get(s)?.direcao).find(Boolean) ?? 'row';
+          const quebra = decls.get('flex-wrap') ?? separar(selBase, ',').map((s) => info.get(s)?.quebra).find(Boolean) ?? 'nowrap';
+          if (/column/.test(direcao)) novas.push(regra(prender(cadaUm(selBase, ' > *'), 'sem-min'), { '-webkit-flex-shrink': '0', 'flex-shrink': '0' }));
+          else if (!/^wrap/.test(quebra)) novas.push(regra(prender(cadaUm(selBase, ' > *'), 'sem-min'), { 'min-width': '-webkit-min-content' }));
+        }
+        const semPseudo = cadaUm(selBase, '');
+        if (semPseudo) {
+          const corta = (p: string) => /hidden|auto|scroll|clip/.test(`${decls.get('overflow') ?? ''} ${decls.get(p) ?? ''}`);
+          const solto: Record<string, string | undefined> = {};
+          if (decls.has('min-width')) solto['min-width'] = resolver(decls.get('min-width')!);
+          else if (corta('overflow-x') || /^100%$/.test(decls.get('width') ?? '') || /\d/.test(decls.get('max-width') ?? '')) solto['min-width'] = '0';
+          else {
+            // Largura certa em px: o conteúdo não a aumenta (um nome comprido alargava o cartão).
+            const px = /^([\d.]+)px$/.exec(resolver(decls.get('width') ?? ''));
+            if (px) solto['min-width'] = parseFloat(px[1]) <= 120 ? `${px[1]}px` : '0';
+          }
+          if (!decls.has('flex') && !decls.has('flex-shrink') && (corta('overflow-y') || /^0/.test(decls.get('min-height') ?? ''))) { solto['-webkit-flex-shrink'] = '1'; solto['flex-shrink'] = '1'; }
+          if (Object.keys(solto).length) novas.push(regra(prender(semPseudo, FORTE), solto));
+        }
+
         // Margem automática (empurra para o canto) não pode perder para a margem do gap.
         const margem = decls.get('margin') ?? '';
         const autoEsq = /auto/.test(decls.get('margin-left') ?? '') || /^(\S+\s+auto|\S+\s+\S+\s+\S+\s+auto)$/.test(margem.trim()) || margem.trim() === 'auto';
@@ -564,16 +603,33 @@ export function cssLegado(global: MapaDeVariaveis): Plugin {
           }));
         }
 
-        // 5. aspect-ratio → padding no ::before (html.sem-aspect).
+        // 5. aspect-ratio → padding no ::before (html.sem-aspect). Se a tela já usa o ::after do
+        // elemento (degradê, moldura), o ::before basta: só falta o elemento conter o float.
+        // Sem a reserva, a capa fica com 3 px de altura e as fileiras parecem vazias.
         const ar = decls.get('aspect-ratio');
-        if (ar && !decls.has('height') && !/\b(img|video|iframe|canvas|svg|picture)\s*$/i.test(selBase) && !separar(selBase, ',').some((s) => comPseudoElemento.has(s))) {
+        if (ar && !/^auto$/.test(decls.get('height') ?? 'auto')) {
+          // altura declarada: a proporção não manda.
+        } else if (ar) {
           const m = /^\s*([\d.]+)\s*(?:\/\s*([\d.]+))?\s*$/.exec(resolver(ar));
-          if (m) {
+          const emColuna = /flex/.test(display) && /column/.test(decls.get('flex-direction') ?? '');
+          const alvos = emColuna ? [] : separar(selBase, ',').filter((s) => !SUBSTITUIDO.test(s) && !/::?(before|after)\s*$/i.test(s) && !comAntes.has(s));
+          if (m && alvos.length) {
             const proporcao = (parseFloat(m[2] ?? '1') / parseFloat(m[1])) * 100;
-            novas.push(regra(prender(cadaUm(selBase, '::before'), 'sem-aspect'), {
+            novas.push(regra(prender(cadaUm(alvos.join(', '), '::before'), 'sem-aspect'), {
               content: "''", float: 'left', width: '0', 'padding-top': `${Math.round(proporcao * 1000) / 1000}%`,
             }));
-            novas.push(regra(prender(cadaUm(selBase, '::after'), 'sem-aspect'), { content: "''", display: 'table', clear: 'both' }));
+            const livres = alvos.filter((s) => !comDepois.has(s));
+            const ocupados = alvos.filter((s) => comDepois.has(s));
+            if (livres.length) novas.push(regra(prender(cadaUm(livres.join(', '), '::after'), 'sem-aspect'), { content: "''", display: 'table', clear: 'both' }));
+            // A imagem enche a moldura. Com a altura vinda do ::before, "height: 100%" não vale nada
+            // no navegador antigo. Os quadrados são logotipos, com tamanho próprio.
+            const comPosicao = alvos.filter((s) => /relative|absolute|fixed/.test(decls.get('position') ?? info.get(s)?.posicao ?? ''));
+            if (proporcao !== 100 && comPosicao.length) {
+              novas.push(regra(prender(cadaUm(comPosicao.join(', '), ' > img'), 'sem-aspect'), {
+                position: 'absolute', top: '0', left: '0', width: '100%', height: '100%',
+              }));
+            }
+            if (ocupados.length && !/hidden|auto|scroll/.test(decls.get('overflow') ?? '')) novas.push(regra(prender(ocupados.join(', '), 'sem-aspect'), { overflow: 'hidden' }));
           }
         }
 

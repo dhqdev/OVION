@@ -95,8 +95,8 @@
     color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
   }
   .tela-inicio .heroi-selos { margin-bottom: 1rem; }
-  .tela-inicio .heroi-acoes { margin-top: 1.5rem; gap: 12px; flex-wrap: nowrap; }
-  .tela-inicio .heroi-btn { height: clamp(46px, 5.4vh, 56px); padding: 0 clamp(20px, 2vw, 30px); font-size: clamp(1rem, 1.1vw, 1.15rem); }
+  .tela-inicio .heroi-acoes { margin-top: 1.5rem; gap: 12px; }
+  .tela-inicio .heroi-btn { flex: none; height: clamp(46px, 5.4vh, 56px); padding: 0 clamp(20px, 2vw, 30px); font-size: clamp(1rem, 1.1vw, 1.15rem); }
   /* A primeira fileira sobe sobre o degradê do destaque. */
   .tela-inicio .heroi + * { margin-top: clamp(-7.5rem, -14vh, -4rem); }
   .tela-inicio .heroi ~ * { position: relative; z-index: 2; }

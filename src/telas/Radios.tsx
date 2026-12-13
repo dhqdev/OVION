@@ -4,6 +4,7 @@
  * de país, as ouvidas por último e a grade, separada por país.
  * Toca num player só dela (um <audio>), e para ao sair da tela.
  */
+import { compararPt } from '../utils/ordem';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
@@ -117,7 +118,7 @@ export function Radios() {
     const conta = new Map<string, number>();
     for (const r of lista) conta.set(r.pais, (conta.get(r.pais) || 0) + 1);
     return [...conta.entries()]
-      .sort((a, b) => (a[0] === 'br' ? -1 : b[0] === 'br' ? 1 : b[1] - a[1] || nomeDoPais(a[0]).localeCompare(nomeDoPais(b[0]), 'pt-BR')))
+      .sort((a, b) => (a[0] === 'br' ? -1 : b[0] === 'br' ? 1 : b[1] - a[1] || compararPt(nomeDoPais(a[0]), nomeDoPais(b[0]))))
       .map(([codigo, total]) => ({ codigo, total }));
   }, [lista]);
 
@@ -129,7 +130,7 @@ export function Radios() {
     return lista
       .filter((r) => !paisAtivo || r.pais === paisAtivo)
       .filter((r) => !t || chave(r.nome).includes(t) || chave(nomeDoPais(r.pais)).includes(t))
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      .sort((a, b) => compararPt(a.nome, b.nome));
   }, [lista, termo, paisAtivo]);
 
   const recentesLista = useMemo(

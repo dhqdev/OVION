@@ -1,8 +1,8 @@
 /**
  * A barra do topo, a mesma do app do Mac e da TV Box: o ícone, as abas
  * (as mesmas da barra de baixo do celular: Início, Ao vivo, Filmes, Favoritos, Rádios
- * e Ajustes), a barra de busca universal e o relógio. A aba aberta é uma cápsula que
- * desliza até a escolhida.
+ * e Ajustes), a barra de busca universal e o relógio. A aba aberta tem a cápsula no fundo do
+ * próprio botão: ela não é medida à parte, então não tem como ficar fora do lugar.
  *
  * Vinte cliques no ícone abrem o PIN do modo adulto, como no site de sempre.
  */
@@ -83,8 +83,6 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
   const [pedePin, setPedePin] = useState(false);
   const [pin, setPin] = useState('');
   const zerar = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trilho = useRef<HTMLElement>(null);
-  const [capsula, setCapsula] = useState<{ x: number; w: number } | null>(null);
   const barra = useRef<HTMLElement>(null);
   // Quanto a barra se aperta para caber (iPad, janelas estreitas): 0 = abas com nome;
   // 1 = abas só com ícone; 2 = também sem relógio e com a busca menor.
@@ -205,17 +203,6 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
     const id = window.setInterval(() => setHora(relogio()), 15_000);
     return () => window.clearInterval(id);
   }, []);
-
-  // A cápsula acompanha a aba aberta, inclusive quando a janela muda de tamanho.
-  useLayoutEffect(() => {
-    const medir = () => {
-      const botao = trilho.current?.querySelector<HTMLElement>('[data-ativa="1"]');
-      setCapsula(botao ? { x: botao.offsetLeft, w: botao.offsetWidth } : null);
-    };
-    medir();
-    window.addEventListener('resize', medir);
-    return () => window.removeEventListener('resize', medir);
-  }, [pathname]);
 
   // Mede a largura que a barra pediria em cada nível de aperto e escolhe o primeiro
   // que cabe. O CSS de largura fixa (1060px) quebrava no iPad deitado (1180px),
@@ -340,6 +327,8 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
 
   return (
     <>
+      {/* O que passa por trás da barra ao rolar some neste véu, em vez de aparecer por cima e pelos lados dela. */}
+      <div className={`barra-topo-veu${isVisivel ? '' : ' oculta'}`} aria-hidden="true" />
       <header
         ref={barra}
         className={`barra-topo ${!isVisivel ? 'oculta' : ''}${aperto ? ` aperto-${aperto}` : ''}`}
@@ -371,13 +360,13 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
           {isAdultUnlocked && <em className="adult-badge">+18</em>}
         </button>
 
-        <nav className="barra-abas" ref={trilho} aria-label="Seções">
-          {capsula && <span className="barra-capsula" style={{ transform: `translateX(${capsula.x}px)`, width: capsula.w }} />}
+        <nav className="barra-abas" aria-label="Seções">
           {ABAS.map((a) => (
             <button
               key={a.rota}
               className={`${ativa(a, pathname) ? 'on' : ''} ${a.destacada ? 'destacada' : ''}`}
-              data-ativa={ativa(a, pathname) ? '1' : '0'}
+              aria-current={ativa(a, pathname) ? 'page' : undefined}
+              aria-label={a.rotulo}
               onClick={(e) => {
                 (e.currentTarget as HTMLElement)?.blur();
                 const de = ABAS.findIndex((x) => ativa(x, pathname));

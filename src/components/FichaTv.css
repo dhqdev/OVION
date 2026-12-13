@@ -1,0 +1,101 @@
+/* A ficha na TV (FichaTv.tsx), na área lógica de 1920 x 1080. Medidas fixas e margens no lugar
+   de gap: desenha igual no navegador das TVs de 2016. */
+.ftv-janela {
+  position: fixed; top: 0; left: 0; z-index: 1000; width: 1920px; height: 1080px;
+  overflow-x: hidden; overflow-y: auto; background: #0b0d16; color: #fff;
+}
+/* Com o filme tocando a ficha sai do desenho. Na LG o vídeo fica num plano atrás da página:
+   qualquer camada cheia por cima dele, mesmo escondida, deixava só o som. */
+.ftv-janela.suspensa { display: none; }
+.ftv { position: relative; width: 1920px; min-height: 1080px; padding-bottom: 60px; overflow: hidden; }
+
+.ftv-fundo { position: absolute; top: 0; right: 0; width: 1320px; height: 742px; overflow: hidden; }
+.ftv-fundo img { display: block; width: 1320px; height: 742px; object-fit: cover; }
+.ftv-fundo .ftv-fundo-capa { width: 495px; margin-left: 825px; }
+.ftv-veu-lado, .ftv-veu-baixo { position: absolute; display: block; }
+.ftv-veu-lado { top: 0; bottom: 0; left: 0; width: 760px; background: linear-gradient(90deg, #0b0d16 0%, rgba(11, 13, 22, 0.75) 40%, rgba(11, 13, 22, 0) 100%); }
+.ftv-veu-baixo { left: 0; right: 0; bottom: 0; height: 380px; background: linear-gradient(0deg, #0b0d16 0%, rgba(11, 13, 22, 0) 100%); }
+
+.ftv-info { position: relative; width: 1000px; min-height: 590px; padding: 84px 0 0 96px; }
+.ftv-tipo { display: block; font-size: 20px; font-weight: 700; color: #a78bfa; margin-bottom: 8px; }
+.ftv h2 { font-size: 62px; line-height: 1.08; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 14px; max-height: 134px; overflow: hidden; }
+.ftv-dados { font-size: 24px; font-weight: 600; margin: 0 0 8px; min-height: 30px; white-space: pre-wrap; }
+.ftv-generos { font-size: 21px; color: rgba(255, 255, 255, 0.66); margin: 0 0 16px; white-space: pre-wrap; }
+.ftv-sinopse {
+  font-size: 23px; line-height: 1.5; color: rgba(255, 255, 255, 0.86); margin: 0 0 14px; width: 860px; max-height: 138px;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ftv-creditos { font-size: 20px; color: rgba(255, 255, 255, 0.6); margin: 0 0 14px; }
+.ftv-botoes { display: flex; align-items: center; margin-top: 26px; }
+.ftv-assistir, .ftv-botao {
+  position: relative; flex: none; height: 68px; padding: 0 34px; margin-right: 20px; border: 0; border-radius: 14px; overflow: hidden;
+  font: inherit; font-size: 24px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.ftv-assistir { background: #fff; color: #0b0f19; min-width: 230px; }
+.ftv-assistir.esperando { background: #5b5f70; color: #fff; }
+.ftv-assistir small { font-size: 19px; font-weight: 600; opacity: 0.65; }
+.ftv-assistir > i { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(11, 15, 25, 0.18); }
+.ftv-assistir > i b { display: block; height: 100%; background: #7c3aed; }
+.ftv-botao { background: #2a2e44; color: #fff; }
+.ftv-botao.ativo { background: #4c2a99; }
+.ftv-botao.nota { background: #1b1e30; }
+.ftv-erro { margin: 20px 0 0; font-size: 22px; color: #ff9aa9; width: 860px; }
+.ftv-aviso { padding: 10px 96px; font-size: 22px; color: rgba(255, 255, 255, 0.65); }
+
+.ftv h3 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.ftv-episodios { position: relative; margin-top: 14px; }
+.ftv-episodios-topo { display: flex; align-items: center; height: 56px; padding: 0 96px; margin-bottom: 14px; }
+.ftv-episodios-topo small { font-size: 21px; color: rgba(255, 255, 255, 0.6); margin: 4px 28px 0 16px; }
+.ftv-temporadas { display: flex; overflow-x: auto; overflow-y: hidden; padding: 8px 96px; margin-bottom: 6px; scrollbar-width: none; }
+.ftv-temporadas::-webkit-scrollbar, .ftv-trilho::-webkit-scrollbar, .ftv-janela::-webkit-scrollbar { width: 0; height: 0; }
+.ftv-pilula {
+  flex: none; height: 52px; padding: 0 26px; margin-right: 14px; border: 0; border-radius: 26px; background: #23263c; color: #fff;
+  font: inherit; font-size: 21px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.ftv-pilula.ativa { background: #7c3aed; }
+
+.modo-tv .ftv-fileira { position: relative; padding: 0; margin: 0 0 26px; content-visibility: visible; }
+.modo-tv .ftv-fileira > h3 { padding: 0 96px; margin-bottom: 4px; }
+.modo-tv .ftv-trilho {
+  display: flex; flex-wrap: nowrap; padding: 12px 96px 8px; margin: 0; box-sizing: border-box; overflow-x: auto; overflow-y: hidden;
+  scroll-behavior: auto; scroll-snap-type: none; scrollbar-width: none;
+}
+.ftv-espaco { display: block; flex: none; height: 1px; }
+
+.modo-tv .ftv-eps .ftv-trilho { height: 338px; }
+.ftv-ep { flex: none; display: block; width: 364px; margin-right: 24px; padding: 0; border: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.ftv-ep-img { position: relative; display: block; width: 364px; height: 205px; border-radius: 14px; overflow: hidden; background: #1b1e30; margin-bottom: 14px; }
+.ftv-ep-img img { display: block; width: 364px; height: 205px; object-fit: cover; }
+.ftv-ep-img.reserva img { opacity: 0.35; }
+.ftv-ep-numero { position: absolute; left: 0; right: 0; top: 62px; text-align: center; font-size: 66px; line-height: 80px; font-weight: 800; }
+.ftv-ep-img em { position: absolute; left: 12px; top: 12px; padding: 6px 14px; border-radius: 10px; background: #7c3aed; font-style: normal; font-size: 18px; font-weight: 700; }
+.ftv-ep-img em.visto { background: #0b0d16; color: #a78bfa; }
+.ftv-ep-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: rgba(255, 255, 255, 0.28); }
+.ftv-ep-prog b { display: block; height: 100%; background: #a78bfa; }
+.ftv-ep strong { display: block; font-size: 22px; line-height: 28px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftv-ep small { display: block; font-size: 18px; line-height: 26px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.modo-tv .ftv-elenco .ftv-trilho { height: 320px; }
+.ftv-pessoa { flex: none; display: block; width: 160px; margin-right: 24px; padding: 0; border: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; border-radius: 14px; }
+.ftv-pessoa img, .ftv-pessoa span { display: block; width: 160px; height: 200px; border-radius: 14px; object-fit: cover; background: #1b1e30; margin-bottom: 10px; }
+.ftv-pessoa span { font-size: 62px; line-height: 200px; text-align: center; color: rgba(255, 255, 255, 0.35); font-weight: 700; }
+.ftv-pessoa strong { display: block; font-size: 19px; line-height: 25px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftv-pessoa small { display: block; font-size: 17px; line-height: 23px; color: rgba(255, 255, 255, 0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.modo-tv .ftv-capas .ftv-trilho { height: 436px; }
+.modo-tv .ftv-capas .cartao-capa { flex: none; width: 216px; margin-right: 24px; }
+.modo-tv .ftv-capas .cartao-capa-img { width: 216px; height: 312px; box-sizing: border-box; }
+
+.ftv-ator { padding: 64px 96px 60px; box-sizing: border-box; }
+.ftv-ator-topo { display: flex; align-items: flex-start; margin-bottom: 30px; }
+.ftv-ator-topo > img, .ftv-ator-letra { flex: none; width: 260px; height: 360px; border-radius: 18px; object-fit: cover; margin-right: 44px; background: #1b1e30; }
+.ftv-ator-letra { font-size: 120px; line-height: 360px; text-align: center; color: rgba(255, 255, 255, 0.35); }
+.ftv-ator-topo h2 { margin-top: 18px; }
+.ftv-ator-topo .ftv-sinopse { width: 1260px; max-height: 176px; -webkit-line-clamp: 5; }
+.ftv-ator-conta { margin: 0 0 18px; }
+.ftv-ator .ctv-linha .cartao-capa { width: 222px; }
+
+/* O anel do foco acompanha a imagem, e não o cartão com o texto embaixo. */
+.modo-tv .ftv-ep.dpad-focused, .modo-tv .ftv-pessoa.dpad-focused { box-shadow: none !important; }
+.modo-tv .ftv-ep.dpad-focused .ftv-ep-img,
+.modo-tv .ftv-pessoa.dpad-focused img, .modo-tv .ftv-pessoa.dpad-focused span { box-shadow: 0 0 0 3px #0b0d18, 0 0 0 7px #a78bfa; }

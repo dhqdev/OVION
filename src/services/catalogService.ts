@@ -11,12 +11,13 @@
  * enquanto a lista nova não chega, para que uma rede ruim não custe os canais.
  */
 
+import { compararPt } from '../utils/ordem';
 import type { Channel, ChannelSource } from '../types/channel';
 import { httpsFirst } from '../utils/sourceOrder';
 import { categoryOrder } from '../data/categorias';
 import { normalise } from '../utils/nomes';
 import { linkCanais } from './listas';
-import { peneirarCanais } from './fontesDesativadas';
+import { atuais as fontesDesligadas, peneirarCanais } from './fontesDesativadas';
 import { servicoFalhou, servicoVoltou } from '../plataforma/statusServicos';
 
 export { normalise };
@@ -229,7 +230,7 @@ export function toChannels(parsed: ParsedChannel[]): Channel[] {
     const pa = ia === -1 ? categoryOrder.length : ia;
     const pb = ib === -1 ? categoryOrder.length : ib;
     if (pa !== pb) return pa - pb;
-    return a.name.localeCompare(b.name, 'pt-BR');
+    return compararPt(a.name, b.name);
   });
 
   return comCategoria.map((c, index) => {
@@ -295,12 +296,20 @@ async function baixar(url: string): Promise<string> {
   throw new Error(`Falha ao baixar ${url}`);
 }
 
+/** A última lista montada. Ao abrir o Ao vivo ela é pedida três vezes com o mesmo texto: montar
+ *  de novo custa caro na TV antiga, e devolver a mesma lista ainda poupa a tela de se refazer. */
+let montada: { catalogo: string; canais: string; desligadas: ReadonlySet<string>; lista: Channel[] } | null = null;
+
 function montar(catalogo: string, canais: string): Channel[] {
+  const desligadas = fontesDesligadas();
+  if (montada && montada.catalogo === catalogo && montada.canais === canais && montada.desligadas === desligadas) return montada.lista;
   // O que está desligado no painel sai antes de virar canal: `toChannels` usa
   // a primeira fonte como endereço do canal, e ela não pode ser uma morta.
-  return toChannels(
+  const lista = toChannels(
     peneirarCanais(mergeCatalogs(parseCatalog(catalogo), parseCatalog(canais))),
   );
+  montada = { catalogo, canais, desligadas, lista };
+  return lista;
 }
 
 /** A lista que já está em disco, sem tocar na rede. Nula sem endereço ou sem cache. */

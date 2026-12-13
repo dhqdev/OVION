@@ -53,6 +53,8 @@ export function BuscaUniversal({ variante = 'tela', texto = 'Buscar filmes, sér
       pai?.classList.remove('buscando');
       document.documentElement.classList.remove('busca-aberta');
       window.removeEventListener('resize', medir);
+      // A barra não se mede com a busca aberta: se o tablet girou nesse meio tempo, mede agora.
+      window.dispatchEvent(new Event('resize'));
     };
   }, [aberta]);
 
@@ -173,7 +175,9 @@ export function BuscaUniversal({ variante = 'tela', texto = 'Buscar filmes, sér
             className="busca-universal-fechar"
             aria-label="Fechar a busca"
             onPointerDown={(e) => e.preventDefault()}
-            onClick={fechar}
+            // O × fica dentro do <label>: sem isto o toque nele também "tocava" no campo, que
+            // ganhava o foco e abria a busca de novo no mesmo instante. Parecia que o × não fazia nada.
+            onClick={(e) => { e.preventDefault(); fechar(); }}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />

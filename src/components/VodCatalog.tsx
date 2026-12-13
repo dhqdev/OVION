@@ -18,6 +18,7 @@
  *   menu de contexto de botão direito para favoritar.
  */
 
+import { compararPt } from '../utils/ordem';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react';
 import { ImagemLazy } from './ImagemLazy';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -52,6 +53,7 @@ import {
   idDaFicha,
   tituloDoId,
   colecao,
+  serieDaColecao,
   destaques,
   episodios,
   generos as lerGeneros,
@@ -95,6 +97,7 @@ import {
 import { recuarUmaTela, useVoltarFecha } from '../hooks/useVoltarFecha';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { TitulosSemelhantes } from './TitulosSemelhantes';
+import { FichaTv, PessoaTv } from './FichaTv';
 import { httpsFirst } from '../utils/sourceOrder';
 import {
   andamentoDe, aoMudarAndamento,
@@ -107,6 +110,9 @@ import {
 import { aoMudarAssistidos, desmarcarAssistido, ehAssistido, marcarAssistido } from '../services/assistidos';
 import { carregarDetalhes, detalheDe, faixasDeAno, type Detalhes } from '../services/infoDosTitulos';
 import { NovelinhasTela } from './Novelinhas';
+import { CatalogoTv, NovelinhasTv } from './CatalogoTv';
+import { acervoNoServidor } from '../services/acervoTv';
+import { casarCreditos } from '../services/populares';
 import { carregarNovelinhas } from '../services/novelinhas';
 import { animarAbertura } from '../plataforma/aberturaTitulo';
 import { CapaDoTitulo } from './CartaoTitulo';
@@ -236,10 +242,6 @@ function semPonteiroFino(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: none)').matches;
 }
 
-function normalizar(texto: string): string {
-  return texto.normalize('NFD').replace(/[̀-ͯ]+/g, '').toLowerCase();
-}
-
 function agruparEpisodios(lista: Episodio[]): EpisodioAgrupado[] {
   const mapa = new Map<string, EpisodioAgrupado>();
   for (const episodio of lista) {
@@ -329,6 +331,9 @@ export function VodCatalog({
 }: VodCatalogProps) {
   const local = useLocation();
   const navegar = useNavigate();
+  // TV: as fileiras e a grade vêm prontas do servidor (CatalogoTv). Nada do acervo inteiro é
+  // lido aqui (fichas, índice de busca, coleções): era o que travava a TV por minutos.
+  const tvLeve = acervoNoServidor();
 
   // Seção ativa: null é a página raiz On Demand, ou categoria específica
   const [secao, setSecao] = useState<Secao | null>(null);
@@ -343,13 +348,13 @@ export function VodCatalog({
   // Coleção (colecoes.txt): Marvel, DC, Star Wars, Pixar, Netflix, temas...
   const [colecaoFiltro, setColecaoFiltro] = useState<string>('');
   const [colecoes, setColecoes] = useState<Colecoes | null>(null);
-  useEffect(() => { void colecoesDoAcervo().then((c) => setColecoes(c.filtros.length ? c : null)); }, []);
+  useEffect(() => { if (!tvLeve) void colecoesDoAcervo().then((c) => setColecoes(c.filtros.length ? c : null)); }, [tvLeve]);
   // Muda quando um episódio é marcado ou concluído: refaz os ✓ da lista.
   const [versaoAssistidos, setVersaoAssistidos] = useState(0);
   useEffect(() => aoMudarAssistidos(() => setVersaoAssistidos((v) => v + 1)), []);
   const [ordemFiltro] = useState<'az' | 'novos' | 'populares' | 'melhores'>('az');
   const [detalhes, setDetalhes] = useState<Detalhes | null>(null);
-  useEffect(() => { carregarDetalhes().then((m) => setDetalhes(m.size ? m : null)); }, []);
+  useEffect(() => { if (!tvLeve) void carregarDetalhes().then((m) => setDetalhes(m.size ? m : null)); }, [tvLeve]);
   const filtrosExtras = !!(anosFiltro || idadeFiltro || notaFiltro || paisFiltro || colecaoFiltro || ordemFiltro !== 'az');
   const [letraFiltro] = useState<string>('');
   const [termoBusca, setTermoBusca] = useState<string>('');
@@ -507,7 +512,8 @@ export function VodCatalog({
         const tmdbParaAddon =
           item.tmdbId ||
           (generos ? idDaFicha(generos, item.titulo, false) : null) ||
-          (await melhorMatch(item.ano && !/\(\d{4}\)\s*$/.test(item.titulo) ? `${item.titulo} (${item.ano})` : item.titulo, 'movie').then((m) => m?.resultado?.id).catch(() => undefined));
+          // Só os addons precisam do id aqui: sem eles, procurar no TMDB só atrasava as fontes.
+          (!hasEnabledStreamAddons() ? undefined : await melhorMatch(item.ano && !/\(\d{4}\)\s*$/.test(item.titulo) ? `${item.titulo} (${item.ano})` : item.titulo, 'movie').then((m) => m?.resultado?.id).catch(() => undefined));
 
         const addonProm = hasEnabledStreamAddons()
           ? resolveAddonStreamsForTitle({
@@ -667,8 +673,7 @@ export function VodCatalog({
       setModalCarregando(true);
       setErroModal(null);
       try {
-        const lista = await colecao(tipoColecao);
-        const achada = lista.find((s) => normalizar(s.titulo) === normalizar(destaqueItem.titulo));
+        const achada = await serieDaColecao(tipoColecao, destaqueItem.titulo);
         if (!achada) {
           setErroModal(`Não foi possível abrir "${destaqueItem.titulo}".`);
           return;
@@ -705,6 +710,7 @@ export function VodCatalog({
   }, [soFicha]);
 
   useEffect(() => {
+    if (tvLeve) { setCarregandoDados(false); return; }
     if (soFicha) {
       // Só o arquivo de fichas (para achar o id no TMDB); quase sempre já em memória.
       let vivo = true;
@@ -805,18 +811,18 @@ export function VodCatalog({
       ativo = false;
       clearTimeout(timerBusca);
     };
-  }, [soFicha, temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
+  }, [tvLeve, soFicha, temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
 
   // TV: a coleção da seção chega quando a seção abre (ver acima). Uma vez por coleção.
   const colecoesPedidas = useRef(new Set<string>());
   useEffect(() => {
-    if (!ehTv() || !temListaFilmes || (secao !== 'animes' && secao !== 'doramas')) return;
+    if (!ehTv() || tvLeve || !temListaFilmes || (secao !== 'animes' && secao !== 'doramas')) return;
     if ((secao === 'animes' ? animesColecao : doramasColecao).length || colecoesPedidas.current.has(secao)) return;
     colecoesPedidas.current.add(secao);
     colecao(secao).then((lista) => {
       if (secao === 'animes') setAnimesColecao(lista); else setDoramasColecao(lista);
     }).catch(() => { colecoesPedidas.current.delete(secao); });
-  }, [secao, temListaFilmes, animesColecao, doramasColecao, setAnimesColecao, setDoramasColecao]);
+  }, [tvLeve, secao, temListaFilmes, animesColecao, doramasColecao, setAnimesColecao, setDoramasColecao]);
 
   // Títulos do acervo em cada categoria. Animes e doramas somam-se às coleções
   // (sem repetir o que a coleção já tem); novelas e kids vêm só do acervo.
@@ -1258,13 +1264,23 @@ export function VodCatalog({
 
   // Filmografia do Ator
   useEffect(() => {
-    if (!ator || !generos) return;
+    if (!ator || (!generos && !tvLeve)) return;
     let vivo = true;
     const idAtor = ator.id;
     buscarPerfil(idAtor).then((achado) => { if (vivo) setPerfilAchado({ ator: idAtor, perfil: achado }); });
 
     (async () => {
       const creditos = await creditosDe(idAtor);
+      if (!generos) {
+        // TV: quem sabe o que há no acervo é o servidor.
+        const achados = await casarCreditos(creditos);
+        if (!vivo) return;
+        setFilmografiaAchada({ ator: idAtor, lista: achados.map(({ credito: c, titulo, letra, ano }) => ({
+          item: { chave: `${c.serie ? 's' : 'f'}:${letra}:${titulo}`, titulo, rotulo: titulo, serie: c.serie, letra, ano, capa: c.capa ?? undefined, tmdbId: c.id },
+          capa: c.capa, papel: c.papel,
+        })) });
+        return;
+      }
       const [comFilmes, comSeries] = await Promise.all([listarTudo(false), listarTudo(true)]);
       if (!vivo) return;
 
@@ -1301,7 +1317,7 @@ export function VodCatalog({
     })();
 
     return () => { vivo = false; };
-  }, [ator, generos]);
+  }, [ator, generos, tvLeve]);
 
   const fecharModal = useCallback(() => {
     aberturaRef.current += 1;
@@ -1716,7 +1732,7 @@ export function VodCatalog({
     if (secao === 'novelinhas') return [];
     if (secao === 'novelas' || secao === 'kids') {
       return doAcervoNaGrade(secao)
-        .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+        .sort((a, b) => compararPt(a.titulo, b.titulo));
     }
 
     // Sem seção (vindo dos filtros do alto do On Demand): filmes e séries juntos.
@@ -1775,10 +1791,30 @@ export function VodCatalog({
   const arteDaSerie = aberto?.serie
     ? (ficha?.fundo || ficha?.capa || aberto.capa || (generos ? capaDaFicha(generos, aberto.titulo, true) : null) || null)
     : null;
+  const naTv = ehTv();
+  /** O título aberto do jeito que a Minha lista guarda. */
+  const destaqueDoAberto = (a: NonNullable<typeof aberto>): AddonItemDestaque => ({
+    tipo: a.chave.startsWith('animes') ? 'a' : a.chave.startsWith('doramas') ? 'd' : a.serie ? 's' : 'f',
+    titulo: a.titulo,
+    letra: a.letra,
+    ano: a.ano || '',
+    capa: a.capa || (generos && capaDaFicha(generos, a.titulo, a.serie)) || ficha?.capa || '',
+    tmdbId: a.tmdbId,
+    imdbId: a.imdbId,
+    addonMetaId: a.addonMetaId,
+  });
   const artePadraoEp = arteDaSerie ? tmdbNoTamanho(arteDaSerie, ficha?.fundo ? 'w780' : 'w342') : null;
 
   return (
     <div className="vod-catalog">
+      {tvLeve && !soFicha && (secao === 'novelinhas' ? (
+        <NovelinhasTv abrirId={novelinhaPedida} aoSair={() => setSecao(null)}
+          aoFecharPedida={() => { if (novelinhaDeForaRef.current) { novelinhaDeForaRef.current = false; navegar(-1); } }} />
+      ) : (
+        <CatalogoTv secao={secao === 'extra' ? null : secao} aoTrocarSecao={setSecao} aoAbrir={abrirItemDestaque} />
+      ))}
+
+      {!tvLeve && (<>
       {/* ── Fundo Do Destaque (Cinema Backdrop) ── */}
       <div className="vod-fundo-destaque" aria-hidden="true">
         {backdropAtivo && (
@@ -1795,7 +1831,7 @@ export function VodCatalog({
       </div>
 
       {/* ── Barra de Navegação / Sub-Categorias ── */}
-      <nav className="vod-sub-barra" aria-label="Subcategorias do On Demand">
+      <nav className={`vod-sub-barra${secao !== null || modo === 'explorar' || isAdultUnlocked ? '' : ' so-busca'}`} aria-label="Subcategorias do On Demand">
         <div className="vod-sub-barra-acoes">
           <label className="vod-sub-busca" title="Buscar no catálogo">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1824,7 +1860,7 @@ export function VodCatalog({
                 type="button"
                 className="vod-sub-busca-limpar"
                 aria-label="Limpar busca"
-                onClick={() => { setTermoBusca(''); setModo('fileiras'); }}
+                onClick={(e) => { e.preventDefault(); setTermoBusca(''); setModo('fileiras'); }}
               >
                 ×
               </button>
@@ -2322,8 +2358,67 @@ export function VodCatalog({
         </div>
       )}
 
+      </>)}
+
+      {/* ── A ficha na TV: tela cheia, com marcação própria (FichaTv.tsx) ── */}
+      {aberto && naTv && createPortal(
+        <section ref={janelaRef} className={`ftv-janela${playerOpen ? ' suspensa' : ''}`} role="dialog" aria-modal="true" aria-label={semAno(aberto.titulo)}>
+          {ator ? (
+            <PessoaTv
+              nome={perfilAchado?.perfil?.nome || ator.nome}
+              foto={perfilAchado?.perfil?.foto || ator.foto}
+              dados={perfilAchado?.perfil?.dados}
+              biografia={perfilAchado?.perfil?.biografia}
+              obras={filmografiaAchada?.ator === ator.id ? filmografiaAchada.lista : null}
+              aoAbrir={(o) => { setAtor(null); abrirItem(o.item); }}
+              aoVoltar={() => setAtor(null)}
+            />
+          ) : (
+            <FichaTv
+              key={aberto.chave}
+              aberto={aberto}
+              tipo={aberto.serie ? (aberto.chave.startsWith('animes') ? 'Anime' : aberto.chave.startsWith('doramas') ? 'Dorama' : 'Série') : 'Filme'}
+              ficha={ficha}
+              capa={ficha?.capa || aberto.capa || null}
+              fundo={aberto.fundo || ficha?.fundo || null}
+              tmdbId={idEfetivo}
+              assistir={aberto.serie
+                ? (partidaSerie && temporadas.length ? {
+                  rotulo: `${partidaSerie.comecado ? 'Continuar' : 'Assistir'} T${partidaSerie.temporada} E${partidaSerie.numero}`,
+                  faltam: partidaSerie.comecado ? partidaSerie.faltam : 0, fracao: partidaSerie.comecado ? partidaSerie.fracao : 0,
+                } : null)
+                : (fontesAbertas?.length ? { rotulo: andamentoFilme ? 'Continuar' : 'Assistir', faltam: andamentoFilme?.faltam ?? 0, fracao: andamentoFilme?.fracao ?? 0 } : null)}
+              aoAssistir={() => {
+                if (!aberto.serie) { if (fontesAbertas?.length) tocarFilme(aberto.titulo, fontesAbertas); return; }
+                const ep = episodiosAgrupados.find((e) => e.temporada === partidaSerie?.temporada && e.numero === partidaSerie?.numero) ?? episodiosAgrupados[0];
+                if (ep) tocarEpisodio(ep);
+              }}
+              favorito={ehFavorito(destaqueDoAberto(aberto))}
+              aoFavoritar={() => alternarFavorito(destaqueDoAberto(aberto))}
+              temporadas={temporadas}
+              temporada={temporadaAtiva}
+              aoTrocarTemporada={setTemporada}
+              episodios={episodiosDaTempAtiva}
+              totalDeEpisodios={filmesDaSerie.length}
+              detalhes={detalhesTemporada}
+              partida={partidaSerie}
+              arteDoEpisodio={artePadraoEp}
+              aoTocarEpisodio={(n) => tocarEpisodio(episodiosDaTempAtiva[n])}
+              versoes={versoesDisponiveis}
+              versao={versaoFiltro}
+              aoTrocarVersao={(v) => setVersaoFiltro(v as typeof versaoFiltro)}
+              aoAbrirPessoa={setAtor}
+              aoAbrirTitulo={(i) => void abrirItemDestaque(i)}
+              carregando={modalCarregando}
+              erro={erroModal}
+            />
+          )}
+        </section>,
+        document.body,
+      )}
+
       {/* ── MODAL FICHA DE FILME OU SÉRIE (FichaTela & SerieTela 100% macOS) ── */}
-      {aberto && createPortal(
+      {aberto && !naTv && createPortal(
         <div
           className={`vod-modal-backdrop${playerOpen ? ' vod-modal-suspenso' : ''}`}
           onMouseDown={playerOpen ? undefined : fecharModal}
@@ -2529,16 +2624,7 @@ export function VodCatalog({
                         )}
 
                         {(() => {
-                          const origemItem: AddonItemDestaque = {
-                            tipo: aberto.chave.startsWith('animes') ? 'a' : aberto.chave.startsWith('doramas') ? 'd' : aberto.serie ? 's' : 'f',
-                            titulo: aberto.titulo,
-                            letra: aberto.letra,
-                            ano: aberto.ano || '',
-                            capa: aberto.capa || (generos && capaDaFicha(generos, aberto.titulo, aberto.serie)) || ficha?.capa || '',
-                            tmdbId: aberto.tmdbId,
-                            imdbId: aberto.imdbId,
-                            addonMetaId: aberto.addonMetaId,
-                          };
+                          const origemItem = destaqueDoAberto(aberto);
                           const fav = ehFavorito(origemItem);
                           const compartilhar = () => {
                             const texto = `${semAno(aberto.titulo)} no Ovion`;

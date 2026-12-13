@@ -1,7 +1,9 @@
-import React, { useCallback, useRef, useState, useEffect } from 'react';
+import React, { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import { DpadContext, type Direction, type DpadContextValue } from './dpadContexto';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ehTv, marcaTv } from '../plataforma/tv';
+import { conferirLinhas } from '../plataforma/linhasTv';
+import { rolarNaTv } from '../plataforma/rolarTv';
 
 /** Campo em que se digita texto (abre o teclado da TV). */
 function campoDeTexto(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement {
@@ -113,11 +115,8 @@ const NavigationHint = React.memo(function NavigationHint({ show }: { show: bool
  * ainda parecia dentro da janela — a fileira ficava parada e o foco sumia para a direita.
  */
 function rolarAteVer(el: HTMLElement): void {
-  // TV antiga (pacote legacy): pula direto, sem rolar animado. Lá a animação é feita em JS
-  // (smoothscroll-polyfill), quadro a quadro, e cada quadro redesenha a fileira: a TV levava
-  // segundos para assentar e o próximo clique caía no meio dela. O app de TV do SaimoTV
-  // também pula direto (scrollLeft).
-  const suave = (import.meta.env.LEGACY ? 'auto' : 'smooth') as ScrollBehavior;
+  if (ehTv()) { rolarNaTv(el); return; }
+  const suave: ScrollBehavior = 'smooth';
   // Fileira horizontal mais próxima.
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
     if (p.scrollWidth <= p.clientWidth + 1) continue;
@@ -133,15 +132,6 @@ function rolarAteVer(el: HTMLElement): void {
   // Na vertical: o painel que rola mais próximo (lista de episódios numa janela,
   // por exemplo) e depois a página. Antes só se olhava a janela inteira: o
   // episódio saía da área visível do painel sem sair da tela e nada rolava.
-  // Fileiras debaixo da vitrine da TV (Início): a fileira em foco encosta no topo da
-  // área delas, e a página não rola (a vitrine fica parada no alto).
-  const areaFileiras = el.closest<HTMLElement>('[data-rolar-fileira]');
-  if (areaFileiras) {
-    const bloco = el.closest<HTMLElement>('.fileira, .inicio-convite-gostos') ?? el;
-    const delta = bloco.getBoundingClientRect().top - areaFileiras.getBoundingClientRect().top - 6;
-    if (Math.abs(delta) > 2) areaFileiras.scrollBy({ top: delta, behavior: suave });
-    return;
-  }
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
     if (p.scrollHeight <= p.clientHeight + 1) continue;
     const oy = window.getComputedStyle(p).overflowY;
@@ -161,11 +151,6 @@ function rolarAteVer(el: HTMLElement): void {
   }
 }
 
-/** O primeiro da tela: na TV, fora do menu lateral (ele só abre quando se vai até ele). */
-function primeiroDaTela(l: HTMLElement[]): HTMLElement {
-  return l.find((e) => !e.closest('.menu-tv')) ?? l[0];
-}
-
 /** A janela de cima (dialog visível mais recente), se houver. */
 function janelaAberta(): HTMLElement | null {
   const todas = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]'))
@@ -173,46 +158,130 @@ function janelaAberta(): HTMLElement | null {
   return todas.length ? todas[todas.length - 1] : null;
 }
 
+/** O elemento está na tela, sem nada que o esconda. A caixa primeiro: o estilo é a conta cara. */
+function visivel(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  if (!(rect.width > 0 && rect.height > 0)) return false;
+  const style = window.getComputedStyle(element);
+  return style.visibility !== 'hidden'
+    && style.display !== 'none'
+    && style.opacity !== '0'
+    && !element.closest('[aria-hidden="true"]')
+    && !element.closest('.hidden-catalog');
+}
+
+/** Onde o controle anda agora: o container pedido, a janela aberta por cima (TV) ou a página. */
+function areaDoControle(container?: HTMLElement | Document | null): HTMLElement | Document | null {
+  const janela = ehTv() ? janelaAberta() : null;
+  // Zona vizinha fora da janela aberta: não vale.
+  if (janela && container) return janela.contains(container as Node) ? container : null;
+  return container || janela || document;
+}
+
+/** O primeiro da tela: na TV, fora do menu lateral (ele só abre quando se vai até ele). */
+function primeiroDaTela(container?: HTMLElement | Document | null, semMenu = false): HTMLElement | null {
+  const area = areaDoControle(container);
+  if (!area) return null;
+  const todos = area.querySelectorAll<HTMLElement>(seletorFocavel());
+  let doMenu: HTMLElement | null = null;
+  for (let i = 0; i < todos.length; i++) {
+    const el = todos[i];
+    const noMenu = !!el.closest('.menu-tv');
+    if ((noMenu && doMenu) || !visivel(el)) continue;
+    if (!noMenu) return el;
+    doMenu = el;
+  }
+  return semMenu ? null : doMenu;
+}
+
+const FOCO_DO_CARTAO = 'button:not([disabled]):not([data-focusable="false"]), a[href], [tabindex="0"]';
+
+function focoDoCartao(cartao: Element | null): HTMLElement | null {
+  if (!cartao) return null;
+  return cartao.matches(FOCO_DO_CARTAO) ? cartao as HTMLElement : cartao.querySelector<HTMLElement>(FOCO_DO_CARTAO);
+}
+
+/**
+ * O próximo cartão nas fileiras da TV, sem medir a tela inteira: de lado, o cartão do lado; para
+ * cima e para baixo, o cartão mais alinhado da fileira vizinha. Medir todos os botões da página a
+ * cada seta levava segundos na TV antiga.
+ *
+ * Devolve o próprio `atual` quando o foco deve ficar onde está, e undefined quando a conta é
+ * outra (sair da fileira para o menu ou para os botões do alto).
+ */
+function vizinhoNaFileira(atual: HTMLElement, direcao: Direction): HTMLElement | undefined {
+  const fileira = atual.closest<HTMLElement>('.fileira');
+  if (direcao === 'left' || direcao === 'right') {
+    // Um botão largo entre as fileiras: à direita dele não há nada.
+    if (!fileira) return direcao === 'right' && atual.closest('[data-rolar-fileira]') && atual.offsetWidth > 1200 ? atual : undefined;
+    const trilho = atual.closest<HTMLElement>('.fileira-trilho');
+    if (!trilho) {
+      // "Ver mais", no fim da fileira: a esquerda volta para o último cartão.
+      if (direcao === 'right') return atual;
+      return focoDoCartao(fileira.querySelector('.fileira-trilho')?.lastElementChild ?? null) ?? undefined;
+    }
+    let cartao: Element | null = atual;
+    while (cartao && cartao.parentElement !== trilho) cartao = cartao.parentElement;
+    for (let v: Element | null = cartao; v;) {
+      v = direcao === 'left' ? v.previousElementSibling : v.nextElementSibling;
+      const alvo = focoDoCartao(v);
+      if (alvo) return alvo;
+    }
+    // No começo da fileira: na página, a esquerda abre o menu; na ficha não há menu, fica onde está.
+    if (direcao === 'left') return atual.closest('.ftv') ? atual : undefined;
+    return fileira.querySelector<HTMLElement>('.fileira-ver') ?? atual;
+  }
+
+  const area = atual.closest('[data-rolar-fileira]');
+  if (!area) return undefined;
+  let bloco: Element | null = atual;
+  while (bloco && bloco.parentElement !== area) bloco = bloco.parentElement;
+  const caixa = atual.getBoundingClientRect();
+  const centro = caixa.left + caixa.width / 2;
+  for (let v: Element | null = bloco; v;) {
+    v = direcao === 'up' ? v.previousElementSibling : v.nextElementSibling;
+    if (!v) break;
+    const trilho: Element | null = v.querySelector('.fileira-trilho');
+    if (!trilho) {
+      const alvo = focoDoCartao(v);
+      if (alvo) return alvo;
+      continue;
+    }
+    // A fileira ainda não montou os cartões (o controle andou mais rápido que ela): espera.
+    if (!trilho.firstElementChild) { conferirLinhas(); return atual; }
+    let melhor: Element | null = null;
+    let menor = Infinity;
+    for (let c: Element | null = trilho.firstElementChild; c; c = c.nextElementSibling) {
+      const r = c.getBoundingClientRect();
+      const longe = Math.abs(r.left + r.width / 2 - centro);
+      if (longe < menor) { menor = longe; melhor = c; }
+    }
+    const alvo = focoDoCartao(melhor);
+    if (alvo) return alvo;
+  }
+  return direcao === 'down' ? atual : undefined;
+}
+
+/** Idade da tecla em ms: quanto tempo ela esperou a tela ficar livre. */
+function idadeDaTecla(e: KeyboardEvent): number {
+  // Navegador antigo conta desde 1970; o novo, desde que a página abriu.
+  return (e.timeStamp > 1e12 ? Date.now() : performance.now()) - e.timeStamp;
+}
+
 export function DpadNavigationProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [focusedElement, setFocusedElement] = useState<HTMLElement | null>(null);
   // Na TV (Samsung/LG) o controle remoto é o único jeito de navegar: nasce ligado.
   const [isEnabled, setEnabled] = useState(() => ehTv());
   const [isUsingDpad, setIsUsingDpad] = useState(() => ehTv());
   const [showHint, setShowHint] = useState(false);
   
   const currentFocusRef = useRef<HTMLElement | null>(null);
+  const fileiraRef = useRef<Element | null>(null);
+  const caixaRef = useRef<HTMLElement | null>(null);
   /** LG: o campo que a pessoa abriu para digitar (OK ou clique do Magic Remote). */
   const editandoRef = useRef<HTMLElement | null>(null);
   const backHandlersRef = useRef<Array<() => boolean | void>>([]);
-
-  // Função para verificar se um elemento está visível
-  const isElementVisible = useCallback((element: HTMLElement): boolean => {
-    const rect = element.getBoundingClientRect();
-    const style = window.getComputedStyle(element);
-    return (
-      rect.width > 0 &&
-      rect.height > 0 &&
-      style.visibility !== 'hidden' &&
-      style.display !== 'none' &&
-      style.opacity !== '0' &&
-      !element.closest('[aria-hidden="true"]') &&
-      !element.closest('.hidden-catalog')
-    );
-  }, []);
-
-  // Função para obter todos os elementos focáveis em um container
-  const getFocusableElements = useCallback((container?: HTMLElement | Document | null): HTMLElement[] => {
-    // Na TV, com uma janela aberta por cima (ficha do título, ator…), o controle anda só
-    // dentro dela: antes as setas continuavam nos cartões que ficaram atrás.
-    const scope = container || (ehTv() ? janelaAberta() : null) || document;
-    const dentro = Array.from(scope.querySelectorAll<HTMLElement>(seletorFocavel()))
-      .filter(isElementVisible);
-    // Zona vizinha fora da janela aberta: não vale.
-    const janela = ehTv() ? janelaAberta() : null;
-    return janela && container && !janela.contains(container as Node) ? [] : dentro;
-  }, [isElementVisible]);
 
   // Função para calcular a distância entre elementos na direção especificada
   const calculateDistance = useCallback((
@@ -279,31 +348,28 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     direction: Direction,
     container?: HTMLElement | Document | null
   ): HTMLElement | null => {
-    const elements = getFocusableElements(container);
-    
-    if (elements.length === 0) return null;
-    if (!currentElement || !isElementVisible(currentElement)) {
-      return elements[0];
-    }
+    if (!currentElement || !visivel(currentElement)) return primeiroDaTela(container);
+    const area = areaDoControle(container);
+    if (!area) return null;
 
     const currentRect = currentElement.getBoundingClientRect();
-    let bestElement: HTMLElement | null = null;
-    let bestDistance = Infinity;
     // No menu lateral da TV só se entra pela esquerda (nem descendo, nem subindo).
     const foraDoMenu = direction !== 'left' && !currentElement.closest('.menu-tv');
 
-    for (const element of elements) {
-      if (element === currentElement) continue;
-      if (foraDoMenu && element.closest('.menu-tv')) continue;
-      
-      const elementRect = element.getBoundingClientRect();
-      const distance = calculateDistance(currentRect, elementRect, direction);
-
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestElement = element;
-      }
+    // Só as caixas de todos; o estilo (a conta cara) só de quem está mais perto, um a um.
+    const todos = area.querySelectorAll<HTMLElement>(seletorFocavel());
+    const candidatos: { el: HTMLElement; d: number }[] = [];
+    for (let i = 0; i < todos.length; i++) {
+      const el = todos[i];
+      if (el === currentElement) continue;
+      const r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue;
+      const d = calculateDistance(currentRect, r, direction);
+      if (d < Infinity) candidatos.push({ el, d });
     }
+    candidatos.sort((x, y) => x.d - y.d);
+    const achado = candidatos.find(({ el }) => !(foraDoMenu && el.closest('.menu-tv')) && visivel(el));
+    const bestElement = achado ? achado.el : null;
 
     // Entrando no menu lateral da TV: o foco cai na tela aberta, não no ícone mais perto.
     if (bestElement?.closest('.menu-tv') && !currentElement.closest('.menu-tv')) {
@@ -311,19 +377,37 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       if (aberta) return aberta;
     }
     return bestElement;
-  }, [getFocusableElements, isElementVisible, calculateDistance]);
+  }, [calculateDistance]);
 
   // Define foco em um elemento
   const setFocus = useCallback((element: HTMLElement | null, scrollIntoView = true) => {
     // Remove foco anterior
-    if (currentFocusRef.current && currentFocusRef.current !== element) {
-      currentFocusRef.current.classList.remove('dpad-focused');
-      currentFocusRef.current.setAttribute('data-focused', 'false');
-      currentFocusRef.current.blur();
+    const anterior = currentFocusRef.current;
+    if (anterior && anterior !== element) {
+      anterior.classList.remove('dpad-focused');
+      anterior.setAttribute('data-focused', 'false');
+      // Com um elemento novo, o focus() dele já tira o foco deste (uma conta a menos na TV).
+      if (!element) anterior.blur();
     }
 
     currentFocusRef.current = element;
-    setFocusedElement(element);
+    // A fileira do foco fica por cima da seguinte (o painel do cartão cobre o título dela). Por
+    // classe, e não por :focus-within, que a TV antiga não conhece.
+    const fileira = element?.closest('.fileira') ?? null;
+    if (fileira !== fileiraRef.current) {
+      fileiraRef.current?.classList.remove('fileira-em-foco');
+      fileira?.classList.add('fileira-em-foco');
+      fileiraRef.current = fileira;
+    }
+
+    // Campo dentro de uma caixa arredondada (lupa + campo): o anel contorna a caixa, que é o que se vê.
+    const caixa = ehTv() && campoDeTexto(element) ? element.parentElement : null;
+    const novaCaixa = caixa && caixa.offsetHeight < 110 && parseFloat(getComputedStyle(caixa).borderTopLeftRadius) > 0 ? caixa : null;
+    if (novaCaixa !== caixaRef.current) {
+      caixaRef.current?.classList.remove('dpad-campo');
+      novaCaixa?.classList.add('dpad-campo');
+      caixaRef.current = novaCaixa;
+    }
 
     if (element) {
       // Adiciona classes de foco
@@ -370,9 +454,10 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     const selectors = neighborSelector.split(', ');
     for (const sel of selectors) {
       const container = document.querySelector<HTMLElement>(sel);
-      if (container && isElementVisible(container)) {
+      if (container && visivel(container)) {
         // Obtém elementos focáveis dentro do container vizinho
-        const elements = getFocusableElements(container);
+        const area = areaDoControle(container);
+        const elements = area ? Array.from(area.querySelectorAll<HTMLElement>(seletorFocavel())).filter(visivel) : [];
         if (elements.length > 0) {
           // Para direita/esquerda, tenta encontrar elemento na mesma altura
           const currentRect = currentElement.getBoundingClientRect();
@@ -392,18 +477,24 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       }
     }
     return null;
-  }, [getCurrentZone, getFocusableElements, isElementVisible]);
+  }, [getCurrentZone]);
 
   // Move foco na direção
   const moveFocus = useCallback((direction: Direction): boolean => {
     // Se não tem elemento focado, foca no primeiro
-    if (!currentFocusRef.current || !isElementVisible(currentFocusRef.current)) {
-      const elements = getFocusableElements();
-      if (elements.length > 0) {
-        setFocus(primeiroDaTela(elements));
+    if (!currentFocusRef.current || !visivel(currentFocusRef.current)) {
+      const primeiro = primeiroDaTela();
+      if (primeiro) setFocus(primeiro);
+      return !!primeiro;
+    }
+
+    // TV, nas fileiras de cartões: o vizinho sai da própria página, sem medir a tela toda.
+    if (ehTv()) {
+      const vizinho = vizinhoNaFileira(currentFocusRef.current, direction);
+      if (vizinho) {
+        if (vizinho !== currentFocusRef.current) setFocus(vizinho);
         return true;
       }
-      return false;
     }
 
     // Primeiro, tenta navegar dentro da mesma zona
@@ -465,17 +556,14 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     
     // Se não encontrou na direção, mantém o foco atual (não perde)
     return false;
-  }, [findNextElement, setFocus, getFocusableElements, isElementVisible, getCurrentZone, getNeighborZoneElement]);
+  }, [findNextElement, setFocus, getCurrentZone, getNeighborZoneElement]);
 
   // Foca no primeiro elemento
   const focusFirst = useCallback((containerId?: string) => {
     const container = containerId ? document.getElementById(containerId) : document;
-    const elements = getFocusableElements(container);
-    
-    if (elements.length > 0) {
-      setFocus(elements[0]);
-    }
-  }, [getFocusableElements, setFocus]);
+    const primeiro = primeiroDaTela(container);
+    if (primeiro) setFocus(primeiro);
+  }, [setFocus]);
 
   // Foca em elemento específico
   const focusElement = useCallback((selector: string, containerId?: string): boolean => {
@@ -484,12 +572,12 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
                     container?.querySelector<HTMLElement>(`#${selector}`) ||
                     container?.querySelector<HTMLElement>(`[data-focus-key="${selector}"]`);
     
-    if (element && isElementVisible(element)) {
+    if (element && visivel(element)) {
       setFocus(element);
       return true;
     }
     return false;
-  }, [setFocus, isElementVisible]);
+  }, [setFocus]);
 
   // Registra handler de voltar
   const registerBackHandler = useCallback((handler: () => boolean | void): (() => void) => {
@@ -567,6 +655,13 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
           }
           // Delay para evitar navegação muito rápida
           if (now - lastKeyTime < KEY_DELAY) {
+            event.preventDefault();
+            return;
+          }
+          // A tela ficou ocupada e as setas se acumularam: andar por todas de uma vez levava o foco
+          // para longe de onde a pessoa queria. As velhas são descartadas.
+          const idade = ehTv() ? idadeDaTecla(event) : 0;
+          if (idade > (event.repeat ? 300 : 1500)) {
             event.preventDefault();
             return;
           }
@@ -864,7 +959,7 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       const timer = setTimeout(() => {
         // Verifica se o elemento atual ainda existe e está visível. No menu lateral da
         // TV não fica: escolhida a tela, o foco vai para ela e o menu fecha.
-        if (currentFocusRef.current && isElementVisible(currentFocusRef.current) && !currentFocusRef.current.closest('.menu-tv')) {
+        if (currentFocusRef.current && visivel(currentFocusRef.current) && !currentFocusRef.current.closest('.menu-tv')) {
           // Elemento ainda existe, mantém o foco
           return;
         }
@@ -874,14 +969,13 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
           currentFocusRef.current.classList.remove('dpad-focused');
           currentFocusRef.current.setAttribute('data-focused', 'false');
         }
+        // Sem conteúdo ainda: solta o foco do menu, que fecha (ele abre com o foco dentro).
+        if (ehTv()) (document.activeElement as HTMLElement | null)?.blur?.();
         currentFocusRef.current = null;
-        setFocusedElement(null);
         
         // Foca no primeiro elemento disponível
-        const elements = getFocusableElements();
-        if (elements.length > 0) {
-          setFocus(primeiroDaTela(elements));
-        }
+        const primeiro = primeiroDaTela(null, ehTv());
+        if (primeiro) setFocus(primeiro);
       }, 300);
       
       return () => clearTimeout(timer);
@@ -893,15 +987,31 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
   // e de novo a cada tela nova (o foco antigo pode ter saído de cena).
   useEffect(() => {
     if (!isEnabled || !ehTv()) return;
-    const timer = setTimeout(() => {
-      if (!currentFocusRef.current || !isElementVisible(currentFocusRef.current)) {
-        const elementos = getFocusableElements();
-        if (elementos.length > 0) setFocus(primeiroDaTela(elementos));
-      }
-    }, 1500);
-    return () => clearTimeout(timer);
+    // Enquanto a tela carrega só o menu lateral tem botões, e o foco nele o abriria por cima de
+    // tudo: espera o conteúdo. Se em 8 segundos nada chegou, o menu serve.
+    let vezes = 0;
+    const timer = setInterval(() => {
+      vezes++;
+      if (currentFocusRef.current && visivel(currentFocusRef.current)) { clearInterval(timer); return; }
+      const primeiro = primeiroDaTela(null, vezes < 16);
+      if (primeiro) { setFocus(primeiro); clearInterval(timer); }
+    }, 500);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEnabled, location.pathname]);
+
+  // Na TV: o botão em foco saiu da página sem trocar de tela (entrou numa seção, mudou a grade):
+  // o foco vai para o começo do que entrou no lugar.
+  useEffect(() => {
+    if (!isEnabled || !ehTv()) return;
+    const timer = setInterval(() => {
+      const atual = currentFocusRef.current;
+      if (!atual || document.documentElement.contains(atual) || document.querySelector('video')) return;
+      const primeiro = primeiroDaTela(null, true);
+      if (primeiro) setFocus(primeiro);
+    }, 400);
+    return () => clearInterval(timer);
+  }, [isEnabled, setFocus]);
 
   // Na TV: janela abriu, o foco entra nela; fechou, volta para onde estava (o cartão).
   useEffect(() => {
@@ -916,11 +1026,12 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       if (nova && (!atual || !nova.contains(atual))) {
         pilha.push(currentFocusRef.current);
         const alvo = nova.querySelector<HTMLElement>('[data-autofocus], .vod-btn-assistir, button.primario')
-          ?? Array.from(nova.querySelectorAll<HTMLElement>(seletorFocavel())).find(isElementVisible) ?? null;
+          ?? Array.from(nova.querySelectorAll<HTMLElement>(seletorFocavel())).find(visivel) ?? null;
         if (alvo) setFocus(alvo);
       } else if (!nova || (atual && atual.contains(nova))) {
         const antes = pilha.pop();
-        if (antes && antes.isConnected && isElementVisible(antes)) setFocus(antes);
+        // contains, e não isConnected: o navegador da TV antiga não tem isConnected (dava sempre falso).
+        if (antes && document.documentElement.contains(antes) && visivel(antes)) setFocus(antes);
       }
       atual = nova;
     };
@@ -929,10 +1040,12 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     });
     obs.observe(document.body, { childList: true, subtree: true });
     return () => { obs.disconnect(); if (agendado) clearTimeout(agendado); };
-  }, [isEnabled, setFocus, isElementVisible]);
+  }, [isEnabled, setFocus]);
 
-  const contextValue: DpadContextValue = {
-    focusedElement,
+  // O mesmo objeto enquanto nada muda: andar com o foco não redesenha quem usa o contexto
+  // (o player inteiro, por exemplo).
+  const contextValue = useMemo<DpadContextValue>(() => ({
+    get focusedElement() { return currentFocusRef.current; },
     setFocus,
     moveFocus,
     focusFirst,
@@ -941,7 +1054,7 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
     isEnabled,
     setEnabled,
     isUsingDpad,
-  };
+  }), [setFocus, moveFocus, focusFirst, focusElement, registerBackHandler, isEnabled, isUsingDpad]);
 
   return (
     <DpadContext.Provider value={contextValue}>

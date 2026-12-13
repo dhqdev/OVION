@@ -77,7 +77,9 @@ class AudioInteligenteService {
   }
 
   public conectar(video: HTMLMediaElement | null, perfil: PerfilAudio = 'tv'): void {
-    if (!video) return;
+    // TV antiga: o som vai direto pelo caminho dela. Passar pelo Web Audio custa processador que
+    // falta ao vídeo, e o nivelamento de volume a própria TV já tem.
+    if (!video || import.meta.env.LEGACY) return;
     if (perfil !== this.perfil) {
       this.perfil = perfil;
       this.aplicarParametros();

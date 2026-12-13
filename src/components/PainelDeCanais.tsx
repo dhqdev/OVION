@@ -1,3 +1,5 @@
+import { compararPt } from '../utils/ordem';
+import { horaCurta } from '../utils/hora';
 import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react';
 import type { Channel } from '../types/channel';
 import { categoryOrder } from '../data/categorias';
@@ -26,7 +28,7 @@ interface PainelDeCanaisProps {
 
 /** "21:30" no relógio de quem assiste. */
 function hora(d: Date): string {
-  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return horaCurta(d);
 }
 
 interface LinhaDeCanalProps {
@@ -214,7 +216,7 @@ export const PainelDeCanais = memo(function PainelDeCanais({
       if (c.category) set.add(c.category);
     });
     const ordenadas = categoryOrder.filter((cat) => set.has(cat));
-    const extras = [...set].filter((cat) => !categoryOrder.includes(cat)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const extras = [...set].filter((cat) => !categoryOrder.includes(cat)).sort((a, b) => compararPt(a, b));
     return ['Todos', 'Favoritos', ...ordenadas, ...extras];
   }, [channels]);
 
@@ -251,7 +253,7 @@ export const PainelDeCanais = memo(function PainelDeCanais({
       const l = mapa.get(cat);
       if (l?.length) { out.push({ categoria: cat, canais: l }); mapa.delete(cat); }
     });
-    [...mapa.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach((cat) => {
+    [...mapa.keys()].sort((a, b) => compararPt(a, b)).forEach((cat) => {
       const l = mapa.get(cat);
       if (l?.length) out.push({ categoria: cat, canais: l });
     });

@@ -57,6 +57,7 @@ function ehCelular(): boolean {
 
 // Lazy loading dos componentes pesados
 const VideoPlayer = lazy(() => import('./components/VideoPlayer').then(m => ({ default: m.VideoPlayer })));
+const CanaisTv = lazy(() => import('./components/CanaisTv').then(m => ({ default: m.CanaisTv })));
 const PainelDeCanais = lazy(() => import('./components/PainelDeCanais').then(m => ({ default: m.PainelDeCanais })));
 const MoviePlayer = lazy(() => import('./components/MoviePlayer').then(m => ({ default: m.MoviePlayer })));
 const ProgramGuide = lazy(() => import('./components/ProgramGuide').then(m => ({ default: m.ProgramGuide })));
@@ -110,16 +111,19 @@ function TVPage() {
   const [secondChannel, setSecondChannel] = useState<Channel | null>(null);
   const [activeSide, setActiveSide] = useState<'primary' | 'secondary'>('primary');
   // Canais já vêm abertos no lado ao entrar no Ao vivo
-  const [isChannelsPanelOpen, setIsChannelsPanelOpen] = useState(() => window.innerWidth > 640 || !ehCelular());
+  // (na TV, quem chega por um link de canal vai direto ao vídeo).
+  const naTv = ehTv();
+  const [isChannelsPanelOpen, setIsChannelsPanelOpen] = useState(() => (naTv ? !slug : window.innerWidth > 640 || !ehCelular()));
+  /** TV: a categoria aberta na tela de canais (null = os cartões das categorias). */
+  const [categoriaTv, setCategoriaTv] = useState<string | null>(null);
   const [controlsVisible, setControlsVisible] = useState(true);
 
   // Ao navegar para /tv novamente, reabre os canais
   const [prevPath, setPrevPath] = useState(location.pathname);
   if (prevPath !== location.pathname) {
     setPrevPath(location.pathname);
-    if (window.innerWidth > 640 || !ehCelular()) {
-      setIsChannelsPanelOpen(true);
-    }
+    if (naTv) setIsChannelsPanelOpen(!slug);
+    else if (window.innerWidth > 640 || !ehCelular()) setIsChannelsPanelOpen(true);
   }
 
   // A grade vem do endereço de canais que a pessoa informou (ver `useCanais`).
@@ -145,10 +149,13 @@ function TVPage() {
   const canalDaEscolha = escolha
     ? (channels.find((ch) => ch.id === escolha.canal.id) ?? escolha.canal)
     : null;
-  const selectedChannel = canalEscolhido
-    ?? canalDoLink
-    ?? canalDaEscolha
-    ?? (lastChannelId ? channels.find((ch) => ch.id === lastChannelId) ?? null : null);
+  const ultimoCanal = useMemo(
+    () => (lastChannelId ? channels.find((ch) => ch.id === lastChannelId) ?? null : null),
+    [lastChannelId, channels],
+  );
+  // Na TV o último canal não toca sozinho atrás da lista: pesava antes de a pessoa escolher
+  // qualquer coisa. Ele vira o cartão "Continuar em".
+  const selectedChannel = canalEscolhido ?? canalDoLink ?? canalDaEscolha ?? (naTv ? null : ultimoCanal);
   const setSelectedChannel = useCallback((canal: Channel | null) => {
     setEscolha(canal ? { canal, slug } : null);
   }, [slug]);
@@ -177,14 +184,16 @@ function TVPage() {
   const handleSelectChannel = useCallback((channel: Channel) => {
     if (isMultiScreen && activeSide === 'secondary') {
       setSecondChannel(channel);
+      if (naTv) setIsChannelsPanelOpen(false);
       showToast(`Tela 2: ${channel.name}`, 'info');
       return;
     }
     setSelectedChannel(channel);
     setSelectedMovie(null);
     setLastChannelId(channel.id);
+    if (naTv) setIsChannelsPanelOpen(false);
     showToast(isMultiScreen ? `Tela 1: ${channel.name}` : `Assistindo: ${channel.name}`, 'info');
-  }, [isMultiScreen, activeSide, setLastChannelId, showToast, setSelectedChannel]);
+  }, [isMultiScreen, activeSide, setLastChannelId, showToast, setSelectedChannel, naTv]);
 
   const handleToggleMultiScreen = useCallback(() => {
     setIsMultiScreen((prev) => {
@@ -244,7 +253,24 @@ function TVPage() {
     ativo: !!selectedChannel,
     painelAberto: isChannelsPanelOpen,
     controlesVisiveis: controlsVisible,
-    abrirPainel: () => setIsChannelsPanelOpen(true),
+    abrirPainel: () => {
+      // Abre já na categoria do canal que está tocando.
+      if (naTv && !categoriaTv && selectedChannel) setCategoriaTv(selectedChannel.category || 'Outros');
+      setIsChannelsPanelOpen(true);
+    },
+    // TV: Voltar anda um passo: do canal para a lista, da lista para as categorias, e delas para fora.
+    subirNaLista: () => {
+      if (!categoriaTv) return false;
+      setCategoriaTv(null);
+      return true;
+    },
+    pararNoCanal: () => {
+      if (slug) return false;
+      if (!categoriaTv && selectedChannel) setCategoriaTv(selectedChannel.category || 'Outros');
+      setSelectedChannel(null);
+      setIsChannelsPanelOpen(true);
+      return true;
+    },
     fecharPainel: () => setIsChannelsPanelOpen(false),
     proximo: handleNextChannel,
     anterior: handlePrevChannel,
@@ -263,7 +289,7 @@ function TVPage() {
   return (
     <div className={`page-container tv-page ${isTheaterMode ? 'theater-mode' : ''} ${deitado ? 'deitado' : ''} ${deitado && (selectedMovie || selectedChannel) ? 'tocando' : ''}`}>
       {/* Header Global com auto-hide no Live TV (aparece apenas ao passar o mouse no topo da tela) */}
-      {!isTheaterMode && <BarraTopo autoHide={true} />}
+      {!isTheaterMode && <BarraTopo autoHide={!(naTv && isChannelsPanelOpen)} />}
 
       {!temCanais && <SemLista tipo="canais" />}
       {temCanais && <Suspense fallback={<LoadingFallback />}>
@@ -361,7 +387,7 @@ function TVPage() {
                     onToggleTheater={handleToggleTheater}
                     onOpenGuide={() => setIsGuideOpen(true)}
                     isMultiScreen={true}
-                    onToggleMultiScreen={handleToggleMultiScreen}
+                    onToggleMultiScreen={import.meta.env.LEGACY ? undefined : handleToggleMultiScreen}
                     isSplitActive={activeSide === 'primary'}
                     onActivateSplit={() => setActiveSide('primary')}
                     onCloseSplit={() => {
@@ -420,7 +446,7 @@ function TVPage() {
                       onToggleTheater={handleToggleTheater}
                       onOpenGuide={() => setIsGuideOpen(true)}
                       isMultiScreen={true}
-                      onToggleMultiScreen={handleToggleMultiScreen}
+                      onToggleMultiScreen={import.meta.env.LEGACY ? undefined : handleToggleMultiScreen}
                       isSplitActive={activeSide === 'secondary'}
                       onActivateSplit={() => setActiveSide('secondary')}
                       onCloseSplit={() => {
@@ -482,7 +508,7 @@ function TVPage() {
                   )}
                 </div>
               </div>
-            ) : (
+            ) : naTv && !selectedChannel ? null : (
               <VideoPlayer
                 channel={selectedChannel}
                 channelNumber={channels.findIndex((c) => c.id === selectedChannel?.id) + 1}
@@ -490,7 +516,7 @@ function TVPage() {
                 onToggleTheater={handleToggleTheater}
                 onOpenGuide={() => setIsGuideOpen(true)}
                 isMultiScreen={false}
-                onToggleMultiScreen={handleToggleMultiScreen}
+                onToggleMultiScreen={import.meta.env.LEGACY ? undefined : handleToggleMultiScreen}
                 isChannelsPanelOpen={isChannelsPanelOpen}
                 onToggleChannelsPanel={() => setIsChannelsPanelOpen((v) => !v)}
                 onNextChannel={handleNextChannel}
@@ -500,7 +526,19 @@ function TVPage() {
             )}
 
             {/* Painel de Canais Flutuante de Vidro como no macOS AoVivo.swift */}
-            <PainelDeCanais
+            {naTv ? (isChannelsPanelOpen && !isGuideOpen && (
+              <CanaisTv
+                canais={channels}
+                favoritos={favorites}
+                categoria={categoriaTv}
+                canalAtual={selectedChannel?.id ?? null}
+                ultimo={selectedChannel ?? ultimoCanal}
+                aoTrocarCategoria={setCategoriaTv}
+                aoAbrir={handleSelectChannel}
+                aoBuscar={() => navigate('/busca')}
+                aoAbrirGuia={() => setIsGuideOpen(true)}
+              />
+            )) : <PainelDeCanais
               channels={channels}
               activeChannelId={
                 isMultiScreen && activeSide === 'secondary'
@@ -528,7 +566,7 @@ function TVPage() {
               activeSide={activeSide}
               onSelectSide={setActiveSide}
               hasSecondChannel={Boolean(secondChannel)}
-            />
+            />}
           </div>
         )}
 

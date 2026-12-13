@@ -1,0 +1,74 @@
+/* Filmes e séries na TV (CatalogoTv.tsx). Medidas na área lógica de 1920 x 1080.
+   Margens no lugar de gap e alturas fixas: roda igual no navegador das TVs de 2016. */
+.ctv { padding-bottom: 80px; }
+.ctv-topo { display: flex; align-items: center; padding: 8px 48px 0; margin-bottom: 26px; min-height: 64px; }
+.ctv-topo h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; margin-right: 20px; }
+.ctv-topo small { font-size: 0.95rem; color: rgba(255, 255, 255, 0.6); margin-right: 20px; }
+.ctv-topo .ctv-pilula:first-child { margin-right: 24px; }
+
+.ctv-pilula {
+  height: 54px; padding: 0 28px; border-radius: 27px; font-size: 1rem; font-weight: 600; color: #fff;
+  background: #23263c; white-space: nowrap;
+}
+.ctv-pilula.ativa { background: #7c3aed; }
+
+/* Os cartões das seções: uma linha só, todos à vista. */
+.ctv-secoes { display: flex; flex-wrap: wrap; padding: 0 48px; margin-bottom: 18px; }
+.ctv-secao {
+  position: relative; width: 372px; height: 168px; margin: 0 22px 22px 0; border-radius: 20px; overflow: hidden;
+  background: #1b1e30; text-align: left;
+}
+.ctv-secao-capas { position: absolute; top: 0; right: 0; bottom: 0; display: flex; opacity: 0.9; }
+.ctv-secao-capas img { width: 112px; height: 168px; object-fit: cover; display: block; }
+.ctv-secao-texto {
+  position: absolute; left: 0; top: 0; bottom: 0; right: 0; padding: 22px 24px; display: flex; flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(90deg, #1b1e30 12%, rgba(27, 30, 48, 0.86) 45%, rgba(27, 30, 48, 0.1) 100%);
+}
+.ctv-secao-texto i { width: 38px; height: 6px; border-radius: 3px; margin-bottom: 12px; }
+.ctv-secao-texto strong { font-size: 1.4rem; font-weight: 800; line-height: 1.2; }
+.ctv-secao-texto small { font-size: 0.84rem; color: rgba(255, 255, 255, 0.72); margin-top: 4px; }
+
+/* O índice de letras, numa linha. */
+.ctv-letras { display: flex; padding: 0 48px; margin-bottom: 26px; }
+.ctv-letra {
+  flex: 1 1 0; height: 52px; margin-right: 6px; border-radius: 12px; background: #1b1e30; color: #fff;
+  font-size: 0.95rem; font-weight: 700; text-align: center;
+}
+.ctv-letra.ativa { background: #7c3aed; }
+
+.ctv-grade { padding: 0 48px; }
+.modo-tv .ctv-linha.fileira { display: flex; height: 440px; padding: 0; margin: 0; content-visibility: visible; }
+.modo-tv .ctv-linha .cartao-capa { width: 208px; margin-right: 24px; }
+.modo-tv .ctv-linha .cartao-capa-img { height: 312px; }
+.ctv-aviso { padding: 40px 48px; font-size: 1.1rem; color: rgba(255, 255, 255, 0.7); }
+
+.ctv .fileira .cartao-capa { width: 208px; }
+.ctv .fileira .cartao-capa-img { height: 312px; }
+.ctv .fileira-trilho { height: 434px; box-sizing: border-box; padding-top: 10px; }
+.ctv .cartao-capa strong { font-size: 0.86rem; }
+/* A lateral do menu (112px) já afasta da borda: aqui a margem é menor que a das outras telas, e
+   cabem sete capas e mais um pedaço da oitava, que mostra que a fileira continua. */
+.modo-tv .ctv .fileira { padding-left: 48px; padding-right: 0; }
+.modo-tv .ctv .ctv-grade .fileira { padding-left: 0; }
+.modo-tv .ctv .fileira-trilho { scroll-padding-left: 0; padding-left: 8px; margin-left: -8px; }
+.modo-tv .ctv .ctv-linha .cartao-capa { width: 216px; margin-right: 24px; }
+.modo-tv .ctv .fileira > header { padding-right: 48px; }
+
+/* Novelinhas: capas em pé (9:16), sete por linha. */
+.modo-tv .ctv .novelinhas { padding: 0 0 60px; }
+.modo-tv .novelinhas-linha-tv.fileira { display: flex; height: 476px; padding: 0; margin: 0; content-visibility: visible; }
+.modo-tv .novelinhas-linha-tv .novelinhas-cartao { display: block; width: 216px; margin-right: 24px; }
+.modo-tv .novelinhas-linha-tv .novelinhas-capa { width: 216px; height: 384px; margin-bottom: 10px; background: #1b1e30; border-radius: 14px; }
+.modo-tv .novelinhas-linha-tv .novelinhas-capa img { width: 216px; height: 384px; }
+.modo-tv .novelinhas-linha-tv .novelinhas-cartao strong { font-size: 20px; line-height: 26px; -webkit-line-clamp: 2; max-height: 52px; }
+.modo-tv .novelinhas-linha-tv .novelinhas-cartao small { display: none; }
+.modo-tv .novelinhas-cartao.dpad-focused { box-shadow: none !important; }
+.modo-tv .novelinhas-cartao.dpad-focused .novelinhas-capa { transform: none; box-shadow: 0 0 0 3px #0b0d18, 0 0 0 7px #a78bfa; }
+.modo-tv .ctv .novelinhas-filtros { margin: 0 0 14px; }
+.modo-tv .ctv .novelinhas-chip, .modo-tv .ctv .novelinhas-busca { height: 54px; padding: 0 24px; margin: 0 12px 12px 0; font-size: 20px; border: 0; background: #23263c; }
+.modo-tv .ctv .novelinhas-chip.ativa { background: #7c3aed; color: #fff; }
+.modo-tv .ctv .novelinhas-filtros { gap: 0; }
+.modo-tv .ctv .novelinhas-divisor { display: none; }
+/* O player em pé ocupa a altura da tela: largura de 9:16 sem depender do aspect-ratio. */
+.modo-tv .novelinha-palco { width: 608px; height: 1080px; }

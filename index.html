@@ -203,6 +203,8 @@
           t.appendChild(document.createElement('div'));
           h.appendChild(t);
           if (t.scrollHeight !== 1) c.push('sem-gap');
+          // Antes do Chromium 44 o item de flex encolhe até zero: ver 4b em vite/cssLegado.ts.
+          if (getComputedStyle(t.firstChild).minHeight !== 'auto') c.push('sem-min');
           h.removeChild(t);
         } catch (e) { c.push('sem-gap'); }
         if (!c.length) return;

@@ -11,6 +11,7 @@
  * lidos no IndexedDB.
  */
 
+import { compararPt } from '../utils/ordem';
 import { useEffect, useState } from 'react';
 import { anotarLista } from '../conta/remocoes';
 import type { Channel, ChannelSource } from '../types/channel';
@@ -509,7 +510,7 @@ export function paraCanais(
       sources,
     });
   }
-  return saida.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  return saida.sort((a, b) => compararPt(a.name, b.name));
 }
 
 /** Os canais ao vivo de todas as listas ativas, nas categorias corretas. */

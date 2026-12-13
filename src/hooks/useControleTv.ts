@@ -2,6 +2,15 @@ import { useEffect, useRef } from 'react';
 import { ehTv } from '../plataforma/tv';
 import { useDpad } from '../contexts/dpadContexto';
 
+/** Onde o foco cai ao abrir a lista: o canal no ar, o primeiro canal, ou a primeira categoria. */
+function alvoDaLista(): HTMLElement | null {
+  for (const q of ['.cntv-canal.no-ar', '.cntv-linha .cntv-canal', '.cntv-canal', '.cntv-categoria', '.painel-linha-canal.no-ar', '.painel-linha-canal']) {
+    const el = document.querySelector<HTMLElement>(q);
+    if (el) return el;
+  }
+  return null;
+}
+
 /**
  * O controle remoto no "Ao vivo" das TVs Samsung/LG.
  *
@@ -23,6 +32,10 @@ export function useControleTv(o: {
   proximo: () => void;
   anterior: () => void;
   voltar: () => void;
+  /** Na lista: dos canais para as categorias. `false` = já estava nas categorias. */
+  subirNaLista?: () => boolean;
+  /** Do canal em tela cheia para a lista, parando o vídeo. `false` = não há lista para voltar. */
+  pararNoCanal?: () => boolean;
   /** Multi tela ligada: setas laterais trocam o lado ativo (o do som e da lista). */
   multiTela?: boolean;
   trocarLado?: () => void;
@@ -36,7 +49,7 @@ export function useControleTv(o: {
   useEffect(() => {
     if (!ehTv() || !o.multiTela) return;
     const t = window.setTimeout(() => {
-      const linha = document.querySelector<HTMLElement>('.painel-linha-canal');
+      const linha = alvoDaLista();
       if (linha) setFocus(linha);
     }, 300);
     return () => window.clearTimeout(t);
@@ -48,11 +61,10 @@ export function useControleTv(o: {
     if (!ehTv() || !o.painelAberto) return;
     const t = window.setTimeout(() => {
       const atual = document.querySelector('.dpad-focused');
-      if (atual?.classList.contains('painel-linha-canal')) return;
-      const linha = document.querySelector<HTMLElement>('.painel-linha-canal.no-ar')
-        ?? document.querySelector<HTMLElement>('.painel-linha-canal');
+      if (atual?.closest('.cntv, .painel-linha-canal') || document.querySelector('.cntv')) return;
+      const linha = alvoDaLista();
       if (linha) setFocus(linha);
-    }, 1700);
+    }, 300);
     return () => window.clearTimeout(t);
   }, [o.painelAberto, setFocus]);
 
@@ -67,8 +79,7 @@ export function useControleTv(o: {
       mostrarControles();
       // O foco vai para o canal no ar (ou o primeiro) assim que a lista aparece.
       window.setTimeout(() => {
-        const linha = document.querySelector<HTMLElement>('.painel-linha-canal.no-ar')
-          ?? document.querySelector<HTMLElement>('.painel-linha-canal');
+        const linha = alvoDaLista();
         if (linha) setFocus(linha);
       }, 200);
     };
@@ -99,8 +110,7 @@ export function useControleTv(o: {
         const botoes = Array.from(document.querySelectorAll<HTMLElement>('.video-player-container .control-btn'))
           .filter((b) => b.getClientRects().length > 0);
         if (botoes[0] === ativo) {
-          const linha = document.querySelector<HTMLElement>('.painel-linha-canal.no-ar')
-            ?? document.querySelector<HTMLElement>('.painel-linha-canal');
+          const linha = alvoDaLista();
           if (linha) { consumir(); setFocus(linha); return; }
         }
       }
@@ -124,9 +134,15 @@ export function useControleTv(o: {
 
     const tirar = registerBackHandler(() => {
       const s = ref.current;
+      if (s.painelAberto && !s.multiTela) {
+        if (s.subirNaLista?.()) return true;
+        s.voltar();
+        return true;
+      }
       if (!s.ativo) return false;
       if (s.painelAberto) { s.fecharPainel(); return true; }
       if (s.multiTela && s.sairDaMultiTela) { s.sairDaMultiTela(); return true; }
+      if (s.pararNoCanal?.()) return true;
       s.voltar();
       return true;
     });

@@ -147,7 +147,8 @@
 
 .vod-sub-barra {
   position: sticky;
-  top: 72px;
+  /* Logo abaixo da barra do topo, que no iPad desce junto com a área segura. */
+  top: calc(72px + env(safe-area-inset-top, 0px));
   z-index: 800;
   display: flex;
   flex-wrap: wrap;
@@ -168,7 +169,7 @@
 /* Quando a BarraTopo oculta por ausência do mouse, encaixa direto no topo da tela */
 body.barra-topo-oculta .vod-sub-barra,
 body:has(.barra-topo.oculta) .vod-sub-barra {
-  top: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
 }
 
 .vod-sub-barra-pills {
@@ -1729,6 +1730,9 @@ body:has(.barra-topo.oculta) .vod-letras-barra {
 }
 
 .vod-sub-barra-acoes { width: 100%; }
+/* Só a busca na barra: uma caixa só, e não uma dentro da outra. */
+.vod-sub-barra.so-busca { padding: 0; border: 0; border-radius: 16px; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+.vod-sub-barra.so-busca .vod-sub-busca { height: 50px; border-radius: 16px; background: rgba(22, 24, 42, 0.96); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
 
 .vod-sub-busca {
   flex: 1;

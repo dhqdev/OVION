@@ -1,11 +1,13 @@
 import { ehAppDaTv, ehTv, setaRecente } from '../plataforma/tv';
 import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
+import { QuadrosTv } from './QuadrosTv';
+import { passoDosQuadros } from '../utils/passoDosQuadros';
+import { ErroPlayer } from './ErroPlayer';
 import { useDpad } from '../contexts/dpadContexto';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo, gravarModoTela } from '../utils/modoTela';
-import { useRef, useEffect, useState, useCallback, memo, useMemo } from 'react';
-import { rota } from '../utils/rotas';
+import { useRef, useEffect, useLayoutEffect, useState, useCallback, memo, useMemo } from 'react';
 import { useMediaSession } from '../hooks/useMediaSession';
 import { enviarAgora } from '../conta/conta';
 import { registrar as registrarAndamento, posicao as posicaoDoAndamento } from '../services/continuar';
@@ -34,7 +36,6 @@ import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, sairDaTelaC
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { CHAVE_UPSCALING, EVENTO_UPSCALING, type ModoUpscaling } from '../plataforma/reproducao';
 import { audioInteligenteService } from '../services/audioInteligente';
-import { IconeMaterial } from './IconeMaterial';
 import { CuboCarregando } from './CuboCarregando';
 import { FimDoTitulo } from './FimDoTitulo';
 import type { ItemPopular } from '../services/populares';
@@ -136,9 +137,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [soNosApps, setSoNosApps] = useState(false);
-  const [isProxyBlocked, setIsProxyBlocked] = useState(false);
-  // Selecionar um endereço no aviso não deve reiniciar o player/fallback.
-  const [fonteAviso, setFonteAviso] = useState<string | null>(null);
   /*
    * Qual das fontes do título está em uso.
    *
@@ -155,7 +153,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const [rodada, setRodada] = useState(0);
   const [showControls, setShowControls] = useState(true);
   const [playbackRate, setPlaybackRate] = useState(1);
-  const [showExternalMenu, setShowExternalMenu] = useState(false);
   const [showEpisodeMenu, setShowEpisodeMenu] = useState(false);
   const [episodeMenuSeason, setEpisodeMenuSeason] = useState<number | null>(null);
   const [drawerDetalhes, setDrawerDetalhes] = useState<Record<number, EpisodioTmdb>>({});
@@ -318,14 +315,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // limpeza destrói o hls.js e a trava (extensaoBloqueada) não deixa recomeçar.
   const [bloqueado, setBloqueado] = useState(() => extensaoBloqueada() !== null);
   useEffect(() => aoBloquearExtensao(() => setBloqueado(true)), []);
-  const urlExterna = error && isProxyBlocked && fontes.some(fonte => fonte.url === fonteAviso)
-    ? fonteAviso! : urlAtiva;
-  // Só endereço http pode sair do site (nova aba, player externo, copiar):
-  // o https nunca fica à mostra. Http o site não toca, então precisa abrir fora.
-  const externaHttp = urlExterna.startsWith('http://');
-  const fontesHttp = fontes.filter((fonte) => fonte.url.startsWith('http://'));
-  useEffect(() => { setFonteAviso(null); }, [movie?.id, urlAtiva]);
-
   // Título novo recomeça pela fonte preferida, não pela que sobrou do anterior.
   useEffect(() => {
     // Em série, o episódio novo prefere a fonte que estava tocando (host, depois posição).
@@ -440,7 +429,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
     setIsLoading(true);
     setError(null);
-    setIsProxyBlocked(false);
     setCurrentTime(0);
     setDuration(0);
     setBuffered(0);
@@ -464,7 +452,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         return;
       }
       setIsLoading(false);
-      setIsProxyBlocked(true);
       setError('Este vídeo só existe em http.');
       return () => {
         if (atual()) loadGenerationRef.current += 1;
@@ -518,7 +505,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       // Falha de uma origem não derruba o título: tenta a próxima em silêncio.
       // Só a última fonte esgotada vira erro/telemetria de indisponibilidade.
       setError(null);
-      setIsProxyBlocked(false);
       setIsLoading(true);
       setFonteIdx((indice) => indice === fonteIdx ? proxima : indice);
       return true;
@@ -569,7 +555,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       // Site sem proxy de vídeo (custo): fonte http ou .txt não abre aqui. Mostra o aviso de
       // página separada e do aplicativo, em vez de um erro genérico.
       if (!ehExternaAddon && needsProxy(urlAtiva) && !proxyDeVideoLiberado()) {
-        setIsProxyBlocked(true);
         setError('Este vídeo não abre dentro do site.');
         return;
       }
@@ -866,12 +851,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       window.removeEventListener('pagehide', guardar);
     };
   }, [movie]);
-
-  // Função para abrir em nova aba
-  const openInNewTab = useCallback(() => {
-    if (!movie || !urlExterna.startsWith('http://')) return;
-    window.open(urlExterna, '_blank');
-  }, [movie, urlExterna]);
 
   // Mostra botão de próximo episódio quando faltam 30 segundos
   useEffect(() => {
@@ -1286,7 +1265,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (elementoEmTelaCheia()) void sairDaTelaCheia().catch(() => {});
     setShowSettingsMenu(false);
     setShowEpisodeMenu(false);
-    setShowExternalMenu(false);
     onMinimize();
   }, [onMinimize, onBack, error]);
 
@@ -1294,7 +1272,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (!mini) return;
     setShowSettingsMenu(false);
     setShowEpisodeMenu(false);
-    setShowExternalMenu(false);
     setShowCastModal(false);
   }, [mini]);
 
@@ -1463,7 +1440,75 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // Seta para baixo foca primeiro na barra de progresso (setas: voltar/avançar);
   // outra seta para baixo vai aos botões (setas laterais só andam entre eles, sem mexer no vídeo);
   // seta para cima nos botões volta à barra de progresso.
-  const { setFocus: focarDpad } = useDpad();
+  const { setFocus: focarDpad, registerBackHandler } = useDpad();
+
+  // TV: um toque na seta anda 10 s. Segurando, o filme para e abre a trilha de quadrados
+  // (QuadrosTv): as setas andam por ela, OK assiste dali e Voltar cancela. Parado num ponto, o
+  // filme toca aquela cena atrás da trilha; parado 8 s, fica valendo.
+  const [quadros, setQuadros] = useState<{ alvo: number; buscando: boolean } | null>(null);
+  const quadrosRef = useRef<{ alvo: number; origem: number; tocava: boolean; pronto: boolean; passos: number } | null>(null);
+  const esperaCena = useRef(0);
+  const esperaFecha = useRef(0);
+  const mostrarCena = useCallback(() => {
+    const q = quadrosRef.current;
+    const v = videoRef.current;
+    window.clearTimeout(esperaCena.current);
+    if (!q || !v || q.pronto) return;
+    q.pronto = true;
+    q.passos = 0;
+    barraEmFocoNaSeta = true;
+    pontoBom = q.alvo;
+    posicionar(v, q.alvo);
+    v.play().catch(() => {});
+    setQuadros({ alvo: q.alvo, buscando: false });
+  }, []);
+  const fecharQuadros = useCallback((valer: boolean) => {
+    const q = quadrosRef.current;
+    const v = videoRef.current;
+    if (!q) return false;
+    if (valer) mostrarCena();
+    window.clearTimeout(esperaCena.current);
+    window.clearTimeout(esperaFecha.current);
+    quadrosRef.current = null;
+    setQuadros(null);
+    if (!valer && v) {
+      barraEmFocoNaSeta = true;
+      pontoBom = q.origem;
+      posicionar(v, q.origem);
+      if (q.tocava) v.play().catch(() => {}); else v.pause();
+    }
+    return true;
+  }, [mostrarCena]);
+  const andarQuadros = useCallback((lado: -1 | 1) => {
+    const v = videoRef.current;
+    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+    let q = quadrosRef.current;
+    if (!q) {
+      q = { alvo: v.currentTime, origem: v.currentTime, tocava: !v.paused, pronto: false, passos: 0 };
+      quadrosRef.current = q;
+    }
+    // Segurando por mais tempo, anda mais depressa: um filme de 2 h se atravessa em segundos.
+    q.passos += 1;
+    const vezes = q.passos > 45 ? 6 : q.passos > 25 ? 4 : q.passos > 12 ? 2 : 1;
+    q.alvo = Math.max(0, Math.min(v.duration - 5, q.alvo + lado * passoDosQuadros(v.duration) * vezes));
+    q.pronto = false;
+    if (!v.paused) v.pause();
+    setQuadros({ alvo: q.alvo, buscando: true });
+    window.clearTimeout(esperaCena.current);
+    window.clearTimeout(esperaFecha.current);
+    esperaCena.current = window.setTimeout(mostrarCena, 450);
+    esperaFecha.current = window.setTimeout(() => fecharQuadros(true), 8000);
+  }, [mostrarCena, fecharQuadros]);
+  const quadrosAbertos = quadros !== null;
+  useEffect(() => (quadrosAbertos ? registerBackHandler(() => fecharQuadros(false)) : undefined), [quadrosAbertos, registerBackHandler, fecharQuadros]);
+  // Trocou de título ou fechou o player com a trilha aberta: nada fica para trás.
+  useEffect(() => () => {
+    window.clearTimeout(esperaCena.current);
+    window.clearTimeout(esperaFecha.current);
+    quadrosRef.current = null;
+    setQuadros(null);
+  }, [movie?.id]);
+
   useEffect(() => {
     if (!ehTv()) return;
     const barra = () => progressRef.current;
@@ -1471,11 +1516,44 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const botoesVisiveis = () => Array.from(document.querySelectorAll<HTMLElement>('.movie-player .controls-row .control-btn'))
       .filter((b) => b.getClientRects().length > 0 && window.getComputedStyle(b).display !== 'none');
     const primeiroBotao = () => botoesVisiveis()[0] ?? null;
-    const botaoTopo = () => Array.from(document.querySelectorAll<HTMLElement>('.movie-player .controls-top [data-focusable="true"]'))
-      .find((b) => b.getClientRects().length > 0) ?? null;
+    const botoesDoTopo = () => Array.from(document.querySelectorAll<HTMLElement>('.movie-player .controls-top [data-focusable="true"]'))
+      .filter((b) => b.getClientRects().length > 0);
+    const botaoTopo = () => botoesDoTopo()[0] ?? null;
+    /** A seta que está apertada, e desde quando: a LG antiga nem sempre marca `repeat`. */
+    let apertada = '';
+    let ultimaEm = 0;
+    let seguidas = 0;
+    const aoSoltar = () => { apertada = ''; };
+    /** Seta lateral no filme: um toque anda 10 s; segurando (o controle repete a tecla), abre os quadrados. */
+    const andar = (k: string, repete: boolean) => {
+      const lado = k === 'ArrowLeft' ? -1 : 1;
+      const agora = Date.now();
+      const mesma = agora - ultimaEm < 700 && apertada === k;
+      seguidas = agora - ultimaEm < 180 ? seguidas + 1 : 0;
+      ultimaEm = agora;
+      apertada = k;
+      barraEmFocoNaSeta = true;
+      if (quadrosRef.current || repete || mesma || seguidas >= 3) { andarQuadros(lado); return; }
+      const v = videoRef.current;
+      if (v && Number.isFinite(v.duration)) {
+        const novo = Math.max(0, Math.min(v.duration - 1, v.currentTime + lado * 10));
+        pontoBom = novo;
+        posicionar(v, novo);
+      }
+      window.dispatchEvent(new CustomEvent('saimo-mostrar-controles'));
+    };
     const aoTeclar = (e: KeyboardEvent) => {
       const b = barra();
       if (!b) return;
+      if (quadrosRef.current) {
+        const t = e.key === 'Left' ? 'ArrowLeft' : e.key === 'Right' ? 'ArrowRight' : e.key;
+        const nossa = t === 'ArrowLeft' || t === 'ArrowRight' || t === 'ArrowUp' || t === 'ArrowDown' || t === 'Enter';
+        if (!nossa) return; // Voltar chega pelo registerBackHandler
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        if (t === 'Enter') fecharQuadros(true);
+        else if (t === 'ArrowLeft' || t === 'ArrowRight') andar(t, e.repeat);
+        return;
+      }
       if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .settings-dropdown, .movie-player .pa-fundo, .movie-player .external-dropdown')) {
         return; // um menu aberto: o D-pad cuida
       }
@@ -1492,29 +1570,15 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
           parar();
           focarDpad(b);
           window.dispatchEvent(new CustomEvent('saimo-mostrar-controles'));
-        } else if (semFoco && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+        } else if ((semFoco || botoesDoTopo().length < 2 || !document.querySelector('.movie-player .player-controls.visible')) && (k === 'ArrowLeft' || k === 'ArrowRight')) {
           parar();
           focarDpad(b);
-          barraEmFocoNaSeta = true;
-          const v = videoRef.current;
-          if (v && Number.isFinite(v.duration)) {
-            const novo = Math.max(0, Math.min(v.duration - 1, v.currentTime + (k === 'ArrowLeft' ? -10 : 10)));
-            pontoBom = novo;
-            posicionar(v, novo);
-          }
-          window.dispatchEvent(new CustomEvent('saimo-mostrar-controles'));
+          andar(k, e.repeat);
         }
       } else if (naBarra) {
         if (k === 'ArrowLeft' || k === 'ArrowRight') {
           parar();
-          barraEmFocoNaSeta = true;
-          const v = videoRef.current;
-          if (v && Number.isFinite(v.duration)) {
-            const novo = Math.max(0, Math.min(v.duration - 1, v.currentTime + (k === 'ArrowLeft' ? -10 : 10)));
-            pontoBom = novo;
-            posicionar(v, novo);
-          }
-          window.dispatchEvent(new CustomEvent('saimo-mostrar-controles'));
+          andar(k, e.repeat);
         } else if (k === 'ArrowDown') {
           const p = primeiroBotao();
           if (p) { parar(); focarDpad(p); window.dispatchEvent(new CustomEvent('saimo-mostrar-controles')); }
@@ -1545,11 +1609,13 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const aoEsconder = () => { focarDpad(null, false); };
     window.addEventListener('keydown', aoTeclar, true);
     window.addEventListener('saimo-focar-barra', aoEsconder);
+    window.addEventListener('keyup', aoSoltar, true);
     return () => {
+      window.removeEventListener('keyup', aoSoltar, true);
       window.removeEventListener('keydown', aoTeclar, true);
       window.removeEventListener('saimo-focar-barra', aoEsconder);
     };
-  }, [focarDpad]);
+  }, [focarDpad, andarQuadros, fecharQuadros]);
 
   useMediaSession({
     titulo: movie?.name,
@@ -1862,7 +1928,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     // Recomeça a troca automática do zero: todas as fontes voltam a valer.
     tentadasRef.current = { fontes, set: new Set() };
     setError(null);
-    setIsProxyBlocked(false);
     setSoNosApps(false);
     setIsLoading(true);
     const inicial = fonteInicial(fontes, movie);
@@ -1870,38 +1935,22 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     else setRodada((r) => r + 1);
   }, [movie, fontes, fonteIdx]);
 
-  // Abrir em player externo
-  const openInExternalPlayer = useCallback((player: string) => {
-    if (!movie || !urlExterna.startsWith('http://')) return;
-    
-    let url = '';
-    switch (player) {
-      case 'vlc':
-        url = `vlc://${urlExterna}`;
-        break;
-      case 'mx':
-        url = `intent:${urlExterna}#Intent;package=com.mxtech.videoplayer.ad;end`;
-        break;
-      case 'iina':
-        url = `iina://open?url=${encodeURIComponent(urlExterna)}`;
-        break;
-      case 'potplayer':
-        url = `potplayer://${urlExterna}`;
-        break;
-      case 'copy':
-        navigator.clipboard.writeText(urlExterna).then(() => {
-          // Feedback visual poderia ser adicionado aqui
-        });
-        return;
-      case 'newtab':
-        window.open(urlExterna, '_blank');
-        return;
-    }
-    
-    if (url) {
-      window.location.href = url;
-    }
-  }, [movie, urlExterna]);
+  // Falhou tudo: antes de avisar, tenta mais uma vez sozinho (a fonte muitas vezes só engasgou).
+  // Enquanto isso a tela segue em "carregando", sem piscar erro.
+  const sozinhoRef = useRef<{ id: string; vezes: number }>({ id: '', vezes: 0 });
+  const [retentando, setRetentando] = useState(false);
+  const idDoFilme = movie?.id ?? '';
+  useLayoutEffect(() => {
+    if (!error || soNosApps || semFonte || /Debrid/.test(error)) return;
+    if (sozinhoRef.current.id !== idDoFilme) sozinhoRef.current = { id: idDoFilme, vezes: 0 };
+    if (sozinhoRef.current.vezes >= 1) return;
+    sozinhoRef.current.vezes += 1;
+    setRetentando(true);
+    const t = window.setTimeout(() => { setRetentando(false); retryRef.current(); }, 1200);
+    return () => { window.clearTimeout(t); setRetentando(false); };
+  }, [error, soNosApps, semFonte, idDoFilme]);
+  const retryRef = useRef(handleRetry);
+  useEffect(() => { retryRef.current = handleRetry; }, [handleRetry]);
 
   if (!movie) {
     return (
@@ -1972,7 +2021,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       </div>
 
       {/* Skip Intro / Recap Button */}
-      {showSkipIntro && trechoAtual && (
+      {showSkipIntro && trechoAtual && !error && (
         <div
           className={`skip-intro-container ${showControls ? 'com-controles' : 'sem-controles'}`}
           onClick={(e) => e.stopPropagation()}
@@ -2010,238 +2059,20 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       )}
 
       {/* Loading overlay */}
-      {isLoading && (
+      {(isLoading || retentando) && (
         <div className="player-overlay loading" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           {/* A troca de fonte é automática (relógio acima): sem botão manual aqui. */}
           <CuboCarregando tamanho="tela" className="cubo-no-player" />
         </div>
       )}
 
-      {/* Error overlay */}
-      {error && (
-        <div className={`player-overlay error${isProxyBlocked ? ' aviso' : ''}`}
-             onClick={(e) => e.stopPropagation()}>
-          {isProxyBlocked ? (
-            <>
-              <svg className="aviso-icone" viewBox="0 0 24 24" fill="none"
-                   stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
-              <h3>Este vídeo toca numa página separada</h3>
-              <p className="aviso-texto">
-                {urlExterna.startsWith('http://')
-                  ? 'O endereço dele é http, e o navegador não deixa um vídeo assim tocar dentro de uma página segura. Fora daqui ele abre normalmente.'
-                  : fontesHttp.length > 0
-                    ? 'O servidor desta fonte não aceita o caminho que o site usa. Escolha abaixo uma fonte que abre numa página separada, ou use o aplicativo.'
-                    : 'O servidor deste vídeo não aceita o caminho que o site usa. No aplicativo ele abre normalmente.'}
-              </p>
-              {externaHttp && <button
-                className="aviso-botao"
-                onClick={openInNewTab}
-                data-focusable="true"
-                data-nav-group="error-actions"
-                autoFocus
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                  <polyline points="15 3 21 3 21 9" />
-                  <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
-                Abrir numa página separada
-              </button>}
-              <div className="aviso-app">
-                <div>
-                  <strong>No aplicativo, isso nem aparece.</strong>
-                  <span>
-                    No Ovion para Windows, Mac, Android e TV Box o vídeo abre direto, em
-                    qualquer fonte, sem essa volta — e os filmes em 4K tocam na maior resolução.
-                  </span>
-                </div>
-                <a href={rota('/app')} className="aviso-app-botao" data-focusable="true">
-                  Baixar o aplicativo
-                </a>
-              </div>
-
-              {externaHttp && <>
-              <div className="error-actions">
-                <button
-                  onClick={() => openInExternalPlayer('copy')}
-                  data-focusable="true"
-                  data-nav-group="error-actions"
-                >
-                  <IconeMaterial nome="copiar" /> Copiar endereço
-                </button>
-              </div>
-              <div className="external-players" style={{ marginTop: 0 }}>
-                <p>Ou abrir em player externo:</p>
-                <div className="player-buttons">
-                  <button
-                    onClick={() => openInExternalPlayer('vlc')}
-                    title="VLC Media Player"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                  >
-                    VLC
-                  </button>
-                  <button
-                    onClick={() => openInExternalPlayer('iina')}
-                    title="IINA (macOS)"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                  >
-                    IINA
-                  </button>
-                  <button
-                    onClick={() => openInExternalPlayer('potplayer')}
-                    title="PotPlayer"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                  >
-                    PotPlayer
-                  </button>
-                </div>
-              </div>
-              </>}
-            </>
-          ) : (
-            <>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v4M12 16h.01" />
-              </svg>
-              <h3>{error}</h3>
-              {soNosApps && (
-                <div className="aviso-app" style={{ margin: '16px auto', maxWidth: '520px', textAlign: 'left' }}>
-                  <div>
-                    <strong>Disponível nos aplicativos do Ovion</strong>
-                    <span>
-                      Este título utiliza fontes que os navegadores bloqueiam. Nos aplicativos para TV Box, Celular, Windows e Mac ele abre normalmente.
-                    </span>
-                  </div>
-                  <a href={rota('/app')} className="aviso-app-botao" data-focusable="true">
-                    Baixar o aplicativo
-                  </a>
-                </div>
-              )}
-              <div className="error-actions">
-                {soNosApps ? (
-                  <button
-                    onClick={onBack}
-                    data-focusable="true"
-                    data-nav-group="error-actions"
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onBack();
-                      }
-                    }}
-                  >
-                    Voltar
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleRetry}
-                    data-focusable="true"
-                    data-nav-group="error-actions"
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleRetry();
-                      }
-                    }}
-                  >
-                    Tentar novamente
-                  </button>
-                )}
-                {externaHttp && (
-                <button
-                  onClick={openInNewTab}
-                  data-focusable="true"
-                  data-nav-group="error-actions"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openInNewTab();
-                    }
-                  }}
-                >
-                  Abrir em nova aba
-                </button>
-                )}
-              </div>
-              {externaHttp && (<>
-              <div className="external-players">
-                <p>Abrir em player externo:</p>
-                <div className="player-buttons">
-                  <button
-                    onClick={() => openInExternalPlayer('vlc')}
-                    title="VLC Media Player"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('vlc');
-                      }
-                    }}
-                  >
-                    VLC
-                  </button>
-                  <button
-                    onClick={() => openInExternalPlayer('iina')}
-                    title="IINA (macOS)"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('iina');
-                      }
-                    }}
-                  >
-                    IINA
-                  </button>
-                  <button
-                    onClick={() => openInExternalPlayer('potplayer')}
-                    title="PotPlayer"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('potplayer');
-                      }
-                    }}
-                  >
-                    PotPlayer
-                  </button>
-                  <button
-                    onClick={() => openInExternalPlayer('copy')}
-                    title="Copiar URL"
-                    data-focusable="true"
-                    data-nav-group="external-players"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('copy');
-                      }
-                    }}
-                  >
-                    <IconeMaterial nome="copiar" /> Copiar URL
-                  </button>
-                </div>
-              </div>
-              <p className="error-hint">
-                <IconeMaterial nome="dica" /> Dica: Se o vídeo não carregar, abra em um player externo como VLC
-              </p>
-              </>)}
-            </>
-          )}
-        </div>
+      {/* Nada abriu, depois de tentar todas as fontes duas vezes sozinho. */}
+      {error && !retentando && (
+        <ErroPlayer
+          titulo={soNosApps ? 'Este título abre só no aplicativo' : 'Este título não está disponível agora'}
+          texto={/Debrid/.test(error) ? error : 'Já tentamos todas as fontes dele. Tente de novo mais tarde ou escolha outro título.'}
+          botoes={[{ rotulo: 'Voltar', aoClicar: onBack }, ...(soNosApps ? [] : [{ rotulo: 'Tentar novamente', aoClicar: handleRetry }])]}
+        />
       )}
 
       {showEpisodeMenu && seriesInfo && (
@@ -2395,9 +2226,11 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         />
       )}
 
+      {quadros && <QuadrosTv alvo={quadros.alvo} duracao={duration} buscando={quadros.buscando} formatar={formatTime} />}
+
       {/* Controls */}
       {/* Com erro na tela os controles ficam à vista: é por eles que se volta. */}
-      <div className={`player-controls ${showControls || isLoading || error ? 'visible' : ''}${error ? ' com-erro' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`player-controls ${!quadros && (showControls || isLoading || error) ? 'visible' : ''}${error ? ' com-erro' : ''}`} onClick={(e) => e.stopPropagation()}>
         {/* Top bar */}
         <div className="controls-top">
           <button 
@@ -2439,122 +2272,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                   <path d="M8 9h8M8 13h8M8 17h5" />
                 </svg>
               </button>
-            )}
-            {/* Fora do site só vai endereço http (o https nunca fica à mostra). */}
-            {urlAtiva.startsWith('http://') && (
-            <div className="external-menu-wrapper">
-              <button 
-                className="control-btn" 
-                onClick={() => setShowExternalMenu(!showExternalMenu)}
-                title="Abrir em player externo"
-                data-focusable="true"
-                data-nav-group="player-top"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setShowExternalMenu(!showExternalMenu);
-                  } else if (e.key === 'Escape' && showExternalMenu) {
-                    e.preventDefault();
-                    setShowExternalMenu(false);
-                  }
-                }}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
-                  <path d="M15 3h6v6M10 14L21 3" />
-                </svg>
-              </button>
-              {showExternalMenu && (
-                <div className="external-dropdown">
-                  <button 
-                    onClick={() => { openInExternalPlayer('vlc'); setShowExternalMenu(false); }}
-                    data-focusable="true"
-                    data-nav-group="external-menu"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('vlc');
-                        setShowExternalMenu(false);
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setShowExternalMenu(false);
-                      }
-                    }}
-                  >
-                    <IconeMaterial nome="filme" /> VLC Player
-                  </button>
-                  <button 
-                    onClick={() => { openInExternalPlayer('iina'); setShowExternalMenu(false); }}
-                    data-focusable="true"
-                    data-nav-group="external-menu"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('iina');
-                        setShowExternalMenu(false);
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setShowExternalMenu(false);
-                      }
-                    }}
-                  >
-                    <IconeMaterial nome="camera" /> IINA (macOS)
-                  </button>
-                  <button 
-                    onClick={() => { openInExternalPlayer('potplayer'); setShowExternalMenu(false); }}
-                    data-focusable="true"
-                    data-nav-group="external-menu"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('potplayer');
-                        setShowExternalMenu(false);
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setShowExternalMenu(false);
-                      }
-                    }}
-                  >
-                    ▶️ PotPlayer
-                  </button>
-                  <button 
-                    onClick={() => { openInExternalPlayer('newtab'); setShowExternalMenu(false); }}
-                    data-focusable="true"
-                    data-nav-group="external-menu"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('newtab');
-                        setShowExternalMenu(false);
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setShowExternalMenu(false);
-                      }
-                    }}
-                  >
-                    <IconeMaterial nome="novaAba" /> Nova aba
-                  </button>
-                  <hr />
-                  <button 
-                    onClick={() => { openInExternalPlayer('copy'); setShowExternalMenu(false); }}
-                    data-focusable="true"
-                    data-nav-group="external-menu"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openInExternalPlayer('copy');
-                        setShowExternalMenu(false);
-                      } else if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setShowExternalMenu(false);
-                      }
-                    }}
-                  >
-                    <IconeMaterial nome="copiar" /> Copiar URL
-                  </button>
-                </div>
-              )}
-            </div>
             )}
           </div>
         </div>

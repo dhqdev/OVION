@@ -39,7 +39,13 @@
 .modo-tv .tela, .modo-tv .tela-com-barra { background: #0b0d18; }
 .modo-tv .cartao-capa-img { background: #1b1e30; transition: transform 0.15s ease, border-color 0.15s ease; }
 .modo-tv .cartao-largo { transition: transform 0.15s ease, border-color 0.15s ease; }
-.modo-tv .cartao-capa:focus .cartao-capa-img, .modo-tv .cartao-capa.dpad-focused .cartao-capa-img { box-shadow: none; }
+.modo-tv .cartao-capa:focus .cartao-capa-img { box-shadow: none; }
+/* Altura fixa das fileiras de capas: a fileira longe da tela fica vazia (FileiraTv.tsx) no mesmo espaço. */
+.modo-tv .fileira-ranking .fileira-trilho { height: 222px; box-sizing: border-box; padding-top: 12px; padding-bottom: 12px; }
+.modo-tv .cartao-ranking .cartao-capa-img { height: 198px; }
+/* Fileira que ainda não montou: o espaço de uma fileira de capas (a de cartões deitados tem a dela). */
+.modo-tv .fileira-trilho.longe { min-height: 430px; box-sizing: border-box; }
+.modo-tv .fileira-deitada .fileira-trilho.longe, .modo-tv .fileira-ranking .fileira-trilho.longe { min-height: 0; }
 .modo-tv .fileira { content-visibility: auto; contain-intrinsic-size: 0 420px; }
 
 /* Transições suaves entre as telas na TV: a tela nova entra esmaecendo e subindo
@@ -52,3 +58,19 @@
 @media (prefers-reduced-motion: reduce) {
   .modo-tv .tela, .modo-tv .page-container { animation: none; }
 }
+
+/* O filme na TV: cada caixa com a medida certa da tela. As alturas em % e o flex que dão conta no
+   navegador de hoje viram altura ZERO no Chromium 38, e o overflow: hidden do player escondia o
+   vídeo inteiro: só se ouvia o som. E nada de filtro em cima do vídeo, que na LG tira a imagem. */
+.modo-tv .movie-player-overlay,
+.modo-tv .movie-player-overlay .movie-player-container,
+.modo-tv .movie-player-overlay .movie-player,
+.modo-tv .movie-player-overlay .video-container {
+  flex: none; width: 1920px; height: 1080px; max-width: none; max-height: none; margin: 0;
+}
+.modo-tv .movie-player-overlay .movie-video { flex: none; width: 1920px; height: 1080px; max-width: none; max-height: none; }
+.modo-tv .video-container, .modo-tv video { -webkit-filter: none !important; filter: none !important; }
+
+/* A seta de voltar do player: discreta, do tamanho dos outros botões. */
+.modo-tv .movie-player .controls-top .back-btn { width: 44px; height: 44px; min-width: 0 !important; min-height: 0; padding: 0 !important; }
+.modo-tv .movie-player .controls-top .back-btn svg { width: 22px; height: 22px; }

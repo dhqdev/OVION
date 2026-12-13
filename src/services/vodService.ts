@@ -14,6 +14,7 @@
  * torna a busca confiável o bastante para usar sem checagem manual.
  */
 
+import { compararPt } from '../utils/ordem';
 import { filtrarKids, ehKids } from '../perfis/kids';
 import { linkFilmes } from './listas';
 import { acervosDasListas, assinaturaVodListas, chaveDoNome } from './minhasListas';
@@ -21,6 +22,7 @@ import { melhorMatch, posterUrl, type TmdbTipo } from './tmdbService';
 import { peneirar as semDesligados } from './fontesDesativadas';
 import { conferirErro, conferirResposta } from '../plataforma/statusServicos';
 import { ehTv } from '../plataforma/tv';
+import { acervoNoServidor, buscarNaTv, tituloDaTv } from './acervoTv';
 
 
 export const LETRAS = [
@@ -207,13 +209,64 @@ export async function indice(): Promise<Gaveta[]> {
     }
   }
 
-  return [...mapa.values()].sort((a, b) => (a.letra === '#' ? '' : a.letra).localeCompare(b.letra === '#' ? '' : b.letra));
+  return [...mapa.values()].sort((a, b) => compararPt(a.letra === '#' ? '' : a.letra, b.letra === '#' ? '' : b.letra));
 }
 
 /** Garante que as bases de endereço já foram lidas antes de montar uma URL. */
 async function comBases<T>(trabalho: () => Promise<T>): Promise<T> {
   if (!bases.length) await indice();
   return trabalho();
+}
+
+/** Uma linha de `filmes-X.txt`: "título \\t versão=fonte,fonte \\t versão=fonte". */
+function lerFilme(linha: string): Filme | null {
+  const campos = linha.split('\t');
+  if (campos.length < 2 || !campos[0].trim()) return null;
+  const fontes: Record<string, string[]> = {};
+  let tem = false;
+  for (const parte of campos.slice(1)) {
+    const marca = parte.indexOf('=');
+    if (marca <= 0) continue;
+    const urls = semDesligados(parte.slice(marca + 1).split(',').filter(Boolean).map(montar).filter(Boolean));
+    if (urls.length) { fontes[parte.slice(0, marca)] = urls; tem = true; }
+  }
+  return tem ? { titulo: campos[0], fontes } : null;
+}
+
+const nomeSemAno = (t: string) => t.replace(/\s*\(\d{4}\)\s*$/, '').trim().toLowerCase();
+
+/**
+ * Um filme só, direto da linha dele no arquivo da letra. A letra A tem 3.500 filmes com umas
+ * cinco fontes cada: montar todos para abrir um travava a TV antiga. Só vale sem Minhas listas
+ * (elas se misturam ao acervo em `filmesBruto`).
+ */
+async function filmeDaLinha(letra: string, titulo: string, reservados: boolean): Promise<Filme | null> {
+  return comBases(async () => {
+    const texto = await arquivo(`${reservados ? 'reservado' : 'filmes'}-${gaveta(letra)}.txt`);
+    if (!texto) return null;
+    const linhaEm = (i: number) => {
+      const fim = texto.indexOf('\n', i);
+      return lerFilme(fim < 0 ? texto.slice(i) : texto.slice(i, fim));
+    };
+    let i = texto.startsWith(`${titulo}\t`) ? 0 : texto.indexOf(`\n${titulo}\t`);
+    if (i >= 0) {
+      const f = linhaEm(i ? i + 1 : 0);
+      if (f) return f;
+    }
+    // Com ou sem o ano no nome: só o título de cada linha.
+    const limpo = nomeSemAno(titulo);
+    for (i = 0; i >= 0 && i < texto.length;) {
+      const tab = texto.indexOf('\t', i);
+      if (tab < 0) break;
+      if (nomeSemAno(texto.slice(i, tab)) === limpo) {
+        const f = linhaEm(i);
+        if (f) return f;
+      }
+      const fim = texto.indexOf('\n', tab);
+      i = fim < 0 ? -1 : fim + 1;
+    }
+    return null;
+  });
 }
 
 async function filmesBruto(letra: string, reservados = false): Promise<Filme[]> {
@@ -225,22 +278,8 @@ async function filmesBruto(letra: string, reservados = false): Promise<Filme[]> 
 
     if (texto) {
       for (const linha of texto.split('\n')) {
-        const campos = linha.split('\t');
-        if (campos.length < 2 || !campos[0].trim()) continue;
-        const fontes: Record<string, string[]> = {};
-        for (const parte of campos.slice(1)) {
-          const marca = parte.indexOf('=');
-          if (marca <= 0) continue;
-          const urls = semDesligados(parte
-            .slice(marca + 1)
-            .split(',')
-            .filter(Boolean)
-            .map(montar)
-            .filter(Boolean));
-          if (urls.length) fontes[parte.slice(0, marca)] = urls;
-        }
-        if (Object.keys(fontes).length) {
-          const f: Filme = { titulo: campos[0], fontes };
+        const f = lerFilme(linha);
+        if (f) {
           out.push(f);
           porChave.set(chaveDoNome(f.titulo), f);
         }
@@ -276,7 +315,7 @@ async function filmesBruto(letra: string, reservados = false): Promise<Filme[]> 
           }
         }
       }
-      if (adicionou) out.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+      if (adicionou) out.sort((a, b) => compararPt(a.titulo, b.titulo));
     }
 
     return out;
@@ -328,8 +367,35 @@ async function seriesBruto(letra: string): Promise<Serie[]> {
       }
     }
   }
-  if (adicionou) out.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+  if (adicionou) out.sort((a, b) => compararPt(a.titulo, b.titulo));
   return out;
+}
+
+/** As linhas de episódios de uma série dentro do pedaço: de "@título\\tano" até a próxima "@". */
+function trechoDaSerie(texto: string, serie: Serie): string {
+  const marca = `@${serie.titulo}`;
+  for (let i = texto.startsWith(marca) ? 0 : texto.indexOf(`\n${marca}`); i >= 0; i = texto.indexOf(`\n${marca}`, i + 1)) {
+    const inicio = texto.charAt(i) === '\n' ? i + 1 : i;
+    const fimDaLinha = texto.indexOf('\n', inicio);
+    if (fimDaLinha < 0) return '';
+    const [titulo, anoDoPedaco = ''] = texto.slice(inicio + 1, fimDaLinha).split('\t');
+    // O nome pode ser só o começo de outro ("Arena" e "Arena Final").
+    if (titulo !== serie.titulo || (anoDoPedaco !== serie.ano && anoDoPedaco && serie.ano)) continue;
+    const proxima = texto.indexOf('\n@', fimDaLinha);
+    return proxima < 0 ? texto.slice(fimDaLinha + 1) : texto.slice(fimDaLinha + 1, proxima);
+  }
+  return '';
+}
+
+/** Os episódios que já vieram junto com a série (acervoTv.ts): não precisa baixar o pedaço dela. */
+const linhasDaSerie = new WeakMap<Serie, string>();
+
+function lerEpisodio(linha: string): Episodio | null {
+  const campos = linha.split('\t');
+  if (campos.length < 4) return null;
+  const urls = semDesligados(campos[3].split(',').map((u) => montar(u.trim())).filter(Boolean));
+  if (!urls.length) return null;
+  return { temporada: Number(campos[0]) || 0, numero: Number(campos[1]) || 0, versao: campos[2]?.trim() || 'dub', urls };
 }
 
 /** Episódios de uma série. Baixa o pedaço publicado (se houver) e mescla os das listas M3U. */
@@ -339,31 +405,16 @@ export async function episodios(letra: string, serie: Serie): Promise<Episodio[]
     const indiceEp = new Map<string, Episodio>();
 
     if (serie.pedaco >= 0) {
-      const texto = await arquivo(`series-${gaveta(letra)}-${serie.pedaco}.txt`);
-      if (texto) {
-        let dentro = false;
-        for (const linha of texto.split('\n')) {
-          if (linha.startsWith('@')) {
-            if (dentro) break;
-            const identidade = linha.slice(1).split('\t');
-            const chunkAno = identidade[1] ?? '';
-            dentro = identidade[0] === serie.titulo && (chunkAno === serie.ano || !chunkAno || !serie.ano);
-            continue;
-          }
-          if (!dentro) continue;
-          const campos = linha.split('\t');
-          if (campos.length < 4) continue;
-          const urls = semDesligados(campos[3].split(',').filter(Boolean).map(montar).filter(Boolean));
-          if (!urls.length) continue;
-          const ep: Episodio = {
-            temporada: Number(campos[0]) || 0,
-            numero: Number(campos[1]) || 0,
-            versao: campos[2],
-            urls,
-          };
-          out.push(ep);
-          indiceEp.set(`${ep.temporada}|${ep.numero}|${ep.versao}`, ep);
-        }
+      let linhas = linhasDaSerie.get(serie);
+      if (linhas === undefined) {
+        const texto = await arquivo(`series-${gaveta(letra)}-${serie.pedaco}.txt`);
+        linhas = texto ? trechoDaSerie(texto, serie) : '';
+      }
+      for (const linha of linhas.split('\n')) {
+        const ep = lerEpisodio(linha);
+        if (!ep) continue;
+        out.push(ep);
+        indiceEp.set(`${ep.temporada}|${ep.numero}|${ep.versao}`, ep);
       }
     }
 
@@ -685,6 +736,9 @@ async function todosBruto(serie: boolean): Promise<Achado[]> {
 
 /** Um filme específico, pelo nome, dentro da letra dele. */
 async function filmeBruto(achado: Achado): Promise<Filme | null> {
+  if (!(await acervosDasListas()).length) {
+    return await filmeDaLinha(achado.letra, achado.titulo, false) ?? await filmeDaLinha(achado.letra, achado.titulo, true);
+  }
   const lista = await filmes(achado.letra);
   let direto = lista.find((f) => f.titulo === achado.titulo);
   if (!direto) {
@@ -753,18 +807,8 @@ async function colecaoBruto(tipo: ColecaoVod): Promise<SerieColecao[]> {
           out.push(atual);
           continue;
         }
-        if (!atual) continue;
-        const [temporada, numero, versao, urlsTexto] = linhaBruta.split('\t');
-        const urls = semDesligados((urlsTexto ?? '').split(',')
-          .map((url) => montar(url.trim()))
-          .filter(Boolean));
-        if (!urls.length) continue;
-        atual.episodios.push({
-          temporada: Number(temporada) || 0,
-          numero: Number(numero) || 0,
-          versao: versao?.trim() || 'dub',
-          urls,
-        });
+        const ep = atual && lerEpisodio(linhaBruta);
+        if (ep) atual!.episodios.push(ep);
       }
       return out.filter((serie) => serie.episodios.length > 0);
     })
@@ -1013,7 +1057,7 @@ export async function generos(): Promise<Generos> {
   }
   generosEmMemoria = {
     mapa, capas, ids, porId,
-    todos: [...vistos].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    todos: [...vistos].sort((a, b) => compararPt(a, b)),
   };
   return generosEmMemoria;
 }
@@ -1230,6 +1274,15 @@ export async function series(letra: string): Promise<Serie[]> {
 }
 
 export async function buscar(termo: string): Promise<Achado[]> {
+  if (acervoNoServidor()) {
+    const achados = await buscarNaTv(termo);
+    if (achados) {
+      return achados.filter((i) => i.tipo === 'f' || i.tipo === 's').map((i) => ({
+        titulo: i.titulo, serie: i.tipo === 's', letra: i.letra, ano: i.ano,
+        nomeCompleto: i.ano.trim() ? `${i.titulo} (${i.ano})` : i.titulo,
+      }));
+    }
+  }
   return filtrarKids(await buscarBruto(termo), (a) => a.titulo, (a) => a.serie, (a) => a.nomeCompleto);
 }
 
@@ -1239,6 +1292,24 @@ export async function todos(serie: boolean): Promise<Achado[]> {
 
 export async function colecao(tipo: ColecaoVod): Promise<SerieColecao[]> {
   return filtrarKids(await colecaoBruto(tipo), (s) => s.titulo, () => true, (s) => s.nomeCompleto);
+}
+
+/** Um anime ou dorama das coleções, com os episódios. Na TV vem só ele (a lista de animes tem 6,5 MB). */
+export async function serieDaColecao(tipo: ColecaoVod, titulo: string): Promise<SerieColecao | null> {
+  if (acervoNoServidor()) {
+    const r = await tituloDaTv(tipo === 'animes' ? 'a' : 'd', titulo, '', '');
+    if (r) {
+      const eps = await comBases(async () => r.linhas.split('\n').map(lerEpisodio).filter((e): e is Episodio => !!e));
+      if (eps.length) {
+        return {
+          titulo: r.titulo, ano: r.ano, tmdbId: r.id ? String(r.id) : '', episodios: eps,
+          nomeCompleto: r.ano ? `${r.titulo} (${r.ano})` : r.titulo,
+        };
+      }
+    }
+  }
+  const alvo = normalizar(titulo);
+  return (await colecao(tipo)).find((s) => normalizar(s.titulo) === alvo) ?? null;
 }
 
 export async function destaques(): Promise<FilaDestaque[]> {
@@ -1254,12 +1325,28 @@ export async function destaques(): Promise<FilaDestaque[]> {
 }
 
 export async function filme(achado: Achado): Promise<Filme | null> {
+  if (acervoNoServidor()) {
+    const r = await tituloDaTv('f', achado.titulo, achado.letra, achado.ano);
+    const f = r && await comBases(async () => lerFilme(r.linhas));
+    if (f) return f;
+  }
   const f = await filmeBruto(achado);
   if (!f) return null;
   return (await filtrarKids([f], (x) => x.titulo, () => false)).length ? f : null;
 }
 
 export async function serie(achado: Achado): Promise<Serie | null> {
+  if (acervoNoServidor()) {
+    const r = await tituloDaTv('s', achado.titulo, achado.letra, achado.ano);
+    if (r) {
+      const s: Serie = {
+        titulo: r.titulo, ano: r.ano, pedaco: r.pedaco ?? 0, episodios: r.episodios ?? 0,
+        nomeCompleto: r.ano.trim() ? `${r.titulo} (${r.ano})` : r.titulo,
+      };
+      linhasDaSerie.set(s, r.linhas);
+      return s;
+    }
+  }
   const s = await serieBruto(achado);
   if (!s) return null;
   return (await filtrarKids([s], (x) => x.titulo, () => true, (x) => x.nomeCompleto)).length ? s : null;

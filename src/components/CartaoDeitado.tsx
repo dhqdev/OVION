@@ -65,7 +65,9 @@ export function CartaoDeitado({ item, fundo, rotulo, progresso, aoAbrir, aoAssis
   aoRemover?: () => void;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
-  const [perto, setPerto] = useState(false);
+  const tv = ehTv();
+  // Na TV o cartão só existe quando já está perto da tela (FileiraTv.tsx).
+  const [perto, setPerto] = useState(tv);
   useEffect(() => {
     if (fundo || perto || semFicha) return;
     const el = raiz.current;
@@ -79,9 +81,10 @@ export function CartaoDeitado({ item, fundo, rotulo, progresso, aoAbrir, aoAssis
   const capa = useCapaDe(item);
   const larga = fundo || ficha?.fundo || null;
   const nome = semAno(item.titulo);
-  const tv = ehTv();
   const [focado, setFocado] = useState(false);
-  const [carregou, setCarregou] = useState(false);
+  // Na TV o nome aparece na hora, sem esperar a imagem (nem redesenhar o cartão quando ela chega).
+  const [carregou, setCarregou] = useState(tv);
+  const aoCarregar = tv ? undefined : () => setCarregou(true);
 
   // Prévia no computador: o mouse parado um instante em cima abre o painel.
   const espera = useRef(0);
@@ -118,9 +121,9 @@ export function CartaoDeitado({ item, fundo, rotulo, progresso, aoAbrir, aoAssis
       >
         <span className={`cartao-deitado-img${carregou ? ' carregou' : ''}`}>
           {larga ? (
-            <ImagemLazy key={larga} src={tmdbNoTamanho(larga, 'w780')} alt="" referrerPolicy="no-referrer" onLoad={() => setCarregou(true)} />
+            <ImagemLazy key={larga} src={tmdbNoTamanho(larga, tv ? 'w300' : 'w780')} alt="" referrerPolicy="no-referrer" onLoad={aoCarregar} />
           ) : capa ? (
-            <ImagemLazy key={capa} className="so-capa" src={capa} alt="" referrerPolicy="no-referrer" onLoad={() => setCarregou(true)} />
+            <ImagemLazy key={capa} className="so-capa" src={capa} alt="" referrerPolicy="no-referrer" onLoad={aoCarregar} />
           ) : null}
           {progresso != null && <i className="cartao-deitado-prog"><b style={{ width: `${Math.round(Math.min(1, progresso) * 100)}%` }} /></i>}
           <em className="cartao-deitado-nome">{nome}</em>

@@ -25,6 +25,7 @@ import {
   type Generos, type ItemDestaque, type SerieColecao,
 } from '../services/vodService';
 import { chave } from '../services/radios';
+import { acervoNoServidor, buscarNaTv } from '../services/acervoTv';
 import { ROTULO_TIPO, useAbrirVod } from './compartilhado';
 
 const RECENTES = 'saimo-buscas-recentes';
@@ -61,13 +62,16 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   const [abertos, setAbertos] = useState(lerAbertos);
   const t = termo.trim();
 
+  // TV: quem procura é o servidor, e cada resultado já vem com a capa. Ler aqui as fichas e as
+  // coleções (10 MB) travava a tela enquanto a pessoa digitava.
+  const noServidor = acervoNoServidor();
   useEffect(() => {
-    if (!temVod) return;
+    if (!temVod || noServidor) return;
     void lerGeneros().then(setFichas);
     if (links.filmes) {
       void Promise.all([colecao('animes'), colecao('doramas')]).then(([animes, doramas]) => setColecoes({ animes, doramas }));
     }
-  }, [temVod, links.filmes, assinaturaVod]);
+  }, [temVod, noServidor, links.filmes, assinaturaVod]);
 
   // O índice de nomes é pequeno; espera-se um instante entre as teclas.
   useEffect(() => {
@@ -75,7 +79,9 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
     let vivo = true;
     const espera = window.setTimeout(() => {
       void (async () => {
-        const baseProm = temVod
+        const daTv = noServidor ? await buscarNaTv(t) : null;
+        if (!vivo) return;
+        const baseProm = daTv ? Promise.resolve(daTv as ItemDestaque[]) : temVod
           ? buscar(t).then((achados) =>
               achados.map((a) => ({ tipo: a.serie ? 's' : 'f', titulo: a.titulo, letra: a.letra, ano: a.ano, capa: '' } as ItemDestaque)),
             ).catch(() => [] as ItemDestaque[])
@@ -109,9 +115,9 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
         }
         setAcervo(combinados);
       })();
-    }, 220);
+    }, noServidor ? 400 : 220);
     return () => { vivo = false; window.clearTimeout(espera); };
-  }, [t, podeVod, temVod, assinaturaVod, temAddons, addons]);
+  }, [t, podeVod, temVod, noServidor, assinaturaVod, temAddons, addons]);
 
   const guardar = (q: string) => {
     if (q.length < 2) return;
@@ -147,7 +153,9 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   }, [t, canais]);
 
   const daColecao = useMemo(() => {
-    if (t.length < 2 || !colecoes) return { animes: [], doramas: [] };
+    if (t.length < 2) return { animes: [], doramas: [] };
+    if (noServidor) return { animes: acervo.filter((i) => i.tipo === 'a'), doramas: acervo.filter((i) => i.tipo === 'd') };
+    if (!colecoes) return { animes: [], doramas: [] };
     const q = chave(t);
     const pega = (l: SerieColecao[], tipo: string): ItemDestaque[] => l
       .map((s) => ({ s, nota: chave(s.titulo).includes(q) ? 200 : notaBusca(s.titulo, t) }))
@@ -155,7 +163,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
       .sort((a, b) => b.nota - a.nota)
       .slice(0, 40).map(({ s }) => ({ tipo, titulo: s.titulo, letra: '', ano: s.ano, capa: '' }));
     return { animes: pega(colecoes.animes, 'a'), doramas: pega(colecoes.doramas, 'd') };
-  }, [t, colecoes]);
+  }, [t, colecoes, noServidor, acervo]);
 
   // Sem termo, resultado velho não aparece: ele só vale enquanto se digita.
   const achadosAcervo = t.length >= 2 && podeVod ? acervo : [];

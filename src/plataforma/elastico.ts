@@ -5,8 +5,8 @@
  *   (cada vez mais dura, como borracha) e volta com uma molinha ao soltar.
  *   No topo, puxar além do ponto certo recarrega (a bolinha com a seta).
  * - Rolagem rápida que bate na ponta (o "embalo" do dedo) dá um quiquezinho.
- * - Computador com mouse (fora do Mac, que já tem o seu): a roda na ponta
- *   também quica de leve.
+ * - Mouse e touchpad ficam de fora: a roda manda vários tiques depois de chegar
+ *   na ponta, e cada um puxava a página um pouquinho (umas cinco travadinhas).
  *
  * Quem se mexe é o #root com `position: relative; top`, nunca com transform:
  * transform prenderia ao #root tudo que é position: fixed (barra de baixo,
@@ -375,11 +375,13 @@ export function iniciarElastico(): void {
   }
 
   if (toque) iniciarDedo()
-  else iniciarRoda()
 
   // ── Embalo: a rolagem (da página ou de uma lista) chegou na ponta ainda rápida ──
   const ultimas = new WeakMap<object, { pos: number; hora: number }>()
   let dedoNaTela = false
+  // O embalo é o do dedo: num notebook com tela de toque, a roda do mouse não quica.
+  let ultimoToque = -Infinity
+  document.addEventListener('touchend', () => { ultimoToque = performance.now() }, { passive: true, capture: true })
   document.addEventListener('scroll', (e) => {
     const a: Alvo = e.target === document || e.target === document.documentElement || e.target === document.body
       ? document : e.target as HTMLElement
@@ -387,7 +389,7 @@ export function iniciarElastico(): void {
     const pos = posicao(a)
     const antes = ultimas.get(a)
     ultimas.set(a, { pos, hora: agora })
-    if (!antes || dedoNaTela || !toque) return
+    if (!antes || dedoNaTela || !toque || agora - ultimoToque > 3000) return
     const dt = agora - antes.hora
     const salto = pos - antes.pos
     // Só rolagem contínua conta: um pulo (troca de tela, scrollTo) não quica.
@@ -591,23 +593,6 @@ export function iniciarElastico(): void {
       dedoNaTela = false
       ligarSegurar(false)
       terminar()
-    }, { passive: true })
-  }
-
-  // ── Roda do mouse (Windows, Linux, Chromebook) ──
-  function iniciarRoda() {
-    let ultimoQuique = 0
-    window.addEventListener('wheel', (e) => {
-      if (e.ctrlKey || e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-      const agora = performance.now()
-      if (agora - ultimoQuique < 250) return // um quique por "batida", não um por tique da roda
-      const paraCima = e.deltaY < 0
-      const alvo = acharAlvo(e.target)
-      if (!alvo) return
-      if (paraCima ? !noTopo(alvo) : !noFim(alvo)) return
-      ultimoQuique = agora
-      const forca = Math.min(1, Math.abs(e.deltaY) / 100)
-      quicar(alvo, (paraCima ? 1 : -1) * (180 + 220 * forca))
     }, { passive: true })
   }
 }

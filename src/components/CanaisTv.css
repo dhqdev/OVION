@@ -1,0 +1,25 @@
+/* Categorias e canais na TV (CanaisTv.tsx). Medidas na área lógica de 1920 x 1080, com margens no
+   lugar de gap: igual no navegador das TVs de 2016. Fundo fechado: o vídeo fica por baixo. */
+.cntv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; box-sizing: border-box; padding: 48px 40px 80px 152px; overflow-x: hidden; overflow-y: auto; background: #0b0a12; color: #fff; }
+.cntv-topo { display: flex; align-items: center; min-height: 64px; margin-bottom: 28px; }
+.cntv-topo h1 { font-size: 46px; font-weight: 800; letter-spacing: -0.02em; margin: 0 20px 0 0; }
+.cntv-topo small { font-size: 24px; color: rgba(255, 255, 255, 0.6); margin-right: 28px; }
+.cntv-pilula { flex: none; height: 58px; padding: 0 28px; margin-right: 18px; border: 0; border-radius: 29px; background: #23263c; color: #fff; font: inherit; font-size: 24px; font-weight: 600; white-space: nowrap; }
+
+.cntv-categorias { display: flex; flex-wrap: wrap; }
+.cntv-categoria { position: relative; flex: none; box-sizing: border-box; width: 404px; height: 238px; margin: 0 22px 22px 0; padding: 26px 28px; border: 0; border-radius: 22px; background: #1b1e30; color: #fff; font: inherit; text-align: left; overflow: hidden; }
+.cntv-categoria i { display: block; width: 44px; height: 7px; border-radius: 4px; margin-bottom: 16px; }
+.cntv-categoria strong { display: block; font-size: 31px; font-weight: 800; line-height: 1.2; }
+.cntv-categoria small { display: block; margin-top: 4px; font-size: 22px; color: rgba(255, 255, 255, 0.66); }
+.cntv-logos { position: absolute; left: 28px; bottom: 22px; display: flex; }
+.cntv-logos > * { margin-right: 10px; }
+
+.cntv-linha { display: flex; height: 156px; padding: 0; margin: 0; content-visibility: visible; }
+.cntv-canal { flex: none; box-sizing: border-box; display: flex; align-items: center; width: 326px; height: 134px; margin: 0 20px 22px 0; padding: 0 20px; border: 0; border-radius: 20px; background: #1b1e30; color: #fff; font: inherit; text-align: left; }
+.cntv-canal.no-ar { background: #35276b; }
+.cntv-canal-texto { flex: 1 1 0%; min-width: 0; margin-left: 18px; overflow: hidden; }
+.cntv-canal-texto strong { display: block; max-height: 58px; overflow: hidden; font-size: 24px; line-height: 29px; font-weight: 700; }
+.cntv-canal-texto small { display: block; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; line-height: 25px; color: rgba(255, 255, 255, 0.62); }
+.cntv-canal-texto .cntv-no-ar { color: #c4b5fd; font-weight: 600; }
+.cntv-ultimo { width: 520px; margin-bottom: 30px; background: #23263c; }
+.cntv-ultimo .cntv-canal-texto small { margin: 0 0 2px; }

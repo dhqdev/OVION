@@ -12,6 +12,7 @@
  * O resultado fica guardado por perfil (`ovion-sugestoes-v1`, em DO_PERFIL):
  * a aba abre na hora com o da última vez e troca quando o novo chega.
  */
+import { acervoNoServidor } from './acervoTv';
 import { curtidos, lerCurtidas } from '../perfis/curtidas';
 import { lista as listaAndamento } from './continuar';
 import { lista as listaFavoritos } from './vodFavoritos';
@@ -163,7 +164,8 @@ export async function montarSugestoes(opcoes: { comAcervo: boolean; chaveAcervo:
   const todas = sementes();
   const de = assinaturaDasSementes(todas);
   const escolhidas = todas.slice(0, MAX_SEMENTES);
-  const g = opcoes.comAcervo ? await lerGeneros().catch(() => null) : null;
+  // Na TV o arquivo de gêneros (3 MB) não é lido: o título sai da busca do TMDB.
+  const g = opcoes.comAcervo && !acervoNoServidor() ? await lerGeneros().catch(() => null) : null;
   const porSemente = await Promise.all(escolhidas.map(async (s) => {
     const id = await idDe(s, g);
     if (!id) return { s, itens: [] as ItemPopular[] };

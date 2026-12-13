@@ -46,12 +46,13 @@ export function useCanais(): Channel[] {
     // A lista de servidores desligados vem antes do catálogo: chegando depois,
     // a tela mostraria por um instante canais que já não abrem.
     const cache = cachedChannels();
-    if (cache) setRemotos({ link, lista: cache });
+    const trocar = (lista: Channel[]) => setRemotos((antes) => (antes.link === link && antes.lista === lista ? antes : { link, lista }));
+    if (cache) trocar(cache);
     const recarregar = () => {
       atualizarFontesDesativadas()
         .catch(() => false)
         .then(() => fetchChannels())
-        .then((lista) => { if (vivo && lista) setRemotos({ link, lista }); })
+        .then((lista) => { if (vivo && lista) trocar(lista); })
         .catch((err) => console.error('Erro ao carregar catálogo remoto:', err));
     };
     recarregar();

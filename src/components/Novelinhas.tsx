@@ -9,6 +9,8 @@
  * do mouse no lugar do gesto.
  */
 import { EsqueletoGrade } from './Esqueleto';
+import { LinhaTv } from './FileiraTv';
+import { ehTv } from '../plataforma/tv';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -21,6 +23,7 @@ import {
 import './Novelinhas.css';
 
 type Audio = 'todas' | 'dub' | 'leg';
+const POR_LINHA_TV = 7;
 
 export function NovelinhasTela({ aoContar, abrirId, aoFecharPedida }: {
   aoContar?: (total: number) => void;
@@ -105,9 +108,18 @@ export function NovelinhasTela({ aoContar, abrirId, aoFecharPedida }: {
       </div>
 
       <p className="novelinhas-total">{filtradas.length.toLocaleString('pt-BR')} novelinhas</p>
-      <div className="novelinhas-grade">
-        {filtradas.map((n) => <Cartao key={n.id} n={n} aoAbrir={setAberta} />)}
-      </div>
+      {ehTv() ? (
+        // Na TV, só as linhas perto da tela têm capas (são umas 500 ao todo).
+        Array.from({ length: Math.ceil(filtradas.length / POR_LINHA_TV) }, (_, l) => filtradas.slice(l * POR_LINHA_TV, (l + 1) * POR_LINHA_TV)).map((linha) => (
+          <LinhaTv key={linha[0].id} className="novelinhas-linha-tv fileira">
+            {linha.map((n) => <Cartao key={n.id} n={n} aoAbrir={setAberta} />)}
+          </LinhaTv>
+        ))
+      ) : (
+        <div className="novelinhas-grade">
+          {filtradas.map((n) => <Cartao key={n.id} n={n} aoAbrir={setAberta} />)}
+        </div>
+      )}
 
       {aberta && base && createPortal(
         <PlayerVertical base={base} novelinha={aberta} aoFechar={fechar} />,

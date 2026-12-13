@@ -46,10 +46,9 @@ const MODULOS = [
   'es.iterator.constructor', 'es.iterator.every', 'es.iterator.filter', 'es.iterator.find',
   'es.iterator.flat-map', 'es.iterator.for-each', 'es.iterator.map', 'es.iterator.reduce',
   'es.iterator.some',
-  // DOM e endereços (URLSearchParams não existe no Chromium 38)
-  'web.dom-collections.for-each', 'web.dom-collections.iterator', 'web.url',
-  'web.url.to-json', 'web.url-search-params', 'web.url-search-params.delete',
-  'web.url-search-params.has', 'web.url-search-params.size',
+  // DOM. Endereços (web.url*) ficam de fora de propósito: o core-js troca o URL da TV, que é
+  // nativo, por um em JavaScript. O que falta (URLSearchParams) está em src/legado/polyfills.js.
+  'web.dom-collections.for-each', 'web.dom-collections.iterator',
 ]
 
 export const polyfillsTv: string[] = MODULOS.map((m) => `core-js/modules/${m}.js`)

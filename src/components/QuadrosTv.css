@@ -1,0 +1,12 @@
+/* Trilha de quadrados para escolher o ponto do filme na TV (QuadrosTv.tsx). Área de 1920 x 1080. */
+.qtv { position: absolute; left: 0; right: 0; bottom: 0; z-index: 60; height: 380px; padding: 70px 60px 0; box-sizing: border-box; color: #fff; pointer-events: none; background: linear-gradient(to top, rgba(7, 8, 18, 0.96) 0%, rgba(7, 8, 18, 0.82) 62%, rgba(7, 8, 18, 0) 100%); }
+.qtv-trilha { display: flex; align-items: center; justify-content: center; height: 176px; }
+.qtv-quadro { flex: none; box-sizing: border-box; width: 172px; height: 116px; margin: 0 8px; padding-top: 42px; border-radius: 16px; background: #23263c; text-align: center; }
+.qtv-quadro.fora { visibility: hidden; }
+.qtv-quadro strong { display: block; font-size: 26px; line-height: 32px; font-weight: 600; color: rgba(255, 255, 255, 0.78); }
+.qtv-quadro.no-meio { width: 290px; height: 168px; padding-top: 44px; background: #35276b; box-shadow: 0 0 0 5px #a78bfa; }
+.qtv-quadro.no-meio strong { font-size: 44px; line-height: 50px; font-weight: 800; color: #fff; }
+.qtv-quadro small { display: block; margin-top: 6px; font-size: 20px; line-height: 26px; color: rgba(255, 255, 255, 0.75); }
+.qtv-linha { height: 8px; margin-top: 30px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.qtv-linha i { display: block; height: 8px; border-radius: 4px; background: #a78bfa; }
+.qtv-pe { display: flex; justify-content: space-between; margin-top: 18px; font-size: 22px; color: rgba(255, 255, 255, 0.75); }
