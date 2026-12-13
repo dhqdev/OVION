@@ -2,7 +2,7 @@ import type { ItemDestaque } from './services/vodService';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
-import { FAVORITOS } from './data/categorias';
+import { FAVORITOS, TODOS } from './data/categorias';
 import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
 import { Inicio } from './telas/Inicio';
 import { Radios } from './telas/Radios';
@@ -45,6 +45,7 @@ import { IntroAoEntrar } from './ovion/intro/IntroAoEntrar';
 import { PreviaCartao } from './components/PreviaCartao';
 import { EsqueletoAdmin, EsqueletoTela } from './components/Esqueleto';
 import { marcarCanalVisto } from './services/canaisVistos';
+import { OpcoesAoVivoTv } from './components/OpcoesAoVivoTv';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -289,6 +290,15 @@ function TVPage() {
     mostrarFaixaZap();
   }, [listaDaTroca, selectedChannel, mostrarFaixaZap]);
   const zapEmPrevia = !!zapAlvo && zapAlvo.id !== selectedChannel?.id;
+  // TV: para cima ou para baixo no canal em tela cheia sobem os botões "Ver todos os canais"
+  // e "Configurações" no pé da tela.
+  const [opcoesTv, setOpcoesTv] = useState(false);
+  const fecharOpcoesTv = useCallback(() => setOpcoesTv(false), []);
+  const verTodosOsCanais = useCallback(() => {
+    setOpcoesTv(false);
+    setCategoriaTv(TODOS);
+    setIsChannelsPanelOpen(true);
+  }, []);
   const confirmarFaixa = useCallback(() => {
     if (!faixaZap || !zapAlvo || zapAlvo.id === selectedChannel?.id) return false;
     handleSelectChannel(zapAlvo);
@@ -326,6 +336,9 @@ function TVPage() {
     proximo: () => { setZapAlvo(null); handleNextChannel(); mostrarFaixaZap(); },
     anterior: () => { setZapAlvo(null); handlePrevChannel(); mostrarFaixaZap(); },
     andar: andarNaFaixa,
+    menu: () => { fecharFaixaZap(); setOpcoesTv(true); },
+    menuAberto: opcoesTv,
+    fecharMenu: fecharOpcoesTv,
     confirmar: confirmarFaixa,
     cancelarPrevia: () => { if (!zapEmPrevia) return false; fecharFaixaZap(); return true; },
     // Volta para a tela de onde veio (On Demand, Busca…); só sem histórico cai no Início.
@@ -588,6 +601,10 @@ function TVPage() {
                   numero={channels.findIndex((c) => c.id === (zapAlvo ?? selectedChannel).id) + 1}
                 />
               </Suspense>
+            )}
+
+            {naTv && opcoesTv && !isChannelsPanelOpen && !isMultiScreen && selectedChannel && (
+              <OpcoesAoVivoTv aoVerTodos={verTodosOsCanais} aoFechar={fecharOpcoesTv} />
             )}
 
             {/* Painel de Canais Flutuante de Vidro como no macOS AoVivo.swift */}

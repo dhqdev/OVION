@@ -21,3 +21,6 @@ export const categoryOrder = [
 
 /** Categoria de mentira da TV: os canais marcados com estrela, antes de todas. */
 export const FAVORITOS = 'Favoritos';
+
+/** Categoria de mentira da TV: todos os canais numa grade só ("Ver todos os canais"). */
+export const TODOS = '__todos';

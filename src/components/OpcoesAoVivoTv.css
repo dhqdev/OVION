@@ -1,0 +1,14 @@
+/* Botões do pé da tela no Ao vivo da TV (OpcoesAoVivoTv.tsx). px fixo na área de 1920 x 1080,
+   margens no lugar de gap, fundo liso. */
+.aovivo-opcoes {
+  position: absolute; z-index: 40; left: 0; right: 0; bottom: 72px;
+  display: flex; justify-content: center; animation: aovivo-opcoes-entra 160ms ease-out;
+}
+@keyframes aovivo-opcoes-entra { from { opacity: 0; } to { opacity: 1; } }
+.aovivo-opcao {
+  flex: none; display: flex; align-items: center; height: 76px; margin: 0 12px; padding: 0 36px;
+  border-radius: 38px; border: 2px solid #2e3250; background: #171a2b; color: #fff;
+  font: inherit; font-size: 26px; font-weight: 700; white-space: nowrap;
+}
+.aovivo-opcao svg { width: 30px; height: 30px; margin-right: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.aovivo-opcao.dpad-focused { background: #2a2350; border-color: #a78bfa; }

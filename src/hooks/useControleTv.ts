@@ -18,6 +18,7 @@ function alvoDaLista(): HTMLElement | null {
  * para focar: setas e OK não faziam nada, e o Voltar saía do app. Aqui:
  * - as setas laterais andam pela faixa dos canais da categoria sem trocar o vídeo; o OK põe no
  *   ar o canal apontado (e o Voltar desiste dele). O CH+/CH− da TV troca na hora;
+ * - para cima ou para baixo sobem no pé da tela os botões "Ver todos os canais" e "Configurações";
  * - OK, sem canal apontado na faixa, abre a lista de canais, já com o foco no canal no ar;
  * - Voltar com a lista aberta fecha a lista (vídeo em tela cheia); em tela cheia, volta à
  *   tela anterior (nunca sai do app daqui).
@@ -39,6 +40,10 @@ export function useControleTv(o: {
   /** Voltar com um canal apontado na faixa: desiste dele. `false` = nada apontado. */
   cancelarPrevia?: () => boolean;
   voltar: () => void;
+  /** Para cima ou para baixo em tela cheia: sobem os botões do pé da tela. Sem ele, trocam de canal. */
+  menu?: () => void;
+  menuAberto?: boolean;
+  fecharMenu?: () => void;
   /** Na lista: dos canais para as categorias. `false` = já estava nas categorias. */
   subirNaLista?: () => boolean;
   /** Do canal em tela cheia para a lista, parando o vídeo. `false` = não há lista para voltar. */
@@ -122,6 +127,11 @@ export function useControleTv(o: {
         }
       }
       if (s.painelAberto) return; // aí o D-pad cuida
+      // Botões do pé da tela abertos: os lados e o OK são do D-pad; para cima ou para baixo fecha.
+      if (s.menuAberto) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { consumir(); s.fecharMenu?.(); }
+        return;
+      }
       // Controles à vista com um botão deles em foco: as setas andam entre os
       // botões. Sem botão em foco (na LG o ponteiro do Magic Remote deixa os
       // controles sempre à vista), vale o padrão do ao vivo abaixo.
@@ -132,8 +142,8 @@ export function useControleTv(o: {
       switch (e.key) {
         case 'ArrowRight': consumir(); if (s.andar) s.andar(1); else s.proximo(); break;
         case 'ArrowLeft': consumir(); if (s.andar) s.andar(-1); else s.anterior(); break;
-        case 'ArrowUp': consumir(); s.proximo(); break;
-        case 'ArrowDown': consumir(); s.anterior(); break;
+        case 'ArrowUp': consumir(); if (s.menu) s.menu(); else s.proximo(); break;
+        case 'ArrowDown': consumir(); if (s.menu) s.menu(); else s.anterior(); break;
         case 'Enter': consumir(); if (!s.confirmar?.()) abrir(); break;
       }
     };
@@ -148,6 +158,7 @@ export function useControleTv(o: {
       }
       if (!s.ativo) return false;
       if (s.painelAberto) { s.fecharPainel(); return true; }
+      if (s.menuAberto && s.fecharMenu) { s.fecharMenu(); return true; }
       if (s.cancelarPrevia?.()) return true;
       if (s.multiTela && s.sairDaMultiTela) { s.sairDaMultiTela(); return true; }
       if (s.pararNoCanal?.()) return true;

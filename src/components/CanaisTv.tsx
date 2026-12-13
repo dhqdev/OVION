@@ -7,7 +7,7 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Channel } from '../types/channel';
-import { categoryOrder, FAVORITOS } from '../data/categorias';
+import { categoryOrder, FAVORITOS, TODOS } from '../data/categorias';
 import { compararPt } from '../utils/ordem';
 import { horaCurta } from '../utils/hora';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
@@ -22,6 +22,7 @@ const POR_LINHA = 5;
 /** O nome que a pessoa lê e a cor do cartão. Categoria nova do catálogo usa o próprio nome. */
 const JEITO: Record<string, { nome: string; cor: string }> = {
   [FAVORITOS]: { nome: 'Favoritos', cor: '#facc15' },
+  [TODOS]: { nome: 'Todos os canais', cor: '#a78bfa' },
   'TV Aberta': { nome: 'TV aberta', cor: '#38bdf8' },
   Filmes: { nome: 'Filmes', cor: '#f43f5e' },
   Series: { nome: 'Séries', cor: '#a78bfa' },
@@ -110,7 +111,9 @@ export function CanaisTv({ canais, favoritos, categoria, canalAtual, ultimo, aoT
     return () => window.clearTimeout(t);
   }, [categoria, pronta, setFocus]);
 
-  const aberta = categoria ? grupos.find((g) => g.categoria === categoria) : null;
+  // "Todos os canais": a grade inteira (só as linhas perto da tela existem, LinhaTv).
+  const aberta = categoria === TODOS ? { categoria: TODOS, lista: canais }
+    : categoria ? grupos.find((g) => g.categoria === categoria) : null;
 
   if (aberta) {
     const linhas: Channel[][] = [];
@@ -136,6 +139,7 @@ export function CanaisTv({ canais, favoritos, categoria, canalAtual, ultimo, aoT
       <header className="cntv-topo">
         <h1>Ao vivo</h1>
         <small>{canais.length ? `${canais.length} canais` : 'Carregando os canais…'}</small>
+        <button type="button" className="cntv-pilula" onClick={() => aoTrocarCategoria(TODOS)}>Todos os canais</button>
         <button type="button" className="cntv-pilula" onClick={aoBuscar}>Buscar canal</button>
         <button type="button" className="cntv-pilula" onClick={aoAbrirGuia}>Guia de programação</button>
       </header>
