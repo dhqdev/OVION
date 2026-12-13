@@ -234,6 +234,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const [showExternalCastPlayers, setShowExternalCastPlayers] = useState(false);
   
   const controlsTimeoutRef = useRef<number | null>(null);
+  /** Dedo (ou mouse) segurando a barra de tempo: os controles não somem até soltar. */
+  const segurandoBarraRef = useRef(false);
 
   // Formatar tempo (segundos -> HH:MM:SS ou MM:SS)
   const formatTime = useCallback((seconds: number): string => {
@@ -942,6 +944,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       
       if (isPlaying) {
         controlsTimeoutRef.current = window.setTimeout(() => {
+          if (segurandoBarraRef.current) return;
           setShowControls(false);
           // TV: controles escondidos, o foco volta para a barra (setas = tempo).
           if (ehTv()) window.dispatchEvent(new CustomEvent('saimo-focar-barra'));
@@ -1790,6 +1793,25 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (comPrevia) mostrarPrevia(e.clientX);
     else irPara(e.clientX);
   }, [irPara, comPrevia, mostrarPrevia]);
+
+  // Segurando a barra de tempo (tablet: o dedo parado no ponto do filme), os
+  // controles ficam na tela; ao soltar, a contagem para sumir começa de novo.
+  const segurouBarra = useRef(false);
+  useEffect(() => {
+    segurandoBarraRef.current = arrastando;
+    if (arrastando) {
+      segurouBarra.current = true;
+      if (controlsTimeoutRef.current) { clearTimeout(controlsTimeoutRef.current); controlsTimeoutRef.current = null; }
+      setShowControls(true);
+      return;
+    }
+    if (!segurouBarra.current) return;
+    segurouBarra.current = false;
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    controlsTimeoutRef.current = window.setTimeout(() => {
+      if (!segurandoBarraRef.current && videoRef.current && !videoRef.current.paused) setShowControls(false);
+    }, ehTv() ? 5000 : 3000);
+  }, [arrastando]);
 
   // Tecla do controle durante um "arraste": a pessoa está no controle, não no ponteiro.
   useEffect(() => {

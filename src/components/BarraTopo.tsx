@@ -56,6 +56,9 @@ const ABAS: Aba[] = [
 
 const LUPA = <svg viewBox="0 0 24 24" {...tr}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 
+/** Tela de toque sem mouse (tablet, celular deitado): a barra não depende de passar o mouse. */
+const ehToque = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+
 const relogio = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 const ativa = (a: Aba, caminho: string) =>
@@ -110,6 +113,31 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
       }
     };
 
+    // Tablet (toque, sem mouse): não há "passar o mouse no topo". Um toque na tela
+    // mostra a barra, e ela some sozinha 4 s depois do último toque. O iPad também inventa mousemove a cada toque: os ouvintes de
+    // mouse ficam de fora aqui, senão a barra ficava presa na tela.
+    if (ehToque()) {
+      const mostrarPorUmTempo = () => {
+        limparTimer();
+        setMouseNoTopo(true);
+        timerRef.current = setTimeout(() => {
+          setMouseNoTopo(false);
+          timerRef.current = null;
+        }, 4000);
+      };
+      const onToque = (e: PointerEvent) => {
+        if (e.pointerType === 'mouse') return;
+        // Qualquer toque na tela (no canal, na lista, no alto) traz a barra de volta;
+        // ela não cobre a lista de canais, que começa logo abaixo dela.
+        mostrarPorUmTempo();
+      };
+      window.addEventListener('pointerdown', onToque, { passive: true, capture: true });
+      return () => {
+        window.removeEventListener('pointerdown', onToque, { capture: true });
+        limparTimer();
+      };
+    }
+
     const onMouseMove = (e: MouseEvent) => {
       // Perto do topo: mouse nos primeiros 68px da tela ou sobre a barra
       const perto = (e.clientY >= 0 && e.clientY <= 68) || hoverRef.current;
@@ -149,9 +177,11 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
   useEffect(() => {
     hoverRef.current = false;
     if (deveAutoEsconder) {
+      // No tablet a barra fica um pouco mais ao entrar, para a pessoa ver que ela existe.
+      setMouseNoTopo(true);
       const t = window.setTimeout(() => {
         setMouseNoTopo(false);
-      }, 1200);
+      }, ehToque() ? 4000 : 1200);
       return () => window.clearTimeout(t);
     } else {
       setMouseNoTopo(true);
@@ -317,6 +347,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocoDentro(false); }}
         role="banner"
         onMouseEnter={() => {
+          if (ehToque()) return;
           hoverRef.current = true;
           if (timerRef.current) {
             clearTimeout(timerRef.current);
@@ -325,6 +356,7 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
           setMouseNoTopo(true);
         }}
         onMouseLeave={() => {
+          if (ehToque()) return;
           hoverRef.current = false;
           if (timerRef.current) clearTimeout(timerRef.current);
           timerRef.current = setTimeout(() => {

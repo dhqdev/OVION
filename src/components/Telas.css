@@ -27,7 +27,7 @@
 .heroi {
   position: relative;
   height: clamp(300px, 46vh, 460px);
-  margin: -76px 0 1.2rem;
+  margin: calc(-76px - env(safe-area-inset-top, 0px)) 0 1.2rem;
   overflow: hidden;
   display: flex;
   align-items: flex-end;

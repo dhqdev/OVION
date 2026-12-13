@@ -1,7 +1,9 @@
 /* Barra do topo: vidro, cápsula que desliza, pensada para mouse. */
 .barra-topo {
   position: fixed;
-  top: 12px;
+  /* Safari 26 do iPad desenha a página por baixo das abas e da barra de endereço:
+     a área segura do topo empurra a barra para baixo delas (0 no computador). */
+  top: calc(12px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: min(1240px, calc(100vw - 32px));
@@ -23,7 +25,7 @@
 .barra-topo.oculta {
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, -75px);
+  transform: translate(-50%, calc(-75px - env(safe-area-inset-top, 0px)));
 }
 
 .barra-logo {
@@ -172,7 +174,7 @@
 }
 
 /* O conteúdo de toda tela com a barra começa abaixo dela. */
-.tela-com-barra { padding-top: 76px; }
+.tela-com-barra { padding-top: calc(76px + env(safe-area-inset-top, 0px)); }
 
 .barra-radio {
   display: flex; align-items: center; gap: 2px; max-width: 200px; padding: 2px 4px 2px 10px; border-radius: 16px;

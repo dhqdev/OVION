@@ -80,6 +80,49 @@ export function BuscaUniversal({ variante = 'tela', texto = 'Buscar filmes, sér
     };
   }, [aberta, fechar]);
 
+  // iPad/celular: com a busca aberta, só o painel de resultados rola. O Safari
+  // ignora o overflow: hidden da página e deixava arrastar tudo para cima (a barra
+  // de busca saía da tela e o layout quebrava). Arrastar fora do painel, ou no
+  // painel quando ele não tem mais para onde rolar, não move a página; e se o
+  // Safari rolar a página sozinho (ao abrir o teclado), ela volta para onde estava.
+  useEffect(() => {
+    if (!aberta) return;
+    const x0 = window.scrollX;
+    const y0 = window.scrollY;
+    let xDedo = 0;
+    let yDedo = 0;
+    const aoTocar = (e: TouchEvent) => { xDedo = e.touches[0]?.clientX ?? 0; yDedo = e.touches[0]?.clientY ?? 0; };
+    const aoArrastar = (e: TouchEvent) => {
+      if (!e.cancelable || e.touches.length > 1) return;
+      const caixa = painel.current;
+      const alvo = e.target as Node | null;
+      const x = e.touches[0]?.clientX ?? xDedo;
+      const y = e.touches[0]?.clientY ?? yDedo;
+      const deLado = Math.abs(x - xDedo) > Math.abs(y - yDedo);
+      const descendo = y > yDedo; // dedo para baixo = rolar para o começo
+      xDedo = x;
+      yDedo = y;
+      if (caixa && alvo && caixa.contains(alvo)) {
+        // Arraste para o lado (fileiras de resultados) segue normal.
+        if (deLado) return;
+        const max = caixa.scrollHeight - caixa.clientHeight;
+        if (max > 1 && !(descendo && caixa.scrollTop <= 0) && !(!descendo && caixa.scrollTop >= max - 1)) return;
+      }
+      e.preventDefault();
+    };
+    const aoRolar = () => {
+      if (window.scrollY !== y0 || window.scrollX !== x0) window.scrollTo(x0, y0);
+    };
+    document.addEventListener('touchstart', aoTocar, { passive: true });
+    document.addEventListener('touchmove', aoArrastar, { passive: false });
+    window.addEventListener('scroll', aoRolar, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', aoTocar);
+      document.removeEventListener('touchmove', aoArrastar);
+      window.removeEventListener('scroll', aoRolar);
+    };
+  }, [aberta]);
+
   // Trocou de tela (escolheu um resultado, voltou): fecha.
   useEffect(() => {
     if (!aberta) return;

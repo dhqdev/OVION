@@ -94,7 +94,9 @@
 }
 
 /* O painel de resultados: logo abaixo da barra, por cima da tela. */
-html.busca-aberta, html.busca-aberta body { overflow: hidden; }
+html.busca-aberta, html.busca-aberta body { overflow: hidden; overscroll-behavior: none; }
+/* A barra de busca aberta não sai do lugar nem deixa a página ser puxada pelo dedo. */
+html.busca-aberta .barra-topo.buscando { touch-action: none; }
 .barra-topo.buscando { z-index: 960; }
 /* Com a busca aberta no computador, o resto da tela (destaque, fileiras) some por
    trás da barra: a faixa acima do painel fica com o fundo liso, sem a imagem. */

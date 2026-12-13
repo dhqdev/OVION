@@ -1,6 +1,6 @@
 .painel-de-canais-container {
   position: fixed;
-  top: 76px;
+  top: calc(76px + env(safe-area-inset-top, 0px));
   left: 16px;
   bottom: 20px;
   width: 400px;
