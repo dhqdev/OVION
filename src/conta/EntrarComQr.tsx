@@ -2,6 +2,9 @@
  * Entrar na conta: fora do celular mostra já o QR (e o código) para o celular
  * com o Ovion aprovar; um botão troca o QR pelo e-mail e senha, e outro volta.
  * No celular (tela pequena e toque) vai direto para o e-mail e senha.
+ *
+ * `PorQr` também é a primeira coisa da tela de entrada na TV (Portao): QR grande,
+ * passo a passo e o código, para ninguém precisar digitar com o controle.
  */
 import { useEffect, useState } from 'react';
 import { conferirAprovacao, pedirCodigoDaTv } from './conta';
@@ -14,7 +17,7 @@ function ehCelular(): boolean {
   return window.innerWidth < 700 || (navigator.maxTouchPoints > 0 && window.innerWidth < 1000);
 }
 
-function PorQr({ aoUsarEmail }: { aoUsarEmail: () => void }) {
+export function PorQr({ aoUsarEmail, grande = false }: { aoUsarEmail: () => void; grande?: boolean }) {
   const [codigo, setCodigo] = useState('');
   const [qr, setQr] = useState('');
   const [situacao, setSituacao] = useState('Pedindo um código…');
@@ -38,7 +41,7 @@ function PorQr({ aoUsarEmail }: { aoUsarEmail: () => void }) {
       }
       if (!vivo || !pedido) return;
       setCodigo(pedido.codigo);
-      setQr(buildQrSvg(pedido.url, 240));
+      setQr(buildQrSvg(pedido.url, grande ? 360 : 240));
       setSituacao('Esperando o celular…');
       const inicio = Date.now();
       while (vivo && Date.now() < pedido.expiraEm) {
@@ -48,7 +51,9 @@ function PorQr({ aoUsarEmail }: { aoUsarEmail: () => void }) {
         await dorme(passou < 120_000 ? pedido.intervaloMs : passou < 300_000 ? 15_000 : 20_000);
         if (!vivo) return;
         // Aba escondida ou janela sem foco (a pessoa foi para outro programa): não pergunta.
-        if (document.visibilityState === 'hidden' || !document.hasFocus()) continue;
+        // Na TV o app está sempre na frente e algumas (LG antiga) dizem que a página
+        // não tem foco: ali só a aba escondida conta, senão o QR nunca entraria.
+        if (document.visibilityState === 'hidden' || (!ehTv() && !document.hasFocus())) continue;
         let r: boolean | null;
         try { r = await conferirAprovacao(pedido); } catch { r = false; }
         if (r === true) { setSituacao('Pronto! Sincronizando…'); return; }
@@ -59,21 +64,34 @@ function PorQr({ aoUsarEmail }: { aoUsarEmail: () => void }) {
       setVencido(true);
     })();
     return () => { vivo = false; };
-  }, [rodada]);
+  }, [rodada, grande]);
+
+  const novoQr = () => { setVencido(false); setCodigo(''); setQr(''); setSituacao('Pedindo um código…'); setRodada((n) => n + 1); };
 
   return (
-    <div className="conta-caixa" data-testid="conta-qr">
-      <p>No celular com o Ovion e a sua conta, leia o QR com a câmera. Ou abra Ajustes &gt; Conta Ovion &gt; Entrar numa TV e digite o código:</p>
+    <div className={`conta-caixa conta-qr-caixa${grande ? ' grande' : ''}`} data-testid="conta-qr">
       <div className="conta-qr-linha">
-        {qr && !vencido ? <div className="conta-qr" dangerouslySetInnerHTML={{ __html: qr }} /> : <div className="conta-qr" />}
-        <div>
-          <div className="conta-qr-codigo">{vencido ? '' : codigo || '…'}</div>
-          <p className="conta-dica">{situacao}</p>
-          {vencido && <button type="button" className="ajustes-botao" onClick={() => { setVencido(false); setCodigo(''); setQr(''); setSituacao('Pedindo um código…'); setRodada((n) => n + 1); }} data-testid="conta-novo-qr">Gerar novo QR</button>}
+        <div className="conta-qr-lado">
+          {qr && !vencido ? <div className="conta-qr" dangerouslySetInnerHTML={{ __html: qr }} /> : (
+            <div className="conta-qr conta-qr-vazio">
+              {vencido
+                ? <button type="button" className="ajustes-botao destaque" onClick={novoQr} autoFocus={grande} data-testid="conta-novo-qr">Gerar novo QR</button>
+                : <span className="ovion-pulsa">…</span>}
+            </div>
+          )}
+          <p className="conta-dica conta-qr-situacao" role="status">{situacao}</p>
         </div>
-      </div>
-      <div className="conta-linha">
-        <button type="button" className="ajustes-botao" onClick={aoUsarEmail} data-testid="conta-usar-email">Entrar com e-mail e senha</button>
+        <div className="conta-qr-passos">
+          <h2>Entre pelo celular, sem digitar</h2>
+          <ol>
+            <li>Abra a <strong>câmera do celular</strong> e aponte para o QR.</li>
+            <li>Toque no link que aparecer e entre na sua conta, se pedir.</li>
+            <li>Toque em <strong>Entrar nesta TV</strong>. Pronto: a TV entra sozinha.</li>
+          </ol>
+          <p className="conta-qr-ou">Sem câmera? No celular ou no computador, abra o Ovion em <strong>Ajustes &gt; Entrar numa TV</strong> e digite:</p>
+          <div className="conta-qr-codigo" data-testid="conta-qr-codigo">{vencido ? '— — —' : codigo || '…'}</div>
+          <button type="button" className="ajustes-botao conta-qr-email" onClick={aoUsarEmail} autoFocus={grande && !vencido} data-testid="conta-usar-email">Prefiro digitar e-mail e senha</button>
+        </div>
       </div>
     </div>
   );

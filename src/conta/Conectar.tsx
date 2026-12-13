@@ -1,12 +1,15 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AprovarTv, EntrarComEmail, useConta } from './ContaSaimo';
+import { EntrarComEmail, useConta } from './ContaSaimo';
+import { ConectarTv } from './ConectarTv';
 import { codigoDoQr } from './conta';
+import { MarcaOvion } from '../ovion/Logo';
 import './conta.css';
 
 /**
  * /conectar?c=ABCD2345: aonde leva o QR da TV. Com o app Ovion no celular, o
  * link abre o app; sem o app, abre aqui. Logado: um toque aprova a TV. Sem
- * conta: entra com o e-mail aqui mesmo e aprova em seguida.
+ * conta: entra com o e-mail aqui mesmo e aprova em seguida. Sem código no
+ * endereço (veio de Ajustes > Entrar numa TV): lê o QR com a câmera ou digita.
  */
 export default function Conectar() {
   const [busca] = useSearchParams();
@@ -18,22 +21,23 @@ export default function Conectar() {
 
   return (
     <main className="conectar">
-      <h1>Entrar na TV com a Conta Ovion</h1>
-      {legivel && <p className="conectar-codigo">{legivel}</p>}
+      <MarcaOvion tamanho={48} />
+      <h1>Entrar numa TV com a sua conta</h1>
       {!conta.token ? (
-        <>
-          <p>Primeiro entre na sua conta. Depois é só confirmar a TV.</p>
-          <EntrarComEmail texto="Entre com o seu e-mail (chega um código de 6 números)." />
-        </>
+        <div className="conectar-caixa">
+          {legivel && <p className="conectar-codigo">{legivel}</p>}
+          <h2>1. Entre na sua conta neste celular</h2>
+          <p>Depois é só confirmar a TV com um toque.</p>
+          <EntrarComEmail texto=" " />
+        </div>
       ) : (
         <>
-          <p>Conta: <strong>{conta.email}</strong>. Confira se o código é o mesmo que aparece na TV e confirme.</p>
-          <AprovarTv inicial={legivel} />
+          <p>Conta: <strong>{conta.email}</strong></p>
+          <ConectarTv inicial={legivel} />
         </>
       )}
       <p className="conectar-rodape">
-        No celular com o app Ovion: Ajustes &gt; Conta Ovion &gt; Entrar numa TV.
-        {' '}<button className="ajustes-botao" onClick={() => navigate('/home')}>Ir para o Ovion</button>
+        <button className="ajustes-botao" onClick={() => navigate('/home')}>Ir para o Ovion</button>
       </p>
     </main>
   );

@@ -1,0 +1,99 @@
+/**
+ * Entrar numa TV (ou outro aparelho) com a conta deste celular/computador: ler o
+ * QR que aparece na TV com a câmera, ou digitar o código. Fica em /conectar e em
+ * Ajustes > Conta Ovion.
+ *
+ * O leitor usa o BarcodeDetector do navegador (Chrome/Android). Onde ele não
+ * existe (iPhone), a própria câmera do celular lê o QR e abre /conectar já com o
+ * código: a dica diz isso.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { AprovarTv } from './ContaSaimo';
+import { codigoDoQr } from './conta';
+import { IconeMaterial } from '../components/IconeMaterial';
+
+interface Detector { detect(fonte: HTMLVideoElement): Promise<{ rawValue: string }[]> }
+type ConstrutorDetector = new (o: { formats: string[] }) => Detector;
+
+function detectorDeQr(): ConstrutorDetector | null {
+  const w = window as unknown as { BarcodeDetector?: ConstrutorDetector };
+  return typeof w.BarcodeDetector === 'function' && !!navigator.mediaDevices?.getUserMedia ? w.BarcodeDetector : null;
+}
+
+const legivel = (c: string) => (c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c);
+
+function LerQr({ aoLer, aoFechar }: { aoLer: (codigo: string) => void; aoFechar: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [erro, setErro] = useState('');
+  const lido = useRef(aoLer);
+  useEffect(() => { lido.current = aoLer; }, [aoLer]);
+
+  useEffect(() => {
+    const Construtor = detectorDeQr();
+    if (!Construtor) return;
+    let vivo = true;
+    let fluxo: MediaStream | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const detector = new Construtor({ formats: ['qr_code'] });
+    const procurar = async () => {
+      if (!vivo || !video.current) return;
+      try {
+        const achados = await detector.detect(video.current);
+        for (const a of achados) {
+          const c = codigoDoQr(a.rawValue);
+          if (c && c.length === 8) { lido.current(c); return; }
+        }
+      } catch { /* quadro ainda vazio */ }
+      if (vivo) timer = setTimeout(() => void procurar(), 250);
+    };
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then((f) => {
+        if (!vivo) { f.getTracks().forEach((t) => t.stop()); return; }
+        fluxo = f;
+        if (video.current) { video.current.srcObject = f; void video.current.play().catch(() => {}); }
+        void procurar();
+      })
+      .catch(() => setErro('Não deu para abrir a câmera. Permita a câmera no navegador ou digite o código abaixo.'));
+    return () => {
+      vivo = false;
+      if (timer) clearTimeout(timer);
+      fluxo?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  return (
+    <div>
+      {erro ? <p className="conta-erro">{erro}</p> : (
+        <div className="conectar-camera"><video ref={video} muted playsInline /></div>
+      )}
+      <button type="button" className="ajustes-botao" onClick={aoFechar}>Fechar a câmera</button>
+    </div>
+  );
+}
+
+export function ConectarTv({ inicial = '' }: { inicial?: string }) {
+  const [codigo, setCodigo] = useState(inicial);
+  const [lendo, setLendo] = useState(false);
+  const podeLer = detectorDeQr() !== null;
+
+  return (
+    <div className="conta-tv-destaque" data-testid="conectar-tv">
+      <IconeMaterial nome="qr" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h3>Entrar numa TV ou outro aparelho</h3>
+        <p>Na TV, a tela de entrada mostra um QR code e um código. {codigo
+          ? 'Confira se o código abaixo é o mesmo da TV e toque em Entrar nesta TV.'
+          : podeLer ? 'Leia o QR com o botão abaixo ou digite o código.' : 'Aponte a câmera do celular para o QR (ele abre esta página já com o código) ou digite o código.'}</p>
+        {podeLer && !lendo && !codigo && (
+          <div className="conta-linha">
+            <button type="button" className="ajustes-botao destaque" onClick={() => setLendo(true)} data-testid="conectar-ler-qr">
+              Ler o QR da TV
+            </button>
+          </div>
+        )}
+        {lendo && <LerQr aoLer={(c) => { setCodigo(legivel(c)); setLendo(false); }} aoFechar={() => setLendo(false)} />}
+        {!lendo && <AprovarTv inicial={codigo} aoAprovar={() => setCodigo('')} />}
+      </div>
+    </div>
+  );
+}

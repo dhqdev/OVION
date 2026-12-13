@@ -12,11 +12,24 @@ export interface ItemVitrine {
   fundo: string;   // backdrop (paisagem)
   cartaz: string;  // pôster (retrato)
   resumo: string;
+  /** Gêneros em português (até 3). */
+  generos?: string[];
+  /** Posição na lista de em alta da semana (1 = o mais visto). */
+  posicao?: number;
 }
 
-const CHAVE = 'ovion-vitrine-v1';
+const CHAVE = 'ovion-vitrine-v2';
 const VALIDADE = 6 * 3_600_000;
 const IMG = 'https://image.tmdb.org/t/p/';
+
+/** Gêneros do TMDB (filmes e séries) pelo id, já em português. */
+const GENEROS: Record<number, string> = {
+  28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia', 80: 'Crime', 99: 'Documentário', 18: 'Drama',
+  10751: 'Família', 14: 'Fantasia', 36: 'História', 27: 'Terror', 10402: 'Música', 9648: 'Mistério',
+  10749: 'Romance', 878: 'Ficção científica', 10770: 'Filme de TV', 53: 'Suspense', 10752: 'Guerra',
+  37: 'Faroeste', 10759: 'Ação e aventura', 10762: 'Infantil', 10763: 'Jornalismo', 10764: 'Reality',
+  10765: 'Ficção e fantasia', 10766: 'Novela', 10767: 'Talk show', 10768: 'Guerra e política',
+};
 
 function lerCache(): { em: number; itens: ItemVitrine[] } | null {
   try {
@@ -32,17 +45,19 @@ async function buscar(): Promise<ItemVitrine[]> {
   if (!r.ok) throw new Error('tmdb ' + r.status);
   const j = await r.json();
   type Cru = { media_type?: string; backdrop_path?: string; poster_path?: string; adult?: boolean; title?: string; name?: string;
-    release_date?: string; first_air_date?: string; overview?: string };
+    release_date?: string; first_air_date?: string; overview?: string; genre_ids?: number[] };
   const itens: ItemVitrine[] = ((Array.isArray(j?.results) ? j.results : []) as Cru[])
     .filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && x.backdrop_path && x.poster_path && !x.adult)
     .slice(0, 20)
-    .map((x): ItemVitrine => ({
+    .map((x, i): ItemVitrine => ({
       titulo: String(x.title || x.name || ''),
       tipo: x.media_type === 'movie' ? 'f' : 's',
       ano: String(x.release_date || x.first_air_date || '').slice(0, 4),
       fundo: IMG + 'w1280' + x.backdrop_path,
       cartaz: IMG + 'w500' + x.poster_path,
       resumo: String(x.overview || ''),
+      generos: (Array.isArray(x.genre_ids) ? x.genre_ids : []).map((g) => GENEROS[g]).filter(Boolean).slice(0, 3),
+      posicao: i + 1,
     }));
   try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), itens })); } catch { /* cheio */ }
   return itens;
@@ -79,7 +94,25 @@ export function useVitrine(): ItemVitrine[] {
 const CHAVE_PROXIMO = 'ovion-vitrine-proximo';
 let daVisita: ItemVitrine | null = null;
 
+const ouvintesDestaque = new Set<() => void>();
+
+/** Troca o destaque (a escolha de perfil passa pelos títulos em alta, um de cada vez). */
+export function trocarDestaque(i: ItemVitrine): void {
+  daVisita = i;
+  ouvintesDestaque.forEach((f) => f());
+}
+
 export function useDestaque(itens: ItemVitrine[]): ItemVitrine | null {
+  const [, setV] = useState(0);
+  useEffect(() => {
+    const f = () => setV((n) => n + 1);
+    ouvintesDestaque.add(f);
+    return () => { ouvintesDestaque.delete(f); };
+  }, []);
+  return destaqueDaVisita(itens);
+}
+
+function destaqueDaVisita(itens: ItemVitrine[]): ItemVitrine | null {
   if (daVisita || !itens.length) return daVisita;
   const top = itens.slice(0, 10);
   let guardado: string | null = null;
