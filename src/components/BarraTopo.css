@@ -144,11 +144,26 @@
   padding: 0 8px 0 4px;
 }
 
-/* Telas largas e estreitas: abas só com ícone quando falta lugar. */
-@media (max-width: 1060px) {
-  .barra-abas button span { display: none; }
-  .barra-abas button .barra-aba-dot { display: block; }
-  .barra-abas button { padding: 0 12px; }
+/* Quando falta lugar (o BarraTopo.tsx mede): primeiro as abas ficam só com
+   ícone; se ainda não couber, sai o relógio e a busca encolhe. */
+.barra-topo.aperto-1 .barra-abas button span,
+.barra-topo.aperto-2 .barra-abas button span { display: none; }
+.barra-topo.aperto-1 .barra-abas button .barra-aba-dot,
+.barra-topo.aperto-2 .barra-abas button .barra-aba-dot { display: block; }
+.barra-topo.aperto-1 .barra-abas button,
+.barra-topo.aperto-2 .barra-abas button { padding: 0 12px; }
+.barra-topo.aperto-2 { gap: 8px; }
+.barra-topo.aperto-2 .barra-logo > span { display: none; }
+.barra-topo.aperto-2 .barra-relogio { display: none; }
+.barra-topo.aperto-2 .busca-universal-lugar.bu-topo { width: 140px; }
+.barra-topo.aperto-2 .busca-universal.bu-topo kbd { display: none; }
+/* Nada pode empurrar o perfil para fora da barra. */
+.barra-topo > * { flex-shrink: 0; }
+.barra-topo > .barra-abas { flex-shrink: 1; min-width: 0; }
+
+/* Toque (iPad): o atalho "/" do teclado não serve. */
+@media (pointer: coarse) {
+  .busca-universal.bu-topo kbd { display: none; }
 }
 
 /* Celular tem a navegação própria, embaixo. */

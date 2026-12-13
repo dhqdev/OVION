@@ -1598,6 +1598,37 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   }, [posicaoDoEvento]);
 
   const [previa, setPrevia] = useState<{ fracao: number; tempo: number } | null>(null);
+  /** Arraste com o dedo (iPad, celular): a prévia sobe mais, para o dedo não cobrir. */
+  const [arrasteDedo, setArrasteDedo] = useState(false);
+
+  // iPad/iPhone: segurar a barra abria a seleção de texto do iOS (a lupa e a
+  // alça azul) por cima da prévia. Cancelar o touchstart (não passivo) desliga
+  // a seleção, a lupa e o menu do toque longo; os pointer events seguem vindo.
+  const barraComToqueRef = useRef<{ barra: HTMLDivElement; soltar: () => void } | null>(null);
+  useEffect(() => {
+    // Roda a cada render, mas só liga de novo quando a barra muda (ela monta depois do vazio).
+    const barra = progressRef.current;
+    if (barraComToqueRef.current?.barra === barra) return;
+    barraComToqueRef.current?.soltar();
+    barraComToqueRef.current = null;
+    if (!barra) return;
+    const segurar = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    const semMenu = (e: Event) => e.preventDefault();
+    barra.addEventListener('touchstart', segurar, { passive: false });
+    barra.addEventListener('touchmove', segurar, { passive: false });
+    barra.addEventListener('contextmenu', semMenu);
+    barra.addEventListener('selectstart', semMenu);
+    barraComToqueRef.current = {
+      barra,
+      soltar: () => {
+        barra.removeEventListener('touchstart', segurar);
+        barra.removeEventListener('touchmove', segurar);
+        barra.removeEventListener('contextmenu', semMenu);
+        barra.removeEventListener('selectstart', semMenu);
+      },
+    };
+  });
+  useEffect(() => () => { barraComToqueRef.current?.soltar(); barraComToqueRef.current = null; }, []);
   const previaVideoRef = useRef<HTMLVideoElement>(null);
   /** O que aparece na prévia: o último quadro pronto (nunca fica preto enquanto o próximo carrega). */
   const previaCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -1751,6 +1782,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    // Uma seleção que o iOS já tenha começado some antes de a prévia aparecer.
+    window.getSelection()?.removeAllRanges();
+    setArrasteDedo(e.pointerType !== 'mouse');
     setArrastando(true);
     // Com prévia, o filme só pula ao soltar; sem ela (TV), segue o dedo como antes.
     if (comPrevia) mostrarPrevia(e.clientX);
@@ -2508,7 +2542,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         <div className="controls-bottom" onClick={(e) => e.stopPropagation()}>
           {/* Progress bar */}
           <div
-            className="progress-container"
+            className={`progress-container${arrastando ? ' arrastando' : ''}${arrasteDedo ? ' dedo' : ''}`}
             ref={progressRef}
             role="slider"
             aria-label="Progresso"
@@ -2540,7 +2574,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               <div
                 ref={previaCaixaRef}
                 className={`progress-previa${previa ? ' visivel' : ''}`}
-                style={{ left: `clamp(84px, ${(previa?.fracao ?? 0) * 100}%, calc(100% - 84px))` }}
+                style={{ left: `clamp(var(--previa-meia, 84px), ${(previa?.fracao ?? 0) * 100}%, calc(100% - var(--previa-meia, 84px)))` }}
                 aria-hidden="true"
               >
                 {/* O vídeo da prévia fica por baixo, invisível: quem aparece é o último quadro pronto. */}
