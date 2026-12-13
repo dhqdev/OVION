@@ -74,10 +74,9 @@ class Config:
     # Watchtower: http://watchtower:8080/v1/update). Vazio: o painel mostra como atualizar à mão.
     webhook_atualizar: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_ATUALIZAR", "").strip())
     webhook_token: str = field(default_factory=lambda: os.getenv("OVION_WEBHOOK_TOKEN", "").strip())
-    # Botão "Atualizar" do GitHub Actions (.github/workflows/atualizar.yml): no fim ele chama
-    # POST /api/admin/atualizacao/disparar com este token (o mesmo no segredo OVION_TOKEN_ATUALIZAR do
-    # GitHub). Vazio: a rota não existe e o servidor só atualiza pelo painel.
-    token_atualizar: str = field(default_factory=lambda: os.getenv("OVION_TOKEN_ATUALIZAR", "").strip())
+    # Atualização sozinha: a cada poucos minutos o servidor confere se o GitHub publicou imagem nova e,
+    # se publicou, se atualiza (pelo ovion-atualizador ou pelo webhook). 0 = só pelo botão do painel.
+    atualizar_sozinho: bool = field(default_factory=lambda: os.getenv("OVION_ATUALIZAR_SOZINHO", "1").strip().lower() not in ("0", "false", "nao", "não", "no"))
     # Pasta que o serviço ovion-atualizador (deploy/portainer-stack.yml) vigia: sem webhook, o botão
     # deixa um pedido aqui e ele baixa a imagem nova e reinicia o app.
     pasta_atualizador: str = field(default_factory=lambda: os.getenv("OVION_PASTA_ATUALIZADOR", "/data/atualizador").strip())

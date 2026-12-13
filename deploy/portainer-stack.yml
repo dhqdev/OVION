@@ -42,9 +42,8 @@ services:
       - TZ=America/Sao_Paulo
       # --- Botão "Atualizar agora" no painel ---
       # Funciona sozinho com o serviço ovion-atualizador (abaixo). Não precisa de webhook.
-      # Botão "Atualizar" do GitHub Actions: com o mesmo valor no segredo OVION_TOKEN_ATUALIZAR do
-      # GitHub, ele mesmo atualiza este servidor no fim (gere com: openssl rand -hex 32). Vazio: desligado.
-      - OVION_TOKEN_ATUALIZAR=
+      # Também atualiza sozinho: a cada 2 min confere se o GitHub publicou imagem nova (0 = só pelo botão).
+      - OVION_ATUALIZAR_SOZINHO=1
       # --- E-mail (opcional: código de acesso por e-mail) ---
       - SMTP_HOST=
       - SMTP_PORTA=587

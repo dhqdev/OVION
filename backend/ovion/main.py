@@ -44,9 +44,11 @@ async def ciclo(_: FastAPI):
     preparar_banco()
     log.info("Ovion %s no ar%s", __version__, f" (commit {atualizacao.COMMIT[:7]})" if atualizacao.COMMIT else "")
     gravando = asyncio.create_task(uso.laco_de_gravacao())
+    atualizando = asyncio.create_task(atualizacao.laco_automatico())
     whatsapp.iniciar()
     yield
     gravando.cancel()
+    atualizando.cancel()
     await whatsapp.parar()
     uso.gravar_agora(db.sessao)  # o tráfego somado em memória não se perde ao reiniciar
     await proxy.fechar_cliente()

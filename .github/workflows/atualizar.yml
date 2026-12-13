@@ -14,9 +14,8 @@ name: Atualizar
 # As TVs (LG e Samsung) e os apps de celular/computador abrem o site: quando o servidor atualiza,
 # eles já pegam a versão nova sem reinstalar.
 #
-# Para o passo 5 o servidor precisa de OVION_TOKEN_ATUALIZAR (no Portainer, no ovion-app) e o mesmo
-# valor no segredo OVION_TOKEN_ATUALIZAR do GitHub. Sem ele, o resto sai igual e o painel mostra
-# "Atualizar agora". Endereço do servidor: variável OVION_URL (padrão https://ovion.tekvosoft.com).
+# Passo 5: o servidor se atualiza sozinho (confere a cada 2 min se há imagem nova; backend/ovion/atualizacao.py)
+# e aqui só se espera ele subir com o commit novo. Endereço: variável OVION_URL (padrão https://ovion.tekvosoft.com).
 #
 # Versão (a partir da última tag v*): sobe o patch; [minor] ou [major]/BREAKING no título de algum
 # commit sobem mais; "version" do package.json maior que a última tag vence.
@@ -439,24 +438,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Pedir a atualização ao servidor
-        id: pedir
-        env:
-          TOKEN: ${{ secrets.OVION_TOKEN_ATUALIZAR }}
+      # O servidor confere sozinho a cada 2 min se há imagem nova e se atualiza (OVION_ATUALIZAR_SOZINHO).
+      - name: Esperar o servidor se atualizar sozinho
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::warning title=Servidor::sem o segredo OVION_TOKEN_ATUALIZAR: a imagem nova está publicada; aperte \"Atualizar agora\" no painel"
-            echo "pedido=nao" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          R=$(curl -sS -o /tmp/resp -w '%{http_code}' -X POST "$OVION_URL/api/admin/atualizacao/disparar" -H "authorization: Bearer $TOKEN" || echo 000)
-          echo "O servidor respondeu $R: $(cat /tmp/resp 2>/dev/null)"
-          [ "$R" = 200 ] || { echo "::error title=Servidor::não aceitou o pedido ($R): $(cat /tmp/resp 2>/dev/null)"; exit 1; }
-          echo "pedido=sim" >> "$GITHUB_OUTPUT"
-
-      - name: Esperar o servidor subir com o commit novo
-        if: steps.pedir.outputs.pedido == 'sim'
-        run: |
-          for i in $(seq 1 60); do
+          for i in $(seq 1 90); do
             C=$(curl -fsS "$OVION_URL/api/versao" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
             if [ "$C" = "$GITHUB_SHA" ]; then
               echo "No ar com ${GITHUB_SHA:0:7} depois de $((i * 10)) s."
@@ -465,15 +450,13 @@ jobs:
             fi
             sleep 10
           done
-          echo "::error title=Servidor::depois de 10 min o servidor ainda não está com ${GITHUB_SHA:0:7} (commit no ar: ${C:-?})"
+          echo "::error title=Servidor::depois de 15 min $OVION_URL ainda não está com ${GITHUB_SHA:0:7} (no ar: ${C:-?}). Aperte \"Atualizar agora\" no painel."
           exit 1
 
       - uses: actions/setup-node@v7
-        if: steps.pedir.outputs.pedido == 'sim'
         with:
           node-version: 24
       - name: Telas no endereço público (sem conta)
-        if: steps.pedir.outputs.pedido == 'sim'
         env:
           OVION_FOTOS: telas-no-ar
         run: |
@@ -481,7 +464,7 @@ jobs:
           tests/telas/node_modules/.bin/playwright install --with-deps --only-shell chromium
           node tests/telas/telas.mjs
       - uses: actions/upload-artifact@v4
-        if: always() && steps.pedir.outputs.pedido == 'sim'
+        if: always()
         with:
           name: telas-no-ar
           path: telas-no-ar/

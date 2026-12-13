@@ -650,20 +650,30 @@ def test_aviso_de_atualizacao(cliente, monkeypatch):
     assert cliente.get("/api/admin/atualizacao?forcar=1", headers=h(t)).json()["nova"] is None
 
 
-def test_atualizacao_disparada_pelo_github(cliente, monkeypatch, tmp_path):
+def test_atualizacao_sozinha(cliente, monkeypatch, tmp_path):
+    import asyncio
     from ovion import atualizacao, config
-    url = "/api/admin/atualizacao/disparar"
-    assert cliente.post(url, headers={"authorization": "Bearer x"}).status_code == 404  # sem token: desligado
-    monkeypatch.setattr(config.config, "token_atualizar", "segredo-do-github")
     monkeypatch.setattr(config.config, "pasta_atualizador", str(tmp_path))
-    assert cliente.post(url).status_code == 401
-    assert cliente.post(url, headers={"authorization": "Bearer errado"}).status_code == 401
-    # Com o token certo, mas sem o ovion-atualizador rodando: avisa que falta.
-    assert cliente.post(url, headers={"authorization": "Bearer segredo-do-github"}).status_code == 400
+    monkeypatch.setattr(atualizacao, "_pedido_auto", {"commit": "", "em": 0.0})
+
+    async def falsa(_ref):
+        return {"commit": "b" * 40, "versao": "", "criadaEm": "2026-12-10T12:00:00Z", "mensagem": ""}
+    monkeypatch.setattr(atualizacao, "ultima_publicada", falsa)
+    monkeypatch.setattr(atualizacao, "COMMIT", "a" * 40)
+    monkeypatch.setattr(atualizacao, "CONSTRUIDO_EM", "2026-12-01T00:00:00Z")
+    rodar = lambda: asyncio.run(atualizacao.conferir_e_atualizar())  # noqa: E731
+    assert rodar() is False  # sem o ovion-atualizador rodando: nada a fazer
     (tmp_path / "vivo").write_text(str(time.time()))
-    r = cliente.post(url, headers={"authorization": "Bearer segredo-do-github"})
-    assert r.status_code == 200 and (tmp_path / "pedido").exists()
-    assert atualizacao.modo_aplicar() == "atualizador"
+    assert rodar() is True and (tmp_path / "pedido").exists()
+    assert rodar() is False  # pedido ainda na fila
+    (tmp_path / "pedido").unlink()
+    assert rodar() is False  # mesmo commit já pedido há pouco: não repete
+    monkeypatch.setattr(atualizacao, "COMMIT", "b" * 40)
+    monkeypatch.setattr(atualizacao, "_pedido_auto", {"commit": "", "em": 0.0})
+    assert rodar() is False  # já está na última
+    monkeypatch.setattr(config.config, "atualizar_sozinho", False)
+    monkeypatch.setattr(atualizacao, "COMMIT", "a" * 40)
+    assert rodar() is False  # desligado
 
 
 def test_tmdb_troca_de_chave_quando_uma_cai(cliente, monkeypatch):

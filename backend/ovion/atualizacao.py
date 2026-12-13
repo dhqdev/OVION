@@ -10,12 +10,13 @@ Aplicar ("Atualizar agora"), o primeiro que existir:
 - serviço ovion-atualizador da stack (deploy/portainer-stack.yml): o painel deixa um arquivo
   `pedido` em OVION_PASTA_ATUALIZADOR (/data/atualizador) e ele roda `docker service update`.
   Ele escreve `vivo` (hora) a cada poucos segundos: é assim que se sabe que está rodando.
-O próprio botão Atualizar do GitHub também pede, por POST /api/admin/atualizacao/disparar com
-OVION_TOKEN_ATUALIZAR (rotas/admin.py).
+Sozinho (OVION_ATUALIZAR_SOZINHO, ligado por padrão): laco_automatico confere a cada 2 min e, com
+imagem nova publicada, pede a atualização do mesmo jeito. Assim cada push na main chega ao ar sem clique.
 Sem nenhum dos dois, o painel mostra o que falta e como atualizar à mão.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
@@ -200,3 +201,36 @@ async def aplicar() -> None:
     if r.status_code >= 400:
         raise RuntimeError(f"O webhook respondeu {r.status_code}")
     _cache.update(em=0.0, dados=None)
+
+
+AUTOMATICO_S = 2 * 60
+# Commit já pedido e quando: se a atualização falhar, não pede o mesmo commit de novo a cada volta.
+_pedido_auto: dict[str, Any] = {"commit": "", "em": 0.0}
+REPETIR_S = 30 * 60
+
+
+async def conferir_e_atualizar() -> bool:
+    """Uma volta da atualização sozinha. True = pediu a atualização."""
+    if not cfg.config.atualizar_sozinho or modo_aplicar() is None or atualizador()["pedidoPendente"]:
+        return False
+    d = await verificar(forcar=True)
+    if d["nova"] is not True:
+        return False
+    commit = (d["ultima"] or {}).get("commit", "")
+    if commit == _pedido_auto["commit"] and time.time() - _pedido_auto["em"] < REPETIR_S:
+        return False
+    log.info("Imagem nova publicada (%s): atualizando sozinho", commit[:7])
+    _pedido_auto.update(commit=commit, em=time.time())
+    await aplicar()
+    return True
+
+
+async def laco_automatico() -> None:
+    """Roda enquanto o servidor estiver no ar (ver main.ciclo)."""
+    await asyncio.sleep(60)  # deixa o servidor subir antes da primeira conferida
+    while True:
+        try:
+            await conferir_e_atualizar()
+        except Exception as e:  # noqa: BLE001 (sem internet, registro fora...)
+            log.info("Atualização sozinha: não deu para conferir agora (%s)", e)
+        await asyncio.sleep(AUTOMATICO_S)

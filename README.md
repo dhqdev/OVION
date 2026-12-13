@@ -417,14 +417,13 @@ Um workflow só: [`atualizar.yml`](.github/workflows/atualizar.yml).
   2. apps de computador (Windows, Mac, Linux) só se `apps/desktop/` mudou (ou se escolher "montar de novo");
   3. apps de TV e Android e a imagem Docker (`latest`, `sha-xxxxxxx` e a versão);
   4. versão nova `vX.Y.Z` e a release (`ovion-X.Y.Z.tar.gz`/`.zip`);
-  5. o servidor no ar: pede a atualização, espera subir com o commit novo e abre as telas no endereço público.
+  5. o servidor no ar: ele se atualiza sozinho; o workflow espera subir com o commit novo e abre as telas no endereço público.
 
 As TVs e os apps abrem o site, então pegam a versão nova sem reinstalar.
 
-Para o passo 5, ponha o mesmo valor secreto em dois lugares: `OVION_TOKEN_ATUALIZAR` no `ovion-app`
-(Portainer) e no segredo `OVION_TOKEN_ATUALIZAR` do GitHub (**Settings → Secrets and variables → Actions**).
-O endereço vem da variável `OVION_URL` (padrão `https://ovion.tekvosoft.com`). Sem o token, o resto sai
-igual e o painel mostra **Atualizar agora**.
+O servidor se atualiza sozinho: a cada 2 minutos confere se há imagem nova e, se houver, pede ao
+`ovion-atualizador` (`OVION_ATUALIZAR_SOZINHO=0` desliga; aí só pelo **Atualizar agora** do painel).
+O passo 5 só espera ele subir com o commit novo em `OVION_URL` (variável do GitHub; padrão `https://ovion.tekvosoft.com`).
 
 A versão conta a partir da última tag:
 
