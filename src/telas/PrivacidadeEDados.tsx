@@ -14,7 +14,7 @@ import { useConta } from '../conta/ContaOvion';
 import { SITE } from '../landing/config';
 
 const LIMPAR: { id: string; rotulo: string; sobre: string; chaves: string[]; feito: string }[] = [
-  { id: 'continuar', rotulo: 'Continue assistindo', sobre: 'Onde você parou em filmes e séries', chaves: ['saimo-continuar'], feito: 'Continue assistindo limpo' },
+  { id: 'continuar', rotulo: 'Continue assistindo', sobre: 'Onde você parou em filmes e séries', chaves: ['saimo-continuar', 'ovion-canais-vistos'], feito: 'Continue assistindo limpo' },
   { id: 'buscas', rotulo: 'Buscas recentes', sobre: 'O que você procurou na busca', chaves: ['saimo-buscas-recentes'], feito: 'Buscas recentes apagadas' },
   { id: 'radios', rotulo: 'Rádios ouvidas', sobre: 'As rádios tocadas por último', chaves: ['saimo-radios-recentes'], feito: 'Rádios ouvidas apagadas' },
   { id: 'favoritos', rotulo: 'Favoritos', sobre: 'Canais, rádios, filmes e séries marcados', chaves: ['tv-favorites', 'saimo-vod-favoritos', 'saimo-radios-favoritas'], feito: 'Favoritos apagados' },

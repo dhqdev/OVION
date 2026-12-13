@@ -130,7 +130,7 @@ export function avatarValido(avatar: string): boolean {
 const DO_PERFIL = new Set([
   'tv-favorites', 'tv-last-channel', 'saimo-vod-favoritos', 'saimo-continuar', 'saimo-buscas-recentes',
   'saimo-radios-recentes', 'saimo-radios-favoritas', 'saimo-novelinhas-progresso', 'current-movie-id', 'saimo-assistidos', 'saimo-novos-episodios', 'saimo-remocoes',
-  'saimo-curtidas', 'ovion-gostos', 'ovion-destaque-v1', 'ovion-sugestoes-v1',
+  'saimo-curtidas', 'ovion-gostos', 'ovion-canais-vistos', 'ovion-destaque-v1', 'ovion-sugestoes-v1',
 ]);
 const PREFIXOS_DO_PERFIL = ['movie-progress-'];
 

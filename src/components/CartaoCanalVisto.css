@@ -1,0 +1,14 @@
+/* Cartão de canal no Continuar assistindo (CartaoCanalVisto.tsx). Fundo liso, sem gradiente:
+   a TV pinta tudo na CPU. */
+.cartao-canal-visto .cartao-deitado-img { background: #1b1e30; }
+.cartao-canal-visto .cartao-deitado-img::after { display: none; }
+.cartao-canal-visto .channel-icon-tile.cartao-canal-logo { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); }
+.cartao-canal-vivo {
+  position: absolute; top: 10px; left: 10px; z-index: 1; display: flex; align-items: center;
+  padding: 3px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em;
+  text-transform: uppercase; color: #fff; background: #dc2626;
+}
+.cartao-canal-vivo i { width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #fff; }
+.cartao-canal-visto .cartao-deitado-nome { text-shadow: none; }
+.modo-tv .cartao-canal-vivo { top: 14px; left: 14px; padding: 4px 12px; font-size: 16px; }
+.modo-tv .cartao-canal-vivo i { width: 9px; height: 9px; }

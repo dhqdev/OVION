@@ -16,6 +16,8 @@ import { BarraTopo } from '../components/BarraTopo';
 import { BuscaUniversal } from '../components/BuscaUniversal';
 import { CartaoTitulo } from '../components/CartaoTitulo';
 import { CartaoDeitado } from '../components/CartaoDeitado';
+import { CartaoCanalVisto } from '../components/CartaoCanalVisto';
+import { aoMudarCanaisVistos, canaisVistos, type CanalVisto } from '../services/canaisVistos';
 import { EsqueletoFileiras } from '../components/Esqueleto';
 import { CartaoCapa, CartaoRanking, Fileira, Heroi, HeroiCartaz, SemLista } from '../components/Telas';
 import { useEhCelular } from '../hooks/useEhCelular';
@@ -205,6 +207,9 @@ export function Inicio() {
   const [andamento, setAndamento] = useState(listaAndamento);
   const [parecidosAchados, setParecidos] = useState<{ de: string; itens: ItemPopular[] } | null>(null);
   useEffect(() => aoMudarAndamento(() => setAndamento(listaAndamento())), []);
+  // Os dois últimos canais do Ao vivo entram no Continuar assistindo (TV e computador).
+  const [vistos, setVistos] = useState(canaisVistos);
+  useEffect(() => aoMudarCanaisVistos(() => setVistos(canaisVistos())), []);
 
   // Novelinhas guardam o próprio ponto (episódio e segundo).
   const [novelinhas, setNovelinhas] = useState<{ n: Novelinha; ep: number; quando: number }[]>([]);
@@ -447,9 +452,10 @@ export function Inicio() {
    * novelinhas juntos, do que foi visto por último para o mais antigo.
    */
   const continuar = useMemo(() => [
-    ...andamento.map((a) => ({ chave: `v|${a.origem.tipo}|${a.origem.titulo}`, quando: a.quando || 0, a, nov: null })),
-    ...novelinhas.map((nov) => ({ chave: `n|${nov.n.id}`, quando: nov.quando, a: null, nov })),
-  ].sort((x, y) => y.quando - x.quando), [andamento, novelinhas]);
+    ...andamento.map((a) => ({ chave: `v|${a.origem.tipo}|${a.origem.titulo}`, quando: a.quando || 0, a, nov: null, canal: null })),
+    ...novelinhas.map((nov) => ({ chave: `n|${nov.n.id}`, quando: nov.quando, a: null, nov, canal: null })),
+    ...(deitado ? vistos.slice(0, 2) : []).map((canal: CanalVisto) => ({ chave: `c|${canal.id}`, quando: canal.quando, a: null, nov: null, canal })),
+  ].sort((x, y) => y.quando - x.quando), [andamento, novelinhas, vistos, deitado]);
 
   const famosas = populares ?? [];
   // Top 10 de filmes logo depois do Continue assistindo; o resto na ordem da lista.
@@ -461,7 +467,9 @@ export function Inicio() {
 
       {continuar.length > 0 && (
         <Fileira titulo="Continuar assistindo" className={`fileira-continuar${classeDeitada}`}>
-          {continuar.map(({ chave, a, nov }) => (a ? (deitado ? (
+          {continuar.map(({ chave, a, nov, canal }) => (canal ? (
+            <CartaoCanalVisto key={chave} canal={canal} tv={tv} aoAbrir={() => navigate(`/tv/${encodeURIComponent(canal.id)}`)} />
+          ) : a ? (deitado ? (
             <CartaoDeitado
               key={chave}
               item={a.origem}

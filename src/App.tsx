@@ -44,6 +44,7 @@ import { AvisoServicos } from './components/AvisoServicos';
 import { IntroAoEntrar } from './ovion/intro/IntroAoEntrar';
 import { PreviaCartao } from './components/PreviaCartao';
 import { EsqueletoAdmin, EsqueletoTela } from './components/Esqueleto';
+import { marcarCanalVisto } from './services/canaisVistos';
 
 /**
  * Celular: tela estreita, ou celular deitado. Deitado ele passa dos 768 px de
@@ -192,6 +193,7 @@ function TVPage() {
     setSelectedChannel(channel);
     setSelectedMovie(null);
     setLastChannelId(channel.id);
+    marcarCanalVisto(channel);
     if (naTv) setIsChannelsPanelOpen(false);
     showToast(isMultiScreen ? `Tela 1: ${channel.name}` : `Assistindo: ${channel.name}`, 'info');
   }, [isMultiScreen, activeSide, setLastChannelId, showToast, setSelectedChannel, naTv]);
@@ -588,6 +590,7 @@ function TVPage() {
                 if (activeSide === 'secondary') {
                   setSelectedChannel(ch);
                   setLastChannelId(ch.id);
+                  marcarCanalVisto(ch);
                   showToast(`Tela 1: ${ch.name}`, 'info');
                 } else {
                   setSecondChannel(ch);
