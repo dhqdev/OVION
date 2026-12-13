@@ -21,5 +21,7 @@
 .cntv-canal-texto strong { display: block; max-height: 58px; overflow: hidden; font-size: 24px; line-height: 29px; font-weight: 700; }
 .cntv-canal-texto small { display: block; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; line-height: 25px; color: rgba(255, 255, 255, 0.62); }
 .cntv-canal-texto .cntv-no-ar { color: #c4b5fd; font-weight: 600; }
-.cntv-ultimo { width: 520px; margin-bottom: 30px; background: #23263c; }
-.cntv-ultimo .cntv-canal-texto small { margin: 0 0 2px; }
+.cntv-continuar { margin-bottom: 14px; }
+.cntv-continuar h2 { margin: 0 0 16px; font-size: 30px; font-weight: 800; }
+.cntv-continuar .cntv-canal { background: #23263c; }
+.cntv-continuar .cntv-canal.no-ar { background: #35276b; }

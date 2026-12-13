@@ -12,6 +12,7 @@ import { compararPt } from '../utils/ordem';
 import { horaCurta } from '../utils/hora';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
 import { useDpad } from '../contexts/dpadContexto';
+import { canaisVistos, comoCanal } from '../services/canaisVistos';
 import { ChannelIcon } from './ChannelIcon';
 import { LinhaTv } from './FileiraTv';
 import './CanaisTv.css';
@@ -34,13 +35,13 @@ const JEITO: Record<string, { nome: string; cor: string }> = {
 const CORES = ['#a78bfa', '#38bdf8', '#f472b6', '#22c55e', '#f97316', '#2dd4bf'];
 const jeitoDe = (cat: string, i: number) => JEITO[cat] ?? { nome: cat, cor: CORES[i % CORES.length] };
 
-const CartaoDeCanal = memo(function CartaoDeCanal({ canal, noAr, aoAbrir }: {
-  canal: Channel; noAr: boolean; aoAbrir: (c: Channel) => void;
+const CartaoDeCanal = memo(function CartaoDeCanal({ canal, noAr, aoAbrir, className = '' }: {
+  canal: Channel; noAr: boolean; aoAbrir: (c: Channel) => void; className?: string;
 }) {
   const [prog, setProg] = useState(() => getCurrentProgram(canal.id)?.current ?? null);
   useEffect(() => onEPGUpdate(() => setProg(getCurrentProgram(canal.id)?.current ?? null)), [canal.id]);
   return (
-    <button type="button" className={`cntv-canal${noAr ? ' no-ar' : ''}`} data-channel-id={canal.id} onClick={() => aoAbrir(canal)}>
+    <button type="button" className={`cntv-canal${noAr ? ' no-ar' : ''}${className}`} data-channel-id={canal.id} onClick={() => aoAbrir(canal)}>
       <ChannelIcon channel={canal} size={88} />
       <span className="cntv-canal-texto">
         <strong>{canal.name}</strong>
@@ -76,6 +77,15 @@ export function CanaisTv({ canais, favoritos, categoria, canalAtual, ultimo, aoT
     const marcados = canais.filter((c) => favoritos.indexOf(c.id) >= 0);
     return marcados.length ? [{ categoria: FAVORITOS, lista: marcados }, ...out] : out;
   }, [canais, favoritos]);
+
+  // Continue assistindo: os últimos canais abertos (o da última visita, se a lista ainda não tem nada).
+  const [vistos] = useState(canaisVistos);
+  const recentes = useMemo(() => {
+    const porId = new Map(canais.map((c) => [c.id, c]));
+    const l = vistos.map((v) => porId.get(v.id) ?? comoCanal(v));
+    if (!l.length && ultimo) l.push(ultimo);
+    return l.slice(0, POR_LINHA);
+  }, [vistos, canais, ultimo]);
 
   // O foco acompanha a troca: entrou na categoria, cai no canal no ar (ou no primeiro); voltou,
   // cai no cartão da categoria de onde veio.
@@ -129,11 +139,15 @@ export function CanaisTv({ canais, favoritos, categoria, canalAtual, ultimo, aoT
         <button type="button" className="cntv-pilula" onClick={aoBuscar}>Buscar canal</button>
         <button type="button" className="cntv-pilula" onClick={aoAbrirGuia}>Guia de programação</button>
       </header>
-      {ultimo && (
-        <button type="button" className="cntv-canal cntv-ultimo" onClick={() => aoAbrir(ultimo)}>
-          <ChannelIcon channel={ultimo} size={88} />
-          <span className="cntv-canal-texto"><small>{canalAtual ? 'Voltar para' : 'Continuar em'}</small><strong>{ultimo.name}</strong></span>
-        </button>
+      {recentes.length > 0 && (
+        <section className="cntv-continuar" aria-label="Continue assistindo">
+          <h2>Continue assistindo</h2>
+          <div className="cntv-linha">
+            {recentes.map((c, i) => (
+              <CartaoDeCanal key={c.id} canal={c} noAr={c.id === canalAtual} aoAbrir={aoAbrir} className={i === 0 ? ' cntv-ultimo' : ''} />
+            ))}
+          </div>
+        </section>
       )}
       <div className="cntv-categorias">
         {grupos.map((g, i) => {
