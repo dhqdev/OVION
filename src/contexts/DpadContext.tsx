@@ -209,12 +209,16 @@ function focoDoCartao(cartao: Element | null): HTMLElement | null {
  * Devolve o próprio `atual` quando o foco deve ficar onde está, e undefined quando a conta é
  * outra (sair da fileira para o menu ou para os botões do alto).
  */
+/** Onde ficam os cartões lado a lado: o trilho da fileira, ou a linha da grade (Filmes de A a Z). */
+const TRILHO = '.fileira-trilho, .ctv-linha';
+const trilhoDe = (v: Element): Element | null => (v.matches(TRILHO) ? v : v.querySelector(TRILHO));
+
 function vizinhoNaFileira(atual: HTMLElement, direcao: Direction): HTMLElement | undefined {
   const fileira = atual.closest<HTMLElement>('.fileira');
   if (direcao === 'left' || direcao === 'right') {
     // Um botão largo entre as fileiras: à direita dele não há nada.
     if (!fileira) return direcao === 'right' && atual.closest('[data-rolar-fileira]') && atual.offsetWidth > 1200 ? atual : undefined;
-    const trilho = atual.closest<HTMLElement>('.fileira-trilho');
+    const trilho = atual.closest<HTMLElement>(TRILHO);
     if (!trilho) {
       // "Ver mais", no fim da fileira: a esquerda volta para o último cartão.
       if (direcao === 'right') return atual;
@@ -232,8 +236,14 @@ function vizinhoNaFileira(atual: HTMLElement, direcao: Direction): HTMLElement |
     return fileira.querySelector<HTMLElement>('.fileira-ver') ?? atual;
   }
 
-  const area = atual.closest('[data-rolar-fileira]');
+  // Telas de fileiras: o Início (que rola a área dele) e Filmes e séries (data-fileiras, que
+  // rola a página). Para cima e para baixo, o cartão mais alinhado da fileira vizinha.
+  const area = atual.closest('[data-rolar-fileira], [data-fileiras]');
   if (!area) return undefined;
+  // Fora das fileiras (botões do alto, letras), e entre uma fileira e esses botões, vale a conta
+  // de sempre, pela posição na tela.
+  const soFileiras = area.hasAttribute('data-fileiras');
+  if (soFileiras && !fileira) return undefined;
   let bloco: Element | null = atual;
   while (bloco && bloco.parentElement !== area) bloco = bloco.parentElement;
   const caixa = atual.getBoundingClientRect();
@@ -241,8 +251,9 @@ function vizinhoNaFileira(atual: HTMLElement, direcao: Direction): HTMLElement |
   for (let v: Element | null = bloco; v;) {
     v = direcao === 'up' ? v.previousElementSibling : v.nextElementSibling;
     if (!v) break;
-    const trilho: Element | null = v.querySelector('.fileira-trilho');
+    const trilho: Element | null = trilhoDe(v);
     if (!trilho) {
+      if (soFileiras) return undefined;
       const alvo = focoDoCartao(v);
       if (alvo) return alvo;
       continue;

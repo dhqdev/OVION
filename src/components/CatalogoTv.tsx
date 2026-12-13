@@ -68,7 +68,7 @@ function Grade({ filtro, aoAbrir }: { filtro: FiltroDaLista; aoAbrir: (i: ItemTv
   if (total === null) return <div className="ctv-grade"><EsqueletoGrade quantos={14} rotulo="Carregando os títulos" /></div>;
   if (!total) return <p className="ctv-aviso">Nenhum título aqui.</p>;
   return (
-    <div className="ctv-grade">
+    <div className="ctv-grade" data-fileiras="">
       {linhas.map((l, n) => (
         // A antepenúltima linha perto da tela já pede as próximas.
         <LinhaTv key={chaveDo(l[0])} className="ctv-linha fileira" aoChegar={temMais && n >= linhas.length - 3 ? pedirMais : undefined}>
@@ -149,7 +149,7 @@ export function CatalogoTv({ secao, aoTrocarSecao, aoAbrir }: {
     // Só a lista inteira de uma seção tem o índice de letras; gênero e coleção vêm do mais popular.
     const deAaZ = !grade.genero && !grade.colecao;
     return (
-      <div className="ctv tela" ref={topo}>
+      <div className="ctv tela" ref={topo} data-fileiras="">
         <header className="ctv-topo">
           <button type="button" className="ctv-pilula" onClick={fecharGrade}>‹ Voltar</button>
           <h1>{grade.titulo}</h1>
@@ -169,7 +169,7 @@ export function CatalogoTv({ secao, aoTrocarSecao, aoAbrir }: {
 
   const deAaZ = (s: string) => setGrade({ nome: s, titulo: `${nomeDa(s)} de A a Z`, letra: s === 'filmes' || s === 'series' ? 'A' : undefined });
   return (
-    <div className="ctv tela" ref={topo}>
+    <div className="ctv tela" ref={topo} data-fileiras="">
       <header className="ctv-topo">
         {secao && <button type="button" className="ctv-pilula" onClick={sairDaSecao}>‹ Voltar</button>}
         <h1>{nomeDa(nome)}</h1>
