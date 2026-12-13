@@ -393,14 +393,15 @@ function AjustesConteudo() {
                   <IconeMaterial nome="seta" className="ajc-seta" />
                 </button>
               ))}
-              {listas.canais && (
+              {listas.canais && !ehTv() && (
                 <a className="ajc-cartao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">
                   <span className="ajc-icone"><IconeMaterial nome="lista" /></span>
                   <span className="ajc-texto"><strong>Lista de canais</strong><span>Todos os canais em texto</span></span>
                   <IconeMaterial nome="novaAba" className="ajc-seta" />
                 </a>
               )}
-              <ChaveVibracao />
+              {/* A TV não vibra. */}
+              {!ehTv() && <ChaveVibracao />}
               <ChaveSomDaIntro />
             </nav>
           )}
