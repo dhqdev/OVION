@@ -293,11 +293,75 @@ function criarWorker(): Worker {
   return new Worker(new URL('../workers/epgWorker.ts', import.meta.url), { type: 'module' });
 }
 
+/** `{g: {slug: [[ini, fim, título, sinopse]]}, m: {código: [[ini, fim, título, gênero]]}}`, em segundos. */
+interface GuiaCentral {
+  g: Record<string, [number, number, string, string?][]>;
+  m: Record<string, [number, number, string, string?][]>;
+}
+
+/** Janela do guia leve da TV antiga: o que passa agora e o que vem nas próximas horas. */
+const LEVE_ANTES_MS = 60 * 60 * 1000;
+const LEVE_DEPOIS_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * Guia leve para a TV antiga (pacote legacy). Lá não há worker, e os 18 MB de XML dos feeds
+ * travariam a TV. O `epg.json` do endereço de canais já vem montado no servidor: um pedido só,
+ * lido depois que a tela assentou, e só a janela de agora até umas horas à frente fica na
+ * memória. É o bastante para os cartões dos canais e a faixa da troca de canal dizerem o que
+ * está passando.
+ */
+async function guiaLeve(): Promise<void> {
+  const sigPedida = assinatura();
+  const base = linkCanais();
+  if (!base) { marcarPronto(); return; }
+  // A lista de canais acabou de abrir: o guia espera a TV respirar antes de pedir o arquivo.
+  await new Promise((pronto) => setTimeout(pronto, 2500));
+  const tabelas = await carregarTabelas();
+  if (sigPedida !== assinatura()) return;
+  let central: GuiaCentral | null = null;
+  try {
+    const r = await fetch(`${base}epg.json`);
+    if (r.ok) central = await r.json() as GuiaCentral;
+  } catch { /* sem guia: os canais tocam do mesmo jeito */ }
+  if (sigPedida !== assinatura()) return;
+  if (!central || !central.g || !central.m) { marcarPronto(); return; }
+
+  const agora = Date.now();
+  const de = agora - LEVE_ANTES_MS;
+  const ate = agora + LEVE_DEPOIS_MS;
+  const grade: Grade = {};
+  for (const nome of nomes) {
+    if (pluto[nome]?.principal) continue;
+    const limpo = nome.replace(/\s*\((?:s\d+|ot|rk|b\d+|alt)\)\s*$/i, '');
+    const slug = tabelas.guiadetv[normalise(limpo)] ?? tabelas.guiadetv[normalise(nome)];
+    const codigo = tabelas.meuguia[normalise(nome)];
+    const deSinopse = !!(slug && central.g[slug]);
+    const bruto = deSinopse ? central.g[slug] : codigo ? central.m[codigo] : undefined;
+    if (!bruto) continue;
+    const lista: WorkerProgramme[] = [];
+    for (const [ini, fim, title, extra] of bruto) {
+      const start = ini * 1000;
+      const stop = fim * 1000;
+      if (stop <= de || start >= ate || stop <= start) continue;
+      lista.push({ title, category: deSinopse ? '' : extra ?? '', start, stop, ...(deSinopse && extra ? { description: extra } : {}) });
+    }
+    if (!lista.length) continue;
+    // Em ordem e sem sobreposição: a busca do programa atual é binária.
+    lista.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < lista.length; i++) if (lista[i - 1].stop > lista[i].start) lista[i - 1].stop = lista[i].start;
+    grade[nome] = lista;
+  }
+  Object.assign(gradeAtual, grade);
+  aplicar(grade);
+  if (Object.keys(grade).length) gravarCache(gradeAtual);
+  marcarPronto();
+}
+
 async function iniciarWorker(): Promise<void> {
   // TV antiga (pacote legacy): o worker sai só para navegador novo, e ler os 18 MB de XML
-  // travaria a TV. Os canais tocam; só a grade de programação fica de fora.
+  // travaria a TV. Lá vale o guia leve, já montado no servidor.
   if (import.meta.env.LEGACY) {
-    marcarPronto();
+    await guiaLeve();
     return;
   }
   const sigPedida = assinatura();

@@ -18,3 +18,6 @@ export const categoryOrder = [
   'Internacionais',
   'Adulto',
 ];
+
+/** Categoria de mentira da TV: os canais marcados com estrela, antes de todas. */
+export const FAVORITOS = 'Favoritos';

@@ -1,0 +1,22 @@
+/*
+ * Faixa da troca de canal na TV. Tamanhos fixos em px (a TV já escala a página para 1920x1080),
+ * margens no lugar de gap e nada de desfoque ou sombra: a TV antiga redesenha isto a cada troca.
+ */
+.zaptv { position: absolute; z-index: 30; top: 48px; left: 50%; display: flex; align-items: center; width: 1600px; margin-left: -800px; pointer-events: none; animation: zaptv-entra 160ms ease-out; }
+@keyframes zaptv-entra { from { opacity: 0; } to { opacity: 1; } }
+.zaptv-atual, .zaptv-vizinho { box-sizing: border-box; display: flex; align-items: center; height: 132px; border-radius: 22px; color: #fff; }
+.zaptv-atual { flex: none; width: 640px; margin: 0 20px; padding: 0 26px; background: rgba(20, 22, 38, 0.94); border: 2px solid rgba(167, 139, 250, 0.65); }
+.zaptv-vizinho { flex: 1 1 0%; min-width: 0; padding: 0 22px; background: rgba(12, 14, 26, 0.82); }
+.zaptv-proximo { flex-direction: row-reverse; text-align: right; }
+.zaptv-seta { flex: none; font-size: 64px; line-height: 64px; font-weight: 300; color: rgba(255, 255, 255, 0.75); }
+.zaptv-anterior .zaptv-seta { margin-right: 16px; }
+.zaptv-proximo .zaptv-seta { margin-left: 16px; }
+.zaptv-texto { display: block; flex: 1 1 0%; min-width: 0; overflow: hidden; }
+.zaptv-atual .zaptv-texto { margin-left: 22px; }
+.zaptv-texto em, .zaptv-texto strong, .zaptv-texto small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.zaptv-texto em { font-style: normal; font-size: 17px; line-height: 22px; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255, 255, 255, 0.55); }
+.zaptv-texto strong { font-size: 25px; line-height: 32px; font-weight: 700; }
+.zaptv-texto small { font-size: 19px; line-height: 25px; color: rgba(255, 255, 255, 0.72); }
+.zaptv-atual .zaptv-texto strong { font-size: 30px; line-height: 36px; }
+.zaptv-barra { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.zaptv-barra b { display: block; height: 4px; background: #a78bfa; }

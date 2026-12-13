@@ -7,7 +7,7 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Channel } from '../types/channel';
-import { categoryOrder } from '../data/categorias';
+import { categoryOrder, FAVORITOS } from '../data/categorias';
 import { compararPt } from '../utils/ordem';
 import { horaCurta } from '../utils/hora';
 import { getCurrentProgram, onEPGUpdate } from '../services/epgService';
@@ -16,7 +16,6 @@ import { ChannelIcon } from './ChannelIcon';
 import { LinhaTv } from './FileiraTv';
 import './CanaisTv.css';
 
-export const FAVORITOS = 'Favoritos';
 const POR_LINHA = 5;
 
 /** O nome que a pessoa lê e a cor do cartão. Categoria nova do catálogo usa o próprio nome. */
@@ -45,8 +44,8 @@ const CartaoDeCanal = memo(function CartaoDeCanal({ canal, noAr, aoAbrir }: {
       <ChannelIcon channel={canal} size={88} />
       <span className="cntv-canal-texto">
         <strong>{canal.name}</strong>
-        {noAr ? <small className="cntv-no-ar">Assistindo agora</small>
-          : prog ? <small>{horaCurta(prog.startTime)} · {prog.title}</small> : null}
+        {prog ? <small className={noAr ? 'cntv-no-ar' : undefined}>{noAr ? 'No ar' : horaCurta(prog.startTime)} · {prog.title}</small>
+          : noAr ? <small className="cntv-no-ar">Assistindo agora</small> : null}
       </span>
     </button>
   );

@@ -16,8 +16,9 @@ function alvoDaLista(): HTMLElement | null {
  *
  * Com o canal em tela cheia os controles somem, e o D-pad não acha nada visível
  * para focar: setas e OK não faziam nada, e o Voltar saía do app. Aqui:
- * - setas cima/baixo trocam de canal (como o CH+/CH− da TV, que também vale);
- * - OK e setas laterais abrem a lista de canais, já com o foco no canal no ar;
+ * - as setas trocam de canal dentro da categoria (direita/cima: próximo; esquerda/baixo: anterior),
+ *   como o CH+/CH− da TV, que também vale; quem chama mostra a faixa com o anterior e o próximo;
+ * - OK abre a lista de canais, já com o foco no canal no ar;
  * - Voltar com a lista aberta fecha a lista (vídeo em tela cheia); em tela cheia, volta à
  *   tela anterior (nunca sai do app daqui).
  * - Multi tela: em tela cheia as setas laterais trocam a tela ativa (som e troca de canal vão
@@ -90,8 +91,8 @@ export function useControleTv(o: {
       const codigo = e.keyCode;
       const consumir = () => { e.preventDefault(); e.stopPropagation(); };
       // CH+/CH−: Samsung 427/428, LG PageUp/PageDown (33/34).
-      if (codigo === 427 || codigo === 33) { consumir(); s.proximo(); mostrarControles(); return; }
-      if (codigo === 428 || codigo === 34) { consumir(); s.anterior(); mostrarControles(); return; }
+      if (codigo === 427 || codigo === 33) { consumir(); s.proximo(); return; }
+      if (codigo === 428 || codigo === 34) { consumir(); s.anterior(); return; }
       // Da lista de canais, a seta para a direita vai direto aos botões do player (multi tela,
       // fontes, áudio…): pela posição na tela o D-pad ia parar nas abas do alto da lista.
       const ativo = document.activeElement as HTMLElement | null;
@@ -123,10 +124,10 @@ export function useControleTv(o: {
         consumir(); s.trocarLado?.(); mostrarControles(); return;
       }
       switch (e.key) {
-        case 'ArrowUp': consumir(); s.proximo(); mostrarControles(); break;
-        case 'ArrowDown': consumir(); s.anterior(); mostrarControles(); break;
-        case 'ArrowLeft':
-        case 'ArrowRight':
+        case 'ArrowUp':
+        case 'ArrowRight': consumir(); s.proximo(); break;
+        case 'ArrowDown':
+        case 'ArrowLeft': consumir(); s.anterior(); break;
         case 'Enter': consumir(); abrir(); break;
       }
     };

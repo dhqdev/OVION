@@ -2,6 +2,7 @@ import type { ItemDestaque } from './services/vodService';
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { HashRouter, BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { BarraTopo } from './components/BarraTopo';
+import { FAVORITOS } from './data/categorias';
 import { AdultModeContext, useAdultMode } from './contexts/adultoContexto';
 import { Inicio } from './telas/Inicio';
 import { Radios } from './telas/Radios';
@@ -57,6 +58,8 @@ function ehCelular(): boolean {
 // Lazy loading dos componentes pesados
 const VideoPlayer = lazy(() => import('./components/VideoPlayer').then(m => ({ default: m.VideoPlayer })));
 const CanaisTv = lazy(() => import('./components/CanaisTv').then(m => ({ default: m.CanaisTv })));
+const carregarZapTv = () => import('./components/ZapTv');
+const ZapTv = lazy(() => carregarZapTv().then(m => ({ default: m.ZapTv })));
 const PainelDeCanais = lazy(() => import('./components/PainelDeCanais').then(m => ({ default: m.PainelDeCanais })));
 const MoviePlayer = lazy(() => import('./components/MoviePlayer').then(m => ({ default: m.MoviePlayer })));
 const ProgramGuide = lazy(() => import('./components/ProgramGuide').then(m => ({ default: m.ProgramGuide })));
@@ -233,19 +236,41 @@ function TVPage() {
     setIsTheaterMode((prev) => !prev);
   }, []);
 
-  const handleNextChannel = useCallback(() => {
-    const cur = (isMultiScreen && activeSide === 'secondary') ? secondChannel : selectedChannel;
-    const currentIndex = channels.findIndex((ch) => ch.id === cur?.id);
-    const nextIndex = (currentIndex + 1) % channels.length;
-    handleSelectChannel(channels[nextIndex]);
-  }, [selectedChannel, secondChannel, isMultiScreen, activeSide, handleSelectChannel, channels]);
+  /*
+   * TV: a troca de canal anda dentro da categoria aberta na lista (ou da categoria do canal no
+   * ar), como no controle de uma TV a cabo; com um canal só na categoria, anda por todos.
+   */
+  const categoriaDaTroca = categoriaTv ?? (selectedChannel ? selectedChannel.category || 'Outros' : null);
+  const listaDaTroca = useMemo(() => {
+    if (!naTv || isMultiScreen || !categoriaDaTroca) return channels;
+    const lista = categoriaDaTroca === FAVORITOS
+      ? channels.filter((c) => favorites.indexOf(c.id) >= 0)
+      : channels.filter((c) => (c.category || 'Outros') === categoriaDaTroca);
+    return lista.length > 1 ? lista : channels;
+  }, [naTv, isMultiScreen, categoriaDaTroca, channels, favorites]);
 
-  const handlePrevChannel = useCallback(() => {
+  const trocarCanal = useCallback((passo: 1 | -1) => {
+    const lista = listaDaTroca;
+    if (!lista.length) return;
     const cur = (isMultiScreen && activeSide === 'secondary') ? secondChannel : selectedChannel;
-    const currentIndex = channels.findIndex((ch) => ch.id === cur?.id);
-    const prevIndex = currentIndex <= 0 ? channels.length - 1 : currentIndex - 1;
-    handleSelectChannel(channels[prevIndex]);
-  }, [selectedChannel, secondChannel, isMultiScreen, activeSide, handleSelectChannel, channels]);
+    const i = lista.findIndex((ch) => ch.id === cur?.id);
+    const alvo = i < 0 ? (passo > 0 ? 0 : lista.length - 1) : (i + passo + lista.length) % lista.length;
+    handleSelectChannel(lista[alvo]);
+  }, [selectedChannel, secondChannel, isMultiScreen, activeSide, handleSelectChannel, listaDaTroca]);
+  const handleNextChannel = useCallback(() => trocarCanal(1), [trocarCanal]);
+  const handlePrevChannel = useCallback(() => trocarCanal(-1), [trocarCanal]);
+
+  // TV: a faixa com o canal anterior e o próximo fica uns segundos na tela a cada troca.
+  const [faixaZap, setFaixaZap] = useState(false);
+  const fimDaFaixa = useRef(0);
+  const mostrarFaixaZap = useCallback(() => {
+    setFaixaZap(true);
+    window.clearTimeout(fimDaFaixa.current);
+    fimDaFaixa.current = window.setTimeout(() => setFaixaZap(false), 4500);
+  }, []);
+  useEffect(() => () => window.clearTimeout(fimDaFaixa.current), []);
+  // O código da faixa já vem junto com a tela, para a primeira troca não esperar a rede.
+  useEffect(() => { if (naTv) void carregarZapTv(); }, [naTv]);
 
   useControleTv({
     ativo: !!selectedChannel,
@@ -270,8 +295,8 @@ function TVPage() {
       return true;
     },
     fecharPainel: () => setIsChannelsPanelOpen(false),
-    proximo: handleNextChannel,
-    anterior: handlePrevChannel,
+    proximo: () => { handleNextChannel(); mostrarFaixaZap(); },
+    anterior: () => { handlePrevChannel(); mostrarFaixaZap(); },
     // Volta para a tela de onde veio (On Demand, Busca…); só sem histórico cai no Início.
     multiTela: isMultiScreen,
     trocarLado: () => setActiveSide((lado) => (lado === 'primary' ? 'secondary' : 'primary')),
@@ -521,6 +546,16 @@ function TVPage() {
                 onPrevChannel={handlePrevChannel}
                 onControlsVisibilityChange={setControlsVisible}
               />
+            )}
+
+            {naTv && faixaZap && !isChannelsPanelOpen && !isMultiScreen && selectedChannel && (
+              <Suspense fallback={null}>
+                <ZapTv
+                  lista={listaDaTroca}
+                  atual={selectedChannel}
+                  numero={channels.findIndex((c) => c.id === selectedChannel.id) + 1}
+                />
+              </Suspense>
             )}
 
             {/* Painel de Canais Flutuante de Vidro como no macOS AoVivo.swift */}
