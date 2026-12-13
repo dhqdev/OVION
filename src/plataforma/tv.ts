@@ -212,7 +212,13 @@ function pedirParaSair(): void {
 export function ajustarEscalaTv(w: Window = window): void {
   const largura = w.innerWidth || w.screen?.width || 1920;
   const altura = w.innerHeight || w.screen?.height || 1080;
-  const zoom = Math.max(0.4, Math.min(4, Math.min(largura / 1920, altura / 1080)));
+  // O teclado da LG (webOS) encolhe a altura da janela ao abrir. Contar essa altura
+  // encolhia o app inteiro (sobrava uma faixa vazia à direita e embaixo). Janela bem mais
+  // larga que 16:9 é teclado aberto: aí a escala segue só a largura e o app fica do mesmo
+  // tamanho, rolando o campo para cima do teclado.
+  const teclado = altura < largura * 0.5;
+  const escala = teclado ? largura / 1920 : Math.min(largura / 1920, altura / 1080);
+  const zoom = Math.max(0.4, Math.min(4, escala));
   (document.documentElement.style as CSSStyleDeclaration & { zoom: string }).zoom = String(Math.round(zoom * 1000) / 1000);
 }
 
