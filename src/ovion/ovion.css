@@ -243,3 +243,26 @@
 .ovion-chat-tv-qr { flex: none; width: 170px; padding: 10px; border-radius: 14px; background: #fff; }
 .ovion-chat-tv-qr svg { display: block; width: 100%; height: auto; }
 .ovion-chat-tv p { margin: 0; color: rgba(255, 255, 255, 0.8); font-size: 1rem; line-height: 1.45; }
+
+/* Entrar pelo celular: o botão grande abaixo do "Entrar" e o cartão largo do QR. */
+.ovion-botao-qr {
+  width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 4px; padding: 12px 16px;
+  border-radius: 12px; border: 1px solid rgba(79, 227, 208, 0.45); background: rgba(79, 227, 208, 0.08);
+  color: #fff; font-family: inherit; text-align: left; cursor: pointer;
+}
+.ovion-botao-qr svg { width: 34px; height: 34px; flex: none; color: #4fe3d0; }
+.ovion-botao-qr span { display: flex; flex-direction: column; gap: 2px; }
+.ovion-botao-qr strong { font-size: 0.98rem; }
+.ovion-botao-qr small { color: #a8b4c0; font-size: 0.82rem; }
+.ovion-botao-qr:hover, .ovion-botao-qr:focus-visible, .ovion-botao-qr.dpad-focused { background: rgba(79, 227, 208, 0.18); outline: 3px solid #fff; outline-offset: 2px; }
+.ovion-cartao.ovion-cartao-qr { max-width: 760px; }
+.modo-tv .ovion-cartao.ovion-cartao-qr:not(.ovion-cadastro) { max-width: 1320px; padding: 40px 64px 36px; gap: 10px; }
+.modo-tv .ovion-cartao.ovion-cartao-qr > svg:first-child { width: 72px; height: 72px; }
+.modo-tv .ovion-cartao.ovion-cartao-qr h1 { font-size: 2.2rem; margin: 0 0 6px; }
+.modo-tv .ovion-botao-qr { padding: 18px 24px; border-radius: 16px; gap: 20px; }
+.modo-tv .ovion-botao-qr svg { width: 52px; height: 52px; }
+.modo-tv .ovion-botao-qr strong { font-size: 1.6rem; }
+.modo-tv .ovion-botao-qr small { font-size: 1.25rem; }
+/* Na TV o QR precisa de altura: a marca grande sai e o título fica menor. */
+.modo-tv .ovion-cartao.ovion-cartao-qr > svg:first-child, .modo-tv .ovion-cartao.ovion-cartao-qr .ovion-nome { display: none; }
+.modo-tv .ovion-cartao.ovion-cartao-qr .ovion-opcoes:empty { display: none; }
