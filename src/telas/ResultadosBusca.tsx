@@ -38,18 +38,24 @@ const lerAbertos = (): ItemDestaque[] => {
   try { const l = JSON.parse(localStorage.getItem(ABERTOS) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 };
 
-/** Sugestões antes de digitar: os nomes do topo de Filmes e de Séries, intercalados. */
-const MAX_SUGESTOES = 10;
-let sugestoesGuardadas: string[] | null = null;
-async function lerSugestoes(): Promise<string[]> {
+/** Sugestões antes de digitar: os títulos do topo de Filmes e de Séries, intercalados, com a capa. */
+const MAX_SUGESTOES = 12;
+let sugestoesGuardadas: ItemDestaque[] | null = null;
+async function lerSugestoes(): Promise<ItemDestaque[]> {
   if (sugestoesGuardadas) return sugestoesGuardadas;
   const [f, s] = await Promise.all([secaoDaTv('filmes').catch(() => null), secaoDaTv('series').catch(() => null)]);
-  const nomes = (sec: typeof f) => (sec?.filas[0]?.itens ?? []).map((i) => semAno(i.titulo));
-  const a = nomes(f);
-  const b = nomes(s);
-  const out: string[] = [];
+  const itens = (sec: typeof f): ItemDestaque[] => (sec?.filas[0]?.itens ?? [])
+    .map(({ tipo, titulo, letra, ano, capa }) => ({ tipo, titulo, letra, ano, capa }));
+  const a = itens(f);
+  const b = itens(s);
+  const out: ItemDestaque[] = [];
+  const nomes = new Set<string>();
   for (let i = 0; out.length < MAX_SUGESTOES && (i < a.length || i < b.length); i++) {
-    for (const n of [a[i], b[i]]) if (n && out.length < MAX_SUGESTOES && !out.includes(n)) out.push(n);
+    for (const x of [a[i], b[i]]) {
+      if (!x || out.length >= MAX_SUGESTOES || nomes.has(x.tipo + x.titulo)) continue;
+      nomes.add(x.tipo + x.titulo);
+      out.push(x);
+    }
   }
   if (out.length) sugestoesGuardadas = out;
   return out;
@@ -77,7 +83,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   const [fichas, setFichas] = useState<Generos | null>(null);
   const [recentes, setRecentes] = useState(lerRecentes);
   const [abertos, setAbertos] = useState(lerAbertos);
-  const [sugestoes, setSugestoes] = useState<string[]>(() => sugestoesGuardadas ?? []);
+  const [sugestoes, setSugestoes] = useState<ItemDestaque[]>(() => sugestoesGuardadas ?? []);
   const t = termo.trim();
 
   // TV: quem procura é o servidor, e cada resultado já vem com a capa. Ler aqui as fichas e as
@@ -217,15 +223,9 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
 
   return (
     <>
+      {/* Antes de digitar: capas para abrir direto, e não só nomes para buscar. */}
+      {!t && grade('Sugestões', sugestoes)}
       <div className="tela-miolo busca-miolo">
-        {!t && sugestoes.length > 0 && (
-          <>
-            <h2 className="grade-titulo">Sugestões</h2>
-            <div className="pilulas busca-sugestoes">
-              {sugestoes.map((s) => <button key={s} onClick={() => aoTrocarTermo(s)}>{s}</button>)}
-            </div>
-          </>
-        )}
         {!t && recentes.length > 0 && (
           <>
             <h2 className="grade-titulo">Buscas recentes</h2>
