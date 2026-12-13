@@ -56,7 +56,6 @@ const PLAYLIST_FATAL = new Set<string>([
 export const VideoPlayer = memo(function VideoPlayer({
   channel,
   isTheaterMode,
-  onToggleTheater: _onToggleTheater,
   onOpenGuide,
   isMultiScreen = false,
   onToggleMultiScreen,

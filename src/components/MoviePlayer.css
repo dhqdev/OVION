@@ -248,50 +248,10 @@
   gap: 8px;
 }
 
-.external-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 8px;
-  background: rgba(20, 20, 30, 0.95);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  padding: 8px 0;
-  min-width: 160px;
-  z-index: 100;
-  animation: fadeIn 0.15s ease;
-}
-
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
-.external-dropdown button {
-  display: block;
-  width: 100%;
-  padding: 10px 16px;
-  background: transparent;
-  border: none;
-  color: #fff;
-  font-size: 0.9rem;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.external-dropdown button:hover {
-  background: rgba(139, 92, 246, 0.3);
-}
-
-.external-dropdown hr {
-  border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  margin: 8px 0;
-}
-
-
 
 /* Bottom bar */
 .controls-bottom {
@@ -739,41 +699,6 @@
   color: #fff;
 }
 
-.settings-dropdown {
-  position: absolute;
-  bottom: 100%;
-  right: 0;
-  min-width: 240px;
-  max-height: 400px;
-  overflow-y: auto;
-  padding: 12px;
-  background: rgba(20, 20, 28, 0.98);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  margin-bottom: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-  animation: fadeInUp 0.2s ease;
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.settings-dropdown hr {
-  border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  margin: 8px 0;
-}
-
 /* Speed Indicator */
 .speed-indicator {
   padding: 4px 8px;
@@ -836,12 +761,6 @@
     width: 28px;
     height: 28px;
     font-size: 0.75rem;
-  }
-
-  .settings-dropdown {
-    right: -60px;
-    min-width: 220px;
-    max-height: 300px;
   }
 }
 

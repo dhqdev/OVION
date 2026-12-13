@@ -1526,7 +1526,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         else if (t === 'ArrowLeft' || t === 'ArrowRight') andar(t, e.repeat);
         return;
       }
-      if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .settings-dropdown, .movie-player .pa-fundo, .movie-player .external-dropdown')) {
+      if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .pa-fundo')) {
         return; // um menu aberto: o D-pad cuida
       }
       const foco = focoAtual();

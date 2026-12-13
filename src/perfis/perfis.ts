@@ -305,7 +305,7 @@ export function entrar(id: string): void {
 }
 
 /** Onde ficam as imagens: o site serve os SVG em /avatares; o app da TV leva PNG em img/avatares. */
-let caminhoAvatar = (id: string) => `/avatares/${id}.svg`;
+const caminhoAvatar = (id: string) => `/avatares/${id}.svg`;
 export function avatarUrl(avatar: string): string {
   return avatarValido(avatar) ? caminhoAvatar(avatar) : '';
 }
