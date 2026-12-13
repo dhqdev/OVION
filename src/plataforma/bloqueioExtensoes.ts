@@ -78,8 +78,10 @@ function nativa(fn: unknown): boolean {
 function ganchoDeCaptura(): string | null {
   const w = window as unknown as Record<string, any>;
   const midia = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+  // TV antiga: o fetch é o remendo do pacote legacy (src/legado/pacotes.js), não uma extensão.
+  const fetchDaPagina = w.fetch !== undefined && w.fetch === w.__ovionFetch ? undefined : w.fetch;
   const alvos: Array<[string, unknown]> = [
-    ['fetch', w.fetch],
+    ['fetch', fetchDaPagina],
     ['XMLHttpRequest.open', w.XMLHttpRequest?.prototype?.open],
     ['XMLHttpRequest.send', w.XMLHttpRequest?.prototype?.send],
     ['URL.createObjectURL', w.URL?.createObjectURL],

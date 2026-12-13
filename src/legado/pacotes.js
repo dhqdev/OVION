@@ -10,3 +10,8 @@ import 'abortcontroller-polyfill/dist/polyfill-patch-fetch';
 import ResizeObserverPolyfill from 'resize-observer-polyfill';
 
 if (!window.ResizeObserver) window.ResizeObserver = ResizeObserverPolyfill;
+
+// O fetch daqui (whatwg-fetch e o remendo do AbortController) não é o nativo, e o site procura
+// funções trocadas para achar extensões que capturam vídeo (plataforma/bloqueioExtensoes.ts):
+// sem esta marca, a TV antiga parecia ter uma e o site parava todo filme e vídeo.
+window.__ovionFetch = window.fetch;
