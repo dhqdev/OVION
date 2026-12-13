@@ -10,6 +10,11 @@
  *   (fileiras, índice de busca, fichas), as novelinhas e as rádios.
  * - As imagens das primeiras fileiras do Início, no tamanho que os cartões usam.
  *
+ * Na TV, só o leve: o acervo inteiro (índice de busca e fichas, 30 mil títulos) travava o
+ * processador da TV por segundos com a escolha de perfil na tela, e o Início não precisa
+ * dele (as fileiras casadas ficam guardadas, populares.ts). Na TV antiga, só o código de
+ * Filmes e séries.
+ *
  * Roda uma vez por página. Nada aqui é obrigatório: falhou, a tela carrega como
  * sempre quando abrir.
  */
@@ -43,11 +48,15 @@ export function preCarregarTelas(): void {
   const tv = ehTv();
   const celular = ehCelularAgora();
 
+  const antiga = !!import.meta.env.LEGACY;
+
   // Código das telas.
   quieto(import('../components/VodCatalog'));
-  quieto(import('../components/PainelDeCanais'));
-  quieto(import('../components/ProgramGuide'));
-  quieto(import('../components/Novidades'));
+  if (!antiga) {
+    quieto(import('../components/PainelDeCanais'));
+    quieto(import('../components/ProgramGuide'));
+    quieto(import('../components/Novidades'));
+  }
   // Os players são pesados: na TV (pouca memória) ficam para quando tocar.
   if (!tv) {
     quieto(import('../components/MoviePlayer'));
@@ -57,11 +66,13 @@ export function preCarregarTelas(): void {
   // Dados do acervo e das outras abas.
   quieto(destaques());
   quieto(indice());
-  quieto(generos());
-  quieto(todos(false));
-  quieto(todos(true));
-  quieto(carregarNovelinhas());
-  quieto(baixarRadios());
+  if (!tv) {
+    quieto(generos());
+    quieto(todos(false));
+    quieto(todos(true));
+    quieto(carregarNovelinhas());
+    quieto(baixarRadios());
+  }
 
   // Imagens das primeiras fileiras do Início, no tamanho dos cartões.
   quieto(imagensDasPrimeirasFileiras(8).then((urls) => {

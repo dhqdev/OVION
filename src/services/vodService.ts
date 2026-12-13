@@ -20,6 +20,7 @@ import { acervosDasListas, assinaturaVodListas, chaveDoNome } from './minhasList
 import { melhorMatch, posterUrl, type TmdbTipo } from './tmdbService';
 import { peneirar as semDesligados } from './fontesDesativadas';
 import { conferirErro, conferirResposta } from '../plataforma/statusServicos';
+import { ehTv } from '../plataforma/tv';
 
 
 export const LETRAS = [
@@ -90,14 +91,17 @@ let baseDaMemoria = '';
 let memoriaLidaEm = 0;
 
 /**
- * Esquece o que foi lido de outro endereço ou há mais de 5 minutos. Trocar ou
- * apagar o link de filmes em Ajustes, ou publicar o catálogo, atualiza sem travar em cache velho.
+ * Esquece o que foi lido de outro endereço ou há mais de 5 minutos (na TV, 30: ler o acervo
+ * de novo custa segundos de tela travada no processador dela). Trocar ou apagar o link de
+ * filmes em Ajustes, ou publicar o catálogo, atualiza sem travar em cache velho.
  */
+const validadeMemoria = () => (ehTv() ? 30 : 5) * 60 * 1000;
+
 function sincronizar(): string {
   const base = linkFilmes();
   const assinatura = `${base}|${assinaturaVodListas()}`;
   const agora = Date.now();
-  if (assinatura !== baseDaMemoria || (memoriaLidaEm > 0 && agora - memoriaLidaEm > 5 * 60 * 1000)) {
+  if (assinatura !== baseDaMemoria || (memoriaLidaEm > 0 && agora - memoriaLidaEm > validadeMemoria())) {
     baseDaMemoria = assinatura;
     memoriaLidaEm = agora;
     bases = [];

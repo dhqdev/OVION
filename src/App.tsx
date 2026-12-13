@@ -29,9 +29,6 @@ import { BoasVindas } from './conta/BoasVindas';
 import { sincronizarSeVelho } from './conta/conta';
 import { PortaOnboarding } from './onboarding/Porta';
 import { ehKids } from './perfis/kids';
-import { Landing } from './landing/Landing';
-import { Privacidade, Termos, Conteudo, Exclusao, Suporte } from './landing/Legal';
-import Formato from './landing/Formato';
 import { SemLista } from './components/Telas';
 import type { Channel } from './types/channel';
 import type { Movie, SeriesEpisodeInfo } from './types/movie';
@@ -69,6 +66,15 @@ const Conectar = lazy(() => import('./conta/Conectar'));
 const GuiaTv = lazy(() => import('./components/GuiaTv').then(m => ({ default: m.GuiaTv })));
 const AppDownload = lazy(() => import('./components/AppDownload').then(m => ({ default: m.AppDownload })));
 const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
+// Páginas do site (apresentação e textos legais): fora do código de abertura, que a TV antiga
+// lê inteiro a cada abertura. Quem abre o app nunca passa por elas.
+const Landing = lazy(() => import('./landing/Landing'));
+const Formato = lazy(() => import('./landing/Formato'));
+const Privacidade = lazy(() => import('./landing/Legal').then(m => ({ default: m.Privacidade })));
+const Termos = lazy(() => import('./landing/Legal').then(m => ({ default: m.Termos })));
+const Conteudo = lazy(() => import('./landing/Legal').then(m => ({ default: m.Conteudo })));
+const Exclusao = lazy(() => import('./landing/Legal').then(m => ({ default: m.Exclusao })));
+const Suporte = lazy(() => import('./landing/Legal').then(m => ({ default: m.Suporte })));
 const Novidades = lazy(() => import('./components/Novidades').then(m => ({ default: m.Novidades })));
 
 // Carregamento entre telas: o esqueleto da tela (o cubo fica só no player, abrindo o vídeo).
@@ -732,15 +738,15 @@ function AppLayout() {
     <Routes>
       <Route path="/admin" element={<Suspense fallback={<EsqueletoAdmin tela />}><AdminOvion /></Suspense>} />
       {/* Página institucional (só para quem ainda não abriu o app no navegador; TVs e PWA vão direto ao app). */}
-      <Route path="/" element={<RaizDoSite app={<Inicio key={chave} />} />} />
+      <Route path="/" element={<RaizDoSite app={<Inicio key={chave} />} apresentacao={<Suspense fallback={null}><Landing /></Suspense>} />} />
       <Route path="/home" element={<Inicio key={chave} />} />
-      <Route path="/sobre" element={<Landing />} />
-      <Route path="/privacidade" element={<Privacidade />} />
-      <Route path="/termos" element={<Termos />} />
-      <Route path="/conteudo" element={<Conteudo />} />
-      <Route path="/exclusao-de-dados" element={<Exclusao />} />
-      <Route path="/suporte" element={<Suporte />} />
-      <Route path="/formato" element={<Formato />} />
+      <Route path="/sobre" element={<Suspense fallback={null}><Landing /></Suspense>} />
+      <Route path="/privacidade" element={<Suspense fallback={null}><Privacidade /></Suspense>} />
+      <Route path="/termos" element={<Suspense fallback={null}><Termos /></Suspense>} />
+      <Route path="/conteudo" element={<Suspense fallback={null}><Conteudo /></Suspense>} />
+      <Route path="/exclusao-de-dados" element={<Suspense fallback={null}><Exclusao /></Suspense>} />
+      <Route path="/suporte" element={<Suspense fallback={null}><Suporte /></Suspense>} />
+      <Route path="/formato" element={<Suspense fallback={null}><Formato /></Suspense>} />
       <Route path="/busca" element={<Busca key={chave} />} />
       <Route path="/eventos" element={<Navigate to="/home" replace />} />
       {/* Link direto para a conversa com o suporte (QR da TV, avisos): abre por cima do Início. */}

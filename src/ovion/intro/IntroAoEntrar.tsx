@@ -9,8 +9,7 @@
  * vão sendo pré-carregadas (plataforma/preCarregar.ts), para tudo estar pronto
  * quando ela acabar.
  */
-import { useEffect, useState } from 'react';
-import { IntroOvion } from './IntroOvion';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { deveEscolherAoAbrir } from '../../perfis/perfis';
 import { onboardingPendente } from '../../onboarding/estado';
 import { estadoConta } from '../../conta/conta';
@@ -18,6 +17,20 @@ import { EVENTO_INTRO, lerSeguimento, limparSeguimento, marcarSeguimento, type P
 import { epocaAtual } from './epocas';
 import { prepararSomDaIntro } from './som';
 import { preCarregarTelas } from '../../plataforma/preCarregar';
+
+/**
+ * A intro (desenhos, roteiro, enfeites de cada época: um quarto do código de abertura) vem à
+ * parte, baixada enquanto a escolha de perfil está na tela.
+ */
+const carregarIntro = () => import('./IntroOvion');
+const IntroOvion = lazy(() => carregarIntro().then((m) => ({ default: m.IntroOvion })));
+
+/**
+ * TV antiga (pacote legacy, Chromium 38 a 67): sem intro. O el.animate de lá não tem
+ * `.finished`, e montar a cena (centenas de peças em SVG) só para pular custava segundos
+ * no processador da TV, na hora de abrir o perfil.
+ */
+const SEM_INTRO = !!import.meta.env.LEGACY;
 
 /** A mesma conta que a escolha de perfil faz para abrir sozinha. */
 function escolhaVaiAbrir(): boolean {
@@ -33,16 +46,24 @@ export function IntroAoEntrar({ naTelaDoApp }: { naTelaDoApp: boolean }) {
   // Decide uma vez, na primeira tela do app (nunca na apresentação nem nas páginas legais).
   if (estado === 'antes' && naTelaDoApp) {
     // Chegando da troca de perfil, a intro já tocou na página de antes.
-    setEstado(!seguimento && escolhaVaiAbrir() ? 'esperando' : 'feita');
+    setEstado(!SEM_INTRO && !seguimento && escolhaVaiAbrir() ? 'esperando' : 'feita');
   }
 
   useEffect(() => { if (seguimento) limparSeguimento(); }, [seguimento]);
   // Enquanto a escolha de perfil está aberta, o som já vai baixando.
-  useEffect(() => { if (estado === 'esperando') prepararSomDaIntro(epocaAtual()); }, [estado]);
+  useEffect(() => {
+    if (estado !== 'esperando') return;
+    prepararSomDaIntro(epocaAtual());
+    carregarIntro().catch(() => { /* tenta de novo na hora de tocar */ });
+  }, [estado]);
   // Escolhendo o perfil ou com a intro na tela: as telas já vão carregando por baixo.
-  useEffect(() => { if (estado === 'esperando' || estado === 'tocando') preCarregarTelas(); }, [estado]);
+  useEffect(() => {
+    if (estado === 'esperando' || estado === 'tocando' || (SEM_INTRO && estado === 'feita' && escolhaVaiAbrir())) preCarregarTelas();
+  }, [estado]);
 
   useEffect(() => {
+    // Sem intro: ninguém atende o pedido e a troca de perfil segue direto (pedir.ts).
+    if (SEM_INTRO) return;
     const tocar = (e: Event) => {
       const pedido = (e as CustomEvent<PedidoIntro>).detail;
       if (pedido) pedido.atendido = true;
@@ -55,10 +76,12 @@ export function IntroAoEntrar({ naTelaDoApp }: { naTelaDoApp: boolean }) {
 
   if (estado !== 'tocando') return null;
   return (
+    <Suspense fallback={null}>
     <IntroOvion key={depois ? 'trocando' : 'entrando'} segurarNoFim={!!depois} aoAcabar={(pulou) => {
       if (!depois) { setEstado('feita'); return; }
       marcarSeguimento(pulou ? 'pulou' : 'fim');
       depois.f();
     }} />
+    </Suspense>
   );
 }

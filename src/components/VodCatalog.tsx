@@ -112,6 +112,7 @@ import { animarAbertura } from '../plataforma/aberturaTitulo';
 import { CapaDoTitulo } from './CartaoTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import { ehCelularAgora } from '../plataforma/celular';
+import { ehTv } from '../plataforma/tv';
 import './VodCatalog.css';
 import { EsqueletoFileiras, EsqueletoGrade, EsqueletoTexto } from './Esqueleto';
 
@@ -766,17 +767,20 @@ export function VodCatalog({
     }
 
     // 2. Metadados de coleções, gêneros e gavetas carregam em segundo plano (somente com lista M3U/VOD)
+    // Na TV, as coleções de animes e doramas (a de animes tem 15 MB) só quando a seção abre:
+    // ler as duas ao entrar em Filmes e séries travava a TV antiga por muito tempo.
+    const tv = ehTv();
     Promise.all([
       lerGeneros().catch(() => null),
       indice().catch(() => []),
-      colecao('animes').catch(() => []),
-      colecao('doramas').catch(() => []),
+      tv ? Promise.resolve(null) : colecao('animes').catch(() => []),
+      tv ? Promise.resolve(null) : colecao('doramas').catch(() => []),
     ]).then(([gen, gav, animes, doramas]) => {
       if (!ativo) return;
       if (gen) setGeneros(gen);
       setGavetas(gav);
-      setAnimesColecao(animes);
-      setDoramasColecao(doramas);
+      if (animes) setAnimesColecao(animes);
+      if (doramas) setDoramasColecao(doramas);
     });
 
     // Categorias à parte: a coleção de animes tem 15 MB e não pode segurar
@@ -802,6 +806,17 @@ export function VodCatalog({
       clearTimeout(timerBusca);
     };
   }, [soFicha, temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
+
+  // TV: a coleção da seção chega quando a seção abre (ver acima). Uma vez por coleção.
+  const colecoesPedidas = useRef(new Set<string>());
+  useEffect(() => {
+    if (!ehTv() || !temListaFilmes || (secao !== 'animes' && secao !== 'doramas')) return;
+    if ((secao === 'animes' ? animesColecao : doramasColecao).length || colecoesPedidas.current.has(secao)) return;
+    colecoesPedidas.current.add(secao);
+    colecao(secao).then((lista) => {
+      if (secao === 'animes') setAnimesColecao(lista); else setDoramasColecao(lista);
+    }).catch(() => { colecoesPedidas.current.delete(secao); });
+  }, [secao, temListaFilmes, animesColecao, doramasColecao, setAnimesColecao, setDoramasColecao]);
 
   // Títulos do acervo em cada categoria. Animes e doramas somam-se às coleções
   // (sem repetir o que a coleção já tem); novelas e kids vêm só do acervo.

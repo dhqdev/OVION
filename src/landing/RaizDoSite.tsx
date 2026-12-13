@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { ehAppDaTv, ehTv } from '../plataforma/tv';
-import { Landing } from './Landing';
 
 /** Aberto como app instalado (PWA, tela cheia própria, ou os apps Ovion de Android)? */
 export function comoAppInstalado(): boolean {
@@ -22,7 +21,8 @@ export function raizAbreOApp(): boolean {
   return ehTv() || ehAppDaTv() || comoAppInstalado() || !!import.meta.env.VITE_TV;
 }
 
-export function RaizDoSite({ app }: { app: ReactNode }) {
+/** `apresentacao`: a Landing, que o App carrega à parte (a TV e o app instalado nunca a mostram). */
+export function RaizDoSite({ app, apresentacao }: { app: ReactNode; apresentacao: ReactNode }) {
   if (raizAbreOApp()) return <>{app}</>;
-  return <Landing />;
+  return <>{apresentacao}</>;
 }

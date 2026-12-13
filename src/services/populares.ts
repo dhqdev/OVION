@@ -151,6 +151,8 @@ export { normalizarNome };
 /** Casa títulos do TMDB com o acervo (ou devolve null quando não há acervo). */
 export interface Casador {
   casar(b: { id: number; serie: boolean; titulo: string; original?: string; ano: string }): Achado | null;
+  /** Montado sem acervo nenhum (falhou ao baixar): as respostas dele não ficam guardadas. */
+  vazio?: boolean;
 }
 
 let casadorEmVoo: Promise<Casador> | null = null;
@@ -173,7 +175,8 @@ export function criarCasador(chave: string): Promise<Casador> {
       const arr = porNome.get(k);
       if (arr) arr.push(a); else porNome.set(k, [a]);
     }
-    return {
+    const casador: Casador = {
+      vazio: !filmes.length && !series.length,
       casar(b) {
         const m = b.serie ? 's' : 'f';
         const doId = g?.porId.get(b.serie ? -b.id : b.id);
@@ -195,8 +198,78 @@ export function criarCasador(chave: string): Promise<Casador> {
         return null;
       },
     };
-  })();
+    return casador;
+  })().then((c) => {
+    // Sem acervo (falhou ao baixar): a próxima vez tenta de novo.
+    if (c.vazio && casadorDe === chave) casadorEmVoo = null;
+    return c;
+  });
   return casadorEmVoo;
+}
+
+/**
+ * O que o casador respondeu, guardado (dez/2026, TV LG antiga). Montar o casador lê o acervo
+ * inteiro (índice de busca e fichas, 30 mil títulos) e normaliza cada nome: no computador
+ * leva um instante, mas no processador de uma TV antiga são vários segundos com a tela
+ * travada, a cada abertura. As listas do TMDB mudam pouco (ficam guardadas 3 h), então as
+ * respostas para os mesmos títulos ficam guardadas também: abrindo de novo, o Início se
+ * monta sem ler o acervo. Só um título novo (ainda sem resposta) faz montar o casador.
+ */
+const CHAVE_CASADOS = 'ovion-casados-v1';
+const VALIDADE_CASADOS = 6 * 60 * 60 * 1000;
+const MAX_CASADOS = 4000;
+/** [título, letra, ano] do acervo, ou 0 para "não existe no acervo". */
+type Casado = [string, string, string] | 0;
+interface MemoCasados { de: string; em: number; r: Record<string, Casado> }
+let memoCasados: MemoCasados | null = null;
+
+const marcaDe = (b: { id: number; serie: boolean }) => `${b.serie ? 's' : 'f'}${b.id}`;
+
+function lerCasados(de: string): MemoCasados {
+  if (memoCasados?.de === de && Date.now() - memoCasados.em < VALIDADE_CASADOS) return memoCasados;
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_CASADOS) || 'null') as MemoCasados | null;
+    if (salvo && salvo.de === de && Date.now() - salvo.em < VALIDADE_CASADOS && salvo.r) return (memoCasados = salvo);
+  } catch { /* ilegível: monta de novo */ }
+  return (memoCasados = { de, em: Date.now(), r: {} });
+}
+
+function gravarCasados(m: MemoCasados): void {
+  try {
+    const marcas = Object.keys(m.r);
+    // Guarda os mais novos quando passa do limite (as respostas entram em ordem).
+    if (marcas.length > MAX_CASADOS) for (const k of marcas.slice(0, marcas.length - MAX_CASADOS)) delete m.r[k];
+    localStorage.setItem(CHAVE_CASADOS, JSON.stringify(m));
+  } catch { /* cheio: só não fica guardado */ }
+}
+
+/**
+ * Um casador para estes títulos do TMDB: das respostas guardadas quando todos já têm uma;
+ * senão monta o casador de verdade e guarda as respostas de todos eles.
+ */
+async function casadorPara(chave: string, titulos: Bruto[]): Promise<Casador> {
+  const memo = lerCasados(`${chave}|${ehKids() ? 'kids' : ''}`);
+  const falta = titulos.filter((b) => !(marcaDe(b) in memo.r));
+  let completo: Casador | null = null;
+  if (falta.length) {
+    completo = await criarCasador(chave);
+    // Sem acervo (falhou ao baixar), "não existe" seria mentira guardada: responde só desta vez.
+    if (completo.vazio) return completo;
+    for (const b of falta) {
+      const a = completo.casar(b);
+      memo.r[marcaDe(b)] = a ? [a.titulo, a.letra, a.ano] : 0;
+    }
+    gravarCasados(memo);
+  }
+  return {
+    casar(b) {
+      const v = memo.r[marcaDe(b)];
+      if (v === undefined) return completo ? completo.casar(b) : null;
+      if (!v) return null;
+      const [titulo, letra, ano] = v;
+      return { titulo, serie: b.serie, letra, ano, nomeCompleto: ano.trim() ? `${titulo} (${ano})` : titulo };
+    },
+  };
 }
 
 /** Gêneros do TMDB que o perfil Kids vê quando não há acervo para filtrar: Animação e Família. */
@@ -229,7 +302,7 @@ export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: bo
   const { comAcervo, comAddons, chaveAcervo } = opcoes;
   if (!comAcervo && !comAddons) return [];
   const listas = await brutos();
-  const casador = comAcervo ? await criarCasador(chaveAcervo) : null;
+  const casador = comAcervo ? await casadorPara(chaveAcervo, Object.values(listas).flat()) : null;
   const kids = ehKids();
 
   const montar = (id: string, max: number, excluir?: Set<string>): ItemPopular[] => {
@@ -339,9 +412,8 @@ export async function filasDosGeneros(
   if ((!comAcervo && !comAddons) || !favoritos.length) return [];
   const escolhidos = favoritos.slice(0, MAX_FILEIRAS_GENERO);
   const paginas = comAcervo ? PAGINAS_GENERO.comAcervo : PAGINAS_GENERO.semAcervo;
-  const [listas, casador, porGenero] = await Promise.all([
+  const [listas, porGenero] = await Promise.all([
     brutos().catch(() => ({} as Record<string, Bruto[]>)),
-    comAcervo ? criarCasador(chaveAcervo) : Promise.resolve(null),
     Promise.all(escolhidos.map(async (g) => {
       const [filmes, series] = await Promise.all([
         SO_SERIE.has(g.id) ? Promise.resolve([] as Bruto[]) : descobrir(false, g.filme, paginas).catch(() => [] as Bruto[]),
@@ -350,6 +422,9 @@ export async function filasDosGeneros(
       return { filmes, series };
     })),
   ]);
+  const casador = comAcervo
+    ? await casadorPara(chaveAcervo, [...Object.values(listas).flat(), ...porGenero.flatMap((g) => [...g.filmes, ...g.series])])
+    : null;
   const kids = ehKids();
   // As listas de famosos que já estão guardadas também contam (sem pedido a mais).
   const famososF = [...(listas['semana-f'] ?? []), ...(listas['pop-f'] ?? []), ...(listas['top-f'] ?? [])];
@@ -401,13 +476,13 @@ export async function parecidosCom(
   const tipo = serie ? 'tv' : 'movie';
   // Recomendações primeiro (quem viu este viu aqueles); os "parecidos" (mesmos
   // gêneros e palavras-chave) completam quando o acervo casa poucos.
-  const [rec, sim, casador] = await Promise.all([
+  const [rec, sim] = await Promise.all([
     lista(`${tipo}/${tmdbId}/recommendations`, serie, 2).catch(() => [] as Bruto[]),
     lista(`${tipo}/${tmdbId}/similar`, serie, 1).catch(() => [] as Bruto[]),
-    opcoes.comAcervo ? criarCasador(opcoes.chaveAcervo) : Promise.resolve(null),
   ]);
   const vistos = new Set<number>([tmdbId]);
   const brutosRec = [...rec, ...sim].filter((b) => (vistos.has(b.id) ? false : (vistos.add(b.id), true)));
+  const casador = opcoes.comAcervo ? await casadorPara(opcoes.chaveAcervo, brutosRec) : null;
   const kids = ehKids();
   const out: ItemPopular[] = [];
   for (const b of brutosRec) {
