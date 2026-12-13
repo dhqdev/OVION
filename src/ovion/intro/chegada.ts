@@ -93,7 +93,7 @@ export type Lugar = {
  */
 function medidas(xEntrada: number) {
   const borda = xEntrada - 42 * 1.15 - 40;
-  const x = Math.min(960, borda - 62);
+  const x = Math.min(960, borda - 88);
   const temChao = borda - 70 >= 968;
   return { borda, x, temChao };
 }
@@ -101,10 +101,10 @@ function medidas(xEntrada: number) {
 export function lugarDaChegada(tipo: TipoChegada, xEntrada: number): Lugar {
   const { x, temChao } = medidas(xEntrada);
   switch (tipo) {
-    case 'presente': return temChao ? { x, y: BASE - 93 - RM + 6, h: 110 } : { x, y: 40, h: 70 };
-    case 'canhao': return temChao ? { x: x - 20, y: BASE - 150, h: 120 } : { x, y: 30, h: 70 };
-    case 'ovo': return temChao ? { x, y: BASE - 105 - RM + 22, h: 110 } : { x, y: 40, h: 70 };
-    case 'flor': return temChao ? { x, y: BASE - 150, h: 90 } : { x, y: 30, h: 70 };
+    case 'presente': return temChao ? { x, y: BASE - 93 - RM + 6, h: 110 } : { x, y: -40, h: 60 };
+    case 'canhao': return temChao ? { x: x - 20, y: BASE - 150, h: 120 } : { x: x - 20, y: -60, h: 60 };
+    case 'ovo': return temChao ? { x, y: BASE - 105 - RM + 22, h: 110 } : { x, y: -40, h: 60 };
+    case 'flor': return temChao ? { x, y: BASE - 150, h: 90 } : { x, y: -40, h: 60 };
     case 'balao-coracao': case 'balao-junino': return { x, y: 50, h: 60 };
     case 'aviao': return { x, y: 30, h: 70 };
     case 'bolha': return { x, y: 70, h: 70 };
