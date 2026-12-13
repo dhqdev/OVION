@@ -4,6 +4,7 @@ import legacy from '@vitejs/plugin-legacy'
 import { cssLegado, lerVariaveis } from './vite/cssLegado'
 import { polyfillsEs5 } from './vite/polyfillsEs5'
 import { semImportDeData } from './vite/semImportDeData'
+import { polyfillsTv } from './vite/polyfillsTv'
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -111,7 +112,11 @@ export default defineConfig({
     legacy({
       targets: ['chrome >= 38'],
       modernTargets: ['chrome >= 68'],
+      // Lista à mão (vite/polyfillsTv.ts): a escolha automática trocava funções nativas da TV
+      // por versões em JS e deixava a LG antiga travando.
+      polyfills: false,
       additionalLegacyPolyfills: [
+        ...polyfillsTv,
         resolve(RAIZ, 'src/legado/polyfills.js'),
         resolve(RAIZ, 'src/legado/pacotes.js'),
       ],
