@@ -8,8 +8,13 @@
  * entrega ao navegador como animações de transform (rodam fora da thread
  * principal), e o script da folha de quadros usa as mesmas poses.
  *
+ * Antes dos pulos vem a chegada da época (chegada.ts): o Mochi chega de
+ * estrela cadente, presente, balão... e o roteiro começa quando ela acaba.
+ *
  * Coordenadas do "palco": 1000 de largura, linha de base em y = 330.
  */
+import { CHEGADA_DA_EPOCA, PRELUDIO, chegadaEm, lugarDaChegada, type Lugar, type PosePeca, type TipoChegada } from './chegada';
+import type { Epoca } from './epocas';
 
 /* ───────────── medidas do desenho ───────────── */
 
@@ -74,10 +79,10 @@ export function tempoReal(roteiro: number): number {
   return roteiro;
 }
 
-/** A animação acaba aqui (tempo real); depois a tela some em fade. */
-export const DURACAO = RITMO[RITMO.length - 1][1];
+/** A animação acaba aqui (tempo real, com a chegada); depois a tela some em fade. */
+export const DURACAO = PRELUDIO + RITMO[RITMO.length - 1][1];
 /** Quando o Mochi trava no lugar do pingo (tempo real): a faixa da época aparece aqui. */
-export const MOMENTO_DO_PINGO = tempoReal(3.43);
+export const MOMENTO_DO_PINGO = PRELUDIO + tempoReal(3.43);
 
 /* ───────────── curvas ───────────── */
 
@@ -162,14 +167,14 @@ function topoDe(sup: 'n' | 'o2' | 'i', t: number): number {
 /* ───────────── o Mochi (o "íon" no código: a peça que vira o pingo) ───────────── */
 
 type Fase =
-  | { tipo: 'ar'; t0: number; t1: number; de: [number, 'n' | 'o2' | 'i' | 'chao']; para: [number, 'n' | 'o2' | 'i']; h: number }
+  | { tipo: 'ar'; t0: number; t1: number; de: [number, 'n' | 'o2' | 'i' | number]; para: [number, 'n' | 'o2' | 'i']; h: number }
   | { tipo: 'apoio'; t0: number; t1: number; x: number; sup: 'n' | 'o2' | 'i' }
   | { tipo: 'livre'; t0: number; t1: number };
 
-/** Os pulos, de onde a onde. `xEntrada` é a borda direita da tela, no palco. */
-function fases(xEntrada: number): Fase[] {
+/** Os pulos, de onde a onde. O primeiro sai de onde a chegada da época deixou o Mochi. */
+function fases(inicio: Lugar): Fase[] {
   return [
-    { tipo: 'ar', t0: 0, t1: 0.46, de: [xEntrada, 'chao'], para: [X_N, 'n'], h: 150 },
+    { tipo: 'ar', t0: 0, t1: 0.46, de: [inicio.x, inicio.y], para: [X_N, 'n'], h: inicio.h },
     { tipo: 'apoio', t0: 0.46, t1: 0.6, x: X_N, sup: 'n' },
     { tipo: 'ar', t0: 0.6, t1: 0.94, de: [X_N, 'n'], para: [LETRAS.o2, 'o2'], h: 95 },
     { tipo: 'apoio', t0: 0.94, t1: 1.08, x: LETRAS.o2, sup: 'o2' },
@@ -285,7 +290,7 @@ function faiscas(t: number): Pose['faiscas'] {
 
 export type Pose = {
   /** `longo`: escala ao longo do `eixo` (graus); `cruzado`: na direção de través. */
-  ion: { x: number; y: number; giro: number; eixo: number; longo: number; cruzado: number };
+  ion: { x: number; y: number; giro: number; eixo: number; longo: number; cruzado: number; escala: number; forca: number };
   rosto: {
     x: number; y: number; olhoE: number; olhoD: number; piscar: number;
     ponto: number; felizes: number; bravos: number; rindo: number; tontos: number;
@@ -296,6 +301,8 @@ export type Pose = {
   pulso: { escala: number; forca: number };
   letras: Record<'o1' | 'v' | 'o2' | 'n', { dy: number; sx: number; sy: number }>;
   i: { perna: number; largura: number; inclina: number };
+  /** As peças da chegada da época (presente, balão...). */
+  chegada: Record<string, PosePeca>;
 };
 
 function letra(sy: number, dy: number) {
@@ -307,7 +314,7 @@ function centro(fs: Fase[], t: number): { x: number; y: number; fase: Fase } {
   const f = fs.find((p) => t < p.t1) ?? fs[fs.length - 1];
   if (f.tipo === 'ar') {
     const u = Math.min(1, Math.max(0, (t - f.t0) / (f.t1 - f.t0)));
-    const y0 = f.de[1] === 'chao' ? BASE - R : topoDe(f.de[1], f.t0) - R;
+    const y0 = typeof f.de[1] === 'number' ? f.de[1] : topoDe(f.de[1], f.t0) - R;
     const y1 = topoDe(f.para[1], f.t1) - R;
     return { x: f.de[0] + (f.para[0] - f.de[0]) * u, y: y0 + (y1 - y0) * u - 4 * f.h * u * (1 - u), fase: f };
   }
@@ -315,13 +322,28 @@ function centro(fs: Fase[], t: number): { x: number; y: number; fase: Fase } {
   return { x: LETRAS.i, y: yLivre(t), fase: f };
 }
 
-/** Pose completa no instante real `real` (segundos). */
-export function poseEm(real: number, xEntrada = 1100): Pose {
-  return poseNoRoteiro(tempoDoRoteiro(real), xEntrada);
+/** Pose completa no instante real `real` (segundos, contando a chegada). `xEntrada`: borda direita da tela no palco. */
+export function poseEm(real: number, xEntrada = 1100, epoca: Epoca = 'padrao'): Pose {
+  const tipo: TipoChegada = CHEGADA_DA_EPOCA[epoca];
+  const ch = chegadaEm(tipo, real, xEntrada);
+  const inicio = lugarDaChegada(tipo, xEntrada);
+  if (real >= PRELUDIO) return { ...poseNoRoteiro(tempoDoRoteiro(real - PRELUDIO), inicio), chegada: ch.pecas };
+  // Na chegada: as letras paradas (como no começo do roteiro) e o Mochi onde a chegada manda.
+  const p = poseNoRoteiro(0, inicio);
+  const m = ch.mochi;
+  const vira = Math.min(1, Math.max(0, (real - (PRELUDIO - 0.16)) / 0.16));
+  const alto = Math.max(0, BASE - (m.y + R));
+  return {
+    ...p,
+    ion: { x: m.x, y: m.y, giro: m.giro + p.ion.giro * vira, eixo: 90, longo: 1, cruzado: 1, escala: m.escala, forca: m.forca },
+    rosto: { ...p.rosto, brilho: 0.35 * m.forca },
+    luz: { x: m.x, escala: 1 + alto / 260, forca: Math.max(0.12, 1 - alto / 380) * m.forca },
+    chegada: ch.pecas,
+  };
 }
 
-function poseNoRoteiro(t: number, xEntrada: number): Pose {
-  const fs = fases(xEntrada);
+function poseNoRoteiro(t: number, inicio: Lugar): Omit<Pose, 'chegada'> {
+  const fs = fases(inicio);
   const c = centro(fs, t);
   let ion: Pose['ion'];
   if (c.fase.tipo === 'ar') {
@@ -333,13 +355,13 @@ function poseNoRoteiro(t: number, xEntrada: number): Pose {
     const vy = (b.y - a.y) / (2 * dt);
     const vel = Math.hypot(vx, vy);
     const estica = 1 + 0.24 * Math.min(1, vel / 1700);
-    ion = { x: c.x, y: c.y, giro: giro(t), eixo: (Math.atan2(vy, vx) * 180) / Math.PI, longo: estica, cruzado: 1 / Math.sqrt(estica) };
+    ion = { x: c.x, y: c.y, giro: giro(t), eixo: (Math.atan2(vy, vx) * 180) / Math.PI, longo: estica, cruzado: 1 / Math.sqrt(estica), escala: 1, forca: 1 };
   } else {
     const sy = amassa(t);
     const sx = sy < 1 ? 1 + (1 - sy) * 0.75 : 1 - (sy - 1) * 0.55;
     // Apoiado, amassa preso pela base; solto no fim, pelo centro.
     const y = c.fase.tipo === 'apoio' ? c.y + R * (1 - sy) : c.y;
-    ion = { x: c.x, y, giro: giro(t), eixo: 90, longo: sy, cruzado: sx };
+    ion = { x: c.x, y, giro: giro(t), eixo: 90, longo: sy, cruzado: sx, escala: 1, forca: 1 };
   }
   const alturaDoChao = Math.max(0, BASE - (c.y + R));
   const pulsoU = pulso(t);
