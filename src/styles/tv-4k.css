@@ -63,6 +63,25 @@
 .modo-tv .movie-player-overlay .movie-video { flex: none; width: 1920px; height: 1080px; max-width: none; max-height: none; }
 .modo-tv .video-container, .modo-tv video { -webkit-filter: none !important; filter: none !important; }
 
-/* A seta de voltar do player: discreta, do tamanho dos outros botões. */
-.modo-tv .movie-player .controls-top .back-btn { width: 44px; height: 44px; min-width: 0 !important; min-height: 0; padding: 0 !important; }
-.modo-tv .movie-player .controls-top .back-btn svg { width: 22px; height: 22px; }
+/* O player do filme na TV: a barra de baixo só com pausar/continuar, o tempo e a engrenagem
+   (MoviePlayer, barraTv), tudo grande para ler do sofá. Medidas na área de 1920 x 1080. */
+.modo-tv .movie-player .controls-top { padding: 40px 64px; }
+.modo-tv .movie-player .controls-bottom { padding: 0 64px 44px; }
+.modo-tv .movie-player .control-btn { width: 80px; height: 80px; min-width: 0 !important; min-height: 0; padding: 0 !important; }
+.modo-tv .movie-player .control-btn svg { width: 46px; height: 46px; }
+.modo-tv .movie-player .controls-top .back-btn { width: 80px; height: 80px; margin-right: 18px; }
+.modo-tv .movie-player .controls-top .back-btn svg { width: 46px; height: 46px; }
+.modo-tv .movie-player .movie-title-bar h2 { font-size: 2.3rem; line-height: 1.15; }
+.modo-tv .movie-player .movie-category { font-size: 1.1rem; }
+.modo-tv .movie-player .controls-row { margin-top: 18px; }
+.modo-tv .movie-player .time-display { font-size: 1.45rem; margin-left: 24px; }
+.modo-tv .movie-player .ajustes-btn-cc { font-size: 0.7rem; }
+/* Carregando: só o cubo, por cima do filme, sem a faixa escura no meio da tela. */
+.modo-tv .movie-player .player-overlay.loading { top: 0; background: transparent; }
+/* Pausado: o banner do título, escurecido, por trás dos controles (PausaTv). */
+.pausa-tv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: #05060c; }
+.pausa-tv-banner { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pausa-tv-sombra {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  background: linear-gradient(to bottom, rgba(5, 6, 12, 0.55) 0%, rgba(5, 6, 12, 0.35) 45%, rgba(5, 6, 12, 0.85) 100%);
+}

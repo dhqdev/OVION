@@ -423,5 +423,17 @@
     }
   }
 
+  // matchMedia(...).addEventListener('change') só existe a partir do Chrome 45; antes, só
+  // addListener. Sem isto, abrir a engrenagem do player na LG (AjustesDoPlayer) dava erro e
+  // a tela de ajustes nem aparecia.
+  if (w.matchMedia) {
+    var mql = null;
+    try { mql = Object.getPrototypeOf(w.matchMedia('all')); } catch (e) { /* sem matchMedia */ }
+    if (mql && !mql.addEventListener && mql.addListener) {
+      mql.addEventListener = function (tipo, f) { if (tipo === 'change') this.addListener(f); };
+      mql.removeEventListener = function (tipo, f) { if (tipo === 'change') this.removeListener(f); };
+    }
+  }
+
   // HTMLElement.inert, dialog etc. ficam sem polyfill: o app só usa onde já testa se existe.
 })();

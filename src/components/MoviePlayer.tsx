@@ -37,6 +37,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { CHAVE_UPSCALING, EVENTO_UPSCALING, type ModoUpscaling } from '../plataforma/reproducao';
 import { audioInteligenteService } from '../services/audioInteligente';
 import { CuboCarregando } from './CuboCarregando';
+import { PausaTv } from './PausaTv';
 import { FimDoTitulo } from './FimDoTitulo';
 import type { ItemPopular } from '../services/populares';
 
@@ -1682,6 +1683,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     { buscando: false, alvo: null, desde: 0, iniciou: false },
   );
   const comPrevia = !ehTv();
+  /** Na TV a barra de baixo fica só com pausar/continuar, o tempo e a engrenagem (o resto mora nos Ajustes ou no controle). */
+  const barraTv = ehTv();
 
   const marcarPreviaCarregando = useCallback((sim: boolean) => {
     previaCaixaRef.current?.classList.toggle('carregando', sim);
@@ -2200,6 +2203,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
       {quadros && <QuadrosTv alvo={quadros.alvo} duracao={duration} buscando={quadros.buscando} formatar={formatTime} />}
 
+      {barraTv && !isPlaying && !isLoading && !retentando && !error && !terminou && duration > 0 && (
+        <PausaTv tmdbId={movie.tmdbId} serie={movie.type === 'series'} />
+      )}
+
       {/* Controls */}
       {/* Com erro na tela os controles ficam à vista: é por eles que se volta. */}
       <div className={`player-controls ${!quadros && (showControls || isLoading || error) ? 'visible' : ''}${error ? ' com-erro' : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -2333,6 +2340,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 )}
               </button>
 
+              {!barraTv && (<>
               {/* Rewind */}
               <button 
                 className="control-btn" 
@@ -2416,12 +2424,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 />
               </div>
 
+              </>)}
+
               {/* Time and Resolution */}
               <div className="time-resolution-display">
                 <span className="time-display">
                   {formatTime(arrastando && previa ? previa.tempo : currentTime)} / {formatTime(duration)}
                 </span>
-                {videoResolution && (
+                {videoResolution && !barraTv && (
                   <span className="video-resolution">
                     {videoResolution}
                     {upscaling === 'hd' ? ' · Nitidez' : upscaling === '4k' ? ' · Nitidez forte' : ''}
@@ -2431,6 +2441,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
             </div>
 
             <div className="controls-right">
+              {!barraTv && (<>
               {/* Cast Button */}
               <button
                 className={`control-btn cast-btn ${castState.isConnected ? 'active casting' : ''}`}
@@ -2487,6 +2498,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 </button>
               )}
 
+              </>)}
+
               {/* Ajustes do vídeo: qualidade, áudio, legendas, velocidade e imagem, num modal só */}
               <button
                 className={`control-btn ajustes-btn${showSettingsMenu ? ' active' : ''}`}
@@ -2505,6 +2518,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                 {(legendaExt || selectedSubtitle >= 0) && <span className="ajustes-btn-cc" aria-hidden="true">CC</span>}
               </button>
 
+              {!barraTv && (<>
               {/* Modo de tela: ajustar, zoom, esticar, 16:9, 4:3 */}
               <BotaoModoTela />
 
@@ -2566,6 +2580,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                   </svg>
                 )}
               </button>
+              </>)}
             </div>
           </div>
         </div>
