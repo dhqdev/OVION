@@ -22,15 +22,16 @@ const PADRAO: PlanoPublico[] = [
 ];
 
 const INCLUI = [
-  'TV ao vivo com programação',
-  'Filmes, séries, animes e doramas',
+  'Sem anúncios',
+  'TV ao vivo da sua lista, com programação',
+  'Filmes e séries da sua lista, com capas e sinopses',
   'Continue assistindo de onde parou',
   'Perfis para a família e área Kids',
-  'TV, celular, tablet e computador',
   'Sem fidelidade: cancele quando quiser',
 ];
 
 const PERGUNTAS = [
+  { p: 'A assinatura inclui canais, filmes ou séries?', r: 'Não. O Ovion é o player: ele abre a lista que você já tem (M3U ou servidor com usuário e senha). A assinatura paga o aplicativo, o servidor da sua conta e o suporte.' },
   { p: 'O que conta como uma tela?', r: 'Cada aparelho assistindo ao mesmo tempo. Com 3 telas, três pessoas podem assistir juntas, cada uma no seu perfil.' },
   { p: 'Posso aumentar as telas ou os perfis depois?', r: 'Pode. O plano já vem com 3 telas e 3 perfis; cada tela ou perfil a mais custa R$ 10 e entra no valor da assinatura.' },
   { p: 'Dá para usar o mesmo perfil em duas TVs?', r: 'Não. Cada perfil assiste em uma tela por vez, e a conta assiste em no máximo tantas telas quanto o plano tiver.' },
@@ -142,6 +143,7 @@ export function Precos() {
   const navegar = useNavigate();
   const [planos, setPlanos] = useState<PlanoPublico[]>(PADRAO);
   const [diasDeTeste, setDiasDeTeste] = useState(0);
+  const [gratis, setGratis] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -152,7 +154,11 @@ export function Precos() {
         if (vivo && lista.length) setPlanos(lista);
       })
       .catch(() => { /* sem servidor: fica o plano padrão */ });
-    void infoDoServidor().then((i) => { if (vivo) setDiasDeTeste(i.diasDeTeste || 0); });
+    void infoDoServidor().then((i) => {
+      if (!vivo) return;
+      setDiasDeTeste(i.diasDeTeste || 0);
+      setGratis(!!i.planoGratis);
+    });
     return () => { vivo = false; };
   }, []);
 
@@ -164,7 +170,12 @@ export function Precos() {
       <div className="pr-cabeca">
         <Revelar><span className="pr-etiqueta">Preços</span></Revelar>
         <TituloPalavras texto="Um preço só. Tudo liberado." className="pr-titulo" />
-        <Revelar atraso={120}><p className="pr-sub">Menos que um cafezinho por mês, com TV ao vivo, filmes e séries em todas as telas da casa.</p></Revelar>
+        <Revelar atraso={120}><p className="pr-sub">Menos que um cafezinho por mês para abrir a sua lista em todas as telas da casa, sem anúncios.</p></Revelar>
+        {gratis && (
+          <Revelar atraso={180}>
+            <p className="pr-gratis">Prefere não pagar? <button type="button" onClick={assinar}>Use grátis, com intervalos comerciais</button></p>
+          </Revelar>
+        )}
         <span id="pr-titulo" hidden>Preços</span>
       </div>
 

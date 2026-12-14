@@ -14,8 +14,8 @@ export const SITE = {
   email: '',
   endereco: typeof window !== 'undefined' ? window.location.origin : '',
   /** Última revisão dos textos legais. */
-  atualizadoEm: '10 de dezembro de 2026',
-  versaoDoTexto: '2.0',
+  atualizadoEm: '14 de dezembro de 2026',
+  versaoDoTexto: '2.1',
 } as const;
 
 export const PAGINAS_LEGAIS = [

@@ -81,12 +81,15 @@ export function Privacidade() {
           <p>Ao criar a conta e usar o Ovion, guardamos no nosso servidor:</p>
           <ul>
             <li><strong>Cadastro</strong>: e-mail, nome e a senha, que é guardada apenas como um resumo criptográfico (hash) e nunca em texto. Usamos o e-mail para entrar, para enviar códigos de verificação e para avisos sobre a conta;</li>
-            <li><strong>Assinatura</strong>: o plano, as datas de início e de vencimento, o valor combinado, as telas e os perfis extras. O pagamento não passa pelo aplicativo, e nós não guardamos dados de cartão ou de banco;</li>
+            <li><strong>Assinatura</strong>: o plano (grátis ou pago), as datas de início e de vencimento, o valor combinado, as telas e os perfis extras;</li>
+            <li><strong>Pagamentos</strong>: o plano escolhido, o valor, a data e a situação de cada Pix. Quando o Pix é processado pelo <strong>Mercado Pago</strong>, guardamos também o número da cobrança; no Pix conferido pela equipe, o comprovante que você enviar. Nós não recebemos dados de cartão nem a senha do seu banco;</li>
             <li><strong>Dados sincronizados</strong>: os perfis, os favoritos, o ponto em que você parou de assistir, as listas que você adicionou por link e os addons e serviços Debrid que você configurou (com as chaves de acesso que você informar), para que apareçam iguais em todos os seus aparelhos;</li>
             <li><strong>Aparelhos conectados</strong>: para cada sessão, o nome do aparelho, o endereço IP, o navegador ou sistema e quando ela foi usada pela última vez. É assim que o limite de telas do plano funciona e que acessos estranhos podem ser identificados;</li>
             <li><strong>O que está tocando agora</strong>: o título e o perfil de cada tela em reprodução, só enquanto ela está ativa, para respeitar o limite de telas simultâneas;</li>
             <li><strong>Uso diário</strong>: o total de tempo assistido e o volume de dados transmitido por dia, sem a lista do que foi assistido, para dimensionar o serviço e evitar abuso;</li>
-            <li><strong>Tentativas de entrada</strong>: data, IP, aparelho e se a tentativa deu certo, para proteger a conta contra acessos indevidos.</li>
+            <li><strong>Tentativas de entrada</strong>: data, IP, aparelho e se a tentativa deu certo, para proteger a conta contra acessos indevidos;</li>
+            <li><strong>Relatórios de erro</strong>: quando o aplicativo ou o player falha, o aparelho envia o tipo de erro, a mensagem técnica, a tela, a plataforma e a versão do aplicativo. Endereços de vídeo, links de lista e senhas são retirados antes do envio;</li>
+            <li><strong>Contagem de anúncios</strong>: no plano grátis, somamos por dia quantos intervalos comerciais foram pedidos, exibidos, assistidos até o fim e clicados, sem ligar esses números a quem assistiu.</li>
           </ul>
         </>
       ),
@@ -114,6 +117,9 @@ export function Privacidade() {
             <li>manter a sua conta, a sua assinatura e os seus aparelhos conectados;</li>
             <li>sincronizar perfis, favoritos e progresso entre os aparelhos;</li>
             <li>aplicar os limites do plano (telas simultâneas e perfis);</li>
+            <li>receber e confirmar os pagamentos;</li>
+            <li>exibir os intervalos comerciais do plano grátis e saber quantos foram vistos;</li>
+            <li>encontrar e corrigir erros a partir dos relatórios que os aparelhos enviam;</li>
             <li>proteger a conta e o serviço contra fraude, abuso e acessos indevidos;</li>
             <li>dar suporte quando você pede ajuda. Com o seu pedido, a equipe pode ver a sua conta para resolver o problema, e cada sessão aberta pelo suporte fica registrada.</li>
           </ul>
@@ -125,8 +131,8 @@ export function Privacidade() {
       id: 'nao-fazemos', titulo: 'O que nós não fazemos',
       corpo: (
         <ul>
-          <li>não exibimos anúncios e não usamos identificadores de publicidade;</li>
-          <li>não usamos ferramentas de análise (analytics) nem rastreadores de terceiros;</li>
+          <li>não exibimos anúncios nos planos pagos. No plano grátis, os anúncios vêm da rede descrita em “Serviços que participam do funcionamento”;</li>
+          <li>não usamos ferramentas de análise (analytics) de terceiros;</li>
           <li>não vendemos, alugamos ou trocamos dados pessoais;</li>
           <li>não montamos um histórico do que você assiste no servidor: o histórico de “continuar assistindo” é seu e só existe para você retomar de onde parou;</li>
           <li>não pedimos acesso a localização, contatos, câmera, microfone ou fotos.</li>
@@ -143,6 +149,8 @@ export function Privacidade() {
             <li><strong>Cloudflare</strong>, que hospeda e protege o site;</li>
             <li><strong>The Movie Database (TMDB)</strong>, de onde vêm capas, sinopses, elenco e notas. Algumas imagens são carregadas direto de lá, e por isso esse serviço recebe o seu IP;</li>
             <li><strong>O serviço de e-mail</strong> que entrega os códigos de verificação e os avisos da conta;</li>
+            <li><strong>Mercado Pago</strong>, quando o Pix é gerado por ele: recebe o valor, a identificação da cobrança e, do seu banco, os dados de quem pagou, conforme a política de privacidade do Mercado Pago;</li>
+            <li><strong>A rede de anúncios</strong>, só no plano grátis e só quando há uma configurada: o aparelho pede o anúncio direto a ela, que recebe o seu IP e as informações do aparelho e do navegador e pode usar cookies próprios, conforme a política dela;</li>
             <li><strong>O servidor da lista ou do addon</strong>, quando você adiciona uma lista ou um addon próprio. Ele é escolhido por você e tem a sua própria política de privacidade;</li>
             <li><strong>O serviço que hospeda os arquivos de instalação</strong>, para avisar sobre versões novas nos aplicativos instalados fora das lojas.</li>
           </ul>
@@ -162,7 +170,7 @@ export function Privacidade() {
     {
       id: 'cookies', titulo: 'Armazenamento do site e cookies',
       corpo: (
-        <p>O site usa o armazenamento local do navegador (localStorage, IndexedDB e cache) para manter você conectado, lembrar as suas preferências e abrir mais rápido. <strong>Não usamos cookies de rastreamento nem de publicidade.</strong></p>
+        <p>O site usa o armazenamento local do navegador (localStorage, IndexedDB e cache) para manter você conectado, lembrar as suas preferências e abrir mais rápido. <strong>O Ovion não usa cookies de rastreamento nem de publicidade.</strong> No plano grátis, a rede de anúncios pode gravar os cookies dela no navegador.</p>
       ),
     },
     {
@@ -172,7 +180,9 @@ export function Privacidade() {
           <li><strong>Conta, assinatura e dados sincronizados</strong>: enquanto a conta existir. Ao apagar a conta, eles são excluídos;</li>
           <li><strong>Sessões</strong>: até você sair, encerrar a sessão ou ela vencer por falta de uso;</li>
           <li><strong>O que está tocando agora</strong>: só enquanto a reprodução está ativa;</li>
+          <li><strong>Pagamentos e comprovantes</strong>: enquanto a conta existir;</li>
           <li><strong>Tentativas de entrada</strong>: pelo tempo necessário à segurança da conta. Depois que a conta é apagada, os registros deixam de ser ligados a ela;</li>
+          <li><strong>Relatórios de erro</strong>: 30 dias;</li>
           <li><strong>Códigos de verificação e de pareamento da TV</strong>: expiram em minutos.</li>
         </ul>
       ),
@@ -181,7 +191,7 @@ export function Privacidade() {
       id: 'seguranca', titulo: 'Segurança',
       corpo: (
         <>
-          <p>As conexões usam HTTPS, as senhas são guardadas só como hash e cada aparelho recebe a sua própria sessão. Trocar a senha em <strong>Ajustes › Conta Ovion</strong> tira todos os outros aparelhos da conta.</p>
+          <p>As conexões usam HTTPS, as senhas são guardadas só como hash e cada aparelho recebe a sua própria sessão. Trocar a senha em <strong>Ajustes › Conta Ovion</strong> tira todos os outros aparelhos da conta. O painel da equipe fica em um endereço separado e exige verificação em duas etapas.</p>
           <p>Recomendamos usar uma senha só sua, não compartilhar a conta e sair dela nos aparelhos que você não usa mais. Nenhum sistema é 100% seguro, mas trabalhamos para proteger os seus dados.</p>
         </>
       ),
@@ -209,10 +219,10 @@ export function Privacidade() {
           <table className="legal-tabela">
             <thead><tr><th>Item</th><th>Declaração</th></tr></thead>
             <tbody>
-              <tr><td>Dados coletados</td><td>E-mail, nome, dados da assinatura, identificadores de sessão (IP e aparelho), e o que é sincronizado: perfis, favoritos, progresso, listas e addons.</td></tr>
-              <tr><td>Finalidade</td><td>Funcionamento do aplicativo, gerenciamento da conta e segurança.</td></tr>
-              <tr><td>Rastreamento (tracking)</td><td>Nenhum. Sem publicidade e sem identificadores de anúncio.</td></tr>
-              <tr><td>Venda ou compartilhamento para publicidade</td><td>Nenhum.</td></tr>
+              <tr><td>Dados coletados</td><td>E-mail, nome, dados da assinatura e dos pagamentos, identificadores de sessão (IP e aparelho), relatórios de erro, e o que é sincronizado: perfis, favoritos, progresso, listas e addons.</td></tr>
+              <tr><td>Finalidade</td><td>Funcionamento do aplicativo, gerenciamento da conta, pagamentos, correção de erros, segurança e, no plano grátis, publicidade.</td></tr>
+              <tr><td>Rastreamento (tracking)</td><td>Nenhum pelo Ovion. No plano grátis, a rede de anúncios pode usar identificadores próprios.</td></tr>
+              <tr><td>Venda de dados</td><td>Nenhuma.</td></tr>
               <tr><td>Criptografia em trânsito</td><td>Sim, HTTPS.</td></tr>
               <tr><td>Exclusão de dados</td><td>No aplicativo, em Ajustes › Privacidade e dados › Apagar a conta. Veja Exclusão de dados.</td></tr>
             </tbody>
@@ -240,14 +250,15 @@ export function Privacidade() {
   return (
     <PaginaLegal
       titulo="Política de Privacidade"
-      resumo="Guardamos só o que a sua conta precisa para funcionar. Sem anúncios, sem rastreadores e sem venda de dados."
+      resumo="Guardamos só o que a sua conta precisa para funcionar. Anúncios só no plano grátis, e nenhuma venda de dados."
       secoes={secoes}
       destaque={
         <Destaque titulo="Resumo rápido">
           <ul>
             <li>A <b>Conta Ovion</b> guarda e-mail, nome, assinatura, aparelhos conectados e o que você sincroniza.</li>
             <li>Buscas recentes, código parental e cache ficam <b>só no seu aparelho</b>.</li>
-            <li><b>Sem anúncios</b>, sem analytics e sem venda de dados.</li>
+            <li><b>Sem anúncios</b> nos planos pagos. No plano grátis, a rede de anúncios recebe o IP do aparelho.</li>
+            <li>Sem analytics de terceiros e <b>sem venda de dados</b>.</li>
             <li>Você apaga tudo, inclusive a conta, em <b>Ajustes › Privacidade e dados</b>.</li>
           </ul>
         </Destaque>
@@ -270,7 +281,18 @@ export function Termos() {
         </>
       ) },
     { id: 'licenca', titulo: 'Licença de uso',
-      corpo: <p>Concedemos a você uma licença pessoal, gratuita, não exclusiva, intransferível e revogável para instalar e usar o Ovion nos seus aparelhos, para uso pessoal e não comercial. Você não pode copiar, modificar, descompilar (exceto quando a lei permitir), revender ou redistribuir o aplicativo, nem remover avisos de propriedade.</p> },
+      corpo: <p>Concedemos a você uma licença pessoal, não exclusiva, intransferível e revogável para instalar e usar o Ovion nos seus aparelhos, para uso pessoal e não comercial. Você não pode copiar, modificar, descompilar (exceto quando a lei permitir), revender ou redistribuir o aplicativo, nem remover avisos de propriedade.</p> },
+    { id: 'planos', titulo: 'Plano grátis, planos pagos e pagamento',
+      corpo: (
+        <>
+          <p>Quando estiver disponível, o <strong>plano grátis</strong> permite usar o Ovion com <strong>intervalos comerciais</strong> durante a reprodução e com menos telas e perfis. Os <strong>planos pagos</strong> não têm anúncios e liberam mais telas e perfis.</p>
+          <p>O valor dos planos pagos remunera o <strong>aplicativo, o servidor da Conta Ovion e o suporte</strong>. Ele não inclui nenhum canal, filme, série, lista ou assinatura de terceiros.</p>
+          <p>O pagamento é feito por Pix. Quando o Pix é gerado pelo Mercado Pago, a confirmação é automática; nos demais casos, a equipe confere o comprovante enviado. O plano vale pelo período contratado e não renova sozinho. Podemos mudar valores e condições, e a mudança vale para as contratações seguintes.</p>
+          <p>Você pode desistir da contratação em até 7 dias, como prevê o Código de Defesa do Consumidor, pedindo o reembolso por <Contato />.</p>
+        </>
+      ) },
+    { id: 'anuncios', titulo: 'Anúncios no plano grátis',
+      corpo: <p>No plano grátis, o vídeo pausa em alguns momentos para um intervalo comercial e volta de onde parou quando ele termina. Os anúncios são de anunciantes ou de redes de anúncios terceiras, que respondem pelo que anunciam. Não é permitido burlar os intervalos de forma diferente da que o próprio player oferece. Quem não quer anúncios pode assinar um plano pago.</p> },
     { id: 'conteudo-do-usuario', titulo: 'O conteúdo é de responsabilidade do usuário',
       corpo: (
         <>
@@ -323,6 +345,7 @@ export function Termos() {
         <li>O Ovion é um <b>player</b>. Ele <b>não traz conteúdo</b>, e você usa a <b>sua</b> lista.</li>
         <li>Use só conteúdo que você tem <b>direito de assistir</b>.</li>
         <li>É proibido usar o Ovion para pirataria.</li>
+        <li>Grátis com anúncios ou pago sem anúncios. Você paga pelo <b>aplicativo e pelo servidor</b>, nunca por conteúdo.</li>
       </ul></Destaque>}
     />
   );

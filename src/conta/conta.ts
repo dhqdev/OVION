@@ -581,6 +581,8 @@ export interface InfoDoServidor {
   cadastroAberto: boolean; codigoPorEmail: boolean; diasDeTeste: number; contato?: string;
   /** Chat com o suporte no app (no lugar do WhatsApp do administrador) e se o pagamento por Pix está configurado. */
   chat?: boolean; pix?: boolean;
+  /** Plano grátis com intervalos comerciais ligado no servidor. */
+  planoGratis?: boolean;
 }
 
 /* ───────────── pagamento por Pix ───────────── */

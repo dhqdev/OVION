@@ -269,3 +269,20 @@ def test_assinatura_do_aviso_mercado_pago():
     assert aviso_valido("s", f"ts=1700,v1={v1}", "abc", "42")
     assert not aviso_valido("s", f"ts=1701,v1={v1}", "abc", "42")
     assert not aviso_valido("", f"ts=1700,v1={v1}", "abc", "42")
+
+
+def test_seo_por_pagina(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text(
+        '<!doctype html><html><head><meta name="description" content="velha" />'
+        '<meta property="og:title" content="x" /><meta property="og:url" content="https://ovion.tekvosoft.com/" />'
+        '<link rel="canonical" href="https://ovion.tekvosoft.com/" /><title>Ovion</title></head><body></body></html>')
+    with _app(tmp_path, OVION_ADMIN_2FA="0", OVION_STATIC_DIR=str(dist), OVION_URL_PUBLICA="") as c:
+        r = c.get("/app")
+        assert "<title>Baixar o Ovion" in r.text and 'href="https://ovion.tekvosoft.com/app"' in r.text
+        assert 'content="velha"' not in r.text and "x-robots-tag" not in r.headers
+        assert c.get("/home").headers["x-robots-tag"].startswith("noindex")
+        sm = c.get("/sitemap.xml").text
+        assert "<loc>https://ovion.tekvosoft.com/na-tv</loc>" in sm and "/home" not in sm
+        assert "Sitemap: https://ovion.tekvosoft.com/sitemap.xml" in c.get("/robots.txt").text

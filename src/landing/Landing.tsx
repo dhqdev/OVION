@@ -16,7 +16,7 @@ import './landing.css';
 import './landing-min.css';
 
 const RECURSOS = [
-  { titulo: 'Tudo num lugar só', texto: 'TV ao vivo, filmes, séries, animes, doramas e rádios.' },
+  { titulo: 'A sua lista, organizada', texto: 'Coloque a sua lista M3U ou o seu servidor e veja TV ao vivo, filmes, séries e rádios.' },
   { titulo: 'Continue de onde parou', texto: 'Começou na TV? Termine no celular, no mesmo minuto.' },
   { titulo: 'Busca que entende', texto: 'Ache qualquer título digitando só parte do nome.' },
   { titulo: 'Um perfil para cada um', texto: 'Cada pessoa com a sua lista, e uma área Kids protegida.' },
@@ -114,12 +114,12 @@ export function Landing() {
 
   useEffect(() => {
     const tituloAnterior = document.title;
-    document.title = `${SITE.nomeCompleto} — filmes, séries e TV em todas as telas`;
+    document.title = `${SITE.nomeCompleto} — player de TV ao vivo, filmes e séries para as suas listas`;
     const meta = document.querySelector('meta[name="description"]');
     const anterior = meta?.getAttribute('content') ?? null;
-    meta?.setAttribute('content', 'Ovion: filmes, séries e TV ao vivo na TV, no celular e no computador.');
+    meta?.setAttribute('content', 'Player leve para as suas listas M3U na Smart TV, na TV Box, no celular e no computador. Grátis com anúncios ou sem anúncios na assinatura.');
     return () => {
-      document.title = tituloAnterior.includes('em todas as telas') ? SITE.nomeCompleto : tituloAnterior;
+      document.title = tituloAnterior.includes('para as suas listas') ? SITE.nomeCompleto : tituloAnterior;
       if (anterior !== null) meta?.setAttribute('content', anterior);
     };
   }, []);
@@ -131,12 +131,12 @@ export function Landing() {
         <section className="lm-heroi">
           <ParedeDeCapas />
           <div className="lm-heroi-miolo">
-            <span className="lm-etiqueta lm-entra" style={{ animationDelay: '0.05s' }}><i aria-hidden="true" />TV ao vivo, filmes e séries</span>
+            <span className="lm-etiqueta lm-entra" style={{ animationDelay: '0.05s' }}><i aria-hidden="true" />Player para as suas listas</span>
             <h1 className="lm-h1">
               <span className="lm-entra" style={{ animationDelay: '0.15s' }}>Tudo o que você assiste.</span>
               <span className="lm-entra lm-h1-fraco" style={{ animationDelay: '0.3s' }}>Em qualquer tela.</span>
             </h1>
-            <p className="lm-entra lm-sub" style={{ animationDelay: '0.45s' }}>Simples, rápido e bonito. Comece na TV e termine no celular.</p>
+            <p className="lm-entra lm-sub" style={{ animationDelay: '0.45s' }}>Coloque a sua lista e assista com capas, programação e perfis. Comece na TV e termine no celular.</p>
             <div className="lm-acoes lm-entra" style={{ animationDelay: '0.6s' }}>
               <button type="button" className="lm-botao lm-botao-claro" onClick={cadastrar}>Criar conta</button>
               <button type="button" className="lm-botao lm-botao-linha" onClick={entrar}>Entrar</button>

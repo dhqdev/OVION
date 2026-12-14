@@ -115,3 +115,8 @@
   .pr-garantias > div { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .pr-borda, .pr-inteiro { animation: none !important; } }
+
+/* Convite ao plano grátis, abaixo do subtítulo. */
+.pr-gratis { margin-top: 10px; color: var(--suave); font-size: 0.95rem; }
+.pr-gratis button { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pr-gratis button:hover, .pr-gratis button:focus-visible { color: #fff; }

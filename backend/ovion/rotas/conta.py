@@ -23,7 +23,7 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import avisos, chat, comandos, mercadopago, pix, whatsapp
+from .. import anuncios, avisos, chat, comandos, mercadopago, pix, whatsapp
 from ..modelos import Acesso, CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Reproducao, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
@@ -84,7 +84,8 @@ def info(db: Session = Depends(obter_db)) -> dict:
     # Sem telefone do administrador à mostra: o cliente fala com o suporte pelo chat do app.
     return {"nome": "Ovion", "cadastroAberto": c.cadastro_aberto, "codigoPorEmail": c.tem_smtp or c.dev,
             "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato, "chat": True,
-            "pix": pix.pix_configurado(aj) or bool(aj["mp_token"]), "pixAutomatico": bool(aj["mp_token"])}
+            "pix": pix.pix_configurado(aj) or bool(aj["mp_token"]), "pixAutomatico": bool(aj["mp_token"]),
+            "planoGratis": anuncios.gratis_ligado(db)}
 
 
 @rotas.post("/senha/entrar")

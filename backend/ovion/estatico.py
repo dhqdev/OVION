@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from . import config as cfg
+from . import seo
 
 # Liga o proxy local do app: com ele o player passa por /api/proxy as fontes que
 # exigem Referer/User-Agent ou não liberam CORS (ver src/utils/streamUrl.ts).
@@ -108,12 +109,32 @@ def montar(app: FastAPI, pasta: str) -> None:
 
     def pagina(req: Request) -> Response:
         html = html_do_indice()
+        caminho = "/" + req.url.path.strip("/") if req.url.path != "/" else "/"
         cabecalhos = {"cache-control": "no-cache", "vary": "Accept-Encoding",
                       "content-security-policy": str(cache["csp"])}
+        if seo.privada(caminho):
+            cabecalhos["x-robots-tag"] = "noindex, nofollow"
+        # Página pública: título, descrição e canonical dela (ver seo.py). O resto usa o índice.
+        chave = f"seo:{caminho}" if caminho in seo.PUBLICAS else ""
+        if chave and cache.get(chave + ":mtime") != cache.get("mtime"):
+            texto = seo.personalizar(html, caminho)
+            cache[chave], cache[chave + ":gz"] = texto, gzip.compress(texto.encode("utf-8"), compresslevel=6)
+            cache[chave + ":mtime"] = cache.get("mtime")
+        corpo, gz = (str(cache[chave]), cache[chave + ":gz"]) if chave else (html, cache["gz"])
         if _aceita_gzip(req):
-            return Response(cache["gz"], media_type="text/html; charset=utf-8",  # type: ignore[arg-type]
+            return Response(gz, media_type="text/html; charset=utf-8",  # type: ignore[arg-type]
                             headers=cabecalhos | {"content-encoding": "gzip"})
-        return HTMLResponse(html, headers=cabecalhos)
+        return HTMLResponse(corpo, headers=cabecalhos)
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def mapa_do_site() -> Response:
+        quando = indice.stat().st_mtime if indice.exists() else 0
+        return Response(seo.sitemap(quando), media_type="application/xml; charset=utf-8",
+                        headers={"cache-control": "public, max-age=3600"})
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robos() -> Response:
+        return Response(seo.robots(), media_type="text/plain; charset=utf-8", headers={"cache-control": "public, max-age=3600"})
 
     @app.get("/{caminho:path}", include_in_schema=False)
     async def spa(caminho: str, req: Request) -> Response:
