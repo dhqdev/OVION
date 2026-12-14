@@ -32,15 +32,25 @@ export type Lista = 'canais' | 'filmes';
 /** Arquivo que prova que o endereço é de uma lista de verdade. */
 const ARQUIVO_DE_TESTE: Record<Lista, string> = { canais: 'catalogo.txt', filmes: 'indice.txt' };
 
-/** Os padrões do servidor; sem servidor (build solto), os do Ovion. */
-const PADRAO_FIXO: Record<Lista, string> = {
-  canais: 'https://canais-saimo.pages.dev/',
-  filmes: 'https://filmes-saimo.pages.dev/',
-};
+/**
+ * Os padrões do servidor; sem servidor (build solto), nenhum. O Ovion é só o player:
+ * não vem lista nenhuma, cada pessoa adiciona as suas em Ajustes > Listas.
+ */
+const PADRAO_FIXO: Record<Lista, string> = { canais: '', filmes: '' };
+
+/** Endereços que já foram o padrão e saíram (o servidor manda; sem servidor, os antigos). */
+const RETIRADAS_FIXAS = ['https://canais-saimo.pages.dev/', 'https://filmes-saimo.pages.dev/'];
+const CHAVE_RETIRADAS = 'ovion-listas-retiradas-v1';
+
+type DoServidor = Partial<Record<Lista, string>> & { retiradas?: unknown };
+
+function doServidor(): DoServidor | undefined {
+  return (window as unknown as { __OVION_LISTAS__?: DoServidor }).__OVION_LISTAS__;
+}
 
 export function enderecoPadrao(lista: Lista): string {
-  const doServidor = (window as unknown as { __OVION_LISTAS__?: Partial<Record<Lista, string>> }).__OVION_LISTAS__;
-  const bruto = doServidor && typeof doServidor[lista] === 'string' ? doServidor[lista] : PADRAO_FIXO[lista];
+  const servidor = doServidor();
+  const bruto = servidor && typeof servidor[lista] === 'string' ? servidor[lista] : PADRAO_FIXO[lista];
   return normalizarEndereco(bruto) || '';
 }
 
@@ -73,6 +83,22 @@ export function definirLink(lista: Lista, endereco: string, em = Date.now()): vo
   // Vazio é guardado como vazio: a lista fica desligada, não volta ao padrão.
   try { localStorage.setItem(chave, endereco); } catch { /* segue só na memória desta visita */ }
   window.dispatchEvent(new Event(EVENTO));
+}
+
+/**
+ * Uma vez por aparelho: tira os endereços que eram o padrão e saíram (o Ovion parou de
+ * fornecer listas). Quem quiser pode adicionar de novo por conta própria; como a troca
+ * leva a hora de agora, ela vale também para os outros aparelhos da conta.
+ */
+export function esquecerListasRetiradas(): void {
+  try { if (localStorage.getItem(CHAVE_RETIRADAS)) return; } catch { return; }
+  const enviadas = doServidor()?.retiradas;
+  const brutas = Array.isArray(enviadas) ? enviadas.filter((e): e is string => typeof e === 'string') : RETIRADAS_FIXAS;
+  const retiradas = new Set(brutas.map((e) => normalizarEndereco(e)).filter((e): e is string => !!e));
+  carregar();
+  if (retiradas.has(memoria.canais)) definirLink('canais', '');
+  if (retiradas.has(memoria.filmes)) definirLink('filmes', '');
+  try { localStorage.setItem(CHAVE_RETIRADAS, '1'); } catch { /* tenta de novo na próxima */ }
 }
 
 function assinar(aviso: () => void): () => void {

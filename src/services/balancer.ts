@@ -57,8 +57,13 @@ function comTempo(signal: AbortSignal | undefined, ms: number): AbortSignal {
 export const FONTE_PARCEIRO = 'parceiro://reserva';
 
 /** Os players de reserva cabem aqui? (TV não: os players dos provedores não abrem nelas.) */
+/** O servidor liga as APIs de vídeo de terceiros (OVION_PROVEDORES=1)? Desligadas por padrão. */
+function provedoresLigados(): boolean {
+  return (window as unknown as { __OVION_PROVEDORES__?: boolean }).__OVION_PROVEDORES__ === true;
+}
+
 export function reservasPermitidas(): boolean {
-  return !ehTv() && !!token();
+  return provedoresLigados() && !ehTv() && !!token();
 }
 
 const guardadas = new Map<string, { em: number; fontes: FonteReserva[] }>();

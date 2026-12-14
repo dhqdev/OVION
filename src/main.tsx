@@ -14,7 +14,7 @@ import './styles/tv-4k.css'
 import App from './App.tsx'
 // Por último: ajustes do celular (margens seguras, player deitado) por cima dos estilos das telas.
 import './styles/mobile.css'
-import { migrarUmaVez } from './services/listas'
+import { esquecerListasRetiradas, migrarUmaVez } from './services/listas'
 import { iniciarTv } from './plataforma/tv'
 import { vigiarExtensoes } from './plataforma/bloqueioExtensoes'
 import { iniciarConta } from './conta/conta'
@@ -42,6 +42,7 @@ try { vigiarAtualizacao() } catch { /* nunca impede o app de abrir */ }
 try {
   // Antes de qualquer tela: esquece o que as versões anteriores guardaram de listas.
   migrarUmaVez()
+  esquecerListasRetiradas()
   // Antes de tudo: extensão que captura os endereços (FlowPick) bloqueia o site.
   vigiarExtensoes()
   iniciarTv()

@@ -59,8 +59,13 @@ class Config:
     # Onde o cliente fala com você para assinar ou renovar (link do WhatsApp, e-mail ou texto).
     contato: str = field(default_factory=lambda: os.getenv("OVION_CONTATO", "").strip())
     # Listas que já vêm preenchidas para todo mundo (Ajustes > Listas). Vazio = sem padrão.
-    lista_canais: str = field(default_factory=lambda: os.getenv("OVION_LISTA_CANAIS", "https://canais-saimo.pages.dev/").strip())
-    lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "https://filmes-saimo.pages.dev/").strip())
+    # O Ovion é só o player: por padrão não vem lista nenhuma, cada cliente adiciona as suas.
+    lista_canais: str = field(default_factory=lambda: os.getenv("OVION_LISTA_CANAIS", "").strip())
+    lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "").strip())
+    # Endereços que já foram o padrão e saíram: o app esquece esses endereços nos aparelhos
+    # (a pessoa pode adicionar de novo em Ajustes > Listas, por conta própria). Separados por vírgula.
+    listas_retiradas: list[str] = field(default_factory=lambda: [e.strip() for e in os.getenv(
+        "OVION_LISTAS_RETIRADAS", "https://canais-saimo.pages.dev/,https://filmes-saimo.pages.dev/").split(",") if e.strip()])
     # Chave do TMDB (capas, sinopses, elenco). Fica só no servidor: o app pede por /api/tmdb.
     # A antiga já esteve no código do navegador: gere outra em themoviedb.org e ponha aqui.
     # Aceita mais de uma, separadas por vírgula: se uma cair (bloqueada, limite), usa a outra.
@@ -70,6 +75,9 @@ class Config:
         + [c.strip() for c in os.getenv("OVION_TMDB_CHAVE_RESERVA", "15d2ea6d0dc1d476efbca3eba2b9bbfb").split(",") if c.strip()])))
     # Chave do OMDb (omdbapi.com/apikey.aspx): reserva de nota, sinopse e pôster quando o TMDB falha.
     omdb_chave: str = field(default_factory=lambda: os.getenv("OVION_OMDB_CHAVE", "").strip())
+    # APIs de vídeo de terceiros (WarezCDN, VidFast...): o player parceiro e os títulos dele no Início.
+    # Desligado por padrão: o Ovion só toca o que o cliente adiciona. 1 liga (por sua conta e risco).
+    provedores: bool = field(default_factory=lambda: _bool("OVION_PROVEDORES", False))
     # O servidor confere as APIs de vídeo (WarezCDN, VidFast...) a cada 5 min. 0 = só quando o app pede.
     sondar_provedores: bool = field(default_factory=lambda: _bool("OVION_SONDAR_PROVEDORES", True))
     # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
@@ -87,6 +95,14 @@ class Config:
     cors: list[str] = field(default_factory=lambda: [o.strip() for o in os.getenv("OVION_CORS", "*").split(",") if o.strip()])
     # Modo de desenvolvimento: devolve o código de e-mail na resposta quando não há SMTP.
     dev: bool = field(default_factory=lambda: _bool("OVION_DEV", False))
+
+    def __post_init__(self) -> None:
+        # Endereço retirado não volta como padrão, nem se a stack ainda o tiver em OVION_LISTA_*.
+        retiradas = {e.rstrip("/") for e in self.listas_retiradas}
+        if self.lista_canais.rstrip("/") in retiradas:
+            self.lista_canais = ""
+        if self.lista_filmes.rstrip("/") in retiradas:
+            self.lista_filmes = ""
 
     @property
     def tem_smtp(self) -> bool:

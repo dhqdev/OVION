@@ -31,9 +31,9 @@ services:
       # dias grátis no primeiro acesso de cada cliente; acabou sem pagar, o acesso fecha (0 = nenhum)
       - OVION_DIAS_DE_TESTE=1
       - OVION_SESSAO_DIAS=30
-      # --- Listas que já vêm preenchidas para todos (Ajustes > Listas) ---
-      - OVION_LISTA_CANAIS=https://canais-saimo.pages.dev/
-      - OVION_LISTA_FILMES=https://filmes-saimo.pages.dev/
+      # --- Listas que já vêm preenchidas para todos (Ajustes > Listas). Vazio: cada cliente adiciona as suas ---
+      - OVION_LISTA_CANAIS=
+      - OVION_LISTA_FILMES=
       # --- Contato para assinar/renovar (WhatsApp só com números, link ou e-mail) ---
       - OVION_CONTATO=
       # --- Chave do TMDB (só no servidor; gere a sua em themoviedb.org/settings/api) ---

@@ -18,9 +18,11 @@ from . import config as cfg
 def _injetar() -> str:
     c = cfg.config
     # Listas que já vêm preenchidas em Ajustes > Listas (OVION_LISTA_CANAIS / OVION_LISTA_FILMES).
-    listas = json.dumps({"canais": c.lista_canais, "filmes": c.lista_filmes}).replace("</", "<\\/")
+    listas = json.dumps({"canais": c.lista_canais, "filmes": c.lista_filmes,
+                         "retiradas": c.listas_retiradas}).replace("</", "<\\/")
+    provedores = "true" if c.provedores else "false"
     return ("<script>window.__SAIMO_PROXY__=location.origin;window.__OVION_SERVIDOR__=true;"
-            f"window.__OVION_LISTAS__={listas};</script>")
+            f"window.__OVION_LISTAS__={listas};window.__OVION_PROVEDORES__={provedores};</script>")
 
 
 # Script com código dentro (sem src). `\ssrc` e não `\bsrc`: o `data-src=` do script que liga o

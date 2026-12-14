@@ -58,6 +58,8 @@ class Balancer:
         return next((p for p in self.provedores if p.id == pid), None)
 
     def ligado(self, p: Provedor) -> bool:
+        if not cfg.config.provedores:  # OVION_PROVEDORES=0: nenhuma API de terceiros
+            return False
         v = self.config.get(p.id, {}).get("ligado")
         return p.ligado_padrao if v is None else bool(v)
 
