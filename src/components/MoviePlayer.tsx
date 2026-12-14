@@ -1416,13 +1416,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // seta para cima nos botões volta à barra de progresso.
   const { setFocus: focarDpad, registerBackHandler } = useDpad();
 
-  // TV: um toque na seta anda 10 s. Segurando, o filme para e abre a trilha de quadrados
-  // (QuadrosTv): as setas andam por ela, OK assiste dali e Voltar cancela. Parado num ponto, o
-  // filme toca aquela cena atrás da trilha; parado 8 s, fica valendo.
+  // TV: a seta para o lado pausa o filme onde ele está e abre a trilha de quadrados (QuadrosTv):
+  // as setas andam por ela (segurando, mais depressa), OK assiste dali e Voltar volta ao ponto de
+  // antes. Parado num ponto, o filme vai para aquela cena atrás da trilha, mas continua pausado.
   const [quadros, setQuadros] = useState<{ alvo: number; buscando: boolean } | null>(null);
   const quadrosRef = useRef<{ alvo: number; origem: number; tocava: boolean; pronto: boolean; passos: number } | null>(null);
   const esperaCena = useRef(0);
-  const esperaFecha = useRef(0);
   const mostrarCena = useCallback(() => {
     const q = quadrosRef.current;
     const v = videoRef.current;
@@ -1433,7 +1432,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     barraEmFocoNaSeta = true;
     pontoBom = q.alvo;
     posicionar(v, q.alvo);
-    v.play().catch(() => {});
     setQuadros({ alvo: q.alvo, buscando: false });
   }, []);
   const fecharQuadros = useCallback((valer: boolean) => {
@@ -1442,9 +1440,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (!q) return false;
     if (valer) mostrarCena();
     window.clearTimeout(esperaCena.current);
-    window.clearTimeout(esperaFecha.current);
     quadrosRef.current = null;
     setQuadros(null);
+    if (valer && v) v.play().catch(() => {});
     if (!valer && v) {
       barraEmFocoNaSeta = true;
       pontoBom = q.origem;
@@ -1469,16 +1467,13 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (!v.paused) v.pause();
     setQuadros({ alvo: q.alvo, buscando: true });
     window.clearTimeout(esperaCena.current);
-    window.clearTimeout(esperaFecha.current);
     esperaCena.current = window.setTimeout(mostrarCena, 450);
-    esperaFecha.current = window.setTimeout(() => fecharQuadros(true), 8000);
-  }, [mostrarCena, fecharQuadros]);
+  }, [mostrarCena]);
   const quadrosAbertos = quadros !== null;
   useEffect(() => (quadrosAbertos ? registerBackHandler(() => fecharQuadros(false)) : undefined), [quadrosAbertos, registerBackHandler, fecharQuadros]);
   // Trocou de título ou fechou o player com a trilha aberta: nada fica para trás.
   useEffect(() => () => {
     window.clearTimeout(esperaCena.current);
-    window.clearTimeout(esperaFecha.current);
     quadrosRef.current = null;
     setQuadros(null);
   }, [movie?.id]);
@@ -1493,28 +1488,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const botoesDoTopo = () => Array.from(document.querySelectorAll<HTMLElement>('.movie-player .controls-top [data-focusable="true"]'))
       .filter((b) => b.getClientRects().length > 0);
     const botaoTopo = () => botoesDoTopo()[0] ?? null;
-    /** A seta que está apertada, e desde quando: a LG antiga nem sempre marca `repeat`. */
-    let apertada = '';
-    let ultimaEm = 0;
-    let seguidas = 0;
-    const aoSoltar = () => { apertada = ''; };
-    /** Seta lateral no filme: um toque anda 10 s; segurando (o controle repete a tecla), abre os quadrados. */
-    const andar = (k: string, repete: boolean) => {
-      const lado = k === 'ArrowLeft' ? -1 : 1;
-      const agora = Date.now();
-      const mesma = agora - ultimaEm < 700 && apertada === k;
-      seguidas = agora - ultimaEm < 180 ? seguidas + 1 : 0;
-      ultimaEm = agora;
-      apertada = k;
+    /** Seta lateral no filme: pausa e abre os quadrados (ou anda neles, se já abertos). */
+    const andar = (k: string) => {
       barraEmFocoNaSeta = true;
-      if (quadrosRef.current || repete || mesma || seguidas >= 3) { andarQuadros(lado); return; }
-      const v = videoRef.current;
-      if (v && Number.isFinite(v.duration)) {
-        const novo = Math.max(0, Math.min(v.duration - 1, v.currentTime + lado * 10));
-        pontoBom = novo;
-        posicionar(v, novo);
-      }
-      window.dispatchEvent(new CustomEvent('saimo-mostrar-controles'));
+      andarQuadros(k === 'ArrowLeft' ? -1 : 1);
     };
     const aoTeclar = (e: KeyboardEvent) => {
       const b = barra();
@@ -1525,7 +1502,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         if (!nossa) return; // Voltar chega pelo registerBackHandler
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
         if (t === 'Enter') fecharQuadros(true);
-        else if (t === 'ArrowLeft' || t === 'ArrowRight') andar(t, e.repeat);
+        else if (t === 'ArrowLeft' || t === 'ArrowRight') andar(t);
         return;
       }
       if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .pa-fundo')) {
@@ -1547,12 +1524,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         } else if ((semFoco || botoesDoTopo().length < 2 || !document.querySelector('.movie-player .player-controls.visible')) && (k === 'ArrowLeft' || k === 'ArrowRight')) {
           parar();
           focarDpad(b);
-          andar(k, e.repeat);
+          andar(k);
         }
       } else if (naBarra) {
         if (k === 'ArrowLeft' || k === 'ArrowRight') {
           parar();
-          andar(k, e.repeat);
+          andar(k);
         } else if (k === 'ArrowDown') {
           const p = primeiroBotao();
           if (p) { parar(); focarDpad(p); window.dispatchEvent(new CustomEvent('saimo-mostrar-controles')); }
@@ -1583,9 +1560,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const aoEsconder = () => { focarDpad(null, false); };
     window.addEventListener('keydown', aoTeclar, true);
     window.addEventListener('saimo-focar-barra', aoEsconder);
-    window.addEventListener('keyup', aoSoltar, true);
     return () => {
-      window.removeEventListener('keyup', aoSoltar, true);
       window.removeEventListener('keydown', aoTeclar, true);
       window.removeEventListener('saimo-focar-barra', aoEsconder);
     };
@@ -2203,7 +2178,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
       {quadros && <QuadrosTv alvo={quadros.alvo} duracao={duration} buscando={quadros.buscando} formatar={formatTime} />}
 
-      {barraTv && !isPlaying && !isLoading && !retentando && !error && !terminou && duration > 0 && (
+      {barraTv && !quadros && !isPlaying && !isLoading && !retentando && !error && !terminou && duration > 0 && (
         <PausaTv tmdbId={movie.tmdbId} serie={movie.type === 'series'} />
       )}
 

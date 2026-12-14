@@ -1,9 +1,9 @@
 /**
- * Escolher o ponto do filme na TV: segurando a seta, abre uma faixa fina de quadros com os tempos,
- * o do ponto escolhido no meio, e embaixo a linha com o tempo e a duração.
+ * Escolher o ponto do filme na TV: a seta para o lado pausa o filme e abre uma faixa fina de
+ * quadros com os tempos, o do ponto escolhido no meio, e embaixo a linha com o tempo e a duração.
  *
- * O filme continua atrás e vai para o ponto escolhido assim que a pessoa para de andar: é ele que
- * mostra a cena. Não dá para pôr a miniatura dentro de cada quadrado nessas TVs: o vídeo é
+ * O filme fica pausado atrás e vai para o ponto escolhido assim que a pessoa para de andar: é ele
+ * que mostra a cena. Só volta a tocar no OK. Não dá para pôr a miniatura dentro de cada quadrado nessas TVs: o vídeo é
  * desenhado direto pelo hardware (copiado para um canvas sai preto), e um segundo <video> para o
  * primeiro, porque só há um decodificador.
  */
