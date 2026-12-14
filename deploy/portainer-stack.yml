@@ -10,7 +10,10 @@
 # - ovion-limpeza: quando o app novo fica saudável (depois de cada atualização, e uma vez por dia),
 #   apaga containers parados, imagens sem uso, cache de build, redes sem uso e volumes anônimos soltos.
 #   Volumes com nome (ovion_dados, ovion_postgres e os de outras stacks) nunca são apagados.
-# - A senha do super admin volta para OVION_ADMIN_SENHA a cada reinício; troque-a aqui, não no painel.
+# - OVION_ADMIN_SENHA só vale para criar o super admin na primeira subida. Depois, troque a senha no
+#   painel: ela não volta mais à do .env no reinício (para forçar, OVION_ADMIN_SENHA_REDEFINIR=1).
+# - Painel num endereço só dele (opcional): crie o DNS do endereço igual ao do site, preencha
+#   OVION_ADMIN_HOST e descomente o router ovion-admin nas labels. Nos outros endereços, /admin dá 404.
 version: "3.7"
 
 services:
@@ -25,6 +28,8 @@ services:
       - OVION_ADMIN_EMAIL=TROQUE_EMAIL_DO_ADMIN
       - OVION_ADMIN_SENHA=TROQUE_SENHA_DO_ADMIN
       - OVION_ADMIN_NOME=Super Admin
+      # --- Painel só neste endereço (vazio = o painel fica em /admin no endereço público) ---
+      - OVION_ADMIN_HOST=
       # --- Contas ---
       # 1 = qualquer um cria conta na tela de entrada (entra sem assinatura até o admin liberar)
       - OVION_CADASTRO_ABERTO=0
@@ -78,6 +83,11 @@ services:
         - "traefik.http.routers.ovion.service=ovion-service"
         - "traefik.http.routers.ovion.tls.certresolver=letsencryptresolver"
         - "traefik.http.services.ovion-service.loadbalancer.server.port=8000"
+        # Painel no endereço próprio: router separado, com certificado próprio (não mexe no do site).
+        # - "traefik.http.routers.ovion-admin.rule=Host(`TROQUE_ENDERECO_DO_PAINEL`)"
+        # - "traefik.http.routers.ovion-admin.entrypoints=websecure"
+        # - "traefik.http.routers.ovion-admin.service=ovion-service"
+        # - "traefik.http.routers.ovion-admin.tls.certresolver=letsencryptresolver"
 
   ovion-db:
     image: postgres:16-alpine
