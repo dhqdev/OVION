@@ -1053,25 +1053,21 @@ const TIPOS_CHAVE: [AjustesPix['pixTipo'], string][] = [
   ['telefone', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória'],
 ];
 
-type AbaPagamentos = 'enviado' | 'calendario' | 'aprovado' | 'recusado' | 'config';
+type AbaPagamentos = 'calendario' | 'config';
 
+/** Pagamentos: tudo num calendário (com as etiquetas de cada Pix/vencimento e Aprovar/Recusar ali) + uma aba de configuração. */
 function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
   inicial: string; aoMudar: () => void; abrirCliente: (id: number) => void; aoTrocar: (aba: AbaPagamentos) => void;
 }) {
-  const [status, setStatusLocal] = useState<AbaPagamentos>(
-    inicial === 'aprovado' || inicial === 'recusado' || inicial === 'config' || inicial === 'calendario' ? inicial : 'enviado');
-  // A aba fica no endereço (#pagamentos?f=calendario): voltar de um cliente cai no mesmo lugar.
+  // Endereços antigos (#pagamentos?f=aprovado, recusado…) caem no calendário.
+  const [status, setStatusLocal] = useState<AbaPagamentos>(inicial === 'config' ? 'config' : 'calendario');
   const setStatus = (v: AbaPagamentos) => { setStatusLocal(v); aoTrocar(v); };
-  const [lista, setLista] = useState<Pagamento[] | null>(null);
+  const [versao, setVersao] = useState(0);
   const [vendo, setVendo] = useState<Pagamento | null>(null);
   const [recusando, setRecusando] = useState<Pagamento | null>(null);
   const [ajustes, setAjustes] = useState<AjustesPix | null>(null);
+  const mudou = () => { setVersao((v) => v + 1); aoMudar(); };
 
-  const carregar = useCallback(() => {
-    if (status === 'config' || status === 'calendario') return;
-    void tentar(() => adminApi.pagamentos(status)).then((r) => setLista(r?.pagamentos ?? []));
-  }, [status]);
-  useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => { void tentar(adminApi.ajustes).then((r) => r && setAjustes(r.ajustes)); }, []);
 
   const aprovar = async (p: Pagamento) => {
@@ -1079,60 +1075,32 @@ function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
     const r = await tentar(() => adminApi.aprovarPagamento(p.id));
     if (r) {
       avisar(`Aprovado: ${p.nome || p.email} liberado até ${data(r.assinatura.expiraEm)}`);
-      setVendo(null); carregar(); aoMudar();
+      setVendo(null); mudou();
     }
   };
 
   return (
     <>
-      {ajustes && !ajustes.pixPronto && status !== 'config' && (
+      {ajustes && !ajustes.pixPronto && !ajustes.mercadoPago && status !== 'config' && (
         <div className="adm-aviso-pix">
           <span>O Pix ainda não está configurado: os clientes não conseguem gerar o pagamento.</span>
-          <button className="adm-primario" onClick={() => setStatus('config')}>Configurar o Pix</button>
+          <button className="adm-primario" onClick={() => setStatus('config')}>Configurar</button>
         </div>
       )}
       <div className="adm-barra"><div className="adm-filtros">
-        {([['enviado', 'Para aprovar'], ['calendario', 'Calendário'], ['aprovado', 'Aprovados'], ['recusado', 'Recusados'], ['config', 'Configurar Pix']] as const).map(([v, n]) => (
-          <button key={v} className={status === v ? 'ativo' : ''} onClick={() => { if (v !== status) setLista(null); setStatus(v); }}>{n}</button>
+        {([['calendario', 'Calendário'], ['config', 'Configuração']] as const).map(([v, n]) => (
+          <button key={v} className={status === v ? 'ativo' : ''} onClick={() => setStatus(v)}>{n}</button>
         ))}
-      </div>{status !== 'config' && status !== 'calendario' && <button className="adm-secundario" onClick={carregar}>Atualizar</button>}</div>
+      </div>{status === 'calendario' && <button className="adm-secundario" onClick={mudou}>Atualizar</button>}</div>
 
-      {status === 'calendario' ? <CalendarioRecebimentos abrirCliente={abrirCliente} /> : status === 'config' ? (
-        ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <EsqueletoLinhas linhas={6} />
-      ) : !lista ? <EsqueletoLinhas linhas={6} /> : lista.length === 0 ? (
-        <Vazio texto={status === 'enviado' ? 'Nenhum comprovante esperando. Quando um cliente mandar, ele aparece aqui.' : 'Nada por aqui.'} />
-      ) : (
-        <div className="adm-pagamentos">
-          {lista.map((p) => (
-            <div key={p.id} className={`adm-pagamento ${p.status}`}>
-              <div className="adm-pagamento-topo">
-                <span className="adm-avatar">{(p.nome || p.email).charAt(0).toUpperCase()}</span>
-                <div className="adm-lista-texto">
-                  <strong>{p.nome || p.email}</strong>
-                  <small>{p.email}{p.telefone ? ` · ${p.telefone}` : ''}</small>
-                </div>
-                <div className="adm-pagamento-valor"><strong>{reais(p.valorCentavos)}</strong><small>{p.planoNome} · +{p.dias} dias</small></div>
-              </div>
-              <small className="adm-fraco">
-                Enviado em {dataHora(p.criadoEm)}
-                {p.decididoEm ? ` · ${p.status === 'aprovado' ? 'aprovado' : 'recusado'} em ${dataHora(p.decididoEm)}` : ''}
-              </small>
-              {p.mensagem && <p className="adm-pagamento-msg">“{p.mensagem}”</p>}
-              {p.status === 'recusado' && p.motivo && <p className="adm-pagamento-msg">Motivo: {p.motivo}</p>}
-              <div className="adm-botoes">
-                <button onClick={() => setVendo(p)}>Ver comprovante</button>
-                {p.status === 'enviado' && <>
-                  <button className="adm-aprovar" onClick={() => void aprovar(p)}>Aprovar +{p.dias} dias</button>
-                  <button className="perigo" onClick={() => setRecusando(p)}>Recusar</button>
-                </>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {status === 'calendario'
+        ? <CalendarioRecebimentos abrirCliente={abrirCliente} versao={versao}
+          acoes={{ ver: setVendo, aprovar: (p) => void aprovar(p), recusar: setRecusando }} />
+        : ajustes ? <ConfigPix ajustes={ajustes} aoSalvar={(a) => { setAjustes(a); aoMudar(); }} /> : <EsqueletoLinhas linhas={6} />}
       {vendo && (
         <Modal titulo={`Comprovante de ${vendo.nome || vendo.email}`} aoFechar={() => setVendo(null)} largo>
           <Comprovante p={vendo} />
+          {vendo.status === 'recusado' && vendo.motivo && <p className="adm-pagamento-msg">Recusado: {vendo.motivo}</p>}
           {vendo.status === 'enviado' && (
             <div className="adm-acoes">
               <button className="adm-secundario perigo" onClick={() => { setRecusando(vendo); setVendo(null); }}>Recusar</button>
@@ -1141,7 +1109,7 @@ function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
           )}
         </Modal>
       )}
-      {recusando && <RecusarPagamento p={recusando} aoFechar={() => setRecusando(null)} aoRecusar={() => { setRecusando(null); carregar(); aoMudar(); }} />}
+      {recusando && <RecusarPagamento p={recusando} aoFechar={() => setRecusando(null)} aoRecusar={() => { setRecusando(null); mudou(); }} />}
     </>
   );
 }
@@ -2484,7 +2452,7 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
             : <Usuarios planos={planos} filtro={rota.filtro} aoFiltrar={(f) => irPara({ aba: 'usuarios', filtro: f })} abrir={(id) => irPara({ aba: 'usuarios', usuario: id })} />)}
           {rota.aba === 'pagamentos' && <Pagamentos inicial={rota.filtro} aoMudar={() => void tentar(adminApi.resumo).then((x) => x && setResumo(x))}
             abrirCliente={(id) => irPara({ aba: 'usuarios', usuario: id })}
-            aoTrocar={(f) => history.replaceState(null, '', hashDa({ aba: 'pagamentos', filtro: f === 'enviado' ? '' : f }))} />}
+            aoTrocar={(f) => history.replaceState(null, '', hashDa({ aba: 'pagamentos', filtro: f === 'calendario' ? '' : f }))} />}
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}

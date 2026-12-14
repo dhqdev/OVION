@@ -5,18 +5,21 @@
  *  - previsto: o vencimento da assinatura paga e as renovações seguintes (a cada "duração do plano");
  *  - fim do teste: o dia em que o teste grátis acaba (e o 1º pagamento esperado, no preço do plano);
  *  - vencido: venceu (ou o teste acabou) e o cliente não pagou;
- *  - comprovante: Pix mandado esperando aprovação.
+ *  - comprovante: Pix mandado esperando aprovação (com Aprovar / Recusar ali mesmo);
+ *  - recusado: Pix recusado, no dia da recusa.
+ * É a única tela de pagamentos: as etiquetas da legenda filtram o que aparece.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EsqueletoBloco } from '../../components/Esqueleto';
 import { adminApi, DIA, reais, type Assinatura, type Pagamento, type Usuario } from './api';
 import './calendario.css';
 
-type Tipo = 'recebido' | 'previsto' | 'fim-teste' | 'vencido' | 'comprovante';
+type Tipo = 'comprovante' | 'recebido' | 'previsto' | 'fim-teste' | 'vencido' | 'recusado';
+const TIPOS: Tipo[] = ['comprovante', 'recebido', 'previsto', 'fim-teste', 'vencido', 'recusado'];
 
 interface Evento {
   chave: string; dia: string; em: number; tipo: Tipo; usuarioId: number; nome: string; email: string;
-  valor: number; detalhe: string;
+  valor: number; detalhe: string; pagamento?: Pagamento;
 }
 
 interface Cliente { id: number; nome: string; email: string; assinatura: Assinatura | null }
@@ -26,7 +29,7 @@ interface Teste {
 }
 
 const ROTULO: Record<Tipo, string> = {
-  recebido: 'Recebido', previsto: 'Previsto', 'fim-teste': 'Fim do teste', vencido: 'Não pagou', comprovante: 'Comprovante',
+  recebido: 'Aprovado', previsto: 'Vai vencer', 'fim-teste': 'Fim do teste', vencido: 'Atrasado', comprovante: 'Para aprovar', recusado: 'Recusado',
 };
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -56,7 +59,7 @@ function valorDoCiclo(a: Assinatura): number {
   return p.precoCentavos + (a.telasExtras || 0) * (p.valorTelaExtraCentavos || 0) + (a.perfisExtras || 0) * (p.valorPerfilExtraCentavos || 0);
 }
 
-function montar(usuarios: Usuario[], aprovados: Pagamento[], enviados: Pagamento[], agora: number) {
+function montar(usuarios: Usuario[], aprovados: Pagamento[], enviados: Pagamento[], recusados: Pagamento[], agora: number) {
   const clientes = new Map<number, Cliente>();
   for (const u of usuarios) if (u.papel === 'usuario') clientes.set(u.id, { id: u.id, nome: u.nome || u.email, email: u.email, assinatura: u.assinatura });
   const quem = (p: Pagamento): Cliente => {
@@ -68,14 +71,15 @@ function montar(usuarios: Usuario[], aprovados: Pagamento[], enviados: Pagamento
   };
   const eventos: Evento[] = [];
   const pagou = new Set<number>();
-  const add = (c: Cliente, tipo: Tipo, em: number, valor: number, detalhe: string, n = 0) =>
-    eventos.push({ chave: `${tipo}-${c.id}-${em}-${n}`, dia: chaveDia(em), em, tipo, usuarioId: c.id, nome: c.nome, email: c.email, valor, detalhe });
+  const add = (c: Cliente, tipo: Tipo, em: number, valor: number, detalhe: string, n = 0, pagamento?: Pagamento) =>
+    eventos.push({ chave: `${tipo}-${c.id}-${em}-${n}`, dia: chaveDia(em), em, tipo, usuarioId: c.id, nome: c.nome, email: c.email, valor, detalhe, pagamento });
 
   for (const p of aprovados) {
     pagou.add(p.usuarioId);
-    add(quem(p), 'recebido', p.decididoEm ?? p.criadoEm, p.valorCentavos, `${p.planoNome || 'Plano'} · +${dias(p.dias)}`, p.id);
+    add(quem(p), 'recebido', p.decididoEm ?? p.criadoEm, p.valorCentavos, `${p.planoNome || 'Plano'} · +${dias(p.dias)}`, p.id, p);
   }
-  for (const p of enviados) add(quem(p), 'comprovante', p.criadoEm, p.valorCentavos, 'Pix mandado, esperando você aprovar', p.id);
+  for (const p of enviados) add(quem(p), 'comprovante', p.criadoEm, p.valorCentavos, `Pix mandado às ${hora(p.criadoEm)} · ${p.planoNome || 'Plano'} +${dias(p.dias)}`, p.id, p);
+  for (const p of recusados) add(quem(p), 'recusado', p.decididoEm ?? p.criadoEm, p.valorCentavos, p.motivo ? `Motivo: ${p.motivo}` : `${p.planoNome || 'Plano'} · comprovante recusado`, p.id, p);
 
   const limite = new Date(agora);
   limite.setMonth(limite.getMonth() + MESES_A_FRENTE);
@@ -112,9 +116,9 @@ function montar(usuarios: Usuario[], aprovados: Pagamento[], enviados: Pagamento
 }
 
 /* O mês e o cliente escolhidos continuam ao voltar de dentro de um cliente. */
-const lembrar: { ano: number; mes: number; cliente: number | null } = (() => {
+const lembrar: { ano: number; mes: number; cliente: number | null; tipos: Tipo[] } = (() => {
   const d = new Date();
-  return { ano: d.getFullYear(), mes: d.getMonth(), cliente: null };
+  return { ano: d.getFullYear(), mes: d.getMonth(), cliente: null, tipos: [] };
 })();
 
 const IconeVolta = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 6-6 6 6 6" /></svg>;
@@ -122,8 +126,16 @@ const IconeVai = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const IconeBusca = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 const IconeFiltro = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>;
 
-export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: number) => void }) {
-  const [dados, setDados] = useState<{ usuarios: Usuario[]; aprovados: Pagamento[]; enviados: Pagamento[]; agora: number } | null>(null);
+/** O que o calendário pede para a tela de Pagamentos fazer com um Pix (as janelas ficam lá). */
+export interface AcoesPagamento {
+  ver: (p: Pagamento) => void; aprovar: (p: Pagamento) => void; recusar: (p: Pagamento) => void;
+}
+
+export function CalendarioRecebimentos({ abrirCliente, acoes, versao = 0 }: {
+  abrirCliente: (id: number) => void; acoes: AcoesPagamento; /** Muda depois de aprovar/recusar: recarrega. */ versao?: number;
+}) {
+  const [dados, setDados] = useState<{ usuarios: Usuario[]; aprovados: Pagamento[]; enviados: Pagamento[]; recusados: Pagamento[]; agora: number } | null>(null);
+  const [mostrar, setMostrar] = useState<Set<Tipo>>(() => new Set(lembrar.tipos));
   const [erro, setErro] = useState('');
   const [ano, setAno] = useState(lembrar.ano);
   const [mes, setMes] = useState(lembrar.mes);
@@ -132,29 +144,36 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
   const listaRef = useRef<HTMLDivElement>(null);
 
   const buscar = () => {
-    Promise.all([adminApi.usuarios(), adminApi.pagamentos('aprovado'), adminApi.pagamentos('enviado')])
-      .then(([u, a, e]) => setDados({ usuarios: u.usuarios, aprovados: a.pagamentos, enviados: e.pagamentos, agora: Date.now() }))
+    Promise.all([adminApi.usuarios(), adminApi.pagamentos('aprovado'), adminApi.pagamentos('enviado'), adminApi.pagamentos('recusado')])
+      .then(([u, a, e, r]) => setDados({ usuarios: u.usuarios, aprovados: a.pagamentos, enviados: e.pagamentos, recusados: r.pagamentos, agora: Date.now() }))
       .catch((x) => setErro(x instanceof Error ? x.message : 'Não consegui carregar'));
   };
-  useEffect(buscar, []);
+  useEffect(buscar, [versao]);
   const carregar = () => { setErro(''); buscar(); };
-  useEffect(() => { lembrar.ano = ano; lembrar.mes = mes; lembrar.cliente = cliente; }, [ano, mes, cliente]);
+  useEffect(() => { lembrar.ano = ano; lembrar.mes = mes; lembrar.cliente = cliente; lembrar.tipos = [...mostrar]; }, [ano, mes, cliente, mostrar]);
 
   const agora = dados?.agora ?? 0;
-  const base = useMemo(() => (dados ? montar(dados.usuarios, dados.aprovados, dados.enviados, dados.agora) : null), [dados]);
+  const base = useMemo(() => (dados ? montar(dados.usuarios, dados.aprovados, dados.enviados, dados.recusados, dados.agora) : null), [dados]);
 
   if (erro) return <div className="adm-vazio">{erro} <button className="adm-secundario" onClick={carregar}>Tentar de novo</button></div>;
   if (!base) return <EsqueletoBloco altura={460} rotulo="Carregando o calendário" />;
 
   const doCliente = cliente !== null ? base.clientes.find((c) => c.id === cliente) ?? null : null;
-  const eventos = cliente !== null ? base.eventos.filter((e) => e.usuarioId === cliente) : base.eventos;
+  const doFiltro = cliente !== null ? base.eventos.filter((e) => e.usuarioId === cliente) : base.eventos;
+  const eventos = mostrar.size ? doFiltro.filter((e) => mostrar.has(e.tipo)) : doFiltro;
+  const contaTipo = (t: Tipo) => doFiltro.filter((e) => e.tipo === t && e.dia.startsWith(chaveMes(ano, mes))).length;
+  // Os comprovantes esperando aparecem sempre no topo, seja qual for o mês.
+  const esperando = doFiltro.filter((e) => e.tipo === 'comprovante');
+  const alternar = (t: Tipo) => setMostrar((m) => { const n = new Set(m); if (n.has(t)) n.delete(t); else n.add(t); return n; });
   const testes = cliente !== null ? base.testes.filter((t) => t.cliente.id === cliente) : base.testes;
   const prefixo = chaveMes(ano, mes);
   const doMes = eventos.filter((e) => e.dia.startsWith(prefixo));
   const porDia = new Map<string, Evento[]>();
   for (const e of doMes) porDia.set(e.dia, [...(porDia.get(e.dia) ?? []), e]);
-  const soma = (t: Tipo[]) => doMes.filter((e) => t.includes(e.tipo)).reduce((s, e) => s + e.valor, 0);
-  const conta = (t: Tipo[]) => doMes.filter((e) => t.includes(e.tipo)).length;
+  // Os totais não mudam com as etiquetas: são sempre do mês (e do cliente, se escolhido).
+  const doMesTudo = doFiltro.filter((e) => e.dia.startsWith(prefixo));
+  const soma = (t: Tipo[]) => doMesTudo.filter((e) => t.includes(e.tipo)).reduce((s, e) => s + e.valor, 0);
+  const conta = (t: Tipo[]) => doMesTudo.filter((e) => t.includes(e.tipo)).length;
   const hoje = chaveDia(agora);
   const noDia = diaEscolhido && diaEscolhido.startsWith(prefixo) ? diaEscolhido : null;
   const agenda = [...porDia.entries()].filter(([d]) => !noDia || d === noDia);
@@ -172,6 +191,16 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
     if (window.matchMedia('(max-width: 860px)').matches) setTimeout(() => listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
   const filtrar = (id: number | null) => { setCliente(id); setDiaEscolhido(null); };
+  const irPara = (e: Evento) => { const d = new Date(e.em); setAno(d.getFullYear()); setMes(d.getMonth()); setDiaEscolhido(e.dia); };
+  const botoes = (e: Evento) => e.pagamento && (
+    <span className="cal-item-acoes">
+      <button onClick={() => acoes.ver(e.pagamento!)}>Comprovante</button>
+      {e.tipo === 'comprovante' && <>
+        <button className="aprovar" onClick={() => acoes.aprovar(e.pagamento!)}>Aprovar</button>
+        <button className="recusar" onClick={() => acoes.recusar(e.pagamento!)}>Recusar</button>
+      </>}
+    </span>
+  );
 
   // Grade do mês: começa no domingo da 1ª semana.
   const primeiro = new Date(ano, mes, 1);
@@ -196,6 +225,37 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
         <BuscaCliente clientes={base.clientes} escolhido={doCliente} aoEscolher={filtrar} />
       </div>
 
+      <div className="cal-etiquetas" role="group" aria-label="Mostrar só">
+        <button className={mostrar.size === 0 ? 'ativo' : ''} onClick={() => setMostrar(new Set())}>Tudo</button>
+        {TIPOS.map((t) => {
+          const n = contaTipo(t);
+          return (
+            <button key={t} className={`${t}${mostrar.has(t) ? ' ativo' : ''}`} aria-pressed={mostrar.has(t)} onClick={() => alternar(t)}>
+              <i />{ROTULO[t]}{n > 0 && <b>{n}</b>}
+            </button>
+          );
+        })}
+      </div>
+
+      {esperando.length > 0 && (
+        <section className="cal-esperando" aria-label="Comprovantes para aprovar">
+          <h3>{esperando.length === 1 ? '1 comprovante para aprovar' : `${esperando.length} comprovantes para aprovar`}</h3>
+          {esperando.map((e) => (
+            <div key={e.chave} className="cal-item comprovante">
+              <button className="cal-item-abrir" onClick={() => irPara(e)} title="Ver no calendário">
+                <span className="adm-avatar">{e.nome.charAt(0).toUpperCase()}</span>
+                <span className="cal-item-texto">
+                  <strong>{e.nome}</strong>
+                  <small><b className="cal-selo comprovante">{diaCurto(e.em)}</b>{e.detalhe}</small>
+                </span>
+                <span className="cal-item-valor">{reais(e.valor)}</span>
+              </button>
+              {botoes(e)}
+            </div>
+          ))}
+        </section>
+      )}
+
       {doCliente && (
         <div className="cal-cliente">
           <button className="cal-cliente-abrir" onClick={() => abrirCliente(doCliente.id)}>
@@ -214,7 +274,7 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
           {proximos.length > 1 && (
             <div className="cal-proximos" aria-label="Próximos pagamentos">
               {proximos.map((e) => (
-                <button key={e.chave} className={`cal-proximo ${e.tipo}`} onClick={() => { const d = new Date(e.em); setAno(d.getFullYear()); setMes(d.getMonth()); setDiaEscolhido(e.dia); }}>
+                <button key={e.chave} className={`cal-proximo ${e.tipo}`} onClick={() => irPara(e)}>
                   <strong>{diaCurto(e.em)}</strong><small>{reais(e.valor)}</small>
                 </button>
               ))}
@@ -237,7 +297,7 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
             {celulas.map((d, i) => {
               if (!d) return <div key={`v${i}`} className="cal-dia vazio" />;
               const lista = porDia.get(d) ?? [];
-              const total = lista.reduce((s, e) => s + (e.tipo === 'comprovante' ? 0 : e.valor), 0);
+              const total = lista.reduce((s, e) => s + (e.tipo === 'comprovante' || e.tipo === 'recusado' ? 0 : e.valor), 0);
               return (
                 <button key={d} role="gridcell" aria-selected={noDia === d}
                   className={`cal-dia${d === hoje ? ' hoje' : ''}${noDia === d ? ' escolhido' : ''}${lista.length ? ' tem' : ''}${d < hoje ? ' passou' : ''}`}
@@ -257,9 +317,6 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
               );
             })}
           </div>
-          <div className="cal-legenda">
-            {(['recebido', 'previsto', 'fim-teste', 'vencido', 'comprovante'] as Tipo[]).map((t) => <span key={t}><i className={t} />{ROTULO[t]}</span>)}
-          </div>
         </div>
 
         <div className="cal-agenda" ref={listaRef}>
@@ -268,7 +325,7 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
             {noDia && <button className="adm-secundario" onClick={() => setDiaEscolhido(null)}>Ver o mês todo</button>}
           </div>
           {agenda.length === 0 ? (
-            <div className="adm-vazio">{noDia ? 'Nenhum pagamento neste dia.' : doCliente ? `Nada de ${primeiroNome(doCliente.nome)} neste mês.` : 'Nenhum pagamento neste mês.'}</div>
+            <div className="adm-vazio">{mostrar.size ? 'Nada com essas etiquetas aqui.' : noDia ? 'Nenhum pagamento neste dia.' : doCliente ? `Nada de ${primeiroNome(doCliente.nome)} neste mês.` : 'Nenhum pagamento neste mês.'}</div>
           ) : agenda.map(([d, lista]) => (
             <section key={d} className="cal-agenda-dia">
               {!noDia && <h4 className={d === hoje ? 'hoje' : ''}>{d === hoje ? 'Hoje · ' : ''}{diaLongo(d)}</h4>}
@@ -283,6 +340,7 @@ export function CalendarioRecebimentos({ abrirCliente }: { abrirCliente: (id: nu
                     <span className="cal-item-valor">{reais(e.valor)}</span>
                     <span className="cal-item-seta" aria-hidden>{IconeVai}</span>
                   </button>
+                  {botoes(e)}
                   {cliente === null && (
                     <button className="cal-item-filtro" onClick={() => filtrar(e.usuarioId)} aria-label={`Ver só ${e.nome}`} title="Ver só este cliente">{IconeFiltro}</button>
                   )}
