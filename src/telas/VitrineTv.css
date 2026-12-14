@@ -63,6 +63,28 @@
 .inicio-tv-fileiras::-webkit-scrollbar { display: none; }
 .modo-tv .inicio-tv-fileiras .cartao-capa { width: 232px; }
 .modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 8px; }
+/* Com uma capa em foco, a vitrine encolhe para 380 px e as fileiras ganham 700 px: a do foco
+   inteira, a de baixo inteira e um pedaço da terceira. O cartão em foco cresce dentro da própria
+   fileira (cada uma guarda a altura do cartão grande), sem cobrir a de baixo; o nome, a linha e a
+   sinopse dele estão na vitrine logo acima, então o painel embaixo do cartão sai daqui.
+   Fileira: título 52 + trilho 243 + 6 = 301 px. Trilho com 8 px de folga em volta: a moldura roxa
+   de 4 px não é cortada nem no primeiro cartão. */
+.modo-tv .vitrine-tv.com-foco { flex: 0 0 380px; }
+.modo-tv .vitrine-tv.com-foco .vitrine-tv-texto { top: 52px; }
+.modo-tv .vitrine-tv.com-foco .vitrine-tv-texto h1 { font-size: 2.4rem; -webkit-line-clamp: 1; }
+.modo-tv .vitrine-tv.com-foco .vitrine-tv-logo img { max-height: 104px; }
+.modo-tv .vitrine-tv.com-foco .vitrine-tv-texto p { -webkit-line-clamp: 2; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira.fileira-deitada { margin-bottom: 6px; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada > header { height: 52px; margin: 0; align-items: center; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada h2 { margin: 0; line-height: 52px; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada .fileira-trilho {
+  height: 243px; padding-top: 8px; padding-bottom: 0; padding-left: 8px; margin-left: -8px;
+}
+.modo-tv .inicio-tv-fileiras .cartao-deitado-abrir { width: 360px; }
+.modo-tv .inicio-tv-fileiras .cartao-deitado-img { height: 203px; }
+.modo-tv .inicio-tv-fileiras .cartao-deitado-abrir.dpad-focused { width: 400px; }
+.modo-tv .inicio-tv-fileiras .cartao-deitado-abrir.dpad-focused .cartao-deitado-img { height: 225px; border-radius: 6px; }
+.modo-tv .inicio-tv-fileiras .cartao-deitado-abrir.dpad-focused .cartao-deitado-info { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .vitrine-tv-fundo { animation: none; }
 }

@@ -394,5 +394,34 @@
     };
   }
 
+  // focus({ preventScroll: true }) só existe a partir do Chrome 64. Antes, a opção era ignorada e
+  // o foco rolava sozinho cada caixa em volta do elemento, até as de overflow: hidden. No Início
+  // da LG isso empurrava a vitrine para fora da tela e deixava a fileira do foco lá embaixo,
+  // cortada. Aqui o foco guarda onde cada caixa estava e põe de volta: a rolagem fica com o app.
+  var HP = w.HTMLElement && w.HTMLElement.prototype;
+  if (HP && HP.focus) {
+    var temOpcao = false;
+    try {
+      d.createElement('div').focus({ get preventScroll() { temOpcao = true; return true; } });
+    } catch (e) { /* sem a opção */ }
+    if (!temOpcao) {
+      var focar = HP.focus;
+      HP.focus = function (op) {
+        if (!op || !op.preventScroll) return focar.call(this);
+        var caixas = [];
+        for (var p = this.parentNode; p && p.nodeType === 1; p = p.parentNode) {
+          caixas.push(p, p.scrollTop, p.scrollLeft);
+        }
+        var x = w.pageXOffset, y = w.pageYOffset;
+        focar.call(this);
+        for (var i = 0; i < caixas.length; i += 3) {
+          if (caixas[i].scrollTop !== caixas[i + 1]) caixas[i].scrollTop = caixas[i + 1];
+          if (caixas[i].scrollLeft !== caixas[i + 2]) caixas[i].scrollLeft = caixas[i + 2];
+        }
+        if (w.pageXOffset !== x || w.pageYOffset !== y) w.scrollTo(x, y);
+      };
+    }
+  }
+
   // HTMLElement.inert, dialog etc. ficam sem polyfill: o app só usa onde já testa se existe.
 })();
