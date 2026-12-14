@@ -15,8 +15,9 @@ import { agendar, DIAS_PARA_RENOVAR, infoDoServidor, planosPublicos } from '../c
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MarcaOvion } from '../ovion/Logo';
 import { Avatar } from '../perfis/EscolhaPerfil';
+import { EscolherAvatar } from '../perfis/EscolherAvatar';
 import {
-  AVATARES, MAX_NOME, PRINCIPAL, apagar, assinar, avatarUrl, criar, editar, entrar,
+  AVATARES, CATEGORIAS_AVATAR, MAX_NOME, PRINCIPAL, apagar, assinar, avatarUrl, criar, editar, entrar,
   limitePerfis, marcarEscolhido, perfis, versaoAtual,
 } from '../perfis/perfis';
 import { carregarVitrine, useVitrine, type ItemVitrine } from '../perfis/vitrine';
@@ -83,7 +84,8 @@ function useImagensProntas(ativo: boolean): boolean {
     Promise.all([
       carregarVitrine().then((itens) => baixarImagens(cartazesDaParede(itens).flat())),
       carregarCapasGeneros().then((capas) => baixarImagens(Object.values(capas))),
-      baixarImagens(AVATARES.map(avatarUrl)),
+      // Só a primeira aba (a que abre); as outras carregam quando a pessoa troca.
+      baixarImagens(CATEGORIAS_AVATAR[0].avatares.map((a) => avatarUrl(a.id))),
     ]).catch(() => {}).finally(fim);
     return () => { vivo = false; window.clearTimeout(limite); };
   }, [ativo]);
@@ -227,15 +229,7 @@ function PassoPerfil({ nomeInicial, aoSeguir, aoVoltar }: { nomeInicial: string;
         <input ref={campo} className="onb-campo" value={nome} maxLength={MAX_NOME} placeholder="Seu nome"
           onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') salvar(); }} data-focusable="true" />
       </div>
-      <div className="onb-avatares" role="radiogroup" aria-label="Avatar">
-        {AVATARES.map((a, k) => (
-          <button key={a} type="button" role="radio" aria-checked={a === avatar} aria-label={a}
-            className={a === avatar ? 'on' : ''} style={{ '--k': k } as CSSProperties} data-focusable="true"
-            onClick={() => { setAvatar(a); setPulso((n) => n + 1); }}>
-            <img src={avatarUrl(a)} alt="" draggable={false} />
-          </button>
-        ))}
-      </div>
+      <EscolherAvatar valor={avatar} aoEscolher={(a) => { setAvatar(a); setPulso((n) => n + 1); }} classeGrade="onb-avatares" comAtraso />
       <Rodape aoVoltar={aoVoltar}>
         <button type="button" className="onb-botao" disabled={!valido} onClick={salvar} data-focusable="true">Continuar</button>
       </Rodape>

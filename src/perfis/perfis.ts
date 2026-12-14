@@ -11,6 +11,7 @@
  */
 
 import { sha256 } from './sha256';
+import { CATEGORIAS_AVATAR } from './avatares.gerados';
 
 export interface Perfil {
   id: string;
@@ -105,25 +106,22 @@ function aplicarOpcoes(p: Perfil, o: OpcoesPerfil): Perfil {
 }
 
 /**
- * Os avatares que aparecem para escolher, na ordem da grade: super-heróis
- * originais, desenhados para o Ovion (ids em public/avatares/ids.txt).
+ * Os avatares para escolher: personagens originais do Ovion, em abas (heróis,
+ * turma, aventura, bichos, monstrinhos, robôs e espaço). A lista vem de
+ * scripts/gerar_avatares.mjs, que também desenha os arquivos em public/avatares.
  */
-export const AVATARES = [
-  'heroi-raio', 'heroina-estrela', 'heroi-ninja', 'heroi-robo', 'heroina-gelo', 'heroi-fogo',
-  'heroina-agua', 'heroi-espacial', 'heroina-gata', 'heroi-cavaleiro', 'heroina-feiticeira', 'heroi-cyber',
-  'heroina-arqueira', 'heroi-trovao', 'heroina-guerreira', 'heroi-sombra', 'heroi-tita', 'heroina-sol',
-  'heroi-planta', 'heroina-coracao', 'heroi-atomo', 'heroina-diamante', 'heroi-mini', 'heroina-mini',
-] as const;
+export { CATEGORIAS_AVATAR };
 
-/** Os bichos de antes: não aparecem mais para escolher, mas quem já usa continua vendo o seu. */
-const AVATARES_ANTIGOS = [
-  'gato', 'cachorro', 'raposa', 'urso', 'panda', 'coelho', 'coruja', 'pinguim', 'sapo', 'leao', 'coala',
-  'robo', 'alien', 'monstro', 'dino', 'polvo', 'pintinho', 'tigre', 'astronauta', 'abelha', 'fantasma',
-];
+/** Todos os avatares, na ordem das abas. */
+export const AVATARES: readonly string[] = CATEGORIAS_AVATAR.reduce<string[]>((lista, c) => {
+  for (let i = 0; i < c.avatares.length; i++) lista.push(c.avatares[i].id);
+  return lista;
+}, []);
+const VALIDOS = new Set(AVATARES);
 
-/** O avatar existe (novo ou antigo)? */
+/** O avatar existe? */
 export function avatarValido(avatar: string): boolean {
-  return (AVATARES as readonly string[]).includes(avatar) || AVATARES_ANTIGOS.includes(avatar);
+  return VALIDOS.has(avatar);
 }
 
 /** Chaves que são de cada perfil. */

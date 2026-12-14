@@ -13,6 +13,7 @@ import {
   entrar, idAtivo, marcarEscolhido, pedeCodigo, temPin, idadeMaxDe, IDADES_KIDS, perfis, versaoAtual, EVENTO_ABRIR, type Perfil,
 } from './perfis';
 import { PedirCodigo } from './PedirCodigo';
+import { EscolherAvatar } from './EscolherAvatar';
 import { estadoConta } from '../conta/conta';
 import { MarcaOvion } from '../ovion/Logo';
 import { onboardingPendente } from '../onboarding/estado';
@@ -432,23 +433,8 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
       </>}
       </div>
       <div className="perfis-editar-corpo">
-      <p className="perfis-sub">Escolha um herói</p>
-      <div className="perfis-avatares" role="radiogroup" aria-label="Avatar">
-        {AVATARES.map((a) => (
-          <button
-            key={a}
-            type="button"
-            role="radio"
-            aria-checked={a === avatar}
-            aria-label={a}
-            className={a === avatar ? 'on' : ''}
-            data-focusable="true"
-            onClick={() => setAvatar(a)}
-          >
-            <img src={avatarUrl(a)} alt="" width={64} height={64} loading="lazy" draggable={false} />
-          </button>
-        ))}
-      </div>
+      <p className="perfis-sub">Escolha seu personagem</p>
+      <EscolherAvatar valor={avatar} aoEscolher={setAvatar} classeGrade="perfis-avatares" />
       {podeKids && (
         <>
           <button type="button" className={`perfis-kids-opcao ${kids ? 'on' : ''}`} data-focusable="true" aria-pressed={kids}
