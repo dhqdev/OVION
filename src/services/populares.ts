@@ -22,6 +22,7 @@ import { temVodDeListas } from './minhasListas';
 import { CONTA_API, estadoConta } from '../conta/conta';
 import { ehTv } from '../plataforma/tv';
 import { idConfere, normalizarNome } from '../utils/casarTitulo';
+import { noParceiro, reservasPermitidas } from './balancer';
 
 const IMG = 'https://image.tmdb.org/t/p/';
 const CHAVE_CACHE = 'ovion-populares-v1';
@@ -337,6 +338,27 @@ async function casadorPara(chave: string, titulos: Bruto[]): Promise<Casador> {
   };
 }
 
+/** Quanto o Início espera a lista do player parceiro (depois ela fica guardada). */
+const ESPERA_PARCEIRO_MS = 2500;
+
+/**
+ * Títulos fora do acervo que tocam no player parceiro (WarezCDN): entram nas fileiras também,
+ * marcados por "f123" / "s456". Só no navegador e no celular (a TV não abre esse player) e
+ * nunca no perfil Kids, que só vê o que o acervo classificou.
+ */
+async function doParceiro(brutos: Bruto[], casador: Casador | null): Promise<Set<string>> {
+  if (!casador || casador.vazio || ehKids() || !reservasPermitidas()) return new Set();
+  const fora = brutos.filter((b) => !casador.casar(b));
+  if (!fora.length) return new Set();
+  const busca = Promise.all([
+    noParceiro('filme', fora.filter((b) => !b.serie).map((b) => b.id)),
+    noParceiro('serie', fora.filter((b) => b.serie).map((b) => b.id)),
+  ]).then(([f, sr]) => new Set([...[...f].map((id) => `f${id}`), ...[...sr].map((id) => `s${id}`)]));
+  const desiste = new Promise<Set<string>>((ok) => setTimeout(() => ok(new Set()), ESPERA_PARCEIRO_MS));
+  return Promise.race([busca, desiste]).catch(() => new Set<string>());
+}
+const marcaParceiro = (b: Bruto) => `${b.serie ? 's' : 'f'}${b.id}`;
+
 /** Gêneros do TMDB que o perfil Kids vê quando não há acervo para filtrar: Animação e Família. */
 const GENEROS_KIDS = new Set([16, 10751, 10762]);
 
@@ -369,6 +391,7 @@ export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: bo
   const listas = await brutos();
   const casador = comAcervo ? await casadorPara(chaveAcervo, Object.values(listas).flat()) : null;
   const kids = ehKids();
+  const parceiro = await doParceiro(Object.values(listas).flat(), casador);
 
   const montar = (id: string, max: number, excluir?: Set<string>): ItemPopular[] => {
     const out: ItemPopular[] = [];
@@ -379,6 +402,7 @@ export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: bo
       if (casador) {
         const a = casador.casar(b);
         if (a) item = paraItem(b, a);
+        else if (parceiro.has(marcaParceiro(b))) item = paraItem(b, null);
       } else if (!kids || b.generos.some((g) => GENEROS_KIDS.has(g))) {
         item = paraItem(b, null);
       }
@@ -491,6 +515,7 @@ export async function filasDosGeneros(
     ? await casadorPara(chaveAcervo, [...Object.values(listas).flat(), ...porGenero.flatMap((g) => [...g.filmes, ...g.series])])
     : null;
   const kids = ehKids();
+  const parceiro = await doParceiro(porGenero.flatMap((g) => [...g.filmes, ...g.series]), casador);
   // As listas de famosos que já estão guardadas também contam (sem pedido a mais).
   const famososF = [...(listas['semana-f'] ?? []), ...(listas['pop-f'] ?? []), ...(listas['top-f'] ?? [])];
   const famososS = [...(listas['semana-s'] ?? []), ...(listas['pop-s'] ?? []), ...(listas['top-s'] ?? [])];
@@ -518,6 +543,7 @@ export async function filasDosGeneros(
       if (casador) {
         const a = casador.casar(b);
         if (a) item = paraItem(b, a);
+        else if (parceiro.has(marcaParceiro(b))) item = paraItem(b, null);
       } else if (!kids || b.generos.some((x) => GENEROS_KIDS.has(x))) {
         item = paraItem(b, null);
       }
@@ -549,11 +575,13 @@ export async function parecidosCom(
   const brutosRec = [...rec, ...sim].filter((b) => (vistos.has(b.id) ? false : (vistos.add(b.id), true)));
   const casador = opcoes.comAcervo ? await casadorPara(opcoes.chaveAcervo, brutosRec) : null;
   const kids = ehKids();
+  const parceiro = await doParceiro(brutosRec, casador);
   const out: ItemPopular[] = [];
   for (const b of brutosRec) {
     if (casador) {
       const a = casador.casar(b);
       if (a) out.push(paraItem(b, a));
+      else if (parceiro.has(marcaParceiro(b))) out.push(paraItem(b, null));
     } else if (!kids || b.generos.some((g) => GENEROS_KIDS.has(g))) {
       out.push(paraItem(b, null));
     }

@@ -90,6 +90,10 @@ class Provedor:
         except Indisponivel:
             pass
 
+    async def catalogo(self, tipo: str, base: str, cliente: httpx.AsyncClient) -> set[str] | None:
+        """Todos os ids do TMDB que o provedor tem de um tipo (filme, serie). None = não sabe listar."""
+        return None
+
     def cobre(self, pedido: Pedido) -> bool:
         if pedido.tipo not in self.tipos:
             return False

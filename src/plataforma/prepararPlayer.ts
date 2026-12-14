@@ -19,7 +19,7 @@ export function prepararPlayer(fontes: { url: string }[] | null | undefined): vo
     import('../components/MoviePlayer').catch(() => { playerPedido = false; });
   }
   const primeira = fontes?.length ? httpsFirst(fontes)[0]?.url : undefined;
-  if (!primeira || aquecidas.has(primeira) || typeof fetch !== 'function') return;
+  if (!primeira || !/^https?:\/\//i.test(primeira) || aquecidas.has(primeira) || typeof fetch !== 'function') return;
   if (aquecidas.size > 30) aquecidas.clear();
   aquecidas.add(primeira);
   const alvo = playableUrl({ url: primeira } as Parameters<typeof playableUrl>[0]);

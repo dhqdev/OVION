@@ -120,6 +120,7 @@ import { BotaoAvaliar } from './Avaliar';
 import { ehCelularAgora } from '../plataforma/celular';
 import { ehTv } from '../plataforma/tv';
 import { prepararPlayer } from '../plataforma/prepararPlayer';
+import { FONTE_PARCEIRO, fontesDeReserva, reservasPermitidas } from '../services/balancer';
 import './VodCatalog.css';
 import { EsqueletoFileiras, EsqueletoGrade, EsqueletoTexto } from './Esqueleto';
 
@@ -535,6 +536,13 @@ export function VodCatalog({
           if (!f.url || vistas.has(f.url)) continue;
           vistas.add(f.url);
           combinadas.push(f);
+        }
+        // Fora do acervo (e sem addon): no navegador e no celular, o player parceiro pode ter.
+        if (!combinadas.length && reservasPermitidas() && (tmdbParaAddon || addonRes.imdbId || item.imdbId)) {
+          const parceiro = await fontesDeReserva({
+            tipo: 'filme', tmdbId: tmdbParaAddon ?? undefined, imdbId: addonRes.imdbId || item.imdbId,
+          }).catch(() => []);
+          if (parceiro.length) combinadas.push({ url: FONTE_PARCEIRO, rotulo: 'Player parceiro', versao: 'dub' });
         }
         if (tentativa !== aberturaRef.current) return;
         if (addonRes.imdbId && !item.imdbId) {

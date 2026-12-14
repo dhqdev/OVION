@@ -358,13 +358,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // sem aviso. O tempo é maior pelo proxy (um salto a mais) e maior ainda depois de
   // já ter tocado, para um engasgo de rede não trocar de fonte à toa. A posição
   // volta sozinha: o progresso é salvo ao trocar e lido pela fonte nova.
+  const atualEhDoCatalogo = ehDoCatalogo(fontes[fonteIdx]);
   useEffect(() => {
     if (resolvendo || !isLoading || error || fontes.length <= 1) return;
     const viaProxy = needsProxy(urlAtiva) && proxyDeVideoLiberado();
     const espera = tocouRef.current ? 20000 : viaProxy ? 15000 : 10000;
     const timeout = setTimeout(() => {
       // Não abriu no tempo: o servidor do link conta uma falha (o placar é de todos os aparelhos).
-      if (!tocouRef.current && ehDoCatalogo(fontes[fonteIdx])) {
+      if (!tocouRef.current && atualEhDoCatalogo) {
         relatarFonte(urlAtiva, false, { motivo: `sem resposta em ${espera / 1000}s` });
       }
       const proxima = proximaNaoTentada(fonteIdx);
@@ -382,7 +383,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     }, espera);
 
     return () => clearTimeout(timeout);
-  }, [resolvendo, isLoading, error, fonteIdx, fontes, urlAtiva, proximaNaoTentada]);
+  }, [resolvendo, isLoading, error, fonteIdx, fontes.length, urlAtiva, proximaNaoTentada, atualEhDoCatalogo]);
 
   // Carregar vídeo quando movie/fonte mudar.
   //

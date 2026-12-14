@@ -230,9 +230,12 @@ def test_warezcdn_usa_a_lista_e_acha_canal_pelo_nome():
             await w.fontes(Pedido("filme", tmdb=1), "https://w.test", c)
         with pytest.raises(Indisponivel):
             await w.fontes(Pedido("canal", canal="Canal Que Não Existe"), "https://w.test", c)
-        return filme, serie, anime, canal
+        cat_f = await w.catalogo("filme", "https://w.test", c)
+        cat_s = await w.catalogo("serie", "https://w.test", c)
+        return filme, serie, anime, canal, cat_f, cat_s
 
-    filme, serie, anime, canal = asyncio.run(rodar())
+    filme, serie, anime, canal, cat_f, cat_s = asyncio.run(rodar())
+    assert cat_f == {"550", "598"} and cat_s == {"1396", "37854"}
     assert filme[0].url == "https://w.test/filme/550#noLink" and filme[0].modo == "iframe"
     assert serie[0].url == "https://w.test/serie/1396/2/3#noLink#noEpList"
     assert anime[0].url.startswith("https://w.test/serie/37854/1/1")
@@ -288,6 +291,17 @@ def test_rotas_de_fontes(cliente):  # noqa: F811
     mod.balancer.provedores = [Falso("falso", _anota)]
     assert cliente.get("/api/fontes?tipo=serie&tmdb=1396", headers=h(t)).status_code == 200
     assert (pedidos[0].temporada, pedidos[0].episodio) == (1, 1)
+
+    # Títulos fora do acervo que o player parceiro tem.
+    class ComLista(Falso):
+        async def catalogo(self, tipo, base, c):
+            return {"550", "603"} if tipo == "filme" else {"1396"}
+    mod.balancer.provedores = [ComLista("lista", _ok)]
+    r = cliente.post("/api/fontes/disponiveis", headers=h(t), json={"tipo": "filme", "tmdbs": [550, 1, 603, 550]})
+    assert r.json() == {"tem": [550, 603]}
+    r = cliente.post("/api/fontes/disponiveis", headers=h(t), json={"tipo": "serie", "tmdbs": [1396, 550]})
+    assert r.json() == {"tem": [1396]}
+    assert cliente.post("/api/fontes/disponiveis", headers=h(t), json={"tipo": "canal", "tmdbs": [1]}).status_code == 422
 
     # Servidor que caiu aparece na lista que o app guarda para os canais.
     for i in range(3):

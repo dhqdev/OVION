@@ -184,6 +184,25 @@ class Balancer:
         ordenadas = sorted(urls, key=grupo)
         return ordenadas, [u for u in urls if grupo(u) == 2]
 
+    async def catalogo(self, tipo: str) -> set[str]:
+        """Os ids do TMDB que algum provedor ligado tem (os que sabem listar, como o WarezCDN).
+
+        Serve para o app mostrar títulos que não estão no acervo mas tocam no player parceiro.
+        """
+        ids: set[str] = set()
+        for p in self.provedores:
+            if not self.ligado(p) or tipo not in p.tipos or not self.placar.disponivel(chave_provedor(p.id)):
+                continue
+            for dominio in self._dominios_em_ordem(p):
+                try:
+                    achados = await p.catalogo(tipo, f"https://{dominio}", self.cliente())
+                except (FalhaPassageira, Indisponivel, httpx.HTTPError, ValueError):
+                    continue
+                if achados is not None:
+                    ids |= achados
+                break
+        return ids
+
     def servidores_com_problema(self, limite: int = 500) -> dict[str, list[str]]:
         """Servidores de vídeo fora agora ou instáveis. O app guarda a lista e reordena sem esperar
         o servidor (a troca de canal precisa ser na hora)."""

@@ -80,6 +80,19 @@ class WarezCdn(Provedor):
             return [c for c in itens if isinstance(c, dict) and c.get("is_active", True)]
         return await listas.obter(f"{base}|canais", baixar)  # type: ignore[return-value]
 
+    async def catalogo(self, tipo: str, base: str, cliente: httpx.AsyncClient) -> set[str] | None:
+        if tipo == "filme":
+            return set(await self._ids(base, cliente, "filme", "tmdb"))
+        if tipo != "serie":
+            return None
+        ids = set(await self._ids(base, cliente, "serie", "tmdb"))
+        for categoria in ("anime", "dorama"):
+            try:
+                ids |= await self._ids(base, cliente, categoria, "tmdb")
+            except (FalhaPassageira, Indisponivel, httpx.HTTPError, ValueError):
+                continue
+        return ids
+
     async def _em_outra_lista(self, base: str, cliente: httpx.AsyncClient, pedido: Pedido, ident: str,
                               tipo_id: str) -> bool:
         """Animes e doramas ficam em listas próprias, mas tocam no mesmo /serie."""

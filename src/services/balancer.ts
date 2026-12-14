@@ -50,6 +50,12 @@ function comTempo(signal: AbortSignal | undefined, ms: number): AbortSignal {
   return ctl.signal;
 }
 
+/**
+ * Fonte que só marca "este título toca no player parceiro" (está fora do acervo). O player não
+ * tenta tocar o endereço: sem nenhum link de verdade, vai direto para o player parceiro.
+ */
+export const FONTE_PARCEIRO = 'parceiro://reserva';
+
 /** Os players de reserva cabem aqui? (TV não: os players dos provedores não abrem nelas.) */
 export function reservasPermitidas(): boolean {
   return !ehTv() && !!token();
@@ -176,19 +182,80 @@ export function relatarFonte(url: string, ok: boolean, extra: { motivo?: string;
   } catch { /* navegador antigo sem keepalive: deixa para lá */ }
 }
 
+const noParceiroGuardado = new Map<string, { em: number; tem: boolean }>();
+const VALIDADE_NO_PARCEIRO = 30 * 60 * 1000;
+
+/**
+ * Dos ids do TMDB, os que tocam no player parceiro (títulos fora do acervo). Vazio na TV, sem
+ * conta ou com erro: aí o app só mostra o que está no acervo, como antes.
+ */
+export async function noParceiro(tipo: 'filme' | 'serie', ids: number[], signal?: AbortSignal): Promise<Set<number>> {
+  const tem = new Set<number>();
+  if (!reservasPermitidas() || !ids.length) return tem;
+  const agora = Date.now();
+  const perguntar: number[] = [];
+  for (const id of new Set(ids.filter((i) => Number.isInteger(i) && i > 0))) {
+    const g = noParceiroGuardado.get(`${tipo}${id}`);
+    if (g && agora - g.em < VALIDADE_NO_PARCEIRO) { if (g.tem) tem.add(id); } else perguntar.push(id);
+  }
+  for (let i = 0; i < perguntar.length; i += 500) {
+    const lote = perguntar.slice(i, i + 500);
+    try {
+      const r = await fetch(`${CONTA_API}/api/fontes/disponiveis`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token() ?? ''}` },
+        body: JSON.stringify({ tipo, tmdbs: lote }),
+        signal: comTempo(signal, 8000),
+      });
+      if (!r.ok) break;
+      const achados = new Set(((await r.json()) as { tem?: number[] }).tem ?? []);
+      for (const id of lote) {
+        noParceiroGuardado.set(`${tipo}${id}`, { em: agora, tem: achados.has(id) });
+        if (achados.has(id)) tem.add(id);
+      }
+    } catch {
+      break;
+    }
+  }
+  if (noParceiroGuardado.size > 5000) noParceiroGuardado.clear();
+  return tem;
+}
+
 export interface FichaOmdb {
   imdb?: string; titulo?: string; ano?: string; sinopse?: string; poster?: string; nota?: number;
   generos?: string; duracao?: string; classificacao?: string; direcao?: string; elenco?: string;
 }
 
-/** Reserva de dados do título pelo OMDb (só com chave no servidor). null quando não tem. */
-export async function fichaOmdb(imdbId: string, signal?: AbortSignal): Promise<FichaOmdb | null> {
-  if (!token() || !/^tt\d{5,10}$/.test(imdbId)) return null;
+let omdbDesligadoAte = 0;
+
+/**
+ * Reserva de dados do título pelo OMDb (só com chave no servidor), pelo IMDb ou pelo nome e ano.
+ * null quando não tem, quando o servidor está sem chave ou em qualquer erro.
+ */
+export async function fichaOmdb(
+  pedido: { imdb?: string; titulo?: string; ano?: string }, signal?: AbortSignal,
+): Promise<FichaOmdb | null> {
+  if (!token() || Date.now() < omdbDesligadoAte) return null;
+  const p = new URLSearchParams();
+  if (pedido.imdb && /^tt\d{5,10}$/.test(pedido.imdb)) p.set('imdb', pedido.imdb);
+  else if (pedido.titulo?.trim()) {
+    // "Nome (2002)" do acervo: o ano vai à parte.
+    const m = /^(.*?)\s*\((\d{4})\)\s*$/.exec(pedido.titulo.trim());
+    p.set('titulo', (m ? m[1] : pedido.titulo.trim()).slice(0, 200));
+    const ano = /^\d{4}$/.test(pedido.ano ?? '') ? pedido.ano! : m?.[2];
+    if (ano) p.set('ano', ano);
+  } else return null;
   try {
-    const r = await fetch(`${CONTA_API}/api/info/omdb?imdb=${encodeURIComponent(imdbId)}`, {
+    const r = await fetch(`${CONTA_API}/api/info/omdb?${p.toString()}`, {
       headers: { Authorization: `Bearer ${token() ?? ''}` },
       signal: comTempo(signal, 6000),
     });
+    if (r.status === 404) {
+      // Servidor sem chave do OMDb: não pergunta de novo por um tempo.
+      const corpo = await r.json().catch(() => null) as { erro?: string; detail?: { erro?: string } } | null;
+      if ((corpo?.erro ?? corpo?.detail?.erro) === 'omdb') omdbDesligadoAte = Date.now() + 30 * 60 * 1000;
+      return null;
+    }
     if (!r.ok) return null;
     return ((await r.json()) as { ficha?: FichaOmdb }).ficha ?? null;
   } catch {

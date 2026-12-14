@@ -1,7 +1,7 @@
 import type { Movie, MovieSource } from '../types/movie';
 import { httpsFirst } from './sourceOrder';
 import { hasEnabledStreamAddons, resolveAddonStreamsForTitle } from '../services/addons';
-import { ordenarPeloPlacar, placarPronto } from '../services/balancer';
+import { FONTE_PARCEIRO, ordenarPeloPlacar, placarPronto } from '../services/balancer';
 
 /**
  * `/api/stream` só decide o destino ao ser chamado e pode cair em playlist HLS.
@@ -73,7 +73,8 @@ export async function resolveVodSources(
   movieContext?: Pick<Movie, 'type' | 'tmdbId' | 'imdbId' | 'addonMetaId' | 'seasonNumber' | 'episodeNumber'>,
 ): Promise<ResolvedMovieSources> {
   const temPendente = original.some((s) => s.url === 'addon-stream://pending');
-  let baseOriginal = original.filter((s) => s.url !== 'addon-stream://pending');
+  // A marca do player parceiro não é link: sem nenhum outro, o player vai direto para o parceiro.
+  let baseOriginal = original.filter((s) => s.url !== 'addon-stream://pending' && s.url !== FONTE_PARCEIRO);
   const precisaAddons =
     Boolean(movieContext) &&
     (temPendente || (hasEnabledStreamAddons() && !baseOriginal.some((s) => Boolean(s.addonId))));

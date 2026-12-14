@@ -6,6 +6,7 @@
     POST /api/fontes/ordenar   {"urls": [...]}       reordena links pela saúde de cada servidor
     POST /api/fontes/relato    {"url", "ok", ...}    o player conta se tocou ou falhou
     GET  /api/fontes/servidores                      servidores fora agora e instáveis (para os canais)
+    POST /api/fontes/disponiveis {"tipo", "tmdbs"}   quais títulos tocam no player parceiro
     GET  /api/info/omdb?imdb=tt0137523               reserva de dados do título (precisa de chave)
 
 E, para o super admin, /api/admin/provedores: estado, ligar/desligar, prioridade e domínios.
@@ -76,6 +77,18 @@ def ordenar(d: Ordenar, _: Sessao = Depends(_assinante)) -> dict:
     urls = [u[:2048] for u in d.urls if isinstance(u, str)]
     ordenadas, fora = balancer.ordenar(urls)
     return {"urls": ordenadas, "fora": fora}
+
+
+class Disponiveis(BaseModel):
+    tipo: str = Field(pattern="^(filme|serie)$")
+    tmdbs: list[int] = Field(max_length=500)
+
+
+@rotas.post("/api/fontes/disponiveis")
+async def disponiveis(d: Disponiveis, _: Sessao = Depends(_assinante)) -> dict:
+    """Dos ids do TMDB pedidos, os que tocam no player parceiro (títulos fora do acervo)."""
+    catalogo = await balancer.catalogo(d.tipo)
+    return {"tem": [i for i in dict.fromkeys(d.tmdbs) if str(i) in catalogo]}
 
 
 @rotas.get("/api/fontes/servidores")

@@ -1,6 +1,30 @@
 import { useEffect, useState } from 'react';
 import { generos as lerGeneros, idDaFicha, type ItemDestaque } from '../services/vodService';
 import { ficha as buscarFicha, melhorMatch, type Ficha } from '../services/tmdbService';
+import { fichaOmdb, type FichaOmdb } from '../services/balancer';
+
+/** A ficha do OMDb no formato da do TMDB (sem fundo nem fotos do elenco; sinopse em inglês). */
+function deOmdb(o: FichaOmdb, titulo: string, ano: string): Ficha {
+  const minutos = parseInt(o.duracao ?? '', 10);
+  return {
+    titulo: o.titulo || titulo,
+    sinopse: o.sinopse ?? '',
+    frase: '',
+    duracao: Number.isFinite(minutos) && minutos > 0 ? minutos : null,
+    classificacao: o.classificacao ?? null,
+    nota: o.nota ?? 0,
+    ano: o.ano || ano,
+    generos: (o.generos ?? '').split(',').map((g) => g.trim()).filter(Boolean),
+    assinatura: o.direcao ?? '',
+    roteiro: '',
+    produtora: '',
+    // Os nomes do OMDb não têm id do TMDB: sem eles, os cartões do elenco abririam pessoa errada.
+    elenco: [],
+    capa: o.poster && o.poster.startsWith('https://') ? o.poster : null,
+    fundo: null,
+    temporadas: null,
+  };
+}
 
 /** Pacote das TVs antigas (LG webOS 3–4, Samsung Tizen 3–4): processador fraco. */
 const TV_ANTIGA = !!import.meta.env.LEGACY;
@@ -47,7 +71,12 @@ export function useFichaDe(item: ItemDestaque | null): Ficha | null {
           const id = (comId ? direto : null)
             ?? (g ? idDaFicha(g, item.titulo, serie) : null)
             ?? (await idPeloNome(item.titulo, serie));
-          return id ? buscarFicha(id, serie) : null;
+          const doTmdb = id ? await buscarFicha(id, serie) : null;
+          if (doTmdb) return doTmdb;
+          // TMDB fora (ou sem o título): a reserva do OMDb, se o servidor tiver a chave.
+          const imdb = (item as { imdbId?: string }).imdbId;
+          const reserva = await fichaOmdb({ imdb, titulo: item.titulo, ano: item.ano });
+          return reserva ? deOmdb(reserva, item.titulo, item.ano ?? '') : null;
         })
         .then((f) => { if (vivo) setAchada({ chave, ficha: f }); })
         .catch(() => { if (vivo) setAchada({ chave, ficha: null }); });
