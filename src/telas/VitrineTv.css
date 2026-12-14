@@ -61,6 +61,13 @@
 .modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho { padding-left: 0; padding-right: 48px; scroll-padding-left: 0; }
 .modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho { padding-right: 140px; }
 .inicio-tv-fileiras::-webkit-scrollbar { display: none; }
+/* Altura fixa da área das fileiras (1080 menos a vitrine), sem depender do flex encolher a caixa:
+   no Chromium antigo da LG a área crescia do tamanho das fileiras, deixava de rolar e o foco
+   descia para fileiras fora da tela. */
+.modo-tv .tela-inicio.com-vitrine > .vitrine-tv { height: 590px; }
+.modo-tv .tela-inicio.com-vitrine > .vitrine-tv.com-foco { height: 380px; }
+.modo-tv .tela-inicio.com-vitrine > .inicio-tv-fileiras { flex: none; height: 490px; }
+.modo-tv .tela-inicio.com-vitrine > .vitrine-tv.com-foco ~ .inicio-tv-fileiras { height: 700px; }
 .modo-tv .inicio-tv-fileiras .cartao-capa { width: 232px; }
 .modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 8px; }
 /* Com uma capa em foco, a vitrine encolhe para 380 px e as fileiras ganham 700 px: a do foco
