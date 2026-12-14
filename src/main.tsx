@@ -14,6 +14,7 @@ import './styles/tv-4k.css'
 import App from './App.tsx'
 // Por último: ajustes do celular (margens seguras, player deitado) por cima dos estilos das telas.
 import './styles/mobile.css'
+import { vigiarErros } from './plataforma/relatarErros'
 import { esquecerListasRetiradas, migrarUmaVez } from './services/listas'
 import { iniciarTv } from './plataforma/tv'
 import { vigiarExtensoes } from './plataforma/bloqueioExtensoes'
@@ -38,6 +39,8 @@ try { iniciarTravas() } catch { /* nunca impede o app de abrir */ }
 
 // Versão nova publicada: limpa o cache dos arquivos do site e recarrega (dados do usuário ficam).
 try { vigiarAtualizacao() } catch { /* nunca impede o app de abrir */ }
+
+try { vigiarErros() } catch { /* nunca impede o app de abrir */ }
 
 try {
   // Antes de qualquer tela: esquece o que as versões anteriores guardaram de listas.

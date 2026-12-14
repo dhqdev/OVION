@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState, useCallback, useMemo, memo } from 'react';
+import { relatarErro } from '../plataforma/relatarErros';
 import { useMediaSession } from '../hooks/useMediaSession';
 import Hls from 'hls.js';
 import { configQualidade, lembrarBanda } from '../utils/qualidadeHls';
@@ -120,6 +121,8 @@ export const VideoPlayer = memo(function VideoPlayer({
   const [showSources, setShowSources] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Falha do player vai para a aba Erros do painel (sem título nem endereço do vídeo).
+  useEffect(() => { if (error) relatarErro('player', error, 'canal'); }, [error]);
   // Na TV os controles começam escondidos: só aparecem quando pedidos (Configurações, OK).
   const [showControls, setShowControls] = useState(() => !ehTv());
   const [videoResolution, setVideoResolution] = useState<string | null>(null);

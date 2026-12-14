@@ -14,6 +14,7 @@ import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
+  type RespErros,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
   type Acesso, type AjustesPix, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
@@ -25,7 +26,7 @@ import { PortaoDoisFatores } from './DoisFatores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'whatsapp' | 'provedores';
+type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'whatsapp' | 'provedores';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -41,6 +42,7 @@ const Icone = {
   acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
   whatsapp: <svg {...IC}><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" /><path d="M9 9.2c0 3 2.6 5.8 5.8 5.8l1.2-1.4-2-1-1 .8a4.5 4.5 0 0 1-2.4-2.4l.8-1-1-2z" /></svg>,
   provedores: <svg {...IC}><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" /></svg>,
+  erros: <svg {...IC}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
   sair: <svg {...IC}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
@@ -93,6 +95,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
   { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
+  { id: 'erros', nome: 'Erros', descricao: 'Falhas nas TVs e no app', grupo: 'Segurança', icone: Icone.erros },
   { id: 'whatsapp', nome: 'WhatsApp', descricao: 'Avisos e liberar pelo celular', grupo: 'Integrações', icone: Icone.whatsapp },
   { id: 'provedores', nome: 'Provedores', descricao: 'Fontes de vídeo e servidores', grupo: 'Integrações', icone: Icone.provedores },
 ];
@@ -1566,6 +1569,65 @@ function Acessos({ inicial }: { inicial: string }) {
   );
 }
 
+/* ───────────── erros dos aparelhos ───────────── */
+
+const NOME_TIPO_ERRO: Record<string, string> = { js: 'JavaScript', promessa: 'Promessa', player: 'Player', servidor: 'Servidor', outro: 'Outro' };
+
+function Erros() {
+  const [dias, setDias] = useState(7);
+  const [r, setR] = useState<RespErros | null>(null);
+  const [aberto, setAberto] = useState<number | null>(null);
+  const carregar = useCallback(() => { void tentar(() => adminApi.erros(dias)).then((x) => x && setR(x)); }, [dias]);
+  useEffect(carregar, [carregar]);
+  const limpar = async () => {
+    if (!(await confirmar('Apagar todos os erros?', 'A lista começa do zero. Os erros novos continuam chegando.', { ok: 'Apagar', perigo: true }))) return;
+    await tentar(() => adminApi.limparErros(), 'Erros apagados');
+    carregar();
+  };
+  const plataformas = r ? Object.entries(r.porPlataforma).sort((a, b) => b[1] - a[1]) : [];
+  return (
+    <>
+      <div className="adm-barra"><div className="adm-filtros">
+        {([[1, 'Hoje'], [7, '7 dias'], [30, '30 dias']] as const).map(([v, n]) => (
+          <button key={v} className={dias === v ? 'ativo' : ''} onClick={() => setDias(v)}>{n}</button>
+        ))}
+      </div><div>
+        <button className="adm-secundario" onClick={carregar}>Atualizar</button>{' '}
+        {!!r?.erros.length && <button className="adm-secundario" onClick={() => void limpar()}>Apagar todos</button>}
+      </div></div>
+      {r && plataformas.length > 0 && (
+        <div className="adm-erros-plataformas">
+          {plataformas.map(([p, n]) => <span key={p} className="adm-selo cinza">{p}: <b>{n}</b></span>)}
+        </div>
+      )}
+      {!r ? <EsqueletoLinhas linhas={6} /> : r.erros.length === 0 ? <Vazio texto="Nenhum erro nesse período. Os aparelhos mandam os erros sozinhos." /> : (
+        <Rolagem>
+          <table className="adm-tabela">
+            <thead><tr><th>Último</th><th>Erro</th><th>Onde</th><th>Vezes</th><th>Cliente</th></tr></thead>
+            <tbody>
+              {r.erros.map((e) => (
+                <tr key={e.id} onClick={() => setAberto(aberto === e.id ? null : e.id)} style={{ cursor: 'pointer' }}>
+                  <td data-rotulo="Último">{dataHora(e.ultimoEm)}</td>
+                  <td data-rotulo="Erro">
+                    <span className={`adm-selo ${e.tipo === 'servidor' ? 'vermelho' : e.tipo === 'player' ? 'amarelo' : 'cinza'}`}>{NOME_TIPO_ERRO[e.tipo] ?? e.tipo}</span>{' '}
+                    {e.mensagem}
+                    {aberto === e.id && (
+                      <pre className="adm-erro-detalhe">{[e.detalhe, e.tela && `Tela: ${e.tela}`, e.versao && `Versão: ${e.versao}`, e.agente && `Aparelho: ${e.agente}`].filter(Boolean).join('\n')}</pre>
+                    )}
+                  </td>
+                  <td data-rotulo="Onde">{e.plataforma || '—'}</td>
+                  <td data-rotulo="Vezes">{e.contagem}{e.aparelhos > 1 ? ` em ${e.aparelhos} aparelhos` : ''}</td>
+                  <td data-rotulo="Cliente">{e.email || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Rolagem>
+      )}
+    </>
+  );
+}
+
 /* ───────────── curtidas ───────────── */
 
 const NOME_NOTA: Record<NotaCurtida, string> = { nao: 'Não é pra mim', gostei: 'Gostei', amei: 'Amei' };
@@ -2204,6 +2266,7 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
           {rota.aba === 'planos' && <Planos planos={planos} aoMudar={carregarPlanos} />}
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
+          {rota.aba === 'erros' && <Erros />}
           {rota.aba === 'whatsapp' && <WhatsAppAdmin />}
           {rota.aba === 'provedores' && <Provedores />}
         </div>

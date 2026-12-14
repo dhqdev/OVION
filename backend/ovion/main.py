@@ -19,7 +19,7 @@ from . import config as cfg
 from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
 from .provedores import omdb
-from .rotas import acervo, acervo_tv, admin, chat, conta, dois_fatores, fontes, proxy, tmdb
+from .rotas import acervo, acervo_tv, admin, chat, conta, dois_fatores, erros, fontes, proxy, tmdb
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -102,11 +102,28 @@ def criar_app() -> FastAPI:
     async def _erro_interno(req: Request, e: Exception) -> JSONResponse:
         # Nunca devolve traceback, nome de arquivo ou mensagem interna ao cliente: só no log.
         log.exception("Erro em %s %s", req.method, req.url.path)
+        try:  # também na aba Erros do painel
+            from . import db as banco
+            from . import erros as registro
+            with banco.sessao() as s:
+                registro.registrar(s, "servidor", f"{type(e).__name__}: {e}", f"{req.method} {req.url.path}",
+                                   plataforma="Servidor", versao=__version__, tela=req.url.path)
+        except Exception:  # noqa: BLE001  (o registro nunca derruba a resposta)
+            log.debug("não consegui registrar o erro", exc_info=True)
         return JSONResponse({"erro": "interno", "mensagem": "Algo deu errado. Tente de novo."}, status_code=500)
 
     @app.get("/api/saude", tags=["sistema"])
-    def saude() -> dict:
-        return {"ok": True, "versao": __version__}
+    def saude() -> JSONResponse:
+        # Para o monitor de uptime (UptimeRobot e afins): 503 quando o banco não responde.
+        from sqlalchemy import text
+        from . import db as banco
+        try:
+            with banco.sessao() as s:
+                s.execute(text("SELECT 1"))
+            return JSONResponse({"ok": True, "versao": __version__, "banco": True})
+        except Exception:  # noqa: BLE001
+            log.exception("Saúde: banco sem resposta")
+            return JSONResponse({"ok": False, "versao": __version__, "banco": False}, status_code=503)
 
     @app.get("/api/versao", tags=["sistema"])
     def versao() -> dict:
@@ -116,6 +133,7 @@ def criar_app() -> FastAPI:
     app.include_router(dois_fatores.rotas)
     app.include_router(admin.rotas)
     app.include_router(chat.rotas)
+    app.include_router(erros.rotas)
     app.include_router(proxy.rotas)
     app.include_router(tmdb.rotas)
     app.include_router(acervo.rotas)

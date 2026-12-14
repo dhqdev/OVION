@@ -1117,3 +1117,8 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 .adm-2fa-campo { text-align: center; font-size: 1.4rem; letter-spacing: 0.2em; }
 .adm-2fa-codigos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; margin: 8px 0 12px; padding-left: 1.4em; text-align: left; }
 .adm-2fa-codigos code { font-size: 1rem; user-select: all; }
+
+/* Aba Erros */
+.adm-erros-plataformas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.adm-erro-detalhe { margin: 8px 0 0; padding: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font-size: 0.78rem; background: rgba(255, 255, 255, 0.04); border-radius: 8px; }

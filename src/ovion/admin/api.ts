@@ -181,6 +181,8 @@ export const adminApi = {
     chamarConta<{ provedor: ProvedorVideo }>('PATCH', `/api/admin/provedores/${encodeURIComponent(id)}`, d),
   testarProvedor: (id: string) => chamarConta<{ provedor: ProvedorVideo }>('POST', `/api/admin/provedores/${encodeURIComponent(id)}/testar`),
   religarServidor: (host: string) => chamarConta<{ ok: boolean }>('POST', '/api/admin/provedores/servidores/religar', { host }),
+  erros: (dias = 7) => chamarConta<RespErros>('GET', `/api/admin/erros${q({ dias })}`),
+  limparErros: () => chamarConta('DELETE', '/api/admin/erros'),
   estado2fa: () => chamarConta<Estado2fa>('GET', '/api/admin/2fa'),
   iniciar2fa: () => chamarConta<{ segredo: string; uri: string }>('POST', '/api/admin/2fa/iniciar'),
   ativar2fa: (codigo: string) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/ativar', { codigo }),
@@ -188,6 +190,13 @@ export const adminApi = {
   novosCodigos2fa: () => chamarConta<Estado2fa>('POST', '/api/admin/2fa/novos-codigos'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
+
+/** Um erro que os aparelhos mandaram (iguais no mesmo dia viram uma linha). */
+export interface ErroApp {
+  id: number; tipo: string; mensagem: string; detalhe: string; plataforma: string; versao: string; tela: string; agente: string;
+  usuarioId: number | null; email: string; contagem: number; aparelhos: number; primeiroEm: number; ultimoEm: number;
+}
+export interface RespErros { erros: ErroApp[]; porPlataforma: Record<string, number>; total: number }
 
 /** Verificação em duas etapas do painel (app autenticador). */
 export interface Estado2fa {

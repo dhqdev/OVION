@@ -156,3 +156,29 @@ def test_player_puro_sem_listas_nem_provedores(tmp_path):
         assert not any(balancer.ligado(p) for p in balancer.provedores)
     finally:
         os.environ.pop("OVION_LISTA_CANAIS", None)
+
+
+def test_erros_dos_aparelhos_chegam_no_painel(cliente):
+    from ovion.rotas.erros import limite_erros
+    limite_erros.zerar()
+    corpo = {"erros": [
+        {"tipo": "js", "mensagem": "TypeError: x is undefined token=abc123", "plataforma": "LG webOS", "versao": "b1", "aparelho": "a1"},
+        {"tipo": "js", "mensagem": "TypeError: x is undefined token=abc123", "plataforma": "LG webOS", "versao": "b1", "aparelho": "a2"},
+        {"tipo": "player", "mensagem": "Não foi possível reproduzir", "detalhe": "filme", "aparelho": "a1"},
+    ]}
+    assert cliente.post("/v1/erros", json=corpo).json()["guardados"] == 3
+    t = entrar(cliente, *ADMIN)
+    r = cliente.get("/api/admin/erros", headers=h(t)).json()
+    js = next(e for e in r["erros"] if e["tipo"] == "js")
+    assert js["contagem"] == 2 and js["aparelhos"] == 2 and "abc123" not in js["mensagem"]
+    assert r["porPlataforma"]["LG webOS"] == 2 and r["total"] == 3
+    biscoitos = dict(cliente.cookies)
+    cliente.cookies.clear()
+    assert cliente.get("/api/admin/erros").status_code == 401
+    cliente.cookies.update(biscoitos)
+    assert cliente.delete("/api/admin/erros", headers=h(t)).json()["apagados"] == 2
+
+
+def test_saude_confere_o_banco(cliente):
+    r = cliente.get("/api/saude")
+    assert r.status_code == 200 and r.json()["banco"] is True

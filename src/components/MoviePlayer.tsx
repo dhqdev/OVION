@@ -1,4 +1,5 @@
 import { ehTv, setaRecente } from '../plataforma/tv';
+import { relatarErro } from '../plataforma/relatarErros';
 import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
@@ -154,6 +155,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Falha do player vai para a aba Erros do painel (sem título nem endereço do vídeo).
+  useEffect(() => { if (error) relatarErro('player', error, movie?.type === 'series' ? 'série' : 'filme'); }, [error, movie?.type]);
   const [soNosApps, setSoNosApps] = useState(false);
   /*
    * Qual das fontes do título está em uso.

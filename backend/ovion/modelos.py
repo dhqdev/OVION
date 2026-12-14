@@ -277,3 +277,24 @@ class MensagemChat(Base):
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
 
     anexo: Mapped[AnexoChat | None] = relationship()
+
+
+class ErroDoApp(Base):
+    """Erro que um aparelho mandou (JS, player) ou que o servidor viu. Erros iguais no mesmo
+    dia (mesmo tipo, mensagem, versão e plataforma) viram uma linha só, com a contagem."""
+    __tablename__ = "erros_do_app"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    assinatura: Mapped[str] = mapped_column(String(64), index=True)
+    tipo: Mapped[str] = mapped_column(String(20), default="js")
+    mensagem: Mapped[str] = mapped_column(String(500), default="")
+    detalhe: Mapped[str] = mapped_column(Text, default="")
+    plataforma: Mapped[str] = mapped_column(String(40), default="")
+    versao: Mapped[str] = mapped_column(String(40), default="")
+    tela: Mapped[str] = mapped_column(String(200), default="")
+    agente: Mapped[str] = mapped_column(String(300), default="")
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True, index=True)
+    contagem: Mapped[int] = mapped_column(Integer, default=1)
+    aparelhos: Mapped[int] = mapped_column(Integer, default=1)
+    primeiro_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    ultimo_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
