@@ -1231,6 +1231,7 @@ function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: A
           <div className="adm-acoes"><button className="adm-primario">Salvar</button></div>
         </form>
       </section>
+      <PixAutomatico ajustes={ajustes} aoSalvar={aoSalvar} />
       <section className="adm-bloco">
         <h3>Teste antes de usar</h3>
         {ajustes.exemplo ? (
@@ -1242,6 +1243,49 @@ function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: A
         ) : <Vazio texto="Salve a chave e o nome para ver um Pix de teste." />}
       </section>
     </div>
+  );
+}
+
+/** Pix automático pelo Mercado Pago: o banco confirma e o acesso libera sem comprovante. */
+function PixAutomatico({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: AjustesPix) => void }) {
+  const [token, setToken] = useState('');
+  const [segredo, setSegredo] = useState('');
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    const corpo: { mpToken?: string; mpSegredo?: string } = {};
+    if (token.trim()) corpo.mpToken = token.trim();
+    if (segredo.trim()) corpo.mpSegredo = segredo.trim();
+    if (!corpo.mpToken && !corpo.mpSegredo) return;
+    const r = await tentar(() => adminApi.salvarAjustes(corpo), 'Mercado Pago salvo');
+    if (r) { aoSalvar(r.ajustes); setToken(''); setSegredo(''); }
+  };
+  const desligar = async () => {
+    if (!(await confirmar('Desligar o Pix automático?', 'Os clientes voltam a pagar pelo Pix da sua chave e mandar o comprovante.', { ok: 'Desligar', perigo: true }))) return;
+    const r = await tentar(() => adminApi.salvarAjustes({ mpToken: '', mpSegredo: '' }), 'Pix automático desligado');
+    if (r) aoSalvar(r.ajustes);
+  };
+  return (
+    <section className="adm-bloco">
+      <h3>Pix automático (Mercado Pago)</h3>
+      <p className="adm-fraco">
+        {ajustes.mercadoPago
+          ? <>Ligado (token terminando em <code>{ajustes.mpTokenFim}</code>{ajustes.mpSegredoSalvo ? ', aviso assinado' : ''}). Cada Pix vira uma cobrança no Mercado Pago; quando cai, o acesso libera sozinho, sem comprovante.</>
+          : <>Desligado. No Mercado Pago, abra Suas integrações, crie uma aplicação e copie o <b>Access Token de produção</b>. Cole aqui: cada Pix passa a se confirmar sozinho, sem comprovante.</>}
+      </p>
+      <form className="adm-form" onSubmit={enviar}>
+        <Campo rotulo={ajustes.mercadoPago ? 'Trocar o Access Token' : 'Access Token (APP_USR-…)'}>
+          <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="APP_USR-…" />
+        </Campo>
+        <Campo rotulo="Assinatura secreta do webhook (opcional)">
+          <input type="password" autoComplete="off" value={segredo} onChange={(e) => setSegredo(e.target.value)} />
+        </Campo>
+        <p className="adm-fraco">Webhook no Mercado Pago (evento Pagamentos): <code>{location.origin.replace(/\/\/admin-/, '//')}/api/pagamentos/mercadopago</code>. Sem ele funciona também: o app pergunta ao banco enquanto mostra o QR.</p>
+        <div className="adm-acoes">
+          <button className="adm-primario">Salvar</button>
+          {ajustes.mercadoPago && <button type="button" className="adm-secundario" onClick={() => void desligar()}>Desligar</button>}
+        </div>
+      </form>
+    </section>
   );
 }
 

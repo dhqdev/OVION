@@ -588,10 +588,12 @@ export interface InfoDoServidor {
 export interface PixGerado {
   planoId: number; planoNome: string; dias: number; valorCentavos: number;
   copiaECola: string; recebedor: string; chave: string; tipoChave: string; txid: string;
+  /** Pix automático (Mercado Pago): o banco confirma e o acesso libera sozinho, sem comprovante. */
+  automatico?: boolean; pagamentoId?: number; expiraEm?: number;
 }
 export interface PagamentoOvion {
   id: number; planoId: number | null; planoNome: string; valorCentavos: number; dias: number;
-  status: 'enviado' | 'aprovado' | 'recusado'; motivo: string; mensagem: string; criadoEm: number; decididoEm: number | null;
+  status: 'enviado' | 'aprovado' | 'recusado' | 'aguardando' | 'expirado'; motivo: string; mensagem: string; criadoEm: number; decididoEm: number | null;
   comprovanteTipo: string; comprovanteNome: string;
 }
 /**
@@ -607,6 +609,10 @@ export async function planosPublicos(): Promise<PlanoPublico[]> {
 }
 export function gerarPix(planoId?: number): Promise<PixGerado> {
   return api('GET', `/v1/pix${planoId ? `?planoId=${planoId}` : ''}`);
+}
+/** Pix automático: pergunta se já caiu (o servidor confere no banco e libera na hora). */
+export function situacaoDoPix(pagamentoId: number): Promise<{ pagamento: PagamentoOvion; liberado: boolean }> {
+  return api('GET', `/v1/pix/${pagamentoId}/situacao`);
 }
 export async function meusPagamentos(): Promise<PagamentoOvion[]> {
   const j = await api('GET', '/v1/pagamentos');

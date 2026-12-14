@@ -23,13 +23,13 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import avisos, chat, comandos, pix, whatsapp
+from .. import avisos, chat, comandos, mercadopago, pix, whatsapp
 from ..modelos import Acesso, CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Reproducao, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
-from ..servicos import (REPRODUCAO_VALE_MS, TelaRecusada, apagar_usuario_e_rastros, conta_json, criar_sessao, dar_teste_gratis,
-                        email_valido, max_aparelhos, max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
+from ..servicos import (REPRODUCAO_VALE_MS, TelaRecusada, apagar_usuario_e_rastros, aprovar_pagamento, conta_json, criar_sessao, dar_teste_gratis,
+                        email_valido, liberado, max_aparelhos, max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
                         sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
@@ -83,7 +83,8 @@ def info(db: Session = Depends(obter_db)) -> dict:
     aj = pix.ler_ajustes(db)
     # Sem telefone do administrador à mostra: o cliente fala com o suporte pelo chat do app.
     return {"nome": "Ovion", "cadastroAberto": c.cadastro_aberto, "codigoPorEmail": c.tem_smtp or c.dev,
-            "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato, "chat": True, "pix": pix.pix_configurado(aj)}
+            "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato, "chat": True,
+            "pix": pix.pix_configurado(aj) or bool(aj["mp_token"]), "pixAutomatico": bool(aj["mp_token"])}
 
 
 @rotas.post("/senha/entrar")
@@ -218,21 +219,94 @@ def pagamento_json(p: Pagamento) -> dict:
 
 
 @rotas.get("/pix")
-def gerar_pix(planoId: int | None = None, u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
-    """O Pix copia e cola do plano escolhido, com o valor certo. Cada cliente tem o seu identificador."""
+def gerar_pix(req: Request, planoId: int | None = None, u: Usuario = Depends(usuario_atual),
+              db: Session = Depends(obter_db)) -> dict:
+    """O Pix do plano escolhido, com o valor certo. Com o Mercado Pago configurado, é uma cobrança
+    que se confirma sozinha (automatico: true); sem ele, o copia e cola estático e o comprovante."""
     aj = pix.ler_ajustes(db)
+    p = _plano_para_pagar(db, planoId)
+    if aj["mp_token"]:
+        return _pix_automatico(req, db, u, p, aj)
     if not pix.pix_configurado(aj):
         raise Erro(503, "O pagamento por Pix ainda não foi configurado. Fale com o administrador.", "pix")
-    p = _plano_para_pagar(db, planoId)
     txid = f"OVION{u.id}"
     return {"planoId": p.id, "planoNome": p.nome, "dias": p.duracao_dias or 30, "valorCentavos": p.preco_centavos,
             "copiaECola": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], p.preco_centavos, txid),
-            "recebedor": aj["pix_nome"], "chave": aj["pix_chave"], "tipoChave": aj["pix_tipo"], "txid": txid}
+            "recebedor": aj["pix_nome"], "chave": aj["pix_chave"], "tipoChave": aj["pix_tipo"], "txid": txid,
+            "automatico": False}
+
+
+def _pix_automatico(req: Request, db: Session, u: Usuario, p: Plano, aj: dict[str, str]) -> dict:
+    agora = agora_ms()
+    # Reaproveita a cobrança aberta do mesmo plano (o cliente trocou de tela e voltou).
+    aberta = db.scalars(select(Pagamento).where(
+        Pagamento.usuario_id == u.id, Pagamento.status == "aguardando", Pagamento.plano_id == p.id,
+        Pagamento.valor_centavos == p.preco_centavos, Pagamento.expira_em > agora + 5 * 60_000)).first()
+    if aberta is None:
+        if db.scalar(select(func.count()).select_from(Pagamento).where(
+                Pagamento.usuario_id == u.id, Pagamento.gateway == "mercadopago",
+                Pagamento.criado_em > agora - 86_400_000)) >= 20:
+            raise Erro(429, "Muitos Pix gerados hoje. Fale com o suporte.", "limite")
+        aberta = Pagamento(usuario_id=u.id, plano_id=p.id, valor_centavos=p.preco_centavos, dias=p.duracao_dias or 30,
+                           status="aguardando", gateway="mercadopago", criado_em=agora)
+        db.add(aberta)
+        db.flush()
+        try:
+            c = mercadopago.criar_pix(aj["mp_token"], p.preco_centavos, f"Ovion {p.nome}", u.email,
+                                      f"ovion-{aberta.id}", f"{_url_base(req)}/api/pagamentos/mercadopago")
+        except mercadopago.FalhaMercadoPago as e:
+            db.rollback()
+            raise Erro(502, str(e), "pix")
+        aberta.gateway_id, aberta.copia_e_cola, aberta.expira_em = c["id"], c["copiaECola"], c["expiraEm"]
+        aberta.txid = c["id"][:25]
+        db.commit()
+    return {"planoId": p.id, "planoNome": p.nome, "dias": p.duracao_dias or 30, "valorCentavos": p.preco_centavos,
+            "copiaECola": aberta.copia_e_cola, "recebedor": aj["pix_nome"] or "Ovion", "chave": "", "tipoChave": "",
+            "txid": aberta.txid, "automatico": True, "pagamentoId": aberta.id, "expiraEm": aberta.expira_em}
+
+
+def conferir_cobranca(db: Session, pag: Pagamento) -> Pagamento:
+    """Pergunta ao Mercado Pago se a cobrança foi paga; paga e certa, libera os dias."""
+    if pag.status != "aguardando" or pag.gateway != "mercadopago" or not pag.gateway_id:
+        return pag
+    token = pix.ler_ajustes(db)["mp_token"]
+    if not token:
+        return pag
+    try:
+        mp = mercadopago.consultar(token, pag.gateway_id)
+    except mercadopago.FalhaMercadoPago as e:
+        log.warning("Não consegui conferir o Pix %s: %s", pag.id, e)
+        return pag
+    if mp["status"] == "approved":
+        if mp["referencia"] != f"ovion-{pag.id}" or mp["valorCentavos"] != pag.valor_centavos:
+            log.warning("Pix %s pago com valor ou referência diferente (%s)", pag.id, mp)
+            pag.status, pag.motivo, pag.decidido_em = "recusado", "Valor ou referência diferente no banco", agora_ms()
+            db.commit()
+            return pag
+        aprovar_pagamento(db, pag)
+        pag.mensagem = "Pix confirmado pelo banco (automático)"
+        db.commit()
+        log.info("Pix automático aprovado: %s", pag.usuario.email)
+    elif mp["status"] in ("cancelled", "rejected", "refunded", "charged_back", "expired"):
+        pag.status, pag.decidido_em = "expirado", agora_ms()
+        db.commit()
+    return pag
+
+
+@rotas.get("/pix/{pid}/situacao")
+def situacao_do_pix(pid: int, u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
+    """O app pergunta a cada poucos segundos enquanto mostra o QR: pagou, libera na hora."""
+    pag = db.get(Pagamento, pid)
+    if pag is None or pag.usuario_id != u.id:
+        raise Erro(404, "Pagamento não encontrado", "pagamento")
+    conferir_cobranca(db, pag)
+    return {"pagamento": pagamento_json(pag), "liberado": liberado(db, u)}
 
 
 @rotas.get("/pagamentos")
 def meus_pagamentos(u: Usuario = Depends(usuario_atual), db: Session = Depends(obter_db)) -> dict:
-    lista = db.scalars(select(Pagamento).where(Pagamento.usuario_id == u.id).order_by(Pagamento.criado_em.desc()).limit(20))
+    lista = db.scalars(select(Pagamento).where(Pagamento.usuario_id == u.id, Pagamento.status.notin_(("aguardando", "expirado")))
+                       .order_by(Pagamento.criado_em.desc()).limit(20))
     return {"pagamentos": [pagamento_json(p) for p in lista]}
 
 

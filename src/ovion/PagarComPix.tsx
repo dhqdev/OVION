@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  gerarPix, mandarComprovante, meusPagamentos, planosPublicos,
+  gerarPix, mandarComprovante, meusPagamentos, planosPublicos, situacaoDoPix,
   type PagamentoOvion, type PixGerado, type PlanoPublico,
 } from '../conta/conta';
 import { buildQrSvg } from '../utils/qrCode';
@@ -84,13 +84,32 @@ export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; ao
     carregarPagamentos();
   }, [carregarPagamentos]);
 
+  const [rodada, setRodada] = useState(0);
   useEffect(() => {
     let vivo = true;
     gerarPix(planoId)
       .then((p) => { if (vivo) { setPix(p); setIndisponivel(''); } })
       .catch((e) => { if (vivo) { setPix(null); setIndisponivel(e instanceof Error ? e.message : 'Pix indisponível agora'); } });
     return () => { vivo = false; };
-  }, [planoId]);
+  }, [planoId, rodada]);
+
+  // Pix automático: pergunta a cada 5 s se o banco confirmou (o servidor libera na hora).
+  const [pago, setPago] = useState(false);
+  useEffect(() => {
+    if (!pix?.automatico || !pix.pagamentoId || pago) return;
+    const id = pix.pagamentoId;
+    let vivo = true;
+    const t = window.setInterval(() => {
+      void situacaoDoPix(id).then((r) => {
+        if (!vivo) return;
+        if (r.pagamento.status === 'aprovado') { setPago(true); aoEnviar?.(); }
+        // Venceu ou o banco recusou: gera outro Pix.
+        else if (r.pagamento.status === 'expirado' || r.pagamento.status === 'recusado'
+          || (pix.expiraEm && Date.now() > pix.expiraEm - 4 * 60_000)) setRodada((n) => n + 1);
+      }).catch(() => { /* sem rede: tenta de novo */ });
+    }, 5000);
+    return () => { vivo = false; window.clearInterval(t); };
+  }, [pix, pago, aoEnviar]);
 
   const qr = useMemo(() => (pix ? buildQrSvg(pix.copiaECola, 220) : ''), [pix]);
   const tv = ehTv();
@@ -138,7 +157,18 @@ export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; ao
     <button type="button" className="px-zap" onClick={abrirChat}>Falar com o suporte</button>
   );
 
-  if (esperando) {
+  if (pago) {
+    return (
+      <div className="px">
+        <div className="px-estado">
+          <strong>Pagamento confirmado!</strong>
+          <span>O banco confirmou o Pix e o seu acesso já está liberado. Bom filme!</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (esperando && !pix?.automatico) {
     return (
       <div className="px">
         <div className="px-estado espera">
@@ -188,16 +218,16 @@ export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; ao
                     <span>{pix.planoNome} · {pix.dias} dias · para {pix.recebedor}</span>
                   </div>
                 </div>
-                <div className="px-tv-col">
+                {!pix.automatico && <div className="px-tv-col">
                   <span className="px-tv-passo">2. Anexe o comprovante pelo celular</span>
                   <div className="px-qr" aria-label="QR Code para abrir o Ovion no celular" dangerouslySetInnerHTML={{ __html: qrCelular }} />
                   <div className="px-valor">
                     <strong>{location.host}</strong>
                     <span>Leia com a câmera e entre com esta mesma conta</span>
                   </div>
-                </div>
+                </div>}
               </div>
-              <p className="px-texto">Quando o administrador aprovar, esta TV libera sozinha.</p>
+              <p className="px-texto">{pix.automatico ? 'Pagou? Em alguns segundos o banco confirma e esta TV libera sozinha.' : 'Quando o administrador aprovar, esta TV libera sozinha.'}</p>
             </>
           ) : pix ? (
             <>
@@ -211,16 +241,25 @@ export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; ao
               </button>
               <textarea id="px-codigo" className="px-codigo" readOnly rows={2} value={pix.copiaECola}
                 onFocus={(e) => e.currentTarget.select()} aria-label="Código Pix copia e cola" />
-              <ol className="px-passos">
-                <li>Pague o Pix no app do seu banco (QR ou copia e cola).</li>
-                <li>Anexe aqui a foto ou o PDF do comprovante.</li>
-                <li>O administrador confere e libera mais {pix.dias} dias.</li>
-              </ol>
-              <input ref={arquivo} type="file" accept="image/*,application/pdf" hidden
-                onChange={(e) => void enviar(e.target.files?.[0])} />
-              <button type="button" className="px-botao principal" disabled={enviando} onClick={() => arquivo.current?.click()}>
-                {enviando ? 'Enviando…' : 'Anexar comprovante'}
-              </button>
+              {pix.automatico ? (
+                <ol className="px-passos">
+                  <li>Pague o Pix no app do seu banco (QR ou copia e cola).</li>
+                  <li>Pronto: o banco confirma em segundos e o Ovion libera mais {pix.dias} dias sozinho. Não precisa de comprovante.</li>
+                </ol>
+              ) : (
+                <>
+                  <ol className="px-passos">
+                    <li>Pague o Pix no app do seu banco (QR ou copia e cola).</li>
+                    <li>Anexe aqui a foto ou o PDF do comprovante.</li>
+                    <li>O administrador confere e libera mais {pix.dias} dias.</li>
+                  </ol>
+                  <input ref={arquivo} type="file" accept="image/*,application/pdf" hidden
+                    onChange={(e) => void enviar(e.target.files?.[0])} />
+                  <button type="button" className="px-botao principal" disabled={enviando} onClick={() => arquivo.current?.click()}>
+                    {enviando ? 'Enviando…' : 'Anexar comprovante'}
+                  </button>
+                </>
+              )}
             </>
           ) : (
             <p className="px-texto">Gerando o Pix…</p>

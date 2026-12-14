@@ -212,6 +212,8 @@ const STATUS_PAGAMENTO: Record<PagamentoOvion['status'], Situacao> = {
   enviado: { rotulo: 'Em análise', cor: 'amarelo' },
   aprovado: { rotulo: 'Aprovado', cor: 'verde' },
   recusado: { rotulo: 'Recusado', cor: 'vermelho' },
+  aguardando: { rotulo: 'Esperando o Pix', cor: 'amarelo' },
+  expirado: { rotulo: 'Pix vencido', cor: 'cinza' },
 };
 
 /** Os comprovantes que o cliente já mandou (o mais novo primeiro). */

@@ -19,7 +19,7 @@ from . import config as cfg
 from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
 from .provedores import omdb
-from .rotas import acervo, acervo_tv, admin, anuncios, chat, conta, dois_fatores, erros, fontes, proxy, tmdb
+from .rotas import acervo, acervo_tv, admin, anuncios, chat, conta, dois_fatores, erros, fontes, pagamentos, proxy, tmdb
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -135,6 +135,7 @@ def criar_app() -> FastAPI:
     app.include_router(chat.rotas)
     app.include_router(erros.rotas)
     app.include_router(anuncios.rotas)
+    app.include_router(pagamentos.rotas)
     app.include_router(proxy.rotas)
     app.include_router(tmdb.rotas)
     app.include_router(acervo.rotas)

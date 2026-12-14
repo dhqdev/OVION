@@ -94,6 +94,8 @@ export interface Pagamento {
 export interface AjustesPix {
   pixTipo: '' | 'cpf' | 'cnpj' | 'telefone' | 'email' | 'aleatoria'; pixChave: string; pixNome: string; pixCidade: string;
   whatsapp: string; diasDeTeste: number; pixPronto: boolean; exemplo: string;
+  /** Pix automático (Mercado Pago): ligado, os 6 últimos caracteres do token e se o segredo do webhook está salvo. */
+  mercadoPago?: boolean; mpTokenFim?: string; mpSegredoSalvo?: boolean;
 }
 
 /** WhatsApp do super admin (Baileys): conexão pelo QR code e avisos. */
@@ -167,7 +169,7 @@ export const adminApi = {
   encerrarSessao: (id: number) => chamarConta('DELETE', `/api/admin/sessoes/${id}`),
   curtidas: () => chamarConta<CurtidasResumo>('GET', '/api/admin/curtidas'),
   ajustes: () => chamarConta<{ ajustes: AjustesPix }>('GET', '/api/admin/ajustes'),
-  salvarAjustes: (d: Partial<AjustesPix>) => chamarConta<{ ajustes: AjustesPix }>('PUT', '/api/admin/ajustes', d),
+  salvarAjustes: (d: Partial<AjustesPix> & { mpToken?: string; mpSegredo?: string }) => chamarConta<{ ajustes: AjustesPix }>('PUT', '/api/admin/ajustes', d),
   pagamentos: (status = '', usuarioId?: number) => chamarConta<{ pagamentos: Pagamento[] }>('GET', `/api/admin/pagamentos${q({ status, usuarioId })}`),
   aprovarPagamento: (id: number) => chamarConta<{ pagamento: Pagamento; assinatura: Assinatura }>('POST', `/api/admin/pagamentos/${id}/aprovar`),
   recusarPagamento: (id: number, motivo: string) => chamarConta<{ pagamento: Pagamento }>('POST', `/api/admin/pagamentos/${id}/recusar`, { motivo }),

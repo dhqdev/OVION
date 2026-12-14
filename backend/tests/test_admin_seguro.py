@@ -210,3 +210,62 @@ def test_plano_gratis_com_anuncios(cliente):
     assert cliente.post("/api/admin/assinaturas", headers=h(adm), json={"usuarioId": uid, "planoId": plano}).status_code == 200
     assert cliente.get("/v1/anuncios", headers=h(tok)).json()["ligado"] is False
     assert cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["gratis"] is False
+
+
+def test_pix_automatico_mercado_pago(cliente, monkeypatch):
+    from ovion import mercadopago
+    criadas: dict[str, dict] = {}
+
+    def criar_pix(token, valor, descricao, email, referencia, notificacao):
+        assert token == "APP_USR-teste" and notificacao.endswith("/api/pagamentos/mercadopago")
+        criadas["123456"] = {"status": "pending", "referencia": referencia, "valorCentavos": valor}
+        return {"id": "123456", "copiaECola": "000201...pix", "expiraEm": int(time.time() * 1000) + 30 * 60_000}
+
+    monkeypatch.setattr(mercadopago, "criar_pix", criar_pix)
+    monkeypatch.setattr(mercadopago, "consultar", lambda token, pid: criadas[pid])
+    adm = entrar(cliente, *ADMIN)
+    assert cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "senha"}).status_code == 400
+    r = cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-teste", "mpSegredo": "seg"})
+    assert r.status_code == 200 and r.json()["ajustes"]["mercadoPago"] is True and "APP_USR" not in r.text
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "duda@exemplo.com", "senha": "senha-boa-1"}).json()["token"]
+    pix = cliente.get("/v1/pix", headers=h(tok)).json()
+    assert pix["automatico"] is True and pix["copiaECola"] == "000201...pix"
+    assert cliente.get("/v1/pix", headers=h(tok)).json()["pagamentoId"] == pix["pagamentoId"]  # reaproveita
+    sit = cliente.get(f"/v1/pix/{pix['pagamentoId']}/situacao", headers=h(tok)).json()
+    assert sit["pagamento"]["status"] == "aguardando" and sit["liberado"] is False
+    # Aviso com assinatura errada não muda nada; o certo faz o servidor consultar e liberar.
+    criadas["123456"]["status"] = "approved"
+    cliente.post("/api/pagamentos/mercadopago?data.id=123456&type=payment", json={"data": {"id": "123456"}},
+                 headers={"x-signature": "ts=1,v1=errado", "x-request-id": "r1"})
+    assert cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["liberado"] is False
+    import hashlib
+    import hmac
+    v1 = hmac.new(b"seg", b"id:123456;request-id:r1;ts:1;", hashlib.sha256).hexdigest()
+    cliente.post("/api/pagamentos/mercadopago?data.id=123456&type=payment", json={"data": {"id": "123456"}},
+                 headers={"x-signature": f"ts=1,v1={v1}", "x-request-id": "r1"})
+    eu = cliente.get("/v1/eu", headers=h(tok)).json()["conta"]
+    assert eu["liberado"] is True and eu["assinatura"]["vigente"] is True
+    pags = cliente.get("/api/admin/pagamentos?status=aprovado", headers=h(adm)).json()["pagamentos"]
+    assert pags and pags[0]["email"] == "duda@exemplo.com"
+
+
+def test_pix_automatico_valor_errado_nao_libera(cliente, monkeypatch):
+    from ovion import mercadopago
+    monkeypatch.setattr(mercadopago, "criar_pix", lambda *a: {"id": "999", "copiaECola": "x", "expiraEm": int(time.time() * 1000) + 1800_000})
+    monkeypatch.setattr(mercadopago, "consultar", lambda t, pid: {"status": "approved", "referencia": "ovion-1", "valorCentavos": 1})
+    adm = entrar(cliente, *ADMIN)
+    cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-teste"})
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "eva@exemplo.com", "senha": "senha-boa-1"}).json()["token"]
+    pid = cliente.get("/v1/pix", headers=h(tok)).json()["pagamentoId"]
+    sit = cliente.get(f"/v1/pix/{pid}/situacao", headers=h(tok)).json()
+    assert sit["pagamento"]["status"] == "recusado" and sit["liberado"] is False
+
+
+def test_assinatura_do_aviso_mercado_pago():
+    import hashlib
+    import hmac
+    from ovion.mercadopago import aviso_valido
+    v1 = hmac.new(b"s", b"id:42;request-id:abc;ts:1700;", hashlib.sha256).hexdigest()
+    assert aviso_valido("s", f"ts=1700,v1={v1}", "abc", "42")
+    assert not aviso_valido("s", f"ts=1701,v1={v1}", "abc", "42")
+    assert not aviso_valido("", f"ts=1700,v1={v1}", "abc", "42")

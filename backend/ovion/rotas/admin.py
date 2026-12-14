@@ -106,6 +106,8 @@ class Ajustes(BaseModel):
     pixCidade: str | None = Field(default=None, max_length=40)
     whatsapp: str | None = Field(default=None, max_length=30)
     diasDeTeste: int | None = Field(default=None, ge=0, le=30)
+    mpToken: str | None = Field(default=None, max_length=200)
+    mpSegredo: str | None = Field(default=None, max_length=200)
 
 
 class Recusar(BaseModel):
@@ -726,6 +728,9 @@ def _ajustes_json(db: Session) -> dict:
     aj = pix.ler_ajustes(db)
     return {"pixTipo": aj["pix_tipo"], "pixChave": aj["pix_chave"], "pixNome": aj["pix_nome"], "pixCidade": aj["pix_cidade"],
             "whatsapp": aj["whatsapp"], "diasDeTeste": pix.dias_de_teste(db), "pixPronto": pix.pix_configurado(aj),
+            # Pix automático: o token nunca volta inteiro para o navegador, só o fim dele.
+            "mercadoPago": bool(aj["mp_token"]), "mpTokenFim": aj["mp_token"][-6:] if aj["mp_token"] else "",
+            "mpSegredoSalvo": bool(aj["mp_segredo"]),
             # Exemplo do copia e cola com R$ 1,00 para o super admin testar no app do banco.
             "exemplo": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], 100, "TESTEOVION")
             if pix.pix_configurado(aj) else ""}
@@ -756,6 +761,13 @@ def salvar_ajustes(d: Ajustes, _: Usuario = Depends(super_admin_atual), db: Sess
         novos["whatsapp"] = "".join(ch for ch in d.whatsapp if ch.isdigit())
     if d.diasDeTeste is not None:
         novos["dias_de_teste"] = str(d.diasDeTeste)
+    if d.mpToken is not None:
+        token = d.mpToken.strip()
+        if token and not token.startswith(("APP_USR-", "TEST-")):
+            raise Erro(400, "O Access Token do Mercado Pago começa com APP_USR-", "mercadopago")
+        novos["mp_token"] = token
+    if d.mpSegredo is not None:
+        novos["mp_segredo"] = d.mpSegredo.strip()
     pix.gravar_ajustes(db, novos)
     return {"ajustes": _ajustes_json(db)}
 
@@ -772,6 +784,8 @@ def listar_pagamentos(status: str = "", usuarioId: int | None = None, _: Usuario
     consulta = select(Pagamento).order_by(Pagamento.criado_em.desc()).limit(300)
     if status:
         consulta = consulta.where(Pagamento.status == status)
+    else:  # Pix automático ainda não pago (ou que venceu) não interessa à lista
+        consulta = consulta.where(Pagamento.status.notin_(("aguardando", "expirado")))
     if usuarioId is not None:
         consulta = consulta.where(Pagamento.usuario_id == usuarioId)
     return {"pagamentos": [_pagamento_adm(p) for p in db.scalars(consulta)]}

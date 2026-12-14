@@ -216,6 +216,12 @@ class Pagamento(Base):
     assinatura_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Id(s) do aviso no WhatsApp do super admin: responder "ok" nele libera este comprovante.
     zap_msg_id: Mapped[str] = mapped_column(String(200), default="")
+    # Pix automático (Mercado Pago): a cobrança no banco, o copia e cola dela e até quando vale.
+    # status "aguardando" enquanto não cai; o banco confirma e o acesso libera sozinho.
+    gateway: Mapped[str] = mapped_column(String(20), default="")
+    gateway_id: Mapped[str] = mapped_column(String(40), default="", index=True)
+    copia_e_cola: Mapped[str] = mapped_column(Text, default="")
+    expira_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     decidido_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
 

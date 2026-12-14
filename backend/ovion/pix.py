@@ -30,6 +30,9 @@ PADROES = {
     "zap_comprovante": "1",  # avisa quando chega comprovante
     "zap_cadastro": "1",  # avisa quando alguém cria conta
     "zap_chat": "1",  # avisa quando chega mensagem no chat e o painel está fechado
+    # Pix automático pelo Mercado Pago: o banco confirma o pagamento e o acesso libera sozinho.
+    "mp_token": "",    # Access Token de produção (Suas integrações > Credenciais)
+    "mp_segredo": "",  # assinatura secreta dos webhooks (Suas integrações > Webhooks)
 }
 
 
