@@ -201,14 +201,14 @@ export function MinhasListas({ aviso }: { aviso: (msg: string) => void }) {
           <div className="listas-campo">
             <label htmlFor="minha-lista-usuario">Usuário (opcional: deixe em branco se a lista é só um link)</label>
             <input
-              id="minha-lista-usuario" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
+              id="minha-lista-usuario" type="text" autoComplete="off" data-lpignore="true" autoCapitalize="none" spellCheck={false}
               value={usuario} onChange={(e) => setUsuario(e.target.value)} disabled={ocupado !== null}
             />
           </div>
           <div className="listas-campo">
             <label htmlFor="minha-lista-senha">Senha (opcional)</label>
             <input
-              id="minha-lista-senha" type="password" autoComplete="off"
+              id="minha-lista-senha" type="password" autoComplete="new-password"
               value={senha} onChange={(e) => setSenha(e.target.value)} disabled={ocupado !== null}
             />
           </div>
