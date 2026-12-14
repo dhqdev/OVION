@@ -24,6 +24,12 @@ const CACHE_TABELAS = 'saimo-guia-tabelas';
 /** Chaves de versões antigas, invalidadas a cada mudança de arquitetura do guia. */
 const CACHES_VELHOS = ['saimo-epg-v5', 'saimo-epg-v4', 'saimo-epg-v3'];
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+/**
+ * De quanto em quanto o guia se renova sozinho com o app aberto. A TV fica ligada horas no
+ * mesmo app: sem isto, a grade montada ao abrir acabava e os canais ficavam sem programação.
+ * Na TV antiga o guia leve só guarda 8 horas à frente, então ele se renova bem antes disso.
+ */
+const RENOVAR_MS = (import.meta.env.LEGACY ? 2 : 6) * 60 * 60 * 1000;
 /** Programa que acabou há mais que isto não interessa a tela nenhuma. */
 const PASSADO_UTIL_MS = 3 * 60 * 60 * 1000;
 
@@ -73,6 +79,10 @@ let pronto = false;
 let gradeAtual: Grade = {};
 /** Assinatura da lista com que o guia foi montado, para saber quando refazê-lo. */
 let sigExecutada: string | null = null;
+/** Quando a grade em memória foi montada (ou gravada, se veio do cache). */
+let montadoEm = 0;
+let renovando = false;
+let relogioRenovar = 0;
 
 // ============================================================
 // CONVERSÃO
@@ -279,8 +289,10 @@ export async function fetchRealEPG(): Promise<boolean> {
     aplicar(cache.grade);
   }
 
-  const velho = !cache || Date.now() - cache.at > CACHE_TTL_MS || cache.sig !== assinatura();
+  vigiarRenovacao();
+  const velho = !cache || Date.now() - cache.at > Math.min(CACHE_TTL_MS, RENOVAR_MS) || cache.sig !== assinatura();
   if (!velho) {
+    montadoEm = cache.at;
     marcarPronto();
     return true;
   }
@@ -354,7 +366,24 @@ async function guiaLeve(): Promise<void> {
   Object.assign(gradeAtual, grade);
   aplicar(grade);
   if (Object.keys(grade).length) gravarCache(gradeAtual);
+  montadoEm = Date.now();
   marcarPronto();
+}
+
+/**
+ * Confere de tempos em tempos (e ao voltar para o app) se a grade passou da validade, e então
+ * monta de novo por trás. A grade antiga continua na tela até a nova chegar.
+ */
+function vigiarRenovacao(): void {
+  if (relogioRenovar || typeof window === 'undefined') return;
+  const conferir = () => {
+    if (document.visibilityState === 'hidden' || renovando || worker || !iniciado || !montadoEm) return;
+    if (Date.now() - montadoEm < RENOVAR_MS) return;
+    renovando = true;
+    void iniciarWorker().finally(() => { renovando = false; });
+  };
+  relogioRenovar = window.setInterval(conferir, 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', conferir);
 }
 
 async function iniciarWorker(): Promise<void> {
@@ -395,6 +424,7 @@ async function iniciarWorker(): Promise<void> {
       if (Object.keys(gradeAtual).length) gravarCache(gradeAtual);
       worker?.terminate();
       worker = null;
+      montadoEm = Date.now();
       marcarPronto();
     }
   };
