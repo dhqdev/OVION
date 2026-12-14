@@ -1,0 +1,83 @@
+name: Instalador de TV
+
+# Monta o OVION Instalador de TV (apps/instalador-tv) para Windows, Mac e Linux.
+# Roda quando apps/instalador-tv muda no branch instalador-tv, ou pelo botão "Run workflow".
+# Não publica nada: os instaladores ficam nos artefatos da execução por 14 dias.
+on:
+  workflow_dispatch:
+  push:
+    branches: [instalador-tv]
+    paths:
+      - apps/instalador-tv/**
+      - .github/workflows/instalador-tv.yml
+
+concurrency:
+  group: instalador-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/instalador-tv/src-tauri
+      - name: Bibliotecas do Linux
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Testes
+        working-directory: apps/instalador-tv/src-tauri
+        run: cargo test
+
+  montar:
+    name: Montar (${{ matrix.nome }})
+    needs: testes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - so: windows-latest
+            nome: Windows
+            pacotes: nsis
+          - so: macos-latest
+            nome: Mac
+            pacotes: dmg
+          - so: ubuntu-22.04
+            nome: Linux
+            pacotes: appimage,deb
+    runs-on: ${{ matrix.so }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/instalador-tv/src-tauri
+      - name: Bibliotecas do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Montar
+        working-directory: apps/instalador-tv
+        shell: bash
+        run: npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.pacotes }}
+      - name: Dar nome aos arquivos
+        shell: bash
+        run: |
+          mkdir -p saida
+          B=apps/instalador-tv/src-tauri/target/release/bundle
+          for f in $B/nsis/*-setup.exe; do [ -f "$f" ] && cp "$f" saida/OVION-Instalador-TV-Windows.exe; done
+          for f in $B/dmg/*.dmg; do [ -f "$f" ] && cp "$f" saida/OVION-Instalador-TV-Mac.dmg; done
+          for f in $B/appimage/*.AppImage; do [ -f "$f" ] && cp "$f" saida/OVION-Instalador-TV-Linux-x86_64.AppImage; done
+          for f in $B/deb/*.deb; do [ -f "$f" ] && cp "$f" saida/OVION-Instalador-TV-Linux-amd64.deb; done
+          ls -la saida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OVION-Instalador-TV-${{ matrix.nome }}
+          path: saida/
+          retention-days: 14
