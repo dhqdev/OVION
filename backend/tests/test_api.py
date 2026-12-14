@@ -969,3 +969,19 @@ def test_abrir_na_tv(cliente):
     assert cliente.post(f"/v1/aparelhos/{tv_id}/abrir", headers=h(t), json=filme).status_code == 404
     cliente.cookies.clear()
     assert cliente.get("/v1/comandos?espera=0", headers=h("token-que-nao-existe")).status_code == 401
+
+
+def test_graficos_do_painel(cliente):
+    adm = entrar(cliente, *ADMIN)
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "bia@exemplo.com", "senha": "senha-boa-1"})
+    uid = r.json()["conta"]["id"]
+    plano = cliente.get("/api/admin/planos", headers=h(adm)).json()["planos"][0]
+    cliente.post("/api/admin/assinaturas", headers=h(adm), json={"usuarioId": uid, "planoId": plano["id"]})
+    g = cliente.get("/api/admin/graficos?dias=7", headers=h(adm))
+    assert g.status_code == 200, g.text
+    g = g.json()
+    assert len(g["porDia"]) == 7 and len(g["vencimentos"]) == 14
+    assert g["totais"]["novos"] == 1 and g["totais"]["logins"] >= 1
+    assert g["porPlano"] == [{"nome": plano["nome"], "quantidade": 1}]
+    tok = r.json()["token"]
+    assert cliente.get("/api/admin/graficos", headers=h(tok)).status_code == 403

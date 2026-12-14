@@ -84,6 +84,14 @@ export interface Resumo {
   chatNaoLidas?: number;
 }
 
+/** Séries por dia do Painel (/api/admin/graficos). */
+export interface DiaPainel { dia: string; receitaCentavos: number; pagamentos: number; novos: number; logins: number; falhas: number; bytes: number; segundos: number }
+export type TotaisPainel = Omit<DiaPainel, 'dia'>;
+export interface Graficos {
+  dias: number; porDia: DiaPainel[]; totais: TotaisPainel; anterior: TotaisPainel;
+  porPlano: { nome: string; quantidade: number }[]; vencimentos: { dia: string; quantidade: number }[];
+}
+
 export interface Pagamento {
   id: number; usuarioId: number; planoId: number | null; planoNome: string; valorCentavos: number; dias: number;
   status: 'enviado' | 'aprovado' | 'recusado'; txid: string; comprovanteTipo: string; comprovanteNome: string;
@@ -154,6 +162,7 @@ export const adminApi = {
   atualizacao: (forcar = false) => chamarConta<Atualizacao>('GET', `/api/admin/atualizacao${q({ forcar: forcar || undefined })}`),
   aplicarAtualizacao: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/atualizacao/aplicar'),
   resumo: () => chamarConta<Resumo>('GET', '/api/admin/resumo'),
+  graficos: (dias = 30) => chamarConta<Graficos>('GET', `/api/admin/graficos${q({ dias })}`),
   usuarios: (busca = '', situacao = '') => chamarConta<{ usuarios: Usuario[] }>('GET', `/api/admin/usuarios${q({ q: busca, situacao })}`),
   usuario: (id: number) => chamarConta<{
     usuario: Usuario; assinaturas: Assinatura[]; sessoes: Sessao[]; acessos: Acesso[]; perfis: PerfilCliente[]; dadosAtualizadosEm: number | null;

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import time
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -265,6 +267,74 @@ def resumo(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -
         "uso30Dias": uso.trafego_total(db, 30),
         "pagamentosPendentes": db.scalar(select(func.count()).select_from(Pagamento).where(Pagamento.status == "enviado")) or 0,
         "chatNaoLidas": chat.nao_lidas_admin_total(db),
+    }
+
+
+def _dia_local(ms: int) -> str:
+    """AAAA-MM-DD no fuso do servidor (o mesmo de uso.hoje e de UsoDiario.dia)."""
+    return time.strftime("%Y-%m-%d", time.localtime(ms / 1000))
+
+
+@rotas.get("/graficos")
+def graficos(dias: int = Query(30, ge=7, le=180), _: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    """Séries por dia para os gráficos do Painel: os últimos `dias` dias e o período anterior, para comparar.
+
+    Receita = Pix aprovados no dia (pela data da aprovação). Novos = contas de clientes criadas no dia.
+    Logins/falhas = tabela de acessos. Uso = dados pelo servidor e tempo assistido (UsoDiario).
+    """
+    agora = agora_ms()
+    hoje_d = date.fromisoformat(uso.hoje())
+    todos = [(hoje_d - timedelta(days=2 * dias - 1 - i)).isoformat() for i in range(2 * dias)]
+    serie = {d: {"dia": d, "receitaCentavos": 0, "pagamentos": 0, "novos": 0, "logins": 0, "falhas": 0, "bytes": 0, "segundos": 0}
+             for d in todos}
+    # Uma margem de um dia cobre a diferença entre meia-noite local e o corte em ms.
+    desde_ms = int(datetime.combine(hoje_d - timedelta(days=2 * dias), datetime.min.time()).timestamp() * 1000)
+
+    def somar(ms: int | None, campo: str, valor: int = 1) -> None:
+        if ms is None:
+            return
+        linha = serie.get(_dia_local(ms))
+        if linha is not None:
+            linha[campo] += valor
+
+    for em, valor in db.execute(select(Pagamento.decidido_em, Pagamento.valor_centavos)
+                                .where(Pagamento.status == "aprovado", Pagamento.decidido_em >= desde_ms)):
+        somar(em, "receitaCentavos", int(valor or 0))
+        somar(em, "pagamentos")
+    for em, papel in db.execute(select(Usuario.criado_em, Usuario.papel).where(Usuario.criado_em >= desde_ms)):
+        if papel != "superadmin":
+            somar(em, "novos")
+    for em, ok in db.execute(select(Acesso.em, Acesso.sucesso).where(Acesso.em >= desde_ms)):
+        somar(em, "logins" if ok else "falhas")
+    uso.gravar_pendentes(db)
+    for dia, b, s in db.execute(select(UsoDiario.dia, func.coalesce(func.sum(UsoDiario.bytes), 0), func.coalesce(func.sum(UsoDiario.segundos), 0))
+                                .where(UsoDiario.dia >= todos[0]).group_by(UsoDiario.dia)):
+        if dia in serie:
+            serie[dia]["bytes"] = int(b)
+            serie[dia]["segundos"] = int(s)
+
+    linhas = [serie[d] for d in todos]
+    anterior, atual = linhas[:dias], linhas[dias:]
+
+    def total(parte: list[dict]) -> dict:
+        return {k: sum(x[k] for x in parte) for k in ("receitaCentavos", "pagamentos", "novos", "logins", "falhas", "bytes", "segundos")}
+
+    # Assinaturas vigentes por plano (teste grátis à parte) e vencimentos dos próximos 14 dias.
+    por_plano: dict[str, int] = {}
+    vencimentos = {(hoje_d + timedelta(days=i)).isoformat(): 0 for i in range(14)}
+    for a in db.scalars(select(Assinatura).where(Assinatura.status == "ativa")):
+        if not a.vigente(agora):
+            continue
+        nome = "Teste grátis" if a.teste else (a.plano.nome if a.plano else "Personalizada")
+        por_plano[nome] = por_plano.get(nome, 0) + 1
+        if a.expira_em is not None:
+            d = _dia_local(a.expira_em)
+            if d in vencimentos:
+                vencimentos[d] += 1
+    return {
+        "dias": dias, "porDia": atual, "totais": total(atual), "anterior": total(anterior),
+        "porPlano": sorted(({"nome": n, "quantidade": q} for n, q in por_plano.items()), key=lambda x: -x["quantidade"]),
+        "vencimentos": [{"dia": d, "quantidade": q} for d, q in vencimentos.items()],
     }
 
 

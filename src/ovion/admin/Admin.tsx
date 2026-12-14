@@ -16,13 +16,15 @@ import { IconePolegar } from '../../components/Avaliar';
 import {
   type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
 import { EsqueletoAdmin, EsqueletoBloco, EsqueletoLinhas } from '../../components/Esqueleto';
 import { CalendarioRecebimentos } from './Calendario';
 import { PortaoDoisFatores } from './DoisFatores';
+import { Faisca, GraficoArea, GraficoBarras, NumeroAnimado, Rosca, Variacao } from './Graficos';
+import { COR, ORDEM_CATEGORIAS } from './cores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
@@ -321,35 +323,162 @@ function Vazio({ texto }: { texto: string }) {
 
 type IrPara = (r: Partial<Rota> & { aba: Aba }) => void;
 
+const PERIODOS = [7, 30, 90] as const;
+/** Valores curtos para o eixo Y: R$ 1,2 mil, 3,5 GB, 12h. */
+const reaisCurto = (c: number) => {
+  const v = c / 100;
+  return v >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `R$ ${v.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
+};
+const horas = (s: number) => (s >= 3600 ? `${(s / 3600).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h` : `${Math.round(s / 60)} min`);
+const inteiro = (v: number) => Math.round(v).toLocaleString('pt-BR');
+
+function CabecaBloco({ titulo, sub, children }: { titulo: string; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="adm-bloco-cabeca">
+      <div><h3>{titulo}</h3>{sub && <p>{sub}</p>}</div>
+      {children}
+    </div>
+  );
+}
+
 function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
+  const [dias, setDias] = useState<number>(() => Number(localStorage.getItem('ovion.admin.painel.dias')) || 30);
+  const [g, setG] = useState<Graficos | null>(null);
+  useEffect(() => {
+    localStorage.setItem('ovion.admin.painel.dias', String(dias));
+    let vivo = true;
+    void tentar(() => adminApi.graficos(dias)).then((x) => vivo && x && setG(x));
+    return () => { vivo = false; };
+  }, [dias, r]);
+
   if (!r) return <EsqueletoAdmin rotulo="Carregando o painel" />;
-  const cartoes: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; destaque?: boolean; alerta?: boolean; dica?: string }[] = [
-    ...(r.chatNaoLidas ? [{ rotulo: 'Mensagens não lidas', valor: r.chatNaoLidas, ir: { aba: 'mensagens' as Aba }, alerta: true, dica: 'clientes esperando resposta' }] : []),
-    ...(r.pagamentosPendentes ? [{ rotulo: 'Comprovantes para aprovar', valor: r.pagamentosPendentes, ir: { aba: 'pagamentos' as Aba },
-      alerta: true, dica: 'Pix enviados pelos clientes' }] : []),
-    { rotulo: 'Assinaturas ativas', valor: r.assinaturasAtivas, ir: { aba: 'usuarios', filtro: 'ativos' }, destaque: true, dica: `de ${r.usuarios} clientes` },
-    { rotulo: 'Receita mensal estimada', valor: reais(r.receitaMensalCentavos), ir: { aba: 'planos' }, dica: 'pelas assinaturas vigentes' },
+  const periodo = `${dias} dias`;
+  const serie = (f: (d: DiaPainel) => number) => g?.porDia.map(f) ?? [];
+  const pontos = (...f: ((d: DiaPainel) => number)[]) => g?.porDia.map((d) => ({ dia: d.dia, valores: f.map((x) => x(d)) })) ?? [];
+  const pagos = r.assinaturasAtivas - (g?.porPlano.find((p) => p.nome === 'Teste grátis')?.quantidade ?? 0);
+  const pctAtivos = r.usuarios ? Math.min(100, Math.round((r.assinaturasAtivas / r.usuarios) * 100)) : 0;
+  const partes = (() => {
+    const lista = g?.porPlano ?? [];
+    const cabe = lista.slice(0, ORDEM_CATEGORIAS.length);
+    const resto = lista.slice(ORDEM_CATEGORIAS.length).reduce((t, p) => t + p.quantidade, 0);
+    return [...cabe.map((p, i) => ({ nome: p.nome, valor: p.quantidade, cor: ORDEM_CATEGORIAS[i] })),
+      ...(resto ? [{ nome: 'Outros', valor: resto, cor: '#6b7394' }] : [])];
+  })();
+  const pequenos: { rotulo: string; valor: ReactNode; ir: Partial<Rota> & { aba: Aba }; alerta?: boolean; dica?: string }[] = [
     { rotulo: 'Vencem em 7 dias', valor: r.vencendoEm7Dias, ir: { aba: 'usuarios', filtro: 'vencendo' }, alerta: r.vencendoEm7Dias > 0 },
-    { rotulo: 'Clientes', valor: r.usuarios, ir: { aba: 'usuarios' }, dica: r.novos30Dias ? `+${r.novos30Dias} em 30 dias` : undefined },
     { rotulo: 'Sem assinatura', valor: r.semAssinatura, ir: { aba: 'usuarios', filtro: 'sem-assinatura' } },
-    { rotulo: 'Online agora', valor: r.online, ir: { aba: 'acessos', filtro: 'sessoes' } },
     { rotulo: 'Logins em 24 h', valor: r.logins24h, ir: { aba: 'acessos' } },
     { rotulo: 'Falhas em 24 h', valor: r.falhas24h, ir: { aba: 'acessos', filtro: 'falhas' }, alerta: r.falhas24h > 10 },
     ...(r.uso30Dias ? [{ rotulo: 'Uso em 30 dias', valor: tamanho(r.uso30Dias.bytes), ir: { aba: 'usuarios' as Aba },
-      dica: `${duracao(r.uso30Dias.segundos)} assistidas, todos os clientes` }] : []),
+      dica: `${duracao(r.uso30Dias.segundos)} assistidas` }] : []),
   ];
+
   return (
-    <>
-      <div className="adm-cartoes">
-        {cartoes.map((c) => (
-          <button key={c.rotulo} className={`adm-cartao ${c.destaque ? 'destaque' : ''} ${c.alerta ? 'alerta' : ''}`} onClick={() => irPara(c.ir)}>
+    <div className="adm-painel">
+      {(!!r.chatNaoLidas || !!r.pagamentosPendentes) && (
+        <div className="adm-avisos-topo">
+          {!!r.pagamentosPendentes && (
+            <button className="adm-aviso-topo" onClick={() => irPara({ aba: 'pagamentos' })}>
+              <span className="adm-aviso-ponto" /><strong>{r.pagamentosPendentes}</strong> {r.pagamentosPendentes === 1 ? 'comprovante de Pix para aprovar' : 'comprovantes de Pix para aprovar'}<span className="adm-aviso-ir">Ver →</span>
+            </button>
+          )}
+          {!!r.chatNaoLidas && (
+            <button className="adm-aviso-topo" onClick={() => irPara({ aba: 'mensagens' })}>
+              <span className="adm-aviso-ponto" /><strong>{r.chatNaoLidas}</strong> {r.chatNaoLidas === 1 ? 'mensagem de cliente sem resposta' : 'mensagens de clientes sem resposta'}<span className="adm-aviso-ir">Responder →</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="adm-painel-barra">
+        <p>Números de hoje e dos últimos <b>{periodo}</b>, comparados com o período anterior.</p>
+        <div className="adm-segmento" role="group" aria-label="Período dos gráficos">
+          {PERIODOS.map((p) => <button key={p} className={dias === p ? 'ativo' : ''} aria-pressed={dias === p} onClick={() => setDias(p)}>{p} dias</button>)}
+        </div>
+      </div>
+
+      <div className="adm-destaques">
+        <button className="adm-destaque principal" onClick={() => irPara({ aba: 'pagamentos' })}>
+          <span>Recebido em {periodo}</span>
+          <strong>{g ? <NumeroAnimado valor={g.totais.receitaCentavos} formatar={(v) => reais(Math.round(v))} /> : '—'}</strong>
+          {g ? <Variacao atual={g.totais.receitaCentavos} anterior={g.anterior.receitaCentavos} periodo={periodo} /> : <small>&nbsp;</small>}
+          <Faisca valores={serie((d) => d.receitaCentavos)} />
+        </button>
+        <button className="adm-destaque" onClick={() => irPara({ aba: 'planos' })}>
+          <span>Receita mensal estimada</span>
+          <strong><NumeroAnimado valor={r.receitaMensalCentavos} formatar={(v) => reais(Math.round(v))} /></strong>
+          <small>pelas {pagos} {pagos === 1 ? 'assinatura paga' : 'assinaturas pagas'} vigentes</small>
+          <small className="adm-destaque-pe">Por ano: <b>{reais(r.receitaMensalCentavos * 12)}</b></small>
+        </button>
+        <button className="adm-destaque" onClick={() => irPara({ aba: 'usuarios', filtro: 'ativos' })}>
+          <span>Assinaturas ativas</span>
+          <strong><NumeroAnimado valor={r.assinaturasAtivas} /><em> / {r.usuarios}</em></strong>
+          <small>{pctAtivos}% dos clientes com acesso liberado</small>
+          <div className="adm-medidor" aria-hidden="true"><i style={{ width: `${pctAtivos}%` }} /></div>
+        </button>
+        <button className="adm-destaque" onClick={() => irPara({ aba: 'usuarios' })}>
+          <span>Novos clientes em {periodo}</span>
+          <strong>{g ? <NumeroAnimado valor={g.totais.novos} /> : '—'}</strong>
+          {g ? <Variacao atual={g.totais.novos} anterior={g.anterior.novos} periodo={periodo} /> : <small>&nbsp;</small>}
+          <Faisca valores={serie((d) => d.novos)} cor={COR.azul} />
+        </button>
+        <button className="adm-destaque" onClick={() => irPara({ aba: 'acessos', filtro: 'sessoes' })}>
+          <span>Online agora</span>
+          <strong className="adm-ao-vivo"><i className={r.online ? 'vivo' : ''} /><NumeroAnimado valor={r.online} /></strong>
+          <small>{r.online === 1 ? 'cliente usando' : 'clientes usando'} nos últimos 15 min</small>
+          <small className="adm-destaque-pe">{r.usuarios} clientes no total</small>
+        </button>
+      </div>
+
+      <div className="adm-chips">
+        {pequenos.map((c) => (
+          <button key={c.rotulo} className={`adm-chip-num ${c.alerta ? 'alerta' : ''}`} onClick={() => irPara(c.ir)}>
             <span>{c.rotulo}</span><strong>{c.valor}</strong>{c.dica && <small>{c.dica}</small>}
           </button>
         ))}
       </div>
+
+      {!g ? <div className="adm-graficos"><EsqueletoBloco /><EsqueletoBloco /></div> : (
+        <div className="adm-graficos">
+          <section className="adm-bloco largo">
+            <CabecaBloco titulo="Receita por dia" sub={<>{reais(g.totais.receitaCentavos)} em {g.totais.pagamentos} {g.totais.pagamentos === 1 ? 'Pix aprovado' : 'Pix aprovados'}</>} />
+            <GraficoBarras rotulo="Receita por dia" pontos={pontos((d) => d.receitaCentavos)} series={[{ nome: 'Receita', cor: COR.acento }]}
+              formatar={reais} formatarEixo={reaisCurto} altura={250}
+              extra={(i) => <span className="adm-fraco">{g.porDia[i].pagamentos} {g.porDia[i].pagamentos === 1 ? 'pagamento' : 'pagamentos'}</span>} />
+          </section>
+          <section className="adm-bloco">
+            <CabecaBloco titulo="Assinaturas por plano" sub="Vigentes hoje" />
+            {partes.length === 0 ? <Vazio texto="Nenhuma assinatura vigente." /> : <Rosca partes={partes} rotuloTotal="ativas" />}
+          </section>
+          <section className="adm-bloco">
+            <CabecaBloco titulo="Entradas no app" sub={`${inteiro(g.totais.logins)} logins e ${inteiro(g.totais.falhas)} falhas`}>
+              <Variacao atual={g.totais.logins} anterior={g.anterior.logins} periodo={periodo} />
+            </CabecaBloco>
+            <GraficoBarras rotulo="Logins e falhas por dia" pontos={pontos((d) => d.logins, (d) => d.falhas)}
+              series={[{ nome: 'Logins', cor: COR.azul }, { nome: 'Falhas', cor: COR.vermelho }]} formatar={inteiro} />
+          </section>
+          <section className="adm-bloco">
+            <CabecaBloco titulo="Tempo assistido" sub={`${duracao(g.totais.segundos)} · ${tamanho(g.totais.bytes)} pelo servidor`}>
+              <Variacao atual={g.totais.segundos} anterior={g.anterior.segundos} periodo={periodo} />
+            </CabecaBloco>
+            <GraficoArea rotulo="Tempo assistido por dia" pontos={pontos((d) => d.segundos)} series={[{ nome: 'Assistido', cor: COR.violeta }]}
+              formatar={duracao} formatarEixo={horas} extra={(i) => <span className="adm-fraco">{tamanho(g.porDia[i].bytes)} de dados</span>} />
+          </section>
+          <section className="adm-bloco">
+            <CabecaBloco titulo="Vencimentos" sub="Próximos 14 dias: hora de lembrar a renovação">
+              <button className="adm-link" onClick={() => irPara({ aba: 'pagamentos' })}>Calendário →</button>
+            </CabecaBloco>
+            <GraficoBarras rotulo="Assinaturas que vencem por dia" pontos={g.vencimentos.map((v) => ({ dia: v.dia, valores: [v.quantidade] }))}
+              series={[{ nome: 'Vencem', cor: COR.amarelo }]} formatar={inteiro} altura={180} />
+          </section>
+        </div>
+      )}
+
       <div className="adm-duas">
         <section className="adm-bloco">
-          <h3>Vencendo nos próximos 7 dias</h3>
+          <CabecaBloco titulo="Vencendo nos próximos 7 dias">
+            {r.vencendo.length > 0 && <button className="adm-link" onClick={() => irPara({ aba: 'usuarios', filtro: 'vencendo' })}>Ver todos →</button>}
+          </CabecaBloco>
           {r.vencendo.length === 0 ? <Vazio texto="Nenhuma assinatura vencendo." /> : (
             <ul className="adm-lista">
               {r.vencendo.map((a) => (
@@ -363,7 +492,9 @@ function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
           )}
         </section>
         <section className="adm-bloco">
-          <h3>Últimos acessos</h3>
+          <CabecaBloco titulo="Últimos acessos">
+            <button className="adm-link" onClick={() => irPara({ aba: 'acessos' })}>Ver todos →</button>
+          </CabecaBloco>
           {r.ultimosAcessos.length === 0 ? <Vazio texto="Ninguém entrou ainda." /> : (
             <ul className="adm-lista">
               {r.ultimosAcessos.map((a) => (
@@ -377,7 +508,7 @@ function Painel({ r, irPara }: { r: Resumo | null; irPara: IrPara }) {
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }
 
