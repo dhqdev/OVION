@@ -939,6 +939,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       }
     };
 
+    // Pausou ou voltou a tocar (clique na tela, tecla, botão): os controles
+    // aparecem e, tocando, somem sozinhos depois, sem precisar mexer o mouse.
+    resetControlsTimeout();
+
     const container = containerRef.current;
     if (container) {
       container.addEventListener('mousemove', resetControlsTimeout);
@@ -1192,6 +1196,24 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       video.pause();
     }
   }, []);
+
+  /*
+   * Clique na tela (fora dos botões) pausa e, de novo, retoma. No toque, com os
+   * controles escondidos, o primeiro toque só mostra os controles (como nos apps
+   * de vídeo); com eles à vista, o toque pausa ou retoma.
+   */
+  const controlesVisiveisRef = useRef(showControls);
+  useEffect(() => { controlesVisiveisRef.current = showControls; }, [showControls]);
+  const toqueSoMostraRef = useRef(false);
+  const aoApertarTela = useCallback((e: React.PointerEvent) => {
+    toqueSoMostraRef.current = e.pointerType === 'touch' && !controlesVisiveisRef.current;
+  }, []);
+  const aoClicarTela = useCallback(() => {
+    if (mini) { onExpand?.(); return; }
+    if (toqueSoMostraRef.current) { toqueSoMostraRef.current = false; return; }
+    if (error) return;
+    togglePlay();
+  }, [mini, onExpand, error, togglePlay]);
 
   const seek = useCallback((seconds: number) => {
     const video = videoRef.current;
@@ -1974,7 +1996,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     <div 
       ref={containerRef}
       className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}${mini ? ' mini' : ''}${mostrarFim ? ' com-fim' : ''}`}
-      onClick={mini ? onExpand : togglePlay}
+      onPointerDownCapture={aoApertarTela}
+      onClick={aoClicarTela}
     >
       {mini && (
         <div
@@ -2252,7 +2275,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
       {/* Controls */}
       {/* Com erro na tela os controles ficam à vista: é por eles que se volta. */}
-      <div className={`player-controls ${!quadros && (showControls || isLoading || error) ? 'visible' : ''}${error ? ' com-erro' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`player-controls ${!quadros && (showControls || isLoading || error) ? 'visible' : ''}${error ? ' com-erro' : ''}`}
+        // O meio da tela (sem botão) é da tela: o clique ali pausa e retoma.
+        onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) aoClicarTela(); }}
+      >
         {/* Top bar */}
         <div className="controls-top">
           <button 

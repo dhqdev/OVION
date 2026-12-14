@@ -1,28 +1,28 @@
 /* Player de reserva (iframe de um provedor parceiro) por cima do player do OVION. */
 .player-alternativo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; display: flex; flex-direction: column; background: #000; }
 .player-alternativo-barra { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; padding-top: max(6px, env(safe-area-inset-top)); background: rgba(6, 6, 14, 0.96); color: #fff; }
-.pa-voltar { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
-.pa-voltar svg { width: 22px; height: 22px; }
-.pa-titulo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
-.pa-titulo strong, .pa-titulo span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pa-titulo strong { font-size: 0.95rem; }
-.pa-titulo span { font-size: 0.78rem; color: rgba(255, 255, 255, 0.6); }
-.pa-botao { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.pa-botao.principal { background: #8b5cf6; }
-.pa-botao:hover { background: rgba(255, 255, 255, 0.18); }
-.pa-botao.principal:hover { background: #9d74f8; }
-.pa-opcoes { position: relative; flex: none; }
-.pa-painel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 2; display: flex; flex-direction: column; min-width: 260px; max-width: calc(100vw - 20px); padding: 6px; border-radius: 14px; background: #15151f; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
-.pa-painel-titulo { margin: 6px 10px 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
-.pa-painel button { padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: #fff; font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
-.pa-painel button:hover { background: rgba(255, 255, 255, 0.08); }
-.pa-painel button.ativo { color: #c4b5fd; font-weight: 700; }
-.pa-painel button.ativo::after { content: ' ✓'; }
-.pa-dica { flex: none; margin: 0; padding: 8px 14px; background: rgba(139, 92, 246, 0.18); color: rgba(255, 255, 255, 0.85); font-size: 0.82rem; line-height: 1.4; }
-.pa-quadro { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #000; }
+.palt-voltar { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
+.palt-voltar svg { width: 22px; height: 22px; }
+.palt-titulo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.palt-titulo strong, .palt-titulo span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.palt-titulo strong { font-size: 0.95rem; }
+.palt-titulo span { font-size: 0.78rem; color: rgba(255, 255, 255, 0.6); }
+.palt-botao { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.palt-botao.principal { background: #8b5cf6; }
+.palt-botao:hover { background: rgba(255, 255, 255, 0.18); }
+.palt-botao.principal:hover { background: #9d74f8; }
+.palt-opcoes { position: relative; flex: none; }
+.palt-painel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 2; display: flex; flex-direction: column; min-width: 260px; max-width: calc(100vw - 20px); padding: 6px; border-radius: 14px; background: #15151f; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.palt-painel-titulo { margin: 6px 10px 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+.palt-painel button { padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: #fff; font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.palt-painel button:hover { background: rgba(255, 255, 255, 0.08); }
+.palt-painel button.ativo { color: #c4b5fd; font-weight: 700; }
+.palt-painel button.ativo::after { content: ' ✓'; }
+.palt-dica { flex: none; margin: 0; padding: 8px 14px; background: rgba(139, 92, 246, 0.18); color: rgba(255, 255, 255, 0.85); font-size: 0.82rem; line-height: 1.4; }
+.palt-quadro { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #000; }
 @media (max-width: 560px) {
   .player-alternativo-barra { gap: 6px; padding-left: 6px; padding-right: 6px; }
-  .pa-botao { padding: 0 10px; font-size: 0.8rem; }
+  .palt-botao { padding: 0 10px; font-size: 0.8rem; }
 }
 /* No quadradinho flutuante, os botões do mini (abrir, fechar) ficam por cima. */
 .player-alternativo.mini { z-index: 19; }

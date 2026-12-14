@@ -115,26 +115,26 @@ export function PlayerAlternativo({ titulo, fontes, mini = false, aoVoltar, aoTe
       {!mini && (
         <div className="player-alternativo-barra">
           {aoVoltar && (
-            <button type="button" className="pa-voltar" onClick={aoVoltar} aria-label="Voltar">
+            <button type="button" className="palt-voltar" onClick={aoVoltar} aria-label="Voltar">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </button>
           )}
-          <div className="pa-titulo">
+          <div className="palt-titulo">
             <strong>{titulo}</strong>
             <span>{rotuloDaReserva(fonte)}</span>
           </div>
           {proximo && (
-            <button type="button" className="pa-botao" onClick={proximo.aoClicar}>{proximo.rotulo}</button>
+            <button type="button" className="palt-botao" onClick={proximo.aoClicar}>{proximo.rotulo}</button>
           )}
-          <div className="pa-opcoes" ref={painelRef}>
-            <button type="button" className="pa-botao principal" aria-expanded={opcoes} onClick={() => { setOpcoes((v) => !v); setDica(false); }}>
+          <div className="palt-opcoes" ref={painelRef}>
+            <button type="button" className="palt-botao principal" aria-expanded={opcoes} onClick={() => { setOpcoes((v) => !v); setDica(false); }}>
               Trocar player
             </button>
             {opcoes && (
-              <div className="pa-painel" role="menu">
-                {fontes.length > 1 && <p className="pa-painel-titulo">Players</p>}
+              <div className="palt-painel" role="menu">
+                {fontes.length > 1 && <p className="palt-painel-titulo">Players</p>}
                 {fontes.length > 1 && fontes.map((f, i) => (
                   <button key={f.url} type="button" role="menuitemradio" aria-checked={i === idx}
                     className={i === idx ? 'ativo' : undefined} onClick={() => escolher(i)}>
@@ -153,7 +153,7 @@ export function PlayerAlternativo({ titulo, fontes, mini = false, aoVoltar, aoTe
         </div>
       )}
       {!mini && dica && (
-        <p className="pa-dica" role="status">
+        <p className="palt-dica" role="status">
           Os links do OVION não abriram, então {oQue} está tocando num player parceiro.
           Se ele não carregar, toque em <b>Trocar player</b>.
         </p>
@@ -161,7 +161,7 @@ export function PlayerAlternativo({ titulo, fontes, mini = false, aoVoltar, aoTe
       <iframe
         // Trocar o bloqueio só vale recarregando o iframe.
         key={`${fonte.url}|${semBloqueio ? 'livre' : 'sandbox'}`}
-        className="pa-quadro"
+        className="palt-quadro"
         src={fonte.url}
         title={`${titulo} · ${rotuloDaReserva(fonte)}`}
         allow={PERMISSOES}
