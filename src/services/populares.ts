@@ -23,6 +23,7 @@ import { CONTA_API, estadoConta } from '../conta/conta';
 import { ehTv } from '../plataforma/tv';
 import { idConfere, normalizarNome } from '../utils/casarTitulo';
 import { noParceiro, reservasPermitidas } from './balancer';
+import { getEnabledAddons } from './addons';
 
 const IMG = 'https://image.tmdb.org/t/p/';
 const CHAVE_CACHE = 'ovion-populares-v1';
@@ -340,21 +341,29 @@ async function casadorPara(chave: string, titulos: Bruto[]): Promise<Casador> {
 
 /** Quanto o Início espera a lista do player parceiro (depois ela fica guardada). */
 const ESPERA_PARCEIRO_MS = 2500;
+/** Sem lista nem addon, o parceiro é tudo o que há: vale esperar mais por ele. */
+const ESPERA_SO_PARCEIRO_MS = 9000;
+
+/** Sem lista nem addon, mas com os provedores parceiros: as fileiras mostram o que eles têm. */
+function soParceiro(comAcervo: boolean, comAddons: boolean): boolean {
+  return !comAcervo && !comAddons && !ehKids() && reservasPermitidas();
+}
 
 /**
  * Títulos fora do acervo que tocam no player parceiro (WarezCDN): entram nas fileiras também,
  * marcados por "f123" / "s456". Só no navegador e no celular (a TV não abre esse player) e
  * nunca no perfil Kids, que só vê o que o acervo classificou.
  */
-async function doParceiro(brutos: Bruto[], casador: Casador | null): Promise<Set<string>> {
-  if (!casador || casador.vazio || ehKids() || !reservasPermitidas()) return new Set();
-  const fora = brutos.filter((b) => !casador.casar(b));
+async function doParceiro(brutos: Bruto[], casador: Casador | null, so = false): Promise<Set<string>> {
+  if (ehKids() || !reservasPermitidas()) return new Set();
+  if (!so && (!casador || casador.vazio)) return new Set();
+  const fora = so || !casador ? brutos : brutos.filter((b) => !casador.casar(b));
   if (!fora.length) return new Set();
   const busca = Promise.all([
     noParceiro('filme', fora.filter((b) => !b.serie).map((b) => b.id)),
     noParceiro('serie', fora.filter((b) => b.serie).map((b) => b.id)),
   ]).then(([f, sr]) => new Set([...[...f].map((id) => `f${id}`), ...[...sr].map((id) => `s${id}`)]));
-  const desiste = new Promise<Set<string>>((ok) => setTimeout(() => ok(new Set()), ESPERA_PARCEIRO_MS));
+  const desiste = new Promise<Set<string>>((ok) => setTimeout(() => ok(new Set()), so ? ESPERA_SO_PARCEIRO_MS : ESPERA_PARCEIRO_MS));
   return Promise.race([busca, desiste]).catch(() => new Set<string>());
 }
 const marcaParceiro = (b: Bruto) => `${b.serie ? 's' : 'f'}${b.id}`;
@@ -387,11 +396,12 @@ function paraItem(b: Bruto, a: Achado | null): ItemPopular {
  */
 export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: boolean; chaveAcervo: string }): Promise<FilaPopular[]> {
   const { comAcervo, comAddons, chaveAcervo } = opcoes;
-  if (!comAcervo && !comAddons) return [];
+  const so = soParceiro(comAcervo, comAddons);
+  if (!comAcervo && !comAddons && !so) return [];
   const listas = await brutos();
   const casador = comAcervo ? await casadorPara(chaveAcervo, Object.values(listas).flat()) : null;
   const kids = ehKids();
-  const parceiro = await doParceiro(Object.values(listas).flat(), casador);
+  const parceiro = await doParceiro(Object.values(listas).flat(), casador, so);
 
   const montar = (id: string, max: number, excluir?: Set<string>): ItemPopular[] => {
     const out: ItemPopular[] = [];
@@ -403,6 +413,8 @@ export async function filasPopulares(opcoes: { comAcervo: boolean; comAddons: bo
         const a = casador.casar(b);
         if (a) item = paraItem(b, a);
         else if (parceiro.has(marcaParceiro(b))) item = paraItem(b, null);
+      } else if (so) {
+        if (parceiro.has(marcaParceiro(b))) item = paraItem(b, null);
       } else if (!kids || b.generos.some((g) => GENEROS_KIDS.has(g))) {
         item = paraItem(b, null);
       }
@@ -498,7 +510,8 @@ export async function filasDosGeneros(
   opcoes: { comAcervo: boolean; comAddons: boolean; chaveAcervo: string; excluir?: Set<string> },
 ): Promise<FilaPopular[]> {
   const { comAcervo, comAddons, chaveAcervo } = opcoes;
-  if ((!comAcervo && !comAddons) || !favoritos.length) return [];
+  const so = soParceiro(comAcervo, comAddons);
+  if ((!comAcervo && !comAddons && !so) || !favoritos.length) return [];
   const escolhidos = favoritos.slice(0, MAX_FILEIRAS_GENERO);
   const paginas = comAcervo ? PAGINAS_GENERO.comAcervo : PAGINAS_GENERO.semAcervo;
   const [listas, porGenero] = await Promise.all([
@@ -515,7 +528,7 @@ export async function filasDosGeneros(
     ? await casadorPara(chaveAcervo, [...Object.values(listas).flat(), ...porGenero.flatMap((g) => [...g.filmes, ...g.series])])
     : null;
   const kids = ehKids();
-  const parceiro = await doParceiro(porGenero.flatMap((g) => [...g.filmes, ...g.series]), casador);
+  const parceiro = await doParceiro(porGenero.flatMap((g) => [...g.filmes, ...g.series]), casador, so);
   // As listas de famosos que já estão guardadas também contam (sem pedido a mais).
   const famososF = [...(listas['semana-f'] ?? []), ...(listas['pop-f'] ?? []), ...(listas['top-f'] ?? [])];
   const famososS = [...(listas['semana-s'] ?? []), ...(listas['pop-s'] ?? []), ...(listas['top-s'] ?? [])];
@@ -544,6 +557,8 @@ export async function filasDosGeneros(
         const a = casador.casar(b);
         if (a) item = paraItem(b, a);
         else if (parceiro.has(marcaParceiro(b))) item = paraItem(b, null);
+      } else if (so) {
+        if (parceiro.has(marcaParceiro(b))) item = paraItem(b, null);
       } else if (!kids || b.generos.some((x) => GENEROS_KIDS.has(x))) {
         item = paraItem(b, null);
       }
@@ -562,7 +577,7 @@ export async function filasDosGeneros(
 export async function parecidosCom(
   tmdbId: number,
   serie: boolean,
-  opcoes: { comAcervo: boolean; chaveAcervo: string },
+  opcoes: { comAcervo: boolean; chaveAcervo: string; comAddons?: boolean },
 ): Promise<ItemPopular[]> {
   const tipo = serie ? 'tv' : 'movie';
   // Recomendações primeiro (quem viu este viu aqueles); os "parecidos" (mesmos
@@ -575,13 +590,16 @@ export async function parecidosCom(
   const brutosRec = [...rec, ...sim].filter((b) => (vistos.has(b.id) ? false : (vistos.add(b.id), true)));
   const casador = opcoes.comAcervo ? await casadorPara(opcoes.chaveAcervo, brutosRec) : null;
   const kids = ehKids();
-  const parceiro = await doParceiro(brutosRec, casador);
+  const so = soParceiro(opcoes.comAcervo, opcoes.comAddons ?? getEnabledAddons().length > 0);
+  const parceiro = await doParceiro(brutosRec, casador, so);
   const out: ItemPopular[] = [];
   for (const b of brutosRec) {
     if (casador) {
       const a = casador.casar(b);
       if (a) out.push(paraItem(b, a));
       else if (parceiro.has(marcaParceiro(b))) out.push(paraItem(b, null));
+    } else if (so) {
+      if (parceiro.has(marcaParceiro(b))) out.push(paraItem(b, null));
     } else if (!kids || b.generos.some((g) => GENEROS_KIDS.has(g))) {
       out.push(paraItem(b, null));
     }

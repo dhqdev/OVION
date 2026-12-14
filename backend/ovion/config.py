@@ -6,6 +6,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+def _lista(nome: str, padrao: str) -> str:
+    v = (os.getenv(nome) or "").strip()
+    if v.lower() in ("0", "nenhuma", "false", "nao", "não"):
+        return ""
+    return v or padrao
+
+
 def _bool(nome: str, padrao: bool = False) -> bool:
     v = os.getenv(nome)
     if v is None or v.strip() == "":
@@ -73,14 +80,14 @@ class Config:
     # Origens extras que podem chamar a API pelo navegador (separadas por vírgula). "*" libera todas.
     # Onde o cliente fala com você para assinar ou renovar (link do WhatsApp, e-mail ou texto).
     contato: str = field(default_factory=lambda: os.getenv("OVION_CONTATO", "").strip())
-    # Listas que já vêm preenchidas para todo mundo (Ajustes > Listas). Vazio = sem padrão.
-    # O Ovion é só o player: por padrão não vem lista nenhuma, cada cliente adiciona as suas.
-    lista_canais: str = field(default_factory=lambda: os.getenv("OVION_LISTA_CANAIS", "").strip())
-    lista_filmes: str = field(default_factory=lambda: os.getenv("OVION_LISTA_FILMES", "").strip())
-    # Endereços que já foram o padrão e saíram: o app esquece esses endereços nos aparelhos
-    # (a pessoa pode adicionar de novo em Ajustes > Listas, por conta própria). Separados por vírgula.
+    # Listas que já vêm preenchidas para todo mundo (Ajustes > Listas). Dez/2026: o acervo original
+    # voltou a ser o padrão (decisão do David), com os parceiros e as listas abertas de reserva.
+    # Vazio na stack também vale o padrão; "0" desliga a lista.
+    lista_canais: str = field(default_factory=lambda: _lista("OVION_LISTA_CANAIS", "https://canais-saimo.pages.dev/"))
+    lista_filmes: str = field(default_factory=lambda: _lista("OVION_LISTA_FILMES", "https://filmes-saimo.pages.dev/"))
+    # Endereços que saíram do padrão: o app esquece esses endereços nos aparelhos. Separados por vírgula.
     listas_retiradas: list[str] = field(default_factory=lambda: [e.strip() for e in os.getenv(
-        "OVION_LISTAS_RETIRADAS", "https://canais-saimo.pages.dev/,https://filmes-saimo.pages.dev/").split(",") if e.strip()])
+        "OVION_LISTAS_RETIRADAS", "").split(",") if e.strip()])
     # Chave do TMDB (capas, sinopses, elenco). Fica só no servidor: o app pede por /api/tmdb.
     # A antiga já esteve no código do navegador: gere outra em themoviedb.org e ponha aqui.
     # Aceita mais de uma, separadas por vírgula: se uma cair (bloqueada, limite), usa a outra.
@@ -91,8 +98,16 @@ class Config:
     # Chave do OMDb (omdbapi.com/apikey.aspx): reserva de nota, sinopse e pôster quando o TMDB falha.
     omdb_chave: str = field(default_factory=lambda: os.getenv("OVION_OMDB_CHAVE", "").strip())
     # APIs de vídeo de terceiros (WarezCDN, VidFast...): o player parceiro e os títulos dele no Início.
-    # Desligado por padrão: o Ovion só toca o que o cliente adiciona. 1 liga (por sua conta e risco).
-    provedores: bool = field(default_factory=lambda: _bool("OVION_PROVEDORES", False))
+    # Ligado por padrão (dez/2026, decisão do David): o cliente não precisa adicionar nada, o Início
+    # e a busca mostram o que os parceiros têm. Cada provedor segue a sua regra automática
+    # (provedores/base.Regra). 0 desliga todos.
+    provedores: bool = field(default_factory=lambda: _bool("OVION_PROVEDORES", True))
+    # Sem lista própria, o Ao vivo e as Rádios vêm sozinhos (provedores/abertos.py): canais abertos
+    # do iptv-org (OVION_CANAIS_ABERTOS = outro endereço de M3U; 0 desliga; _PAIS = código do país)
+    # e rádios do Radio Browser (OVION_RADIOS_ABERTAS=0 desliga).
+    canais_abertos_bruto: str = field(default_factory=lambda: os.getenv("OVION_CANAIS_ABERTOS", "").strip())
+    canais_abertos_pais: str = field(default_factory=lambda: (os.getenv("OVION_CANAIS_ABERTOS_PAIS", "br").strip().lower() or "br")[:2])
+    radios_abertas: bool = field(default_factory=lambda: _bool("OVION_RADIOS_ABERTAS", True))
     # O servidor confere as APIs de vídeo (WarezCDN, VidFast...) a cada 5 min. 0 = só quando o app pede.
     sondar_provedores: bool = field(default_factory=lambda: _bool("OVION_SONDAR_PROVEDORES", True))
     # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
@@ -118,6 +133,16 @@ class Config:
             self.lista_canais = ""
         if self.lista_filmes.rstrip("/") in retiradas:
             self.lista_filmes = ""
+
+    @property
+    def canais_abertos_ligados(self) -> bool:
+        return self.canais_abertos_bruto not in ("0", "false", "nao", "não")
+
+    @property
+    def canais_abertos(self) -> str:
+        """Endereço próprio do M3U de canais abertos ("" = o padrão do iptv-org)."""
+        b = self.canais_abertos_bruto
+        return b if b.startswith(("http://", "https://")) else ""
 
     @property
     def tem_smtp(self) -> bool:

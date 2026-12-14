@@ -16,6 +16,7 @@ import {
 import { assinar, atual as atualRadio, parar, tocar } from '../services/radioPlayer';
 import './Radios.css';
 import { EsqueletoGrade } from '../components/Esqueleto';
+import { automaticasPermitidas, radiosAutomaticas, radiosAutomaticasGuardadas } from '../services/automaticas';
 
 /** Quantas rádios cada país mostra antes do "Ver todas", na visão com todos os países. */
 const POR_PAIS = 12;
@@ -104,14 +105,27 @@ export function Radios() {
     return recentes();
   }, [atual]);
 
+  // Sem lista de canais, ou com ela fora do ar: as rádios abertas vêm sozinhas do servidor.
+  const auto = automaticasPermitidas();
   useEffect(() => {
     // Trocar ou apagar o endereço de canais troca ou esvazia a lista.
-    setLista(locais());
-    if (!link) return;
+    const guardadas = locais();
+    setLista(guardadas.length || link ? guardadas : radiosAutomaticasGuardadas());
     let vivo = true;
-    void baixar().then((l) => { if (vivo && l) setLista(l); });
+    const automaticas = () => {
+      void radiosAutomaticas().then((l) => { if (vivo && l?.length) setLista(l); });
+    };
+    if (!link) {
+      if (auto) automaticas();
+      return () => { vivo = false; };
+    }
+    void baixar().then((l) => {
+      if (!vivo) return;
+      if (l) setLista(l);
+      else if (!guardadas.length && auto) automaticas();
+    });
     return () => { vivo = false; };
-  }, [link]);
+  }, [link, auto]);
 
   /** Países com rádio, Brasil primeiro e depois os de mais estações. */
   const paises = useMemo(() => {
@@ -214,8 +228,8 @@ export function Radios() {
         )}
       </div>
 
-      {!link && <SemLista tipo="radios" />}
-      {link && lista.length === 0 && <EsqueletoGrade quantos={12} formato="quadrado" rotulo="Carregando as rádios" className="radios-esqueleto" />}
+      {!link && !auto && <SemLista tipo="radios" />}
+      {(link || auto) && lista.length === 0 && <EsqueletoGrade quantos={12} formato="quadrado" rotulo="Carregando as rádios" className="radios-esqueleto" />}
       {!termo && !paisAtivo && recentesLista.length > 0 && (
         <Fileira titulo="Ouvidas por último">{recentesLista.map((r) => cartao(r))}</Fileira>
       )}

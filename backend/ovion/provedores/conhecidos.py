@@ -6,8 +6,10 @@ Testadas em 14/12/2026 (ver o plano na thread do projeto):
   O player só abre como iframe (para robô a Cloudflare pede verificação), mas a lista de
   disponibilidade (/lista) é JSON aberto: com ela sabemos antes se o título existe.
 - VidFast: áudio original (inglês). API de disponibilidade por TMDB; player em iframe.
-- VidAPI (vaplayer.ru): áudio original; só iframe e cheio de anúncio. Desligado por padrão.
-- VidPlus: estava fora do ar (523). Desligado por padrão.
+- VidAPI (vaplayer.ru): áudio original; só iframe e cheio de anúncio. Só de reserva.
+- VidPlus: estava fora do ar (523). Só de reserva; entra sozinho se a sonda achar ele de pé.
+
+Cada um tem a sua Regra (ver base.Regra): ninguém precisa ligar ou desligar à mão.
 
 Nenhuma entrega link direto hoje: todas viram fonte "iframe", a última reserva do app.
 """
@@ -18,7 +20,7 @@ import time
 
 import httpx
 
-from .base import FalhaPassageira, Fonte, Indisponivel, Pedido, Provedor, checar_resposta, nome_de_canal
+from .base import FalhaPassageira, Fonte, Indisponivel, Pedido, Provedor, Regra, checar_resposta, nome_de_canal
 
 VALIDADE_LISTA_S = 30 * 60
 VALIDADE_LISTA_FALHA_S = 60
@@ -124,11 +126,19 @@ class WarezCdn(Provedor):
         if ident not in await self._ids(base, cliente, categoria, tipo_id) and not await self._em_outra_lista(
                 base, cliente, pedido, ident, tipo_id):
             raise Indisponivel("título fora da lista")
-        if pedido.tipo == "filme":
-            url = f"{base}/filme/{ident}#noLink"
-        else:
-            url = f"{base}/serie/{ident}/{pedido.temporada}/{pedido.episodio}#noLink#noEpList"
-        return [Fonte(url, "iframe", self.id, "dub", f"{self.nome} (dublado e legendado)")]
+        # O player acha o título pelo IMDb ou pelo TMDB, mas nem sempre pelos dois (dez/2026: um
+        # filme da lista deu 404 pelo TMDB). Vão as duas opções, IMDb primeiro; o app troca sozinho
+        # quando a pessoa toca em "Trocar player".
+        ids = list(dict.fromkeys(i for i in (pedido.imdb, str(pedido.tmdb) if pedido.tmdb else None) if i))
+        fontes = []
+        for n, i in enumerate(ids):
+            if pedido.tipo == "filme":
+                url = f"{base}/filme/{i}#noLink"
+            else:
+                url = f"{base}/serie/{i}/{pedido.temporada}/{pedido.episodio}#noLink#noEpList"
+            nome = self.nome if n == 0 else f"{self.nome} · opção {n + 1}"
+            fontes.append(Fonte(url, "iframe", self.id, "dub", f"{nome} (dublado e legendado)"))
+        return fontes
 
 
 class VidFast(Provedor):
@@ -183,14 +193,18 @@ def criar() -> list[Provedor]:
     return [
         WarezCdn("warezcdn", "WarezCDN", frozenset({"filme", "serie", "canal"}), "iframe", "pt-BR",
                  ("warezcdn.sbs", "warezcdn.site"), prioridade=10,
-                 observacao="Português. Lista de disponibilidade em JSON; player só em iframe.", sonda=FILME_TESTE),
+                 observacao="Português. Lista de disponibilidade em JSON; player só em iframe.", sonda=FILME_TESTE,
+                 regra=Regra("principal", falhas_para_tirar=6, acerto_minimo=0.25, oks_para_voltar=2)),
         VidFast("vidfast", "VidFast", frozenset({"filme", "serie"}), "iframe", "original",
                 ("player.vidfast.vc",), prioridade=20,
-                observacao="Áudio original. Disponibilidade por TMDB; player em iframe.", sonda=FILME_TESTE),
+                observacao="Áudio original. Disponibilidade por TMDB; player em iframe.", sonda=FILME_TESTE,
+                regra=Regra("principal", falhas_para_tirar=6, acerto_minimo=0.25, oks_para_voltar=2)),
         SoIframe("vidapi", "VidAPI", frozenset({"filme", "serie"}), "iframe", "original",
-                 ("vaplayer.ru",), prioridade=30, ligado_padrao=False,
-                 observacao="Áudio original, só iframe e com muitos anúncios.", sonda=FILME_TESTE),
+                 ("vaplayer.ru",), prioridade=30,
+                 observacao="Áudio original, só iframe e com muitos anúncios.", sonda=FILME_TESTE,
+                 regra=Regra("reserva", falhas_para_tirar=4, acerto_minimo=0.4, oks_para_voltar=3)),
         VidPlus("vidplus", "VidPlus", frozenset({"filme", "serie"}), "iframe", "original",
-                ("player.vidplus.to",), prioridade=40, ligado_padrao=False,
-                observacao="Estava fora do ar nos testes (erro 523).", sonda=FILME_TESTE),
+                ("player.vidplus.to",), prioridade=40,
+                observacao="Estava fora do ar nos testes (erro 523).", sonda=FILME_TESTE,
+                regra=Regra("reserva", falhas_para_tirar=4, acerto_minimo=0.4, oks_para_voltar=3)),
     ]

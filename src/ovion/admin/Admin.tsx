@@ -16,7 +16,7 @@ import { IconePolegar } from '../../components/Avaliar';
 import {
   type RespErros, type PainelAnuncios, type AjustesAnuncios,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -1409,9 +1409,14 @@ function textoSaude(s: Saude | null | undefined): string {
   return partes.join(' · ');
 }
 
-function CartaoProvedor({ p, aoMudar }: { p: ProvedorVideo; aoMudar: (p: ProvedorVideo) => void }) {
-  const [prioridade, setPrioridade] = useState(String(p.prioridade));
-  const [dominios, setDominios] = useState(p.dominios.join('\n'));
+const CONTROLES: { valor: ControleProvedor; rotulo: string }[] = [
+  { valor: 'auto', rotulo: 'Automático' },
+  { valor: 'ligado', rotulo: 'Sempre ligado' },
+  { valor: 'desligado', rotulo: 'Sempre desligado' },
+];
+
+function CartaoProvedor({ p, ordem, aoMudar }: { p: ProvedorVideo; ordem: number; aoMudar: (p: ProvedorVideo) => void }) {
+  const [dominios, setDominios] = useState(p.dominios.filter((d) => !p.dominiosAprendidos.includes(d)).join('\n'));
   const [ocupado, setOcupado] = useState(false);
   const agir = async (f: () => Promise<{ provedor: ProvedorVideo }>, ok?: string) => {
     setOcupado(true);
@@ -1419,52 +1424,61 @@ function CartaoProvedor({ p, aoMudar }: { p: ProvedorVideo; aoMudar: (p: Provedo
     setOcupado(false);
     if (r) {
       aoMudar(r.provedor);
-      setPrioridade(String(r.provedor.prioridade));
-      setDominios(r.provedor.dominios.join('\n'));
+      setDominios(r.provedor.dominios.filter((d) => !r.provedor.dominiosAprendidos.includes(d)).join('\n'));
     }
   };
   const salvar = (e: FormEvent) => {
     e.preventDefault();
-    const n = Number(prioridade);
-    if (!Number.isInteger(n) || n < 0 || n > 1000) { avisar('Prioridade de 0 a 1000', true); return; }
     void agir(() => adminApi.editarProvedor(p.id, {
-      prioridade: n, dominios: dominios.split(/[\s,]+/).map((d) => d.trim()).filter(Boolean),
-    }), 'Provedor salvo');
+      dominios: dominios.split(/[\s,]+/).map((d) => d.trim()).filter(Boolean),
+    }), 'Domínios salvos');
   };
-  const mudou = prioridade !== String(p.prioridade) || dominios !== p.dominios.join('\n');
+  const mudou = dominios !== p.dominios.filter((d) => !p.dominiosAprendidos.includes(d)).join('\n');
   return (
     <section className="adm-bloco adm-provedor">
       <div className="adm-provedor-topo">
-        <h3>{p.nome}</h3>
+        <h3>{ordem}. {p.nome}</h3>
         <SeloSaude s={p.saude} />
-        {!p.ligado && <span className="adm-selo cinza">Desligado</span>}
+        <span className={`adm-selo ${p.ligado ? 'verde' : 'cinza'}`}>{p.ligado ? (p.papel === 'reserva' ? 'Em uso (reserva)' : 'Em uso') : 'Fora'}</span>
       </div>
+      <p className="adm-fraco"><b>{p.motivo}</b></p>
       <p className="adm-fraco">{p.tipos.map((t) => NOME_TIPO[t] ?? t).join(', ')} · {p.modo === 'iframe' ? 'player em página (só navegador e celular)' : 'link direto'} · {p.idioma}</p>
       {p.observacao && <p className="adm-fraco">{p.observacao}</p>}
+      <p className="adm-fraco">Regra: {p.regra}</p>
       <p className="adm-fraco">{textoSaude(p.saude)}{p.saude?.ultimoErro ? ` · último erro: ${p.saude.ultimoErro}` : ''}</p>
-      <label className="adm-check">
-        <input type="checkbox" checked={p.ligado} disabled={ocupado}
-          onChange={(e) => void agir(() => adminApi.editarProvedor(p.id, { ligado: e.target.checked }), e.target.checked ? 'Provedor ligado' : 'Provedor desligado')} />
-        Usar este provedor{p.ligado !== p.ligadoPadrao ? ` (padrão: ${p.ligadoPadrao ? 'ligado' : 'desligado'})` : ''}
-      </label>
-      <form className="adm-form" onSubmit={salvar}>
-        <Campo rotulo={`Prioridade (menor vai primeiro; padrão ${p.prioridadePadrao})`}>
-          <input inputMode="numeric" value={prioridade} onChange={(e) => setPrioridade(e.target.value)} />
-        </Campo>
-        <Campo rotulo="Domínios, um por linha (o primeiro que responder vale)">
-          <textarea rows={Math.max(2, p.dominios.length)} value={dominios} spellCheck={false} onChange={(e) => setDominios(e.target.value)} />
-        </Campo>
-        <ul className="adm-provedor-dominios">
-          {p.saudeDominios.map((d) => (
-            <li key={d.dominio}><span className="adm-mono">{d.dominio}</span> <SeloSaude s={d} /></li>
+      <ul className="adm-provedor-dominios">
+        {p.saudeDominios.map((d) => (
+          <li key={d.dominio}>
+            <span className="adm-mono">{d.dominio}</span> <SeloSaude s={d} />
+            {p.dominiosAprendidos.includes(d.dominio) && <span className="adm-selo azul">achado sozinho</span>}
+          </li>
+        ))}
+      </ul>
+      <div className="adm-acoes">
+        <button type="button" className="adm-secundario" disabled={ocupado} onClick={() => void agir(() => adminApi.testarProvedor(p.id), 'Teste feito')}>Testar agora</button>
+      </div>
+      <details className="adm-provedor-avancado">
+        <summary>Só em emergência: fixar à mão ou trocar domínios</summary>
+        <div className="adm-botoes" role="radiogroup" aria-label="Controle">
+          {CONTROLES.map((c) => (
+            <button key={c.valor} type="button" role="radio" aria-checked={p.controle === c.valor} disabled={ocupado}
+              className={p.controle === c.valor ? 'adm-primario' : 'adm-secundario'}
+              onClick={() => void agir(() => adminApi.editarProvedor(p.id, { controle: c.valor }), c.valor === 'auto' ? 'Voltou para o automático' : 'Fixado à mão')}>
+              {c.rotulo}
+            </button>
           ))}
-        </ul>
-        <small className="adm-fraco">Vazio volta para os domínios padrão: {p.dominiosPadrao.join(', ')}.</small>
-        <div className="adm-acoes">
-          <button type="button" className="adm-secundario" disabled={ocupado} onClick={() => void agir(() => adminApi.testarProvedor(p.id), 'Teste feito')}>Testar agora</button>
-          <button className="adm-primario" disabled={ocupado || !mudou}>Salvar</button>
         </div>
-      </form>
+        {p.controle !== 'auto' && <small className="adm-fraco">Fixado à mão: a regra automática não mexe neste até você voltar para Automático.</small>}
+        <form className="adm-form" onSubmit={salvar}>
+          <Campo rotulo="Domínios, um por linha (o balancer roda entre eles sozinho e acha os novos quando o site muda de endereço)">
+            <textarea rows={Math.max(2, p.dominios.length)} value={dominios} spellCheck={false} onChange={(e) => setDominios(e.target.value)} />
+          </Campo>
+          <small className="adm-fraco">Vazio volta para os domínios padrão: {p.dominiosPadrao.join(', ')}.</small>
+          <div className="adm-acoes">
+            <button className="adm-primario" disabled={ocupado || !mudou}>Salvar domínios</button>
+          </div>
+        </form>
+      </details>
     </section>
   );
 }
@@ -1483,13 +1497,36 @@ function Provedores() {
     <>
       <div className="adm-barra">
         <p className="adm-fraco adm-provedores-intro">
-          Quando nenhum link do acervo abre, o app (no navegador e no celular) passa o título para o primeiro provedor ligado
-          que tem ele. Provedor que falha 3 vezes seguidas fica pausado e volta sozinho.
+          Tudo aqui é automático: cada provedor tem a sua regra, a ordem sai da saúde de cada um (português primeiro),
+          quem falha sai sozinho e volta sozinho quando os testes de 5 em 5 minutos passam, e os domínios rodam sozinhos.
+          O cliente não preenche nada: se um player não abrir, ele só escolhe outro.
         </p>
         <button className="adm-secundario" onClick={carregar}>Atualizar</button>
       </div>
       <div className="adm-duas">
-        {d.provedores.map((p) => <CartaoProvedor key={p.id} p={p} aoMudar={trocar} />)}
+        {!d.ligadosNoServidor && (
+          <section className="adm-bloco"><p className="adm-fraco">Os provedores estão desligados no servidor (OVION_PROVEDORES=0). Tire essa variável da stack para eles voltarem.</p></section>
+        )}
+        {d.provedores.map((p, i) => <CartaoProvedor key={p.id} p={p} ordem={i + 1} aoMudar={trocar} />)}
+        {(d.listas ?? []).map((l) => (
+          <section key={l.id} className="adm-bloco">
+            <div className="adm-provedor-topo">
+              <h3>{l.nome}</h3>
+              <SeloSaude s={l.ligada ? l.saude : { situacao: 'sem dados' }} />
+              {!l.ligada && <span className="adm-selo cinza">Desligada</span>}
+            </div>
+            <p className="adm-fraco">
+              {l.id === 'canais'
+                ? 'Ao vivo automático: entra quando o cliente está sem lista de canais ou a lista não responde.'
+                : 'Rádios automáticas: entram quando o cliente está sem lista ou a lista não responde.'}
+            </p>
+            <p className="adm-fraco">
+              {l.itens ? `${l.itens} ${l.id === 'canais' ? 'canais' : 'rádios'}` : 'Ainda não baixada (baixa no primeiro pedido)'}
+              {l.atualizadoEm ? ` · atualizada em ${dataHora(l.atualizadoEm)}` : ''}
+              {l.saude?.ultimoErro ? ` · último erro: ${l.saude.ultimoErro}` : ''}
+            </p>
+          </section>
+        ))}
         <section className="adm-bloco">
           <div className="adm-provedor-topo"><h3>OMDb</h3><SeloSaude s={d.omdb.configurado ? d.omdb.saude : { situacao: 'sem dados' }} /></div>
           <p className="adm-fraco">

@@ -13,20 +13,24 @@ E, para o super admin, /api/admin/provedores: estado, ligar/desligar, prioridade
 """
 from __future__ import annotations
 
+import asyncio
 import re
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from .. import config as cfg
 from ..db import obter_db
 from ..deps import Erro, super_admin_atual, token_do_pedido
 from ..modelos import Sessao, Usuario
-from ..provedores import omdb
+from ..provedores import abertos, omdb
 from ..provedores.balancer import balancer, chave_dominio, chave_host, chave_provedor
 from ..provedores.base import Pedido
 from ..servicos import liberado, sessao_do_token
+from .tmdb import imdb_de
 
 rotas = APIRouter(tags=["fontes"])
 admin = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -62,6 +66,12 @@ async def fontes(tipo: str = Query(..., pattern="^(filme|serie|canal)$"), tmdb: 
         # Os players de série sempre abrem num episódio: sem dizer qual, o primeiro.
         temporada = 1 if temporada is None else temporada
         episodio = 1 if episodio is None else episodio
+    if tmdb and not imdb and tipo in ("filme", "serie"):
+        # Alguns players só acham o título pelo IMDb: descobre pelo TMDB (guardado depois).
+        try:
+            imdb = await asyncio.wait_for(imdb_de(tmdb, tipo == "serie"), timeout=2.5)
+        except (asyncio.TimeoutError, httpx.HTTPError):
+            imdb = None
     pedido = Pedido(tipo, tmdb=tmdb, imdb=imdb or None, temporada=temporada, episodio=episodio,
                     canal=(canal or "").strip() or None)
     achadas, resumo = await balancer.fontes(pedido)
@@ -89,6 +99,23 @@ async def disponiveis(d: Disponiveis, _: Sessao = Depends(_assinante)) -> dict:
     """Dos ids do TMDB pedidos, os que tocam no player parceiro (títulos fora do acervo)."""
     catalogo = await balancer.catalogo(d.tipo)
     return {"tem": [i for i in dict.fromkeys(d.tmdbs) if str(i) in catalogo]}
+
+
+@rotas.get("/api/fontes/canais")
+async def canais_automaticos(_: Sessao = Depends(_assinante)) -> dict:
+    """O Ao vivo de quem não adicionou lista: canais abertos (link direto) e os dos parceiros
+    (só página; o app esconde esses na TV)."""
+    try:
+        parceiros = await asyncio.wait_for(balancer.canais_parceiros(), timeout=8)
+    except asyncio.TimeoutError:
+        parceiros = []
+    return {"canais": await abertos.canais(parceiros)}
+
+
+@rotas.get("/api/fontes/radios")
+async def radios_automaticas(_: Sessao = Depends(_assinante)) -> dict:
+    """As Rádios de quem não adicionou lista: Radio Browser, Brasil e Portugal."""
+    return {"radios": await abertos.radios()}
 
 
 @rotas.get("/api/fontes/servidores")
@@ -138,11 +165,13 @@ def _provedor_json(pid: str) -> dict:
     p = balancer.provedor(pid)
     assert p is not None
     estado = balancer.placar.estado(chave_provedor(p.id))
+    decisao = balancer.decisao(p)
     return {
         "id": p.id, "nome": p.nome, "tipos": sorted(p.tipos), "modo": p.modo, "idioma": p.idioma,
-        "observacao": p.observacao, "ligado": balancer.ligado(p), "ligadoPadrao": p.ligado_padrao,
-        "prioridade": balancer.prioridade(p), "prioridadePadrao": p.prioridade,
+        "observacao": p.observacao, "ligado": decisao["ativo"], "motivo": decisao["motivo"],
+        "controle": balancer.modo(p), "papel": p.regra.papel, "regra": p.regra.texto(),
         "dominios": balancer.dominios(p), "dominiosPadrao": list(p.dominios),
+        "dominiosAprendidos": list(balancer.config.get(p.id, {}).get("aprendidos", [])),
         "saude": estado.json() if estado else None,
         "saudeDominios": [{"dominio": d, **(e.json() if (e := balancer.placar.estado(chave_dominio(d))) else
                                            {"situacao": "sem dados"})} for d in balancer.dominios(p)],
@@ -157,15 +186,26 @@ def ver_provedores(_: Usuario = Depends(super_admin_atual)) -> dict:
     servidores.sort(key=lambda s: (peso.get(s["situacao"], 5), -s["tentativas"]))
     meta = balancer.placar.estado(omdb.CHAVE_SAUDE)
     return {
-        "provedores": [_provedor_json(p.id) for p in balancer.provedores],
+        "ligadosNoServidor": cfg.config.provedores,
+        # Na ordem automática de agora (a mesma que o app recebe).
+        "provedores": [_provedor_json(p.id) for p in sorted(balancer.provedores, key=balancer.ordem)],
         "servidores": [s | {"host": s["chave"].removeprefix("host:")} for s in servidores[:200]],
         "omdb": {"configurado": omdb.configurado(), "saude": meta.json() if meta else None},
+        "listas": [_lista_json("canais", "Canais abertos (iptv-org)", abertos.canais_abertos,
+                               cfg.config.canais_abertos_ligados),
+                   _lista_json("radios", "Rádios (Radio Browser)", abertos.radios_abertas, cfg.config.radios_abertas)],
     }
 
 
+def _lista_json(lid: str, nome: str, lista: abertos._Lista, ligada: bool) -> dict:
+    e = balancer.placar.estado(lista.chave)
+    return {"id": lid, "nome": nome, "ligada": ligada, "itens": len(lista.dados),
+            "atualizadoEm": int(lista.atualizado_em * 1000) or None, "saude": e.json() if e else None}
+
+
 class EditarProvedor(BaseModel):
-    ligado: bool | None = None
-    prioridade: int | None = Field(default=None, ge=0, le=1000)
+    #: "auto" segue a regra; "ligado"/"desligado" fixam (só para emergência).
+    controle: Literal["auto", "ligado", "desligado"] | None = None
     dominios: list[str] | None = Field(default=None, max_length=10)
 
 
@@ -176,10 +216,10 @@ def editar_provedor(pid: str, d: EditarProvedor, _: Usuario = Depends(super_admi
     if p is None:
         raise Erro(404, "Provedor não encontrado", "provedor")
     atual = dict(balancer.config.get(pid, {}))
-    if d.ligado is not None:
-        atual["ligado"] = d.ligado
-    if d.prioridade is not None:
-        atual["prioridade"] = d.prioridade
+    if d.controle == "auto":
+        atual.pop("modo", None)
+    elif d.controle is not None:
+        atual["modo"] = d.controle
     if d.dominios is not None:
         doms: list[str] = []
         for bruto in d.dominios:
@@ -194,6 +234,8 @@ def editar_provedor(pid: str, d: EditarProvedor, _: Usuario = Depends(super_admi
             atual["dominios"] = doms
         else:
             atual.pop("dominios", None)  # vazio ou igual ao padrão: volta ao padrão
+        if not doms:
+            atual.pop("aprendidos", None)  # e esquece os que o balancer achou sozinho
     balancer.config[pid] = atual
     balancer.gravar(db, so_config=True)
     balancer.limpar_cache()

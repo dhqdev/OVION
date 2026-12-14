@@ -226,6 +226,16 @@ export async function noParceiro(tipo: 'filme' | 'serie', ids: number[], signal?
   return tem;
 }
 
+/**
+ * Sem lista nem addon: dos títulos do TMDB (busca, fileiras), só os que o player parceiro tem.
+ * Assim o cliente não vê capa que não abre.
+ */
+export async function soNoParceiro<T extends { type?: string; tmdbId?: number }>(itens: T[], signal?: AbortSignal): Promise<T[]> {
+  const ids = (serie: boolean) => itens.filter((i) => (i.type === 'series') === serie && i.tmdbId).map((i) => i.tmdbId!);
+  const [filmes, series] = await Promise.all([noParceiro('filme', ids(false), signal), noParceiro('serie', ids(true), signal)]);
+  return itens.filter((i) => !!i.tmdbId && (i.type === 'series' ? series : filmes).has(i.tmdbId));
+}
+
 export interface FichaOmdb {
   imdb?: string; titulo?: string; ano?: string; sinopse?: string; poster?: string; nota?: number;
   generos?: string; duracao?: string; classificacao?: string; direcao?: string; elenco?: string;

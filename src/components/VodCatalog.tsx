@@ -120,7 +120,7 @@ import { BotaoAvaliar } from './Avaliar';
 import { ehCelularAgora } from '../plataforma/celular';
 import { ehTv } from '../plataforma/tv';
 import { prepararPlayer } from '../plataforma/prepararPlayer';
-import { FONTE_PARCEIRO, fontesDeReserva, reservasPermitidas } from '../services/balancer';
+import { FONTE_PARCEIRO, fontesDeReserva, reservasPermitidas, soNoParceiro } from '../services/balancer';
 import './VodCatalog.css';
 import { EsqueletoFileiras, EsqueletoGrade, EsqueletoTexto } from './Esqueleto';
 
@@ -706,6 +706,7 @@ export function VodCatalog({
   const addons = useAddons();
   const temAddons = useTemAddons();
   const temListaFilmes = temLinkFilmes || temVodListas;
+  const soParceiro = !temListaFilmes && !temAddons && reservasPermitidas();
 
   // Aberto do Início (ou de outra tela) direto num título: só a ficha monta.
   // O catálogo inteiro (fileiras, coleções de 15 MB, índice de 30 mil títulos)
@@ -734,7 +735,11 @@ export function VodCatalog({
         const [destaquesDoLink, addonRails, tmdbRails] = await Promise.all([
           temListaFilmes ? destaques().catch(() => [] as FilaDestaque[]) : Promise.resolve([] as FilaDestaque[]),
           temAddons ? loadAddonCatalogRails(6).catch(() => []) : Promise.resolve([]),
-          !temListaFilmes && temAddons ? discoverTmdbPopular().catch(() => []) : Promise.resolve([]),
+          !temListaFilmes && temAddons ? discoverTmdbPopular().catch(() => [])
+            // Sem lista nem addon: as fileiras do TMDB, só com o que o player parceiro tem.
+            : soParceiro ? discoverTmdbPopular().then((rs) => Promise.all(rs.map(async (r) => ({ ...r, items: await soNoParceiro(r.items) }))))
+              .then((rs) => rs.filter((r) => r.items.length)).catch(() => [])
+            : Promise.resolve([]),
         ]);
         if (!ativo) return;
 
@@ -747,7 +752,7 @@ export function VodCatalog({
         }
         setFilasDestaque(todasFilas);
 
-        if (!temListaFilmes && temAddons) {
+        if (!temListaFilmes && (temAddons || soParceiro)) {
           const moviesMap = new Map<string, Achado & { capa?: string; tmdbId?: number; imdbId?: string; addonMetaId?: string }>();
           const seriesMap = new Map<string, Achado & { capa?: string; tmdbId?: number; imdbId?: string; addonMetaId?: string }>();
           for (const f of todasFilas) {
@@ -820,7 +825,7 @@ export function VodCatalog({
       ativo = false;
       clearTimeout(timerBusca);
     };
-  }, [tvLeve, soFicha, temListaFilmes, chaveCacheVod, temAddons, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
+  }, [tvLeve, soFicha, temListaFilmes, chaveCacheVod, temAddons, soParceiro, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
 
   // TV: a coleção da seção chega quando a seção abre (ver acima). Uma vez por coleção.
   const colecoesPedidas = useRef(new Set<string>());
