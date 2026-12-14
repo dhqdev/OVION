@@ -475,7 +475,9 @@ export function Inicio() {
               item={a.origem}
               rotulo={rotuloDoAndamento(a) || ROTULO_TIPO[tipoDoAndamento(a)]}
               progresso={a.fracao}
-              aoAbrir={() => assistir(a.origem)}
+              // Abre a descrição primeiro; o Continuar da ficha toca de onde parou (e o
+              // filme já vai sendo preparado por trás, ver prepararPlayer).
+              aoAbrir={() => abrirVod(a.origem)}
               aoAssistir={() => assistir(a.origem)}
               aoPassar={passar(a.origem)}
               aoRemover={tv ? undefined : () => {

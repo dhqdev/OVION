@@ -119,6 +119,7 @@ import { CapaDoTitulo } from './CartaoTitulo';
 import { BotaoAvaliar } from './Avaliar';
 import { ehCelularAgora } from '../plataforma/celular';
 import { ehTv } from '../plataforma/tv';
+import { prepararPlayer } from '../plataforma/prepararPlayer';
 import './VodCatalog.css';
 import { EsqueletoFileiras, EsqueletoGrade, EsqueletoTexto } from './Esqueleto';
 
@@ -1561,6 +1562,15 @@ export function VodCatalog({
       tocarFilme(aberto.titulo, fontesAbertas);
     }
   }, [aberto, playerOpen, partidaSerie, filmesDaSerie, episodiosAgrupados, fontesAbertas, tocarEpisodio, tocarFilme, aoTocarDeFora]);
+
+  // Com a ficha aberta, o player e a conexão com o vídeo já vão sendo preparados por trás:
+  // o "Assistir" (ou "Continuar") começa sem a espera do primeiro uso.
+  useEffect(() => {
+    if (!aberto || playerOpen) return;
+    if (!aberto.serie) { if (fontesAbertas?.length) prepararPlayer(fontesAbertas); return; }
+    const ep = episodiosAgrupados.find((e) => e.temporada === partidaSerie?.temporada && e.numero === partidaSerie?.numero) ?? episodiosAgrupados[0];
+    if (ep) prepararPlayer(ep.fontes);
+  }, [aberto, playerOpen, fontesAbertas, episodiosAgrupados, partidaSerie]);
 
   const temporadaAtiva = temporada > 0 && temporadas.includes(temporada)
     ? temporada
