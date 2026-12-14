@@ -117,6 +117,24 @@ function Semelhantes({ tmdbId, serie, titulo, generos, aoAbrir }: {
   );
 }
 
+const TV_ANTIGA = typeof document !== 'undefined' && document.documentElement.classList.contains('legado');
+
+/**
+ * O banner da ficha. Cada endereço é uma imagem nova (key), que só aparece inteira, depois de
+ * carregar: trocar a capa pelo banner na mesma <img> deixava a imagem velha esticada, e a nova
+ * se desenhava aos pedaços na TV antiga. Lá vai o mesmo tamanho da vitrine (w780), que já está
+ * guardado, e abre na hora.
+ */
+function FundoDaFicha({ fundo, capa }: { fundo: string | null; capa: string | null }) {
+  const [pronta, setPronta] = useState('');
+  const src = fundo ? tmdbNoTamanho(fundo, TV_ANTIGA ? 'w780' : 'w1280') : capa ? tmdbNoTamanho(capa, 'w500') : '';
+  if (!src) return null;
+  return (
+    <img key={src} className={`${fundo ? '' : 'ftv-fundo-capa'}${pronta === src ? ' pronta' : ''}`} src={src} alt=""
+      referrerPolicy="no-referrer" onLoad={() => setPronta(src)} />
+  );
+}
+
 export function FichaTv(p: {
   aberto: { chave: string; titulo: string; serie: boolean; ano?: string };
   tipo: string;
@@ -160,8 +178,7 @@ export function FichaTv(p: {
   return (
     <div className="ftv">
       <div className="ftv-fundo" aria-hidden="true">
-        {p.fundo ? <img src={tmdbNoTamanho(p.fundo, 'w1280')} alt="" referrerPolicy="no-referrer" />
-          : p.capa ? <img className="ftv-fundo-capa" src={tmdbNoTamanho(p.capa, 'w500')} alt="" referrerPolicy="no-referrer" /> : null}
+        <FundoDaFicha fundo={p.fundo} capa={p.capa} />
         <i className="ftv-veu-lado" /><i className="ftv-veu-baixo" />
       </div>
 

@@ -52,6 +52,8 @@ export function VitrineTv({ padrao, logoPadrao, acoes, aoFocarTopo }: {
   // TV antiga (720p): a imagem de 780 px já enche a área e chega e abre bem mais rápido que a de 1280.
   const fundo = d?.fundo ? tmdbNoTamanho(d.fundo, TV_ANTIGA ? 'w780' : 'w1280') : d?.capa ? tmdbNoTamanho(d.capa, 'w780') : null;
   const [camadas, setCamadas] = useState<{ src: string; soCapa: boolean }[]>([]);
+  // Só aparece depois de carregar inteira: na TV antiga a imagem se desenhava aos pedaços por cima da anterior.
+  const [carregadas, setCarregadas] = useState<string[]>([]);
   if (fundo && camadas[camadas.length - 1]?.src !== fundo) {
     setCamadas([...camadas.slice(-1), { src: fundo, soCapa: !d?.fundo }]);
   }
@@ -60,8 +62,9 @@ export function VitrineTv({ padrao, logoPadrao, acoes, aoFocarTopo }: {
     <section className={`vitrine-tv${item ? ' com-foco' : ''}`} onFocus={() => { mostrarNaVitrine(null); aoFocarTopo?.(); }}>
       <div className="vitrine-tv-imagens" aria-hidden="true">
         {camadas.map((c) => (
-          <img key={c.src} className={`vitrine-tv-fundo${c.soCapa ? ' so-capa' : ''}`} src={c.src} alt=""
-            decoding="async" referrerPolicy="no-referrer" />
+          <img key={c.src} className={`vitrine-tv-fundo${c.soCapa ? ' so-capa' : ''}${carregadas.includes(c.src) ? ' pronta' : ''}`} src={c.src} alt=""
+            decoding="async" referrerPolicy="no-referrer"
+            onLoad={() => setCarregadas((l) => (l.includes(c.src) ? l : [...l.slice(-3), c.src]))} />
         ))}
       </div>
       <div className="vitrine-tv-vinheta" />

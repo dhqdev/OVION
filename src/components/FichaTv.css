@@ -12,6 +12,8 @@
 .ftv-fundo { position: absolute; top: 0; right: 0; width: 1320px; height: 742px; overflow: hidden; }
 .ftv-fundo img { display: block; width: 1320px; height: 742px; object-fit: cover; }
 .ftv-fundo .ftv-fundo-capa { width: 495px; margin-left: 825px; }
+.ftv-fundo img { opacity: 0; transition: opacity 0.2s ease; }
+.ftv-fundo img.pronta { opacity: 1; }
 .ftv-veu-lado, .ftv-veu-baixo { position: absolute; display: block; }
 .ftv-veu-lado { top: 0; bottom: 0; left: 0; width: 760px; background: linear-gradient(90deg, #0b0d16 0%, rgba(11, 13, 22, 0.75) 40%, rgba(11, 13, 22, 0) 100%); }
 .ftv-veu-baixo { left: 0; right: 0; bottom: 0; height: 380px; background: linear-gradient(0deg, #0b0d16 0%, rgba(11, 13, 22, 0) 100%); }

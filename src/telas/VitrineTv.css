@@ -7,8 +7,9 @@
 .vitrine-tv-imagens { position: absolute; top: 0; right: 0; width: 70%; height: 100%; }
 .vitrine-tv-fundo {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
-  animation: vitrine-tv-entra 0.25s ease both;
+  opacity: 0;
 }
+.vitrine-tv-fundo.pronta { opacity: 1; animation: vitrine-tv-entra 0.25s ease both; }
 .vitrine-tv-fundo.so-capa { object-fit: contain; object-position: 78% center; padding: 120px 0 30px; box-sizing: border-box; }
 @keyframes vitrine-tv-entra { from { opacity: 0; } to { opacity: 1; } }
 .vitrine-tv-vinheta {
