@@ -583,6 +583,8 @@ export interface InfoDoServidor {
   chat?: boolean; pix?: boolean;
   /** Plano grátis com intervalos comerciais ligado no servidor. */
   planoGratis?: boolean;
+  /** Pix pelo Mercado Pago: o banco confirma sozinho, sem comprovante. */
+  pixAutomatico?: boolean;
 }
 
 /* ───────────── pagamento por Pix ───────────── */

@@ -192,11 +192,22 @@ function envioDoComprovante(a: AssinaturaOvion | null | undefined, agora: number
 }
 
 /** A frase do alto: o que está acontecendo com a assinatura, em palavras simples. */
-function resumoDaSituacao(conta: ContaOvion, envio: Envio): string {
+function resumoDaSituacao(conta: ContaOvion, envio: Envio, auto: boolean): string {
   if (conta.papel !== 'usuario') return 'Administradores usam o app sem assinatura e sem limite de telas.';
   if (!conta.ativo) return 'Sua conta está bloqueada. Fale com o administrador.';
   const a = conta.assinatura;
-  if (!a) return 'Você ainda não tem uma assinatura. Pague o Pix e anexe o comprovante aqui para liberar o acesso.';
+  const pagar = auto ? 'pague o Pix aqui' : 'pague o Pix e anexe o comprovante aqui';
+  if (!a && conta.gratis) return `Você está no plano grátis, com intervalos comerciais nos filmes. Para assistir sem anúncios, ${pagar}.`;
+  if (!a) return `Você ainda não tem uma assinatura. Para liberar o acesso, ${pagar}.`;
+  if (auto) {
+    if (envio.tipo === 'indisponivel') return envio.texto;
+    if (a.teste && a.vigente) return `Você está no teste grátis${a.expiraEm ? ` até ${dataHoraBr(a.expiraEm)}` : ''}. Para continuar depois, pague o Pix aqui.`;
+    if (a.situacao === 'vencida') return `Sua assinatura venceu em ${dataBr(a.expiraEm)}. Pague o Pix aqui para voltar a assistir.`;
+    if (a.situacao === 'cancelada') return 'Sua assinatura foi cancelada. Pague o Pix aqui para assinar de novo.';
+    if (envio.tipo === 'sem-vencimento') return 'Sua assinatura não tem vencimento. Aproveite!';
+    if (envio.tipo === 'livre') return 'Sua assinatura está acabando. O Pix da renovação já está liberado: renove para não perder o acesso.';
+    return 'Tudo certo! Sua assinatura está em dia.';
+  }
   if (envio.tipo === 'indisponivel') return envio.texto;
   if (a.teste && a.vigente) {
     return `Você está no teste grátis${a.expiraEm ? ` até ${dataHoraBr(a.expiraEm)}` : ''}. Para continuar depois, pague o Pix e anexe o comprovante aqui.`;
@@ -287,6 +298,7 @@ export function PainelAssinatura() {
   const diasRestantes = a?.vigente ? a.diasRestantes : 0;
   const nomeDoPlano = !cliente ? 'Administrador' : a?.teste ? 'Teste grátis' : a?.plano?.nome ?? (a ? 'Personalizada' : 'Sem assinatura');
   const podePix = cliente && conta.ativo && !!info?.pix && !conta.peloAdmin;
+  const auto = !!info?.pixAutomatico;
   const renovacao = !!a && a.vigente && !a.teste;
 
   return (
@@ -307,7 +319,7 @@ export function PainelAssinatura() {
             <Selo s={s} />
           </div>
           <h2>{nomeDoPlano}</h2>
-          <p>{resumoDaSituacao(conta, envio)}</p>
+          <p>{resumoDaSituacao(conta, envio, auto)}</p>
           {cliente && a && a.expiraEm !== null && (
             <div className="asn-datas">
               <span><IconeMaterial nome="calendario" /> Começou em <strong>{dataBr(a.inicioEm)}</strong></span>
@@ -355,15 +367,20 @@ export function PainelAssinatura() {
           </div>
           <ol className="asn-passos">
             <li><i>1</i><strong>Pague o Pix</strong><span>Pelo QR Code ou pelo copia e cola, no app do seu banco.</span></li>
-            <li><i>2</i><strong>Anexe o comprovante</strong><span>A foto ou o PDF do comprovante, aqui nesta tela.</span></li>
-            <li><i>3</i><strong>+{diasDoPlano} dias liberados</strong><span>O administrador confere o pagamento e libera o acesso.</span></li>
+            {auto ? <>
+              <li><i>2</i><strong>O banco confirma</strong><span>Em alguns segundos, sem mandar comprovante.</span></li>
+              <li><i>3</i><strong>+{diasDoPlano} dias liberados</strong><span>O acesso libera sozinho, nesta tela.</span></li>
+            </> : <>
+              <li><i>2</i><strong>Anexe o comprovante</strong><span>A foto ou o PDF do comprovante, aqui nesta tela.</span></li>
+              <li><i>3</i><strong>+{diasDoPlano} dias liberados</strong><span>O administrador confere o pagamento e libera o acesso.</span></li>
+            </>}
           </ol>
           <div className={`asn-regra ${envio.tipo === 'espera' ? 'travada' : ''}`}>
             <IconeMaterial nome="dica" />
             <p>
               {renovacao
-                ? <>O envio do comprovante abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer. Os dias novos entram depois do vencimento atual: você não perde nenhum dia.</>
-                : <>Agora você já pode mandar. Nas próximas renovações, o envio abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer.</>}
+                ? <>{auto ? 'O Pix da renovação' : 'O envio do comprovante'} abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer. Os dias novos entram depois do vencimento atual: você não perde nenhum dia.</>
+                : <>Agora você já pode {auto ? 'pagar' : 'mandar'}. Nas próximas renovações, {auto ? 'o Pix' : 'o envio'} abre quando faltarem <strong>{DIAS_PARA_RENOVAR} dias</strong> para a assinatura vencer.</>}
             </p>
           </div>
 
@@ -371,10 +388,10 @@ export function PainelAssinatura() {
             <div className="asn-trava" role="status">
               <span className="asn-trava-icone"><IconeMaterial nome="cadeado" /></span>
               <div className="asn-trava-texto">
-                <strong>Envio liberado em {dataHoraBr(envio.liberaEm)}</strong>
+                <strong>{auto ? 'Pix liberado' : 'Envio liberado'} em {dataHoraBr(envio.liberaEm)}</strong>
                 <span>
                   {diasAte(envio.liberaEm, agora) <= 1 ? 'Abre em menos de 1 dia.' : `Faltam ${plural(diasAte(envio.liberaEm, agora), 'dia', 'dias')} para abrir.`}
-                  {' '}Volte aqui nessa data para pagar e anexar o comprovante.
+                  {' '}Volte aqui nessa data para pagar{auto ? '' : ' e anexar o comprovante'}.
                 </span>
                 {a && (
                   <div className="asn-trava-barra" aria-hidden="true">
@@ -383,7 +400,7 @@ export function PainelAssinatura() {
                 )}
               </div>
               <button type="button" className="asn-botao-travado" disabled>
-                <IconeMaterial nome="cadeado" /> Anexar comprovante
+                <IconeMaterial nome="cadeado" /> {auto ? 'Pagar com Pix' : 'Anexar comprovante'}
               </button>
             </div>
           )}
@@ -396,7 +413,7 @@ export function PainelAssinatura() {
           ) : (
             <p className="asn-nota">O pagamento por Pix ainda não foi configurado. Fale com o suporte para renovar.</p>
           ))}
-          {envio.tipo === 'sem-vencimento' && <p className="asn-nota">Sua assinatura não vence, então não precisa mandar comprovante.</p>}
+          {envio.tipo === 'sem-vencimento' && <p className="asn-nota">Sua assinatura não vence, então não precisa {auto ? 'pagar' : 'mandar comprovante'}.</p>}
           {envio.tipo === 'indisponivel' && <p className="asn-nota">{envio.texto}</p>}
         </section>
       )}
@@ -408,7 +425,7 @@ export function PainelAssinatura() {
             <span className="asn-bloco-icone"><IconeMaterial nome="documento" /></span>
             <div>
               <h2>Seus pagamentos</h2>
-              <p>Os comprovantes que você mandou e o que o administrador decidiu.</p>
+              <p>{auto ? 'O histórico dos seus pagamentos.' : 'Os comprovantes que você mandou e o que o administrador decidiu.'}</p>
             </div>
           </div>
           <ul className="asn-historico">
