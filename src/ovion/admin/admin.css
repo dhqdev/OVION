@@ -1118,6 +1118,7 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 .adm-2fa-qr-img svg { width: 200px; height: 200px; }
 .adm-2fa-segredo { word-break: break-all; user-select: all; }
 .adm-2fa-campo { text-align: center; font-size: 1.4rem; letter-spacing: 0.2em; }
+.adm-2fa-lembrar { justify-content: center; text-align: left; font-size: 0.95rem; }
 .adm-2fa-codigos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; margin: 8px 0 12px; padding-left: 1.4em; text-align: left; }
 .adm-2fa-codigos code { font-size: 1rem; user-select: all; }
 

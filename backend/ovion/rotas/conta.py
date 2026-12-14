@@ -29,7 +29,7 @@ from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, ha
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
 from ..servicos import (REPRODUCAO_VALE_MS, TelaRecusada, apagar_usuario_e_rastros, aprovar_pagamento, conta_json, criar_sessao, dar_teste_gratis,
-                        email_valido, liberado, max_aparelhos, max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
+                        email_valido, esquecer_aparelhos, liberado, max_aparelhos, max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
                         sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
@@ -146,8 +146,9 @@ async def trocar_senha(req: Request, s: Sessao = Depends(sessao_atual), db: Sess
     if (fraca := senha_fraca(nova)):
         raise Erro(400, fraca, "senha")
     u.senha_hash = hash_senha(nova)
-    # Os outros aparelhos saem; este fica.
+    # Os outros aparelhos saem; este fica. No painel, todos voltam a pedir o código do 2FA uma vez.
     db.execute(delete(Sessao).where(Sessao.usuario_id == u.id, Sessao.id != s.id))
+    esquecer_aparelhos(db, u.id)
     db.commit()
     return {"ok": True}
 
@@ -750,5 +751,6 @@ async def definir_senha(req: Request, db: Session = Depends(obter_db)) -> JSONRe
     u = _usuario_do_codigo(req, db, j, "codigo")
     u.senha_hash = hash_senha(senha)
     db.execute(delete(Sessao).where(Sessao.usuario_id == u.id))
+    esquecer_aparelhos(db, u.id)
     db.commit()
     return _entrar(req, db, u, "codigo", str(j.get("aparelho", "")))

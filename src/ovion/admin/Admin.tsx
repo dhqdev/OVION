@@ -14,7 +14,7 @@ import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
-  type RespErros, type PainelAnuncios, type AjustesAnuncios,
+  type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
   type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
@@ -1629,25 +1629,74 @@ function TabelaSessoes({ lista, aoMudar, comEmail }: { lista: Sessao[]; aoMudar:
   );
 }
 
+/** Aparelhos em que o painel não pede o código do 2FA (marcados ao digitar o código). */
+function AparelhosDoPainel({ estado, aoMudar }: { estado: Estado2fa; aoMudar: (e: Estado2fa) => void }) {
+  const lista = estado.aparelhos ?? [];
+  const esquecer = async (a: AparelhoLembrado) => {
+    const aviso = a.este ? 'É este aparelho: na próxima vez que entrar, o painel pede o código de novo.' : 'Na próxima vez que entrar por ele, o painel pede o código de novo.';
+    if (!(await confirmar(`Esquecer ${a.nome}?`, aviso, { ok: 'Esquecer' }))) return;
+    const r = await tentar(() => adminApi.esquecerAparelho2fa(a.id), 'Aparelho esquecido');
+    if (r) aoMudar(r);
+  };
+  const esquecerTodos = async () => {
+    if (!(await confirmar('Esquecer todos os aparelhos?', 'Todos (este também) voltam a pedir o código do app autenticador na próxima vez.', { ok: 'Esquecer todos', perigo: true }))) return;
+    const r = await tentar(() => adminApi.esquecerAparelhos2fa(), 'Aparelhos esquecidos');
+    if (r) aoMudar(r);
+  };
+  return (
+    <>
+      <p className="adm-fraco">
+        {estado.lembrarDias
+          ? `Nestes aparelhos o painel não pede o código do app autenticador. Um aparelho que fica ${estado.lembrarDias} dias sem abrir o painel volta a pedir. Trocar a senha esquece todos.`
+          : 'O servidor está configurado para não lembrar aparelhos (OVION_ADMIN_2FA_LEMBRAR_DIAS=0): o código é pedido em toda sessão.'}
+      </p>
+      {lista.length === 0 ? <Vazio texto="Nenhum aparelho lembrado. Marque “Não pedir o código de novo neste aparelho” ao digitar o código." /> : (
+        <Rolagem>
+          <table className="adm-tabela">
+            <thead><tr><th>Aparelho</th><th>Último uso</th><th>Lembrado em</th><th>IP</th><th /></tr></thead>
+            <tbody>
+              {lista.map((a) => (
+                <tr key={a.id}>
+                  <td data-rotulo="Aparelho">{a.nome} {a.este && <span className="adm-selo verde">Este aparelho</span>}</td>
+                  <td data-rotulo="Último uso">{dataHora(a.usadoEm)}</td>
+                  <td data-rotulo="Lembrado em">{dataHora(a.criadoEm)}</td>
+                  <td data-rotulo="IP" className="adm-mono">{a.ip || '—'}</td>
+                  <td className="adm-acoes-celula"><div className="adm-botoes"><button className="perigo" onClick={() => void esquecer(a)}>Esquecer</button></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Rolagem>
+      )}
+      {lista.length > 1 && <div className="adm-acoes"><button className="adm-secundario perigo" onClick={() => void esquecerTodos()}>Esquecer todos</button></div>}
+    </>
+  );
+}
+
 function Acessos({ inicial }: { inicial: string }) {
-  const [aba, setAba] = useState<'acessos' | 'falhas' | 'sessoes'>(inicial === 'falhas' || inicial === 'sessoes' ? inicial : 'acessos');
+  type Aba = 'acessos' | 'falhas' | 'sessoes' | 'painel';
+  const [aba, setAba] = useState<Aba>(inicial === 'falhas' || inicial === 'sessoes' || inicial === 'painel' ? inicial : 'acessos');
   const [acessos, setAcessos] = useState<Acesso[] | null>(null);
   const [sessoes, setSessoes] = useState<Sessao[] | null>(null);
+  const [estado2fa, setEstado2fa] = useState<Estado2fa | null>(null);
   const carregar = useCallback(() => {
     if (aba === 'sessoes') void tentar(() => adminApi.sessoes()).then((r) => r && setSessoes(r.sessoes));
+    else if (aba === 'painel') void tentar(() => adminApi.estado2fa()).then((r) => r && setEstado2fa(r));
     else void tentar(() => adminApi.acessos(aba === 'falhas')).then((r) => r && setAcessos(r.acessos));
   }, [aba]);
   useEffect(carregar, [carregar]);
   return (
     <>
       <div className="adm-barra"><div className="adm-filtros">
-        {([['acessos', 'Todos os logins'], ['falhas', 'Tentativas recusadas'], ['sessoes', 'Aparelhos conectados']] as const).map(([v, n]) => (
+        {([['acessos', 'Todos os logins'], ['falhas', 'Tentativas recusadas'], ['sessoes', 'Aparelhos conectados'], ['painel', 'Aparelhos do painel']] as const).map(([v, n]) => (
           <button key={v} className={aba === v ? 'ativo' : ''} onClick={() => setAba(v)}>{n}</button>
         ))}
       </div><button className="adm-secundario" onClick={carregar}>Atualizar</button></div>
-      {aba === 'sessoes'
-        ? (!sessoes ? <EsqueletoLinhas linhas={6} /> : <TabelaSessoes lista={sessoes} aoMudar={carregar} comEmail />)
-        : (!acessos ? <EsqueletoLinhas linhas={6} /> : acessos.length === 0 ? <Vazio texto="Nada registrado." /> : <TabelaAcessos lista={acessos} />)}
+      {aba === 'painel'
+        ? (!estado2fa ? <EsqueletoLinhas linhas={3} /> : <AparelhosDoPainel estado={estado2fa} aoMudar={setEstado2fa} />)
+        : aba === 'sessoes'
+          ? (!sessoes ? <EsqueletoLinhas linhas={6} /> : <TabelaSessoes lista={sessoes} aoMudar={carregar} comEmail />)
+          : (!acessos ? <EsqueletoLinhas linhas={6} /> : acessos.length === 0 ? <Vazio texto="Nada registrado." /> : <TabelaAcessos lista={acessos} />)}
     </>
   );
 }

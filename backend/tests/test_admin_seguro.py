@@ -105,6 +105,141 @@ def test_codigo_errado_demais_bloqueia(seguro):
     assert seguro.post("/api/admin/2fa/ativar", headers=h(t), json={"codigo": "123456"}).status_code == 429
 
 
+def _ativar_lembrando(c: TestClient, t: str, lembrar: bool = True):
+    from ovion.seguranca import codigo_totp
+    segredo = c.post("/api/admin/2fa/iniciar", headers=h(t)).json()["segredo"]
+    r = c.post("/api/admin/2fa/ativar", headers=h(t), json={"codigo": codigo_totp(segredo), "lembrar": lembrar})
+    assert r.status_code == 200, r.text
+    return r
+
+
+def _id_do_admin() -> int:
+    from ovion import db
+    from ovion.modelos import Usuario
+    s = db.sessao()
+    try:
+        return s.query(Usuario).filter_by(email=ADMIN[0]).one().id
+    finally:
+        s.close()
+
+
+def test_aparelho_lembrado_nao_pede_o_codigo_de_novo(seguro):
+    t = entrar(seguro, *ADMIN)
+    r = _ativar_lembrando(seguro, t)
+    est = r.json()
+    assert est["esteAparelhoLembrado"] and est["lembrarDias"] == 30
+    assert len(est["aparelhos"]) == 1 and est["aparelhos"][0]["este"]
+    cookie = r.headers["set-cookie"]
+    assert "ovion_2fa_aparelho=" in cookie and "httponly" in cookie.lower() and "Path=/api/admin" in cookie
+    # Nova sessão no mesmo aparelho (o cookie vai junto): entra direto, sem código.
+    t2 = entrar(seguro, *ADMIN)
+    assert seguro.get("/api/admin/resumo", headers=h(t2)).status_code == 200
+    est2 = seguro.get("/api/admin/2fa", headers=h(t2)).json()
+    assert est2["verificada"] and est2["esteAparelhoLembrado"]
+    # Outro aparelho (sem o cookie) continua pedindo, e não vê a lista antes do código.
+    seguro.cookies.clear()
+    t3 = entrar(seguro, *ADMIN)
+    r = seguro.get("/api/admin/resumo", headers=h(t3))
+    assert r.status_code == 403 and r.json()["erro"] == "2fa"
+    est3 = seguro.get("/api/admin/2fa", headers=h(t3)).json()
+    assert not est3["verificada"] and est3["aparelhos"] == []
+
+
+def test_sem_marcar_lembrar_pede_de_novo(seguro):
+    t = entrar(seguro, *ADMIN)
+    r = _ativar_lembrando(seguro, t, lembrar=False)
+    assert "set-cookie" not in r.headers or "ovion_2fa_aparelho" not in r.headers["set-cookie"]
+    t2 = entrar(seguro, *ADMIN)
+    assert seguro.get("/api/admin/resumo", headers=h(t2)).status_code == 403
+
+
+def test_aparelho_lembrado_vence_sem_uso(seguro):
+    t = entrar(seguro, *ADMIN)
+    _ativar_lembrando(seguro, t)
+    from ovion import db
+    from ovion.modelos import AparelhoConfiavel
+    s = db.sessao()
+    a = s.query(AparelhoConfiavel).one()
+    a.usado_em -= 31 * 86_400_000
+    s.commit()
+    s.close()
+    t2 = entrar(seguro, *ADMIN)
+    assert seguro.get("/api/admin/resumo", headers=h(t2)).status_code == 403
+
+
+def test_trocar_senha_esquece_os_aparelhos(seguro):
+    t = entrar(seguro, *ADMIN)
+    _ativar_lembrando(seguro, t)
+    from ovion import db
+    from ovion.modelos import AparelhoConfiavel
+    from ovion.seguranca import hash_token
+    s = db.sessao()
+    s.add(AparelhoConfiavel(usuario_id=_id_do_admin(), token_hash=hash_token("outro-aparelho"), nome="Outro"))
+    s.commit()
+    assert s.query(AparelhoConfiavel).count() == 2
+    r = seguro.post("/v1/senha/trocar", headers=h(t), json={"senhaAtual": ADMIN[1], "senhaNova": "Outra-Senha-Forte-9"})
+    assert r.status_code == 200, r.text
+    s.expire_all()
+    assert s.query(AparelhoConfiavel).count() == 0
+    s.close()
+    t2 = entrar(seguro, ADMIN[0], "Outra-Senha-Forte-9")
+    assert seguro.get("/api/admin/resumo", headers=h(t2)).status_code == 403
+
+
+def test_cookie_de_outra_conta_nao_vale(seguro):
+    t = entrar(seguro, *ADMIN)
+    _ativar_lembrando(seguro, t, lembrar=False)
+    from ovion import db
+    from ovion.modelos import AparelhoConfiavel, Usuario
+    from ovion.seguranca import hash_senha, hash_token
+    s = db.sessao()
+    bia = Usuario(email="bia@exemplo.com", nome="Bia", senha_hash=hash_senha("senha-boa-1"), papel="usuario", ativo=True)
+    s.add(bia)
+    s.flush()
+    s.add(AparelhoConfiavel(usuario_id=bia.id, token_hash=hash_token("aparelho-da-bia"), nome="Bia"))
+    s.commit()
+    s.close()
+    seguro.cookies.set("ovion_2fa_aparelho", "aparelho-da-bia", path="/api/admin")
+    t2 = entrar(seguro, *ADMIN)
+    r = seguro.get("/api/admin/resumo", headers=h(t2))
+    assert r.status_code == 403 and r.json()["erro"] == "2fa"
+
+
+def test_esquecer_aparelhos_pelo_painel(seguro):
+    t = entrar(seguro, *ADMIN)
+    est = _ativar_lembrando(seguro, t).json()
+    r = seguro.delete(f"/api/admin/2fa/aparelhos/{est['aparelhos'][0]['id']}", headers=h(t))
+    assert r.status_code == 200 and r.json()["aparelhos"] == [] and not r.json()["esteAparelhoLembrado"]
+    t2 = entrar(seguro, *ADMIN)
+    assert seguro.get("/api/admin/resumo", headers=h(t2)).status_code == 403
+    # "Esquecer todos" e "encerrar sessões" também.
+    from ovion.seguranca import codigo_totp
+    from ovion import db
+    from ovion.modelos import AparelhoConfiavel, Usuario
+    s = db.sessao()
+    segredo = s.query(Usuario).filter_by(email=ADMIN[0]).one().totp_segredo
+    s.close()
+    r = seguro.post("/api/admin/2fa/verificar", headers=h(t2),
+                    json={"codigo": codigo_totp(segredo, time.time() + 30), "lembrar": True})
+    assert r.status_code == 200, r.text
+    assert len(r.json()["aparelhos"]) == 1
+    assert seguro.delete("/api/admin/2fa/aparelhos", headers=h(t2)).json()["aparelhos"] == []
+    s = db.sessao()
+    assert s.query(AparelhoConfiavel).count() == 0
+    s.close()
+
+
+def test_lembrar_desligado_pela_configuracao(tmp_path):
+    with _app(tmp_path, OVION_ADMIN_2FA_LEMBRAR_DIAS="0") as c:
+        t = entrar(c, *ADMIN)
+        r = _ativar_lembrando(c, t)
+        assert r.json()["lembrarDias"] == 0 and not r.json()["esteAparelhoLembrado"]
+        t2 = entrar(c, *ADMIN)
+        assert c.get("/api/admin/resumo", headers=h(t2)).status_code == 403
+    os.environ.pop("OVION_ADMIN_2FA_LEMBRAR_DIAS", None)
+    os.environ["OVION_ADMIN_2FA"] = "0"
+
+
 def test_senha_do_env_nao_volta_no_reinicio(tmp_path):
     with _app(tmp_path, OVION_ADMIN_2FA="0"):
         pass

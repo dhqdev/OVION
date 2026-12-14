@@ -108,6 +108,21 @@ class Sessao(Base):
     usuario: Mapped[Usuario] = relationship(back_populates="sessoes")
 
 
+class AparelhoConfiavel(Base):
+    """Aparelho em que o admin já digitou o código do 2FA e pediu para não perguntar de novo.
+    O aparelho guarda um cookie com o token (só o hash fica aqui). Vale enquanto for usado ao menos
+    uma vez a cada OVION_ADMIN_2FA_LEMBRAR_DIAS; trocar a senha ou desligar o 2FA esquece todos."""
+    __tablename__ = "aparelhos_confiaveis"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    nome: Mapped[str] = mapped_column(String(120), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    usado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+
+
 class Reproducao(Base):
     """Um aparelho assistindo agora (a trava de telas). O app renova a cada 30 s; parada há 75 s, solta a tela."""
     __tablename__ = "reproducoes"

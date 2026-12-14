@@ -197,9 +197,11 @@ export const adminApi = {
   limparErros: () => chamarConta('DELETE', '/api/admin/erros'),
   estado2fa: () => chamarConta<Estado2fa>('GET', '/api/admin/2fa'),
   iniciar2fa: () => chamarConta<{ segredo: string; uri: string }>('POST', '/api/admin/2fa/iniciar'),
-  ativar2fa: (codigo: string) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/ativar', { codigo }),
-  verificar2fa: (codigo: string) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/verificar', { codigo }),
+  ativar2fa: (codigo: string, lembrar = false) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/ativar', { codigo, lembrar }),
+  verificar2fa: (codigo: string, lembrar = false) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/verificar', { codigo, lembrar }),
   novosCodigos2fa: () => chamarConta<Estado2fa>('POST', '/api/admin/2fa/novos-codigos'),
+  esquecerAparelho2fa: (id: number) => chamarConta<Estado2fa>('DELETE', `/api/admin/2fa/aparelhos/${id}`),
+  esquecerAparelhos2fa: () => chamarConta<Estado2fa>('DELETE', '/api/admin/2fa/aparelhos'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
 
@@ -219,8 +221,16 @@ export interface ErroApp {
 export interface RespErros { erros: ErroApp[]; porPlataforma: Record<string, number>; total: number }
 
 /** Verificação em duas etapas do painel (app autenticador). */
+/** Aparelho em que o admin pediu para não digitar o código do 2FA de novo. */
+export interface AparelhoLembrado { id: number; nome: string; ip: string; criadoEm: number; usadoEm: number; este: boolean }
+
 export interface Estado2fa {
   obrigatorio: boolean; ativo: boolean; verificada: boolean; recuperacoesRestantes: number; validadeHoras: number;
+  /** Quantos dias sem uso um aparelho lembrado aguenta (0 = o servidor não lembra aparelhos). */
+  lembrarDias?: number;
+  esteAparelhoLembrado?: boolean;
+  /** Só depois do código (ou num aparelho já lembrado). */
+  aparelhos?: AparelhoLembrado[];
   /** Só na ativação e ao trocar: aparecem uma vez. */
   codigosDeRecuperacao?: string[];
   usouRecuperacao?: boolean;

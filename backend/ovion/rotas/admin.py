@@ -15,7 +15,7 @@ from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
 from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Pagamento, Plano, Reproducao, Sessao, UsoDiario, Usuario
 from ..seguranca import hash_senha, senha_fraca
-from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, apagar_usuario_e_rastros, aprovar_pagamento, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, liberado,
+from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, apagar_usuario_e_rastros, aprovar_pagamento, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, esquecer_aparelhos, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
 
 rotas = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -413,11 +413,13 @@ def editar_usuario(uid: int, d: EditarUsuario, quem: Usuario = Depends(admin_atu
         u.ativo = d.ativo
         if not d.ativo:
             db.execute(delete(Sessao).where(Sessao.usuario_id == u.id))
+            esquecer_aparelhos(db, u.id)
     if d.senha:
         if (fraca := senha_fraca(d.senha)):
             raise Erro(400, fraca, "senha")
         u.senha_hash = hash_senha(d.senha)
         db.execute(delete(Sessao).where(Sessao.usuario_id == u.id))
+        esquecer_aparelhos(db, u.id)
     db.commit()
     avisos.avisar(u.id, {"t": "conta"})
     return {"usuario": _usuario_json(db, u, agora_ms())}
@@ -450,6 +452,7 @@ def encerrar_sessoes(uid: int, quem: Usuario = Depends(admin_atual), db: Session
         raise Erro(404, "Usuário não encontrado", "usuario")
     _pode_mexer(quem, u)
     n = db.execute(delete(Sessao).where(Sessao.usuario_id == uid)).rowcount
+    esquecer_aparelhos(db, uid)
     db.commit()
     avisos.avisar(uid, {"t": "conta"})
     return {"ok": True, "encerradas": n}

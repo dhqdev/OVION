@@ -16,7 +16,7 @@ from sqlalchemy import select
 from . import db
 from .modelos import Sessao, Usuario
 from .seguranca import hash_senha, senha_fraca
-from .servicos import normalizar_email
+from .servicos import esquecer_aparelhos, normalizar_email
 
 
 def main(argv: list[str]) -> int:
@@ -52,6 +52,7 @@ def main(argv: list[str]) -> int:
             u.senha_hash = hash_senha(argv[2])
             for sess in s.scalars(select(Sessao).where(Sessao.usuario_id == u.id)):
                 s.delete(sess)
+            esquecer_aparelhos(s, u.id)
             s.commit()
             print(f"Senha trocada: {email}")
             return 0
@@ -64,6 +65,7 @@ def main(argv: list[str]) -> int:
             u.totp_ativo, u.totp_segredo, u.totp_recuperacao, u.totp_ultimo = False, "", "", 0
             for sess in s.scalars(select(Sessao).where(Sessao.usuario_id == u.id)):
                 sess.dois_fatores_em = None
+            esquecer_aparelhos(s, u.id)
             s.commit()
             print(f"Verificação em duas etapas desligada: {email}. No próximo acesso ao painel, ative de novo.")
             return 0

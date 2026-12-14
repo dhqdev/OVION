@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from . import config as cfg
 from .db import agora_ms
-from .modelos import (Acesso, Assinatura, CodigoEmail, DadosDaConta, Pagamento, PedidoTv, Plano, Reproducao, Sessao,
-                      UsoDiario, Usuario, MensagemChat, AnexoChat, Conversa)
+from .modelos import (Acesso, AparelhoConfiavel, Assinatura, CodigoEmail, DadosDaConta, Pagamento, PedidoTv, Plano,
+                      Reproducao, Sessao, UsoDiario, Usuario, MensagemChat, AnexoChat, Conversa)
 from .seguranca import hash_senha, hash_token, novo_token
 
 log = logging.getLogger("ovion")
@@ -362,7 +362,12 @@ def registrar_acesso(db: Session, *, email: str, usuario: Usuario | None, sucess
 
 # Tabelas com dono: ao apagar um usuário, tudo dele sai junto (sem depender do ON DELETE do banco).
 _TABELAS_DO_USUARIO = (Reproducao, Sessao, UsoDiario, DadosDaConta, PedidoTv, Pagamento, Assinatura,
-                       MensagemChat, AnexoChat, Conversa)
+                       MensagemChat, AnexoChat, Conversa, AparelhoConfiavel)
+
+
+def esquecer_aparelhos(db: Session, usuario_id: int) -> int:
+    """Os aparelhos lembrados no 2FA do painel voltam a pedir o código. Não faz commit."""
+    return db.execute(delete(AparelhoConfiavel).where(AparelhoConfiavel.usuario_id == usuario_id)).rowcount or 0
 
 
 def apagar_usuario_e_rastros(db: Session, u: Usuario) -> None:

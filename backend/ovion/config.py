@@ -52,6 +52,9 @@ class Config:
     admin_2fa: bool = field(default_factory=lambda: _bool("OVION_ADMIN_2FA", True))
     # Por quanto tempo o código vale na mesma sessão do painel (horas).
     admin_2fa_horas: int = field(default_factory=lambda: _int("OVION_ADMIN_2FA_HORAS", 12))
+    # Aparelho lembrado depois do código: não pergunta de novo enquanto for usado ao menos uma vez
+    # a cada N dias (0 = pergunta a cada OVION_ADMIN_2FA_HORAS em todo aparelho).
+    admin_2fa_lembrar_dias: int = field(default_factory=lambda: _int("OVION_ADMIN_2FA_LEMBRAR_DIAS", 30))
 
     # Plano grátis com anúncios ligado de fábrica (o painel, aba Anúncios, muda depois). 0 = só assinatura.
     plano_gratis: bool = field(default_factory=lambda: _bool("OVION_PLANO_GRATIS", False))
