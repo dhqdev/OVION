@@ -184,6 +184,7 @@ export function GuiaTv() {
             <p className="guia-tv-aviso">
               Para instalar o app nesta TV é preciso um computador na mesma rede, uma vez só.
               Sem computador? Use a aba <button type="button" className="guia-tv-link" onClick={() => setEscolhida('navegador')}>Sem instalar</button> e assista pelo navegador da TV.
+              Com o app Ovion do computador, o menu <b>TV › Abrir o Ovion na TV</b> acha a TV na rede e abre o Ovion nela sem digitar nada.
             </p>
           )}
 

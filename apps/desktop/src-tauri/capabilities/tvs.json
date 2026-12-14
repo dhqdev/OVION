@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tvs",
+  "description": "A janela local Ovion na TV pode procurar TVs na rede e abrir o Ovion nelas. A janela principal (o site) não recebe nada.",
+  "windows": ["tvs"],
+  "permissions": ["core:default", "allow-procurar-tvs", "allow-tv-no-endereco", "allow-abrir-na-tv"]
+}
