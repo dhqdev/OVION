@@ -125,12 +125,18 @@ export interface Saude {
 /** Um provedor de vídeo do balancer (WarezCDN, VidFast...). */
 export interface ProvedorVideo {
   id: string; nome: string; tipos: string[]; modo: 'iframe' | 'direto'; idioma: string; observacao: string;
-  ligado: boolean; ligadoPadrao: boolean; prioridade: number; prioridadePadrao: number;
-  dominios: string[]; dominiosPadrao: string[]; saude: Saude | null;
+  /** O que a regra automática decidiu agora, e por quê. */
+  ligado: boolean; motivo: string;
+  /** "auto" segue a regra; "ligado"/"desligado" foram fixados à mão. */
+  controle: ControleProvedor; papel: 'principal' | 'reserva'; regra: string;
+  dominios: string[]; dominiosPadrao: string[]; dominiosAprendidos: string[]; saude: Saude | null;
   saudeDominios: (Saude & { dominio: string })[];
 }
 
+export type ControleProvedor = 'auto' | 'ligado' | 'desligado';
+
 export interface PainelProvedores {
+  ligadosNoServidor: boolean;
   provedores: ProvedorVideo[];
   servidores: (Saude & { host: string })[];
   omdb: { configurado: boolean; saude: Saude | null };
@@ -179,7 +185,7 @@ export const adminApi = {
   desconectarWhatsapp: () => chamarConta<RespWhatsApp>('POST', '/api/admin/whatsapp/desconectar'),
   testarWhatsapp: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/whatsapp/teste'),
   provedores: () => chamarConta<PainelProvedores>('GET', '/api/admin/provedores'),
-  editarProvedor: (id: string, d: { ligado?: boolean; prioridade?: number; dominios?: string[] }) =>
+  editarProvedor: (id: string, d: { controle?: ControleProvedor; dominios?: string[] }) =>
     chamarConta<{ provedor: ProvedorVideo }>('PATCH', `/api/admin/provedores/${encodeURIComponent(id)}`, d),
   testarProvedor: (id: string) => chamarConta<{ provedor: ProvedorVideo }>('POST', `/api/admin/provedores/${encodeURIComponent(id)}/testar`),
   religarServidor: (host: string) => chamarConta<{ ok: boolean }>('POST', '/api/admin/provedores/servidores/religar', { host }),

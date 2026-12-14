@@ -61,6 +61,35 @@ class FalhaPassageira(Exception):
     """Tempo esgotado, 5xx, 429, rede: vale tentar de novo, e conta como falha do provedor."""
 
 
+@dataclass(frozen=True)
+class Regra:
+    """Quando o balancer usa, tira e devolve um provedor, sem ninguém mexer no painel.
+
+    - Sai sozinho quando falha `falhas_para_tirar` vezes seguidas, ou quando acerta menos que
+      `acerto_minimo` em pelo menos `tentativas_minimas` tentativas recentes.
+    - Volta sozinho quando as últimas `oks_para_voltar` tentativas (a sonda de 5 em 5 min conta)
+      deram certo.
+    - "principal" entra sempre; "reserva" só é consultado quando nenhum principal tem o título.
+    """
+    papel: str = "principal"
+    falhas_para_tirar: int = 6
+    acerto_minimo: float = 0.25
+    tentativas_minimas: int = 10
+    oks_para_voltar: int = 2
+
+    def texto(self) -> str:
+        papel = ("Principal: entra sempre." if self.papel == "principal"
+                 else "Reserva: só entra quando nenhum principal tem o título.")
+        return (f"{papel} Sai sozinho com {self.falhas_para_tirar} falhas seguidas ou menos de "
+                f"{round(self.acerto_minimo * 100)}% de acerto (em {self.tentativas_minimas}+ tentativas). "
+                f"Volta sozinho depois de {self.oks_para_voltar} testes bons seguidos.")
+
+
+PAPEIS = ("principal", "reserva")
+#: Como o super admin pode forçar: "auto" segue a regra; "ligado" e "desligado" fixam.
+MODOS_ADMIN = ("auto", "ligado", "desligado")
+
+
 @dataclass
 class Provedor:
     id: str
@@ -71,8 +100,9 @@ class Provedor:
     idioma: str
     #: Domínios em ordem; o admin pode trocar sem redeploy (o WarezCDN já mudou de .com para .sbs).
     dominios: tuple[str, ...]
+    #: Desempate da ordem automática (menor vai primeiro). A ordem vem da regra e da saúde.
     prioridade: int = 50
-    ligado_padrao: bool = True
+    regra: Regra = field(default_factory=Regra)
     observacao: str = ""
     #: Título usado pela sonda (um que o provedor sempre teve).
     sonda: Pedido | None = None

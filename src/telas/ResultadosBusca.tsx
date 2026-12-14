@@ -27,6 +27,7 @@ import {
 import { chave } from '../services/radios';
 import { acervoNoServidor, buscarNaTv, secaoDaTv } from '../services/acervoTv';
 import { ROTULO_TIPO, useAbrirVod } from './compartilhado';
+import { reservasPermitidas, soNoParceiro } from '../services/balancer';
 
 const RECENTES = 'saimo-buscas-recentes';
 const lerRecentes = (): string[] => {
@@ -77,7 +78,9 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
   const assinaturaVod = assinaturaVodListas();
   const addons = useAddons();
   const temAddons = useTemAddons();
-  const podeVod = temVod || temAddons;
+  // Sem lista nem addon, os provedores parceiros respondem a busca sozinhos.
+  const soParceiro = !temVod && !temAddons && reservasPermitidas();
+  const podeVod = temVod || temAddons || soParceiro;
   const [acervo, setAcervo] = useState<ItemDestaque[]>([]);
   const [colecoes, setColecoes] = useState<{ animes: SerieColecao[]; doramas: SerieColecao[] } | null>(null);
   const [fichas, setFichas] = useState<Generos | null>(null);
@@ -123,7 +126,9 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
               searchAddonsCatalogs(addons.filter((a) => a.enabled), t).catch(() => []),
               searchTmdbMulti(t).catch(() => []),
             ])
-          : Promise.resolve([[], []] as const);
+          : soParceiro
+            ? searchTmdbMulti(t).then(soNoParceiro).catch(() => []).then((tmdb) => [[], tmdb] as const)
+            : Promise.resolve([[], []] as const);
 
         const [baseItems, [addonMetas, tmdbItems]] = await Promise.all([baseProm, addonProm]);
         if (!vivo) return;
@@ -149,7 +154,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
       })();
     }, noServidor ? 400 : 220);
     return () => { vivo = false; window.clearTimeout(espera); };
-  }, [t, podeVod, temVod, noServidor, assinaturaVod, temAddons, addons]);
+  }, [t, podeVod, temVod, noServidor, assinaturaVod, temAddons, addons, soParceiro]);
 
   const guardar = (q: string) => {
     if (q.length < 2) return;
@@ -240,7 +245,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
         )}
         {!t && !recentes.length && !abertos.length && !sugestoes.length && <p className="busca-dica">Filmes, séries, animes, doramas e canais.</p>}
         {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
-        {!temVod && !temAddons && <SemLista tipo="filmes" />}
+        {!podeVod && <SemLista tipo="filmes" />}
         {nada && (links.canais || temMinhas || podeVod) && <div className="tela-vazio"><h2>Nada encontrado</h2><p>Nada para “{t}”. Tente outro nome.</p></div>}
       </div>
 

@@ -144,18 +144,25 @@ def test_painel_so_no_endereco_dele(tmp_path):
     os.environ["OVION_ADMIN_HOST"] = ""
 
 
-def test_player_puro_sem_listas_nem_provedores(tmp_path):
+def test_sem_listas_e_provedores_ligados_por_padrao(tmp_path):
     os.environ.pop("OVION_LISTA_FILMES", None)
     os.environ.pop("OVION_PROVEDORES", None)
     os.environ["OVION_LISTA_CANAIS"] = "https://canais-saimo.pages.dev/"  # stack antiga: ignorado
     try:
         from ovion import config
         c = config.recarregar()
-        assert c.lista_filmes == "" and c.lista_canais == "" and c.provedores is False
+        # Dez/2026: o cliente não preenche nada; os provedores entram sozinhos, cada um com a sua regra.
+        assert c.lista_filmes == "" and c.lista_canais == "" and c.provedores is True
         from ovion.provedores.balancer import balancer
+        assert all(balancer.ligado(p) for p in balancer.provedores)
+        os.environ["OVION_PROVEDORES"] = "0"
+        config.recarregar()
         assert not any(balancer.ligado(p) for p in balancer.provedores)
     finally:
         os.environ.pop("OVION_LISTA_CANAIS", None)
+        os.environ.pop("OVION_PROVEDORES", None)
+        from ovion import config
+        config.recarregar()
 
 
 def test_erros_dos_aparelhos_chegam_no_painel(cliente):

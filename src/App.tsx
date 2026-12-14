@@ -22,6 +22,7 @@ import { ehTv } from './plataforma/tv';
 import { useCanais } from './hooks/useCanais';
 import { useListas } from './services/listas';
 import { useTemAddons } from './services/addons';
+import { reservasPermitidas } from './services/balancer';
 import { useTemMinhasListas } from './hooks/useTemMinhasListas';
 import { useTemVodDeListas } from './services/minhasListas';
 import { RaizDoSite, raizAbreOApp } from './landing/RaizDoSite';
@@ -686,7 +687,8 @@ function MoviesPage() {
   const { filmes } = useListas();
   const temAddons = useTemAddons();
   const temVodListas = useTemVodDeListas();
-  const podeVerVod = Boolean(filmes) || temAddons || temVodListas;
+  // Sem lista nem addon, os provedores parceiros mostram o que têm (o cliente não preenche nada).
+  const podeVerVod = Boolean(filmes) || temAddons || temVodListas || reservasPermitidas();
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [seriesInfo, setSeriesInfo] = useState<SeriesEpisodeInfo | null>(null);
   /** Filme reduzido ao quadradinho flutuante: o catálogo volta a ser usável por trás. */

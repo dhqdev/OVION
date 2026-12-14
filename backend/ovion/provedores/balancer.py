@@ -12,7 +12,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from .. import config as cfg
-from .base import FalhaPassageira, Fonte, Indisponivel, Pedido, Provedor, host_de
+from .base import MODOS_ADMIN, PAPEIS, FalhaPassageira, Fonte, Indisponivel, Pedido, Provedor, host_de
 from .conhecidos import criar, listas
 from .saude import Placar, placar
 
@@ -25,6 +25,7 @@ VALIDADE_CACHE_VAZIO_S = 2 * 60
 MAX_CACHE = 2000
 SONDAR_A_CADA_S = 5 * 60
 GRAVAR_A_CADA_S = 60
+MAX_APRENDIDOS = 3
 AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 CHAVE_CONFIG = "provedores_config"
@@ -47,34 +48,102 @@ class Balancer:
     def __init__(self, provedores: list[Provedor], quadro: Placar) -> None:
         self.provedores = provedores
         self.placar = quadro
-        #: O que o super admin mudou no painel: {id: {"ligado": bool, "prioridade": int, "dominios": [..]}}.
+        #: Por provedor: {"modo": "auto"|"ligado"|"desligado", "dominios": [..] (do admin),
+        #: "aprendidos": [..] (domínios novos achados sozinhos), "fora": motivo (a regra tirou)}.
         self.config: dict[str, dict] = {}
+        self.config_mudou = False
         self._cache: OrderedDict[str, tuple[float, dict[str, list[Fonte]]]] = OrderedDict()
         self._cliente: httpx.AsyncClient | None = None
 
-    # ───── configuração ─────
+    # ───── configuração e regras automáticas ─────
 
     def provedor(self, pid: str) -> Provedor | None:
         return next((p for p in self.provedores if p.id == pid), None)
 
-    def ligado(self, p: Provedor) -> bool:
+    def modo(self, p: Provedor) -> str:
+        """"auto" (segue a regra), "ligado" ou "desligado" (o super admin fixou)."""
+        v = self.config.get(p.id, {}).get("modo")
+        return v if v in MODOS_ADMIN else "auto"
+
+    def decisao(self, p: Provedor, agora: float | None = None) -> dict:
+        """O que a regra do provedor decide agora, e por quê (o painel mostra a frase)."""
         if not cfg.config.provedores:  # OVION_PROVEDORES=0: nenhuma API de terceiros
-            return False
-        v = self.config.get(p.id, {}).get("ligado")
-        return p.ligado_padrao if v is None else bool(v)
+            return {"ativo": False, "motivo": "Provedores desligados no servidor (OVION_PROVEDORES=0)."}
+        modo = self.modo(p)
+        if modo == "desligado":
+            return {"ativo": False, "motivo": "Desligado à mão no painel."}
+        if modo == "ligado":
+            return {"ativo": True, "motivo": "Ligado à mão no painel (a regra não tira)."}
+        r = p.regra
+        e = self.placar.estado(chave_provedor(p.id))
+        if e is None or not e.janela:
+            return {"ativo": True, "motivo": "Sem testes ainda: entra, e a sonda confere em minutos."}
+        ultimas = list(e.janela)[-r.oks_para_voltar:]
+        voltou = len(ultimas) == r.oks_para_voltar and all(ultimas)
+        c = self.config.get(p.id, {})
+        if c.get("fora"):
+            # Tirado pela regra: só volta com a sequência de testes bons (um acerto solto não basta).
+            if not voltou:
+                return {"ativo": False, "motivo": f"{c['fora']} Volta com {r.oks_para_voltar} testes bons seguidos."}
+            c.pop("fora", None)
+            self.config_mudou = True
+            log.info("provedor %s voltou pela regra", p.id)
+        motivo = ""
+        if e.falhas_seguidas >= r.falhas_para_tirar:
+            motivo = f"Fora pela regra: {e.falhas_seguidas} falhas seguidas."
+        elif len(e.janela) >= r.tentativas_minimas and e.taxa() < r.acerto_minimo and not voltou:
+            motivo = f"Fora pela regra: só {round(e.taxa() * 100)}% de acerto."
+        if motivo:
+            self.config.setdefault(p.id, {})["fora"] = motivo
+            self.config_mudou = True
+            log.info("provedor %s saiu pela regra: %s", p.id, motivo)
+            return {"ativo": False, "motivo": f"{motivo} Volta com {r.oks_para_voltar} testes bons seguidos."}
+        if not self.placar.disponivel(chave_provedor(p.id), agora):
+            return {"ativo": True, "motivo": "Pausa curta depois de 3 falhas; volta sozinho no próximo teste."}
+        return {"ativo": True, "motivo": "Em uso." if r.papel == "principal" else "Em uso como reserva."}
+
+    def ligado(self, p: Provedor) -> bool:
+        return bool(self.decisao(p)["ativo"])
 
     def prioridade(self, p: Provedor) -> int:
-        v = self.config.get(p.id, {}).get("prioridade")
-        return p.prioridade if not isinstance(v, int) else v
+        return p.prioridade
+
+    def ordem(self, p: Provedor) -> tuple:
+        """Ordem automática: principais antes das reservas, português antes do áudio original,
+        e dentro disso quem anda acertando mais (a nota é arredondada para a fila não ficar
+        trocando por qualquer tentativa). A prioridade do código só desempata."""
+        nota = round(self.placar.nota(chave_provedor(p.id)), 1)
+        return (p.regra.papel != "principal", p.idioma != "pt-BR", -nota, p.prioridade)
 
     def dominios(self, p: Provedor) -> list[str]:
-        v = self.config.get(p.id, {}).get("dominios")
-        return [d for d in v if isinstance(d, str) and d] if isinstance(v, list) and v else list(p.dominios)
+        c = self.config.get(p.id, {})
+        v = c.get("dominios")
+        base = [d for d in v if isinstance(d, str) and d] if isinstance(v, list) and v else list(p.dominios)
+        aprendidos = [d for d in c.get("aprendidos", []) if isinstance(d, str) and d and d not in base]
+        return aprendidos + base
+
+    def _aprender_dominio(self, origem: str, destino: str) -> None:
+        """Um domínio do provedor redirecionou para outro da mesma marca (warezcdn.com →
+        warezcdn.sbs): o novo entra sozinho na frente da lista."""
+        if not origem or not destino or origem == destino or _marca(origem) != _marca(destino):
+            return
+        for p in self.provedores:
+            doms = self.dominios(p)
+            if origem in doms and destino not in doms:
+                c = self.config.setdefault(p.id, {})
+                c["aprendidos"] = ([destino] + [d for d in c.get("aprendidos", []) if d != destino])[:MAX_APRENDIDOS]
+                self.config_mudou = True
+                log.info("provedor %s: domínio novo %s (redirecionado de %s)", p.id, destino, origem)
+
+    async def _ver_redirecionamento(self, r: httpx.Response) -> None:
+        if r.history:
+            self._aprender_dominio((r.history[0].url.host or "").lower(), (r.url.host or "").lower())
 
     def cliente(self) -> httpx.AsyncClient:
         if self._cliente is None:
             self._cliente = httpx.AsyncClient(timeout=httpx.Timeout(TEMPO_LIMITE_S, connect=3.0), follow_redirects=True,
-                                              headers={"user-agent": AGENTE, "accept": "application/json, */*"})
+                                              headers={"user-agent": AGENTE, "accept": "application/json, */*"},
+                                              event_hooks={"response": [self._ver_redirecionamento]})
         return self._cliente
 
     async def fechar(self) -> None:
@@ -89,13 +158,15 @@ class Balancer:
     # ───── consultar ─────
 
     def _dominios_em_ordem(self, p: Provedor) -> list[str]:
-        """Os domínios de pé primeiro, na ordem configurada; os que estão fora vão para o fim."""
+        """Rodízio automático: os domínios de pé primeiro, e entre eles os que andam acertando;
+        os que estão fora vão para o fim (e voltam quando respondem)."""
         doms = self.dominios(p)
-        return sorted(doms, key=lambda d: not self.placar.disponivel(chave_dominio(d)))
+        return sorted(doms, key=lambda d: (not self.placar.disponivel(chave_dominio(d)),
+                                           self.placar.nota(chave_dominio(d)) < 0.5))
 
     def candidatos(self, pedido: Pedido) -> list[Provedor]:
         lista = [p for p in self.provedores if self.ligado(p) and p.cobre(pedido)]
-        return sorted(lista, key=lambda p: (self.prioridade(p), -self.placar.nota(chave_provedor(p.id))))
+        return sorted(lista, key=self.ordem)
 
     async def _consultar(self, p: Provedor, pedido: Pedido | None) -> list[Fonte]:
         """Pergunta a um provedor, trocando de domínio ou tentando de novo em erro passageiro.
@@ -139,18 +210,28 @@ class Balancer:
         return []
 
     async def fontes(self, pedido: Pedido, usar_cache: bool = True) -> tuple[list[Fonte], list[dict]]:
-        """As fontes do título em ordem, e um resumo de cada provedor (para o app e o painel)."""
+        """As fontes do título em ordem, e um resumo de cada provedor (para o app e o painel).
+
+        Os de reserva só são consultados quando nenhum principal entregou fonte.
+        """
         agora = time.time()
         candidatos = self.candidatos(pedido)
         guardado = self._cache.get(pedido.chave()) if usar_cache else None
         por_prov: dict[str, list[Fonte]] = {}
         if guardado and guardado[0] > agora:
             por_prov = dict(guardado[1])
-        faltam = [p for p in candidatos if p.id not in por_prov and self.placar.disponivel(chave_provedor(p.id))]
-        if faltam:
-            resultados = await asyncio.gather(*(self._consultar(p, pedido) for p in faltam))
-            for p, r in zip(faltam, resultados):
-                por_prov[p.id] = r
+        consultou = False
+        for papel in PAPEIS:
+            do_papel = [p for p in candidatos if p.regra.papel == papel]
+            if papel != "principal" and any(por_prov.get(p.id) for p in candidatos if p.regra.papel == "principal"):
+                break
+            faltam = [p for p in do_papel if p.id not in por_prov and self.placar.disponivel(chave_provedor(p.id))]
+            if faltam:
+                consultou = True
+                resultados = await asyncio.gather(*(self._consultar(p, pedido) for p in faltam))
+                for p, r in zip(faltam, resultados):
+                    por_prov[p.id] = r
+        if consultou:
             validade = VALIDADE_CACHE_S if any(por_prov.values()) else VALIDADE_CACHE_VAZIO_S
             self._cache[pedido.chave()] = (agora + validade, por_prov)
             self._cache.move_to_end(pedido.chave())
@@ -233,9 +314,13 @@ class Balancer:
     # ───── sonda e gravação ─────
 
     async def sondar(self) -> list[dict]:
-        ligados = [p for p in self.provedores if self.ligado(p)]
-        await asyncio.gather(*(self._consultar(p, None) for p in ligados))
-        return [{"id": p.id, "situacao": self.placar.situacao(chave_provedor(p.id))} for p in ligados]
+        """Testa todos os que não foram desligados à mão, inclusive os que a regra tirou:
+        é a sonda que traz eles de volta."""
+        if not cfg.config.provedores:
+            return []
+        alvos = [p for p in self.provedores if self.modo(p) != "desligado"]
+        await asyncio.gather(*(self._consultar(p, None) for p in alvos))
+        return [{"id": p.id, "situacao": self.placar.situacao(chave_provedor(p.id)), **self.decisao(p)} for p in alvos]
 
     async def sondar_um(self, pid: str) -> dict | None:
         p = self.provedor(pid)
@@ -257,7 +342,7 @@ class Balancer:
             except ValueError:
                 continue
             if destino == "config" and isinstance(dados, dict):
-                self.config = {k: v for k, v in dados.items() if isinstance(v, dict)}
+                self.config = {k: _migrar(v) for k, v in dados.items() if isinstance(v, dict)}
             elif destino == "saude":
                 self.placar.importar(dados)
 
@@ -267,6 +352,7 @@ class Balancer:
         if not so_config:
             valores[CHAVE_SAUDE] = json.dumps(self.placar.exportar(), separators=(",", ":"))
             self.placar.mudou = False
+        self.config_mudou = False
         for chave, valor in valores.items():
             a = db.get(Ajuste, chave)
             if a is None:
@@ -274,6 +360,20 @@ class Balancer:
             else:
                 a.valor = valor
         db.commit()
+
+
+def _marca(host: str) -> str:
+    """"warezcdn" de warezcdn.sbs ou www.warezcdn.site: o nome antes do sufixo."""
+    partes = [x for x in host.split(".") if x]
+    return partes[-2] if len(partes) >= 2 else host
+
+
+def _migrar(c: dict) -> dict:
+    """Configuração antiga (liga/desliga e prioridade à mão) passa para o automático."""
+    c = {k: v for k, v in c.items() if k in ("modo", "dominios", "aprendidos", "fora")}
+    if c.get("modo") not in MODOS_ADMIN:
+        c.pop("modo", None)
+    return c
 
 
 balancer = Balancer(criar(), placar)
@@ -303,5 +403,5 @@ async def laco() -> None:
             ultima_sonda = time.monotonic()
         elif not ultima_sonda:
             ultima_sonda = time.monotonic()
-        if balancer.placar.mudou:
+        if balancer.placar.mudou or balancer.config_mudou:
             await asyncio.to_thread(gravar_agora, sessao)

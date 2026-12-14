@@ -140,11 +140,12 @@ def test_provedor_que_cai_sai_da_fila_e_volta():
     fontes, resumo = asyncio.run(b.fontes(Pedido("filme", tmdb=999)))
     assert len(ruim.chamadas) == antes  # disjuntor aberto: nem pergunta
     assert [f.provedor for f in fontes] == ["bom"]
-    assert resumo[0]["situacao"] == "fora"
+    assert {r["id"]: r["situacao"] for r in resumo}["ruim"] == "fora"
+    assert [r["id"] for r in resumo] == ["bom", "ruim"]  # a ordem automática põe o que está acertando na frente
     b.placar.religar("prov:ruim")
     ruim.comportamento = _ok
     fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=1000)))
-    assert [f.provedor for f in fontes] == ["ruim", "bom"]
+    assert sorted(f.provedor for f in fontes) == ["bom", "ruim"]  # voltou (atrás do bom até provar que acerta)
 
 
 def test_troca_de_dominio_quando_um_cai():
@@ -180,9 +181,90 @@ def test_provedor_lento_nao_segura_os_outros(monkeypatch):
 def test_desligado_no_painel_nao_e_consultado():
     p = Falso("x", _ok)
     b = _balancer(p)
-    b.config = {"x": {"ligado": False}}
+    b.config = {"x": {"modo": "desligado"}}
     assert asyncio.run(b.fontes(Pedido("filme", tmdb=3)))[0] == []
     assert p.chamadas == []
+
+
+# ───────── regras automáticas ─────────
+
+def test_regra_tira_o_provedor_e_a_sonda_traz_de_volta():
+    from ovion.provedores.base import Regra
+    ruim = Falso("ruim", _cai, regra=Regra(falhas_para_tirar=4, oks_para_voltar=2))
+    b = _balancer(ruim)
+    for n in range(4):
+        b.placar.registrar("prov:ruim", False, motivo="HTTP 503", agora=1000 + n)
+    assert b.decisao(ruim)["ativo"] is False and "4 falhas seguidas" in b.decisao(ruim)["motivo"]
+    assert b.candidatos(Pedido("filme", tmdb=1)) == []
+    # A sonda continua testando quem a regra tirou; dois testes bons e ele volta sozinho.
+    ruim.comportamento = _ok
+    b.placar.religar("prov:ruim")  # passa a pausa do disjuntor
+    for _ in range(4):
+        b.placar.registrar("prov:ruim", False, agora=2000)
+    asyncio.run(b.sondar())
+    assert b.decisao(ruim)["ativo"] is False  # um teste bom ainda não basta
+    asyncio.run(b.sondar())
+    assert b.decisao(ruim)["ativo"] is True
+
+
+def test_regra_tira_quem_acerta_pouco():
+    from ovion.provedores.base import Regra
+    p = Falso("x", _ok, regra=Regra(acerto_minimo=0.4, tentativas_minimas=10, oks_para_voltar=3))
+    b = _balancer(p)
+    for i in range(10):
+        b.placar.registrar("prov:x", i % 4 == 0, agora=100 + i)  # 3 de 10
+    assert b.decisao(p)["ativo"] is False and "acerto" in b.decisao(p)["motivo"]
+
+
+def test_desligado_a_mao_nem_a_sonda_testa_e_ligado_a_mao_a_regra_nao_tira():
+    p = Falso("x", _ok)
+    b = _balancer(p)
+    b.config = {"x": {"modo": "desligado"}}
+    asyncio.run(b.sondar())
+    assert p.chamadas == []
+    b.config = {"x": {"modo": "ligado"}}
+    for _ in range(10):
+        b.placar.registrar("prov:x", False)
+    assert b.ligado(p)
+
+
+def test_reserva_so_entra_quando_nenhum_principal_tem():
+    from ovion.provedores.base import Regra
+    principal = Falso("principal", _ok)
+    reserva = Falso("reserva", _ok, dominios=("r.test",), regra=Regra(papel="reserva"))
+    b = _balancer(reserva, principal)
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=1)))
+    assert [f.provedor for f in fontes] == ["principal"] and reserva.chamadas == []
+    principal.comportamento = _nao_tem
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=2)))
+    assert [f.provedor for f in fontes] == ["reserva"]
+
+
+def test_ordem_automatica_portugues_primeiro_e_depois_quem_acerta():
+    original = Falso("ingles", _ok, prioridade=1, dominios=("i.test",))
+    original.idioma = "original"
+    pt1 = Falso("pt1", _ok, prioridade=1)
+    pt2 = Falso("pt2", _ok, prioridade=2, dominios=("p.test",))
+    b = _balancer(original, pt1, pt2)
+    for _ in range(8):
+        b.placar.registrar("prov:pt1", False, agora=1)
+        b.placar.registrar("prov:pt1", True, agora=1)
+        b.placar.registrar("prov:pt2", True, agora=1)
+    assert [p.id for p in b.candidatos(Pedido("filme", tmdb=1))] == ["pt2", "pt1", "ingles"]
+
+
+def test_aprende_dominio_novo_pelo_redirecionamento():
+    p = Falso("w", _ok, dominios=("warez.velho",))
+    b = _balancer(p)
+    b._aprender_dominio("warez.velho", "warez.novo")
+    b._aprender_dominio("warez.velho", "cassino.bet")  # outra marca: ignora
+    assert b.dominios(p) == ["warez.novo", "warez.velho"] and b.config_mudou
+
+
+def test_config_antiga_vira_automatica():
+    b = _balancer(Falso("x", _ok))
+    b.config = {"x": mod._migrar({"ligado": False, "prioridade": 3, "dominios": ["a.test"]})}
+    assert b.config == {"x": {"dominios": ["a.test"]}} and b.modo(b.provedor("x")) == "auto"
 
 
 def test_ordenar_poe_servidor_fora_no_fim_sem_tirar():
@@ -328,15 +410,19 @@ def test_painel_de_provedores(cliente):  # noqa: F811
     ids = [p["id"] for p in r.json()["provedores"]]
     assert ids[:2] == ["warezcdn", "vidfast"]
     vidapi = next(p for p in r.json()["provedores"] if p["id"] == "vidapi")
-    assert vidapi["ligado"] is False and r.json()["omdb"]["configurado"] is False
+    assert vidapi["papel"] == "reserva" and vidapi["controle"] == "auto" and vidapi["regra"]
+    assert r.json()["omdb"]["configurado"] is False and r.json()["ligadosNoServidor"] is True
 
     r = cliente.patch("/api/admin/provedores/warezcdn", headers=h(t),
-                      json={"prioridade": 5, "dominios": ["https://warezcdn.novo/", "warezcdn.sbs"], "ligado": True})
+                      json={"dominios": ["https://warezcdn.novo/", "warezcdn.sbs"], "controle": "desligado"})
     assert r.status_code == 200, r.text
     assert r.json()["provedor"]["dominios"] == ["warezcdn.novo", "warezcdn.sbs"]
-    assert r.json()["provedor"]["prioridade"] == 5
+    assert r.json()["provedor"]["ligado"] is False and r.json()["provedor"]["controle"] == "desligado"
+    r = cliente.patch("/api/admin/provedores/warezcdn", headers=h(t), json={"controle": "auto"})
+    assert r.json()["provedor"]["ligado"] is True and r.json()["provedor"]["controle"] == "auto"
+    assert cliente.patch("/api/admin/provedores/warezcdn", headers=h(t), json={"controle": "talvez"}).status_code in (400, 422)
     assert cliente.patch("/api/admin/provedores/warezcdn", headers=h(t), json={"dominios": ["nada de dominio"]}).status_code == 400
-    assert cliente.patch("/api/admin/provedores/naoexiste", headers=h(t), json={"ligado": False}).status_code == 404
+    assert cliente.patch("/api/admin/provedores/naoexiste", headers=h(t), json={"controle": "auto"}).status_code == 404
     # Domínios vazios: volta ao padrão.
     r = cliente.patch("/api/admin/provedores/warezcdn", headers=h(t), json={"dominios": []})
     assert r.json()["provedor"]["dominios"] == r.json()["provedor"]["dominiosPadrao"]

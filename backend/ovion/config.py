@@ -91,8 +91,10 @@ class Config:
     # Chave do OMDb (omdbapi.com/apikey.aspx): reserva de nota, sinopse e pôster quando o TMDB falha.
     omdb_chave: str = field(default_factory=lambda: os.getenv("OVION_OMDB_CHAVE", "").strip())
     # APIs de vídeo de terceiros (WarezCDN, VidFast...): o player parceiro e os títulos dele no Início.
-    # Desligado por padrão: o Ovion só toca o que o cliente adiciona. 1 liga (por sua conta e risco).
-    provedores: bool = field(default_factory=lambda: _bool("OVION_PROVEDORES", False))
+    # Ligado por padrão (dez/2026, decisão do David): o cliente não precisa adicionar nada, o Início
+    # e a busca mostram o que os parceiros têm. Cada provedor segue a sua regra automática
+    # (provedores/base.Regra). 0 desliga todos.
+    provedores: bool = field(default_factory=lambda: _bool("OVION_PROVEDORES", True))
     # O servidor confere as APIs de vídeo (WarezCDN, VidFast...) a cada 5 min. 0 = só quando o app pede.
     sondar_provedores: bool = field(default_factory=lambda: _bool("OVION_SONDAR_PROVEDORES", True))
     # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.

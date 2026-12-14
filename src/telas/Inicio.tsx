@@ -24,6 +24,7 @@ import { useEhCelular } from '../hooks/useEhCelular';
 import { useListas } from '../services/listas';
 import { assinaturaVodListas, useTemVodDeListas } from '../services/minhasListas';
 import { useTemAddons } from '../services/addons';
+import { reservasPermitidas } from '../services/balancer';
 import {
   aoMudarAndamento, lista as listaAndamento, remover as removerAndamento,
   rotuloDoAndamento, tipoDoAndamento,
@@ -298,7 +299,7 @@ export function Inicio() {
         id = (populares ?? []).flatMap((f) => f.itens).find((i) => i.titulo.toLowerCase() === ultimo.titulo.toLowerCase())?.tmdbId ?? null;
       }
       if (!id) return;
-      const itens = await parecidosCom(id, serie, { comAcervo: temVod, chaveAcervo });
+      const itens = await parecidosCom(id, serie, { comAcervo: temVod, comAddons: temAddons, chaveAcervo });
       if (vivo) setParecidos(itens.length >= 3 ? { de: ultimo.titulo, itens } : null);
     })().catch(() => {});
     return () => { vivo = false; };
@@ -408,7 +409,10 @@ export function Inicio() {
     return l;
   }, [escolhido, fichaHeroi]);
 
-  const semNada = !temVod && !temAddons;
+  // Sem lista nem addon, os provedores parceiros enchem o Início sozinhos (o cliente não preenche nada).
+  // Se nem eles responderem, volta o convite para adicionar uma lista.
+  const semNada = !temVod && !temAddons
+    && (!reservasPermitidas() || (populares !== null && populares.every((f) => !f.itens.length)));
   // TV: o topo mostra a capa em foco (VitrineTv) e as fileiras rolam por baixo.
   const tv = ehTv();
   const fileirasTv = useRef<HTMLDivElement>(null);

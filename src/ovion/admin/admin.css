@@ -1105,6 +1105,9 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 .adm-provedor-topo h3 { margin: 0; }
 .adm-provedor textarea { width: 100%; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .adm-provedor-dominios { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.adm-provedor-avancado { margin-top: 10px; }
+.adm-provedor-avancado > summary { cursor: pointer; font-size: 13px; opacity: .75; }
+.adm-provedor-avancado[open] > summary { margin-bottom: 8px; }
 .adm-provedores-intro { flex: 1 1 320px; margin: 0; }
 .adm-provedores-titulo { display: flex; align-items: center; gap: 8px; margin: 24px 0 4px; font-size: 15px; }
 
