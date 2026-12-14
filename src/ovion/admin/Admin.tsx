@@ -46,6 +46,7 @@ const Icone = {
   erros: <svg {...IC}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
+  recolher: <svg {...IC}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16M15.5 10 13.5 12l2 2" /></svg>,
   sair: <svg {...IC}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
   voltar: <svg {...IC}><path d="m15 18-6-6 6-6" /></svg>,
   seta: <svg {...IC}><path d="m9 18 6-6-6-6" /></svg>,
@@ -101,6 +102,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'whatsapp', nome: 'WhatsApp', descricao: 'Avisos e liberar pelo celular', grupo: 'Integrações', icone: Icone.whatsapp },
   { id: 'provedores', nome: 'Provedores', descricao: 'Fontes de vídeo e servidores', grupo: 'Integrações', icone: Icone.provedores },
 ];
+const CHAVE_MENU = 'ovion-admin-menu-recolhido';
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
 /** Celular: só as seções do dia a dia vão na barra de baixo; o resto fica no "Mais". */
 const ABAS_BARRA = ABAS.filter((a) => a.id === 'painel' || a.id === 'mensagens' || a.id === 'usuarios' || a.id === 'pagamentos');
@@ -2262,6 +2264,24 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
   const [planos, setPlanos] = useState<Plano[]>([]);
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [mais, setMais] = useState(false);
+  // Menu lateral recolhido (só ícones): a escolha fica guardada neste navegador.
+  const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_MENU) === '1'; } catch { return false; } });
+  const alternarMenu = useCallback(() => setRecolhido((r) => {
+    try { localStorage.setItem(CHAVE_MENU, r ? '0' : '1'); } catch { /* modo privado */ }
+    return !r;
+  }), []);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key?.toLowerCase() === 'b') {
+        const alvo = e.target as HTMLElement | null;
+        if (alvo?.closest('input, textarea, select, [contenteditable="true"]')) return;
+        e.preventDefault();
+        alternarMenu();
+      }
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [alternarMenu]);
   const [atualizacao, setAtualizacao] = useState<Atualizacao | null>(null);
   const [verAtualizacao, setVerAtualizacao] = useState(false);
   // Atualização em andamento (ou que acabou de terminar, lida depois do recarregar).
@@ -2380,19 +2400,27 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
   const naBarra = ABAS_BARRA.findIndex((a) => a.id === rota.aba);
 
   return (
-    <div className="adm">
+    <div className={recolhido ? 'adm adm-recolhido' : 'adm'}>
       <Avisos />
       <Perguntas />
-      <aside className="adm-lateral">
-        <div className="adm-marca"><MarcaOvion tamanho={38} /><div><strong>OVION</strong><small>Super admin</small></div></div>
+      <aside className="adm-lateral" aria-label="Menu do painel">
+        <div className="adm-marca">
+          <MarcaOvion tamanho={28} />
+          <div className="adm-marca-texto"><strong>OVION</strong><small>Super admin</small></div>
+          <button type="button" className="adm-recolher" onClick={alternarMenu} aria-expanded={!recolhido}
+            aria-label={recolhido ? 'Expandir menu' : 'Recolher menu'} data-dica={recolhido ? 'Expandir menu (Ctrl+B)' : undefined}
+            title={recolhido ? undefined : 'Recolher menu (Ctrl+B)'}>{Icone.recolher}</button>
+        </div>
         <nav aria-label="Seções do painel">
           {GRUPOS.map((g) => (
             <div key={g} className="adm-grupo">
               <span className="adm-grupo-nome">{g}</span>
               {ABAS.filter((a) => a.grupo === g).map((a) => (
-                <button key={a.id} className={rota.aba === a.id ? 'ativo' : ''} aria-current={rota.aba === a.id ? 'page' : undefined} onClick={() => irPara({ aba: a.id })}>
+                <button key={a.id} className={rota.aba === a.id ? 'ativo' : ''} aria-current={rota.aba === a.id ? 'page' : undefined}
+                  onClick={() => irPara({ aba: a.id })} aria-label={recolhido ? a.nome : undefined}
+                  data-dica={recolhido ? a.nome : undefined} title={recolhido ? undefined : a.descricao}>
                   <span className="adm-nav-icone">{a.icone}</span>
-                  <span className="adm-nav-texto"><strong>{a.nome}</strong><small>{a.descricao}</small></span>
+                  <span className="adm-nav-texto">{a.nome}</span>
                   {contador[a.id] !== undefined && <span className="adm-nav-conta">{contador[a.id]}</span>}
                 </button>
               ))}
@@ -2400,25 +2428,29 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
           ))}
         </nav>
         {resumo && (
-          <div className="adm-lateral-receita">
+          <button type="button" className="adm-lateral-receita" onClick={() => irPara({ aba: 'painel' })} title="Ver no Painel">
             <span>Receita mensal</span>
             <strong>{reais(resumo.receitaMensalCentavos)}</strong>
-            <small>{resumo.assinaturasAtivas} assinatura{resumo.assinaturasAtivas === 1 ? '' : 's'} ativa{resumo.assinaturasAtivas === 1 ? '' : 's'}{resumo.vencendoEm7Dias ? ` · ${resumo.vencendoEm7Dias} vencendo` : ''}</small>
-          </div>
-        )}
-        <div className="adm-eu">
-          <span className="adm-avatar">{nomeEu.charAt(0).toUpperCase()}</span>
-          <div><strong>{nomeEu}</strong><small>{eu.email}</small></div>
-        </div>
-        {atualizacao && (
-          <button className="adm-versao" onClick={() => setVerAtualizacao(true)}>
-            Versão {atualizacao.atual.versao}{atualizacao.atual.commit ? ` · ${atualizacao.atual.commit.slice(0, 7)}` : ''}
-            <span className={atualizacao.nova || atualizandoAgora ? 'nova' : ''}>{atualizando?.fase === 'pronto' ? 'Atualizado' : atualizandoAgora ? 'Atualizando…' : atualizacao.nova ? 'Atualizar' : atualizacao.nova === false ? 'Em dia' : 'Verificar'}</span>
+            <small>{resumo.assinaturasAtivas} ativa{resumo.assinaturasAtivas === 1 ? '' : 's'}{resumo.vencendoEm7Dias ? ` · ${resumo.vencendoEm7Dias} vencendo` : ''}</small>
           </button>
         )}
-        <div className="adm-lateral-acoes">
-          <a className="adm-sair" href="/home">{Icone.app}Abrir o app</a>
-          <button className="adm-sair" onClick={() => void sair()}>{Icone.sair}Sair</button>
+        <div className="adm-lateral-rodape">
+          {atualizacao && (
+            <button type="button" className="adm-versao" onClick={() => setVerAtualizacao(true)}
+              aria-label="Versão e atualizações" data-dica={recolhido ? `Versão ${atualizacao.atual.versao}` : undefined}>
+              <i className={atualizacao.nova || atualizandoAgora ? 'nova' : ''} aria-hidden="true" />
+              <span className="adm-versao-texto">Versão {atualizacao.atual.versao}{atualizacao.atual.commit ? ` · ${atualizacao.atual.commit.slice(0, 7)}` : ''}</span>
+              <span className={`adm-versao-estado${atualizacao.nova || atualizandoAgora ? ' nova' : ''}`}>{atualizando?.fase === 'pronto' ? 'Atualizado' : atualizandoAgora ? 'Atualizando…' : atualizacao.nova ? 'Atualizar' : atualizacao.nova === false ? 'Em dia' : 'Verificar'}</span>
+            </button>
+          )}
+          <div className="adm-lateral-eu">
+            <span className="adm-avatar" title={recolhido ? `${nomeEu} · ${eu.email}` : undefined}>{nomeEu.charAt(0).toUpperCase()}</span>
+            <div className="adm-lateral-eu-texto"><strong>{nomeEu}</strong><small title={eu.email}>{eu.email}</small></div>
+            <div className="adm-lateral-acoes">
+              <a href="/home" aria-label="Abrir o app" data-dica="Abrir o app">{Icone.app}</a>
+              <button type="button" onClick={() => void sair()} aria-label="Sair" data-dica="Sair">{Icone.sair}</button>
+            </div>
+          </div>
         </div>
       </aside>
       <main className="adm-principal">

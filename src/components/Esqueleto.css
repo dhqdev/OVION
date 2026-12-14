@@ -65,7 +65,7 @@
 .vod-esqueleto .fileira-trilho { gap: 16px; }
 
 /* Painel do super admin (EsqueletoAdmin). */
-.esq-adm { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 300px 1fr; background: #0a0d1f; }
+.esq-adm { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 236px 1fr; background: #0a0d1f; }
 .esq-adm-lateral { display: grid; align-content: start; gap: 12px; padding: 24px 18px; background: #11152d; border-right: 1px solid rgba(255, 255, 255, 0.08); }
 .esq-adm-marca { width: 150px; height: 38px; margin-bottom: 16px; }
 .esq-adm-aba { height: 44px; border-radius: 12px; }
