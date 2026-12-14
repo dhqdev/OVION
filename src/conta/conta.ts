@@ -570,6 +570,8 @@ export interface AssinaturaOvion {
 export interface ContaOvion {
   id: number; email: string; nome: string; papel: 'usuario' | 'admin' | 'superadmin'; ativo: boolean;
   liberado: boolean; assinatura: AssinaturaOvion | null;
+  /** Sem assinatura paga, no plano grátis (com anúncios no meio do filme). */
+  gratis?: boolean;
   /** Quantos perfis a conta pode ter (null = sem limite). */
   maxPerfis?: number | null;
   /** Sessão aberta pelo super admin ("entrar como"). */

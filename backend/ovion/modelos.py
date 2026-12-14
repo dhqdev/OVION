@@ -298,3 +298,15 @@ class ErroDoApp(Base):
     aparelhos: Mapped[int] = mapped_column(Integer, default=1)
     primeiro_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
     ultimo_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms, index=True)
+
+
+class AnuncioDia(Base):
+    """Quantos intervalos comerciais o plano grátis mostrou por dia (para o painel)."""
+    __tablename__ = "anuncios_dia"
+
+    dia: Mapped[str] = mapped_column(String(10), primary_key=True)  # 2026-12-14
+    pedidos: Mapped[int] = mapped_column(Integer, default=0)
+    exibidos: Mapped[int] = mapped_column(Integer, default=0)
+    completos: Mapped[int] = mapped_column(Integer, default=0)
+    cliques: Mapped[int] = mapped_column(Integer, default=0)
+    falhas: Mapped[int] = mapped_column(Integer, default=0)

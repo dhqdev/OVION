@@ -1,5 +1,7 @@
 import { ehTv, setaRecente } from '../plataforma/tv';
 import { relatarErro } from '../plataforma/relatarErros';
+import { IntervaloComercial } from './IntervaloComercial';
+import { useIntervalos } from '../hooks/useIntervalos';
 import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
@@ -155,6 +157,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Plano grátis: intervalo comercial no meio do filme (quem assina não vê).
+  const intervalos = useIntervalos(videoRef, movie?.id ? String(movie.id) : undefined, !!mini);
   // Falha do player vai para a aba Erros do painel (sem título nem endereço do vídeo).
   useEffect(() => { if (error) relatarErro('player', error, movie?.type === 'series' ? 'série' : 'filme'); }, [error, movie?.type]);
   const [soNosApps, setSoNosApps] = useState(false);
@@ -2078,6 +2082,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
           oQue={movie.type === 'series' ? 'este episódio' : 'este filme'}
         />
       )}
+
+      {intervalos.anuncio && <IntervaloComercial anuncio={intervalos.anuncio} aoTerminar={intervalos.terminar} />}
 
       {error && !retentando && !usarReserva && (
         <ErroPlayer

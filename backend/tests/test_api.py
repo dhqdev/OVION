@@ -24,6 +24,7 @@ def cliente(tmp_path):
         "OVION_WHATSAPP": "0",
         "OVION_ADMIN_2FA": "0",
         "OVION_ADMIN_HOST": "",
+        "OVION_PLANO_GRATIS": "0",
     })
     from ovion import config
     config.recarregar()

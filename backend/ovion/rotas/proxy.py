@@ -21,7 +21,7 @@ from starlette.background import BackgroundTask
 from .. import config as cfg
 from ..db import obter_db
 from ..deps import Erro, token_do_pedido
-from ..servicos import liberado, sessao_do_token
+from ..servicos import liberado, pode_usar_proxy, sessao_do_token
 from ..provedores.balancer import chave_host
 from ..provedores.base import host_de
 from ..provedores.saude import placar
@@ -218,6 +218,8 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
             raise Erro(401, "Entre na sua conta", "sessao")
         if not liberado(db, s.usuario):
             raise Erro(402, "Assinatura inativa", "assinatura")
+        if not pode_usar_proxy(db, s.usuario):
+            raise Erro(402, "No plano grátis este vídeo não abre. Assine para assistir.", "gratis")
     # De quem é o tráfego (o "entrar como" do super admin não conta para o cliente).
     dono = s.usuario_id if s is not None and s.por_admin_id is None else None
     db.close()  # o vídeo pode durar horas: não segura a conexão com o banco

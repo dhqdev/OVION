@@ -182,3 +182,31 @@ def test_erros_dos_aparelhos_chegam_no_painel(cliente):
 def test_saude_confere_o_banco(cliente):
     r = cliente.get("/api/saude")
     assert r.status_code == 200 and r.json()["banco"] is True
+
+
+def test_plano_gratis_com_anuncios(cliente):
+    adm = entrar(cliente, *ADMIN)
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "gil@exemplo.com", "senha": "senha-boa-1"})
+    tok = r.json()["token"]
+    assert r.json()["conta"]["liberado"] is False  # grátis desligado neste servidor de teste
+    # Liga o grátis e configura um anúncio próprio.
+    p = cliente.put("/api/admin/anuncios", headers=h(adm), json={
+        "gratisLigado": True, "video": "https://exemplo.com/anuncio.mp4", "primeiroMin": 8, "intervaloMin": 15})
+    assert p.status_code == 200 and p.json()["ajustes"]["gratisLigado"] is True
+    assert cliente.put("/api/admin/anuncios", headers=h(adm), json={"vast": "http://inseguro"}).status_code == 400
+    eu = cliente.get("/v1/eu", headers=h(tok)).json()["conta"]
+    assert eu["liberado"] is True and eu["gratis"] is True and eu["maxPerfis"] == 1
+    cfg = cliente.get("/v1/anuncios", headers=h(tok)).json()
+    assert cfg["ligado"] is True and cfg["video"].endswith("anuncio.mp4") and cfg["primeiroMin"] == 8
+    # Proxy do servidor fica fora do grátis (gasta banda), a menos que o admin libere.
+    assert cliente.get("/api/proxy?url=https://exemplo.com/a.m3u8", headers=h(tok)).status_code == 402
+    for ev in ("pedido", "exibido", "completo"):
+        assert cliente.post("/v1/anuncios/evento", headers=h(tok), json={"evento": ev}).json()["ok"]
+    dias = cliente.get("/api/admin/anuncios", headers=h(adm)).json()
+    assert dias["dias"][-1]["exibidos"] == 1 and dias["clientesNoGratis"] >= 1
+    # Quem paga não vê anúncio.
+    uid = eu["id"]
+    plano = cliente.get("/api/admin/planos", headers=h(adm)).json()["planos"][0]["id"]
+    assert cliente.post("/api/admin/assinaturas", headers=h(adm), json={"usuarioId": uid, "planoId": plano}).status_code == 200
+    assert cliente.get("/v1/anuncios", headers=h(tok)).json()["ligado"] is False
+    assert cliente.get("/v1/eu", headers=h(tok)).json()["conta"]["gratis"] is False

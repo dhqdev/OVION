@@ -111,11 +111,18 @@ def assinatura_json(a: Assinatura | None, agora: int | None = None) -> dict | No
     }
 
 
+def no_plano_gratis(db: Session, usuario: Usuario) -> bool:
+    """Usa o plano grátis com anúncios: conta ativa, sem assinatura vigente e o grátis ligado no painel."""
+    from . import anuncios
+    return (usuario.ativo and not usuario.eh_admin and assinatura_vigente(db, usuario) is None
+            and anuncios.gratis_ligado(db))
+
+
 def liberado(db: Session, usuario: Usuario) -> bool:
-    """Pode usar o app? Admins sempre; os demais com conta ativa e assinatura vigente."""
+    """Pode usar o app? Admins sempre; os demais com conta ativa e assinatura vigente, ou no plano grátis."""
     if not usuario.ativo:
         return False
-    return usuario.eh_admin or assinatura_vigente(db, usuario) is not None
+    return usuario.eh_admin or assinatura_vigente(db, usuario) is not None or no_plano_gratis(db, usuario)
 
 
 def conta_json(db: Session, u: Usuario) -> dict:
@@ -124,6 +131,8 @@ def conta_json(db: Session, u: Usuario) -> dict:
         "id": u.id, "email": u.email, "nome": u.nome, "papel": u.papel, "ativo": u.ativo,
         "liberado": liberado(db, u),
         "assinatura": assinatura_json(vig or ultima_assinatura(db, u)),
+        # Sem assinatura paga, no plano grátis (com anúncios).
+        "gratis": vig is None and no_plano_gratis(db, u),
         # Quantos perfis o app deixa criar (None = sem limite).
         "maxPerfis": max_perfis(db, u),
     }
@@ -133,7 +142,12 @@ def max_aparelhos(db: Session, u: Usuario) -> int | None:
     if u.eh_admin:
         return None
     vig = assinatura_vigente(db, u)
-    return telas_da_assinatura(vig) if vig else None
+    if vig:
+        return telas_da_assinatura(vig)
+    if no_plano_gratis(db, u):
+        from . import anuncios
+        return anuncios.telas_gratis(anuncios.ler(db))
+    return None
 
 
 PERFIS_INCLUSOS = 3
@@ -143,7 +157,22 @@ def max_perfis(db: Session, u: Usuario) -> int | None:
     if u.eh_admin:
         return None
     vig = assinatura_vigente(db, u)
-    return perfis_da_assinatura(vig) if vig else PERFIS_INCLUSOS
+    if vig:
+        return perfis_da_assinatura(vig)
+    if no_plano_gratis(db, u):
+        from . import anuncios
+        return anuncios.perfis_gratis(anuncios.ler(db))
+    return PERFIS_INCLUSOS
+
+
+def pode_usar_proxy(db: Session, usuario: Usuario) -> bool:
+    """O proxy de vídeo gasta a banda do servidor: no plano grátis, só se o super admin liberar."""
+    if not liberado(db, usuario):
+        return False
+    if no_plano_gratis(db, usuario):
+        from . import anuncios
+        return anuncios.ler(db)["gratis_proxy"] == "1"
+    return True
 
 
 def dar_teste_gratis(db: Session, u: Usuario) -> Assinatura | None:

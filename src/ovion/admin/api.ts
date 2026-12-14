@@ -181,6 +181,8 @@ export const adminApi = {
     chamarConta<{ provedor: ProvedorVideo }>('PATCH', `/api/admin/provedores/${encodeURIComponent(id)}`, d),
   testarProvedor: (id: string) => chamarConta<{ provedor: ProvedorVideo }>('POST', `/api/admin/provedores/${encodeURIComponent(id)}/testar`),
   religarServidor: (host: string) => chamarConta<{ ok: boolean }>('POST', '/api/admin/provedores/servidores/religar', { host }),
+  anuncios: () => chamarConta<PainelAnuncios>('GET', '/api/admin/anuncios'),
+  salvarAnuncios: (d: Partial<AjustesAnuncios>) => chamarConta<PainelAnuncios>('PUT', '/api/admin/anuncios', d),
   erros: (dias = 7) => chamarConta<RespErros>('GET', `/api/admin/erros${q({ dias })}`),
   limparErros: () => chamarConta('DELETE', '/api/admin/erros'),
   estado2fa: () => chamarConta<Estado2fa>('GET', '/api/admin/2fa'),
@@ -190,6 +192,14 @@ export const adminApi = {
   novosCodigos2fa: () => chamarConta<Estado2fa>('POST', '/api/admin/2fa/novos-codigos'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
+
+/** Plano grátis com anúncios (aba Anúncios). */
+export interface AjustesAnuncios {
+  gratisLigado: boolean; gratisTelas: number; gratisPerfis: number; gratisProxy: boolean;
+  vast: string; video: string; link: string; primeiroMin: number; intervaloMin: number;
+}
+export interface DiaAnuncios { dia: string; pedidos: number; exibidos: number; completos: number; cliques: number; falhas: number }
+export interface PainelAnuncios { ajustes: AjustesAnuncios; clientesNoGratis: number; dias: DiaAnuncios[] }
 
 /** Um erro que os aparelhos mandaram (iguais no mesmo dia viram uma linha). */
 export interface ErroApp {

@@ -62,6 +62,7 @@ function situacao(conta: ContaOvion | null): Situacao {
   if (!conta) return { rotulo: 'Carregando', cor: 'cinza' };
   if (conta.papel !== 'usuario') return { rotulo: 'Livre', cor: 'azul' };
   if (!conta.ativo) return { rotulo: 'Conta bloqueada', cor: 'vermelho' };
+  if (conta.gratis) return { rotulo: 'Grátis com anúncios', cor: 'azul' };
   const a = conta.assinatura;
   if (!a) return { rotulo: 'Sem assinatura', cor: 'cinza' };
   if (a.situacao === 'ativa') {
@@ -120,6 +121,7 @@ function seloDaConta(conta: ContaOvion | null): string | null {
   if (conta.papel === 'admin') return 'Admin';
   const a = conta.assinatura;
   if (a?.vigente) return a.plano?.nome || 'Assinante';
+  if (conta.gratis) return 'Grátis';
   return null;
 }
 

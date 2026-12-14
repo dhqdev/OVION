@@ -14,7 +14,7 @@ import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
-  type RespErros,
+  type RespErros, type PainelAnuncios, type AjustesAnuncios,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
   type Acesso, type AjustesPix, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
@@ -26,7 +26,7 @@ import { PortaoDoisFatores } from './DoisFatores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'whatsapp' | 'provedores';
+type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -42,6 +42,7 @@ const Icone = {
   acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
   whatsapp: <svg {...IC}><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" /><path d="M9 9.2c0 3 2.6 5.8 5.8 5.8l1.2-1.4-2-1-1 .8a4.5 4.5 0 0 1-2.4-2.4l.8-1-1-2z" /></svg>,
   provedores: <svg {...IC}><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" /></svg>,
+  anuncios: <svg {...IC}><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>,
   erros: <svg {...IC}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
@@ -93,6 +94,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
   { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Pix e comprovantes', grupo: 'Clientes', icone: Icone.pagamentos },
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
+  { id: 'anuncios', nome: 'Anúncios', descricao: 'Plano grátis e intervalos', grupo: 'Clientes', icone: Icone.anuncios },
   { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
   { id: 'erros', nome: 'Erros', descricao: 'Falhas nas TVs e no app', grupo: 'Segurança', icone: Icone.erros },
@@ -1569,6 +1571,64 @@ function Acessos({ inicial }: { inicial: string }) {
   );
 }
 
+/* ───────────── plano grátis e anúncios ───────────── */
+
+function Anuncios() {
+  const [p, setP] = useState<PainelAnuncios | null>(null);
+  const [f, setF] = useState<AjustesAnuncios | null>(null);
+  const carregar = useCallback(() => { void tentar(adminApi.anuncios).then((x) => { if (x) { setP(x); setF(x.ajustes); } }); }, []);
+  useEffect(carregar, [carregar]);
+  if (!p || !f) return <EsqueletoLinhas linhas={6} />;
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await tentar(() => adminApi.salvarAnuncios(f), 'Anúncios salvos');
+    if (r) { setP(r); setF(r.ajustes); }
+  };
+  const total = p.dias.reduce((a, d) => ({ exibidos: a.exibidos + d.exibidos, completos: a.completos + d.completos, cliques: a.cliques + d.cliques }),
+    { exibidos: 0, completos: 0, cliques: 0 });
+  const num = (v: string, min: number) => Math.max(min, Number(v) || min);
+  return (
+    <div className="adm-duas">
+      <section className="adm-bloco">
+        <h3>Plano grátis com anúncios</h3>
+        <p className="adm-fraco">Sem assinatura paga, o cliente usa o Ovion de graça e vê intervalos comerciais no meio do filme. Quem assina não vê anúncio. Hoje: <strong>{p.clientesNoGratis}</strong> cliente{p.clientesNoGratis === 1 ? '' : 's'} no grátis.</p>
+        <form className="adm-form" onSubmit={(e) => void salvar(e)}>
+          <label className="adm-check"><input type="checkbox" checked={f.gratisLigado} onChange={(e) => setF({ ...f, gratisLigado: e.target.checked })} /> Plano grátis ligado</label>
+          <div className="adm-linha">
+            <Campo rotulo="Telas ao mesmo tempo"><input type="number" min={1} max={10} value={f.gratisTelas} onChange={(e) => setF({ ...f, gratisTelas: num(e.target.value, 1) })} /></Campo>
+            <Campo rotulo="Perfis"><input type="number" min={1} max={10} value={f.gratisPerfis} onChange={(e) => setF({ ...f, gratisPerfis: num(e.target.value, 1) })} /></Campo>
+          </div>
+          <label className="adm-check"><input type="checkbox" checked={f.gratisProxy} onChange={(e) => setF({ ...f, gratisProxy: e.target.checked })} /> Deixar o grátis usar o proxy de vídeo (gasta a banda do servidor)</label>
+          <Campo rotulo="Tag VAST da rede de anúncios"><input type="url" placeholder="https://…" value={f.vast} onChange={(e) => setF({ ...f, vast: e.target.value })} /></Campo>
+          <Campo rotulo="Vídeo próprio (MP4), se a rede não mandar anúncio"><input type="url" placeholder="https://…/anuncio.mp4" value={f.video} onChange={(e) => setF({ ...f, video: e.target.value })} /></Campo>
+          <Campo rotulo="Link do vídeo próprio (opcional)"><input type="url" placeholder="https://…" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} /></Campo>
+          <div className="adm-linha">
+            <Campo rotulo="Primeiro intervalo (minutos de filme)"><input type="number" min={1} max={180} value={f.primeiroMin} onChange={(e) => setF({ ...f, primeiroMin: num(e.target.value, 1) })} /></Campo>
+            <Campo rotulo="Depois, a cada (minutos)"><input type="number" min={5} max={180} value={f.intervaloMin} onChange={(e) => setF({ ...f, intervaloMin: num(e.target.value, 5) })} /></Campo>
+          </div>
+          <div className="adm-acoes"><button className="adm-primario">Salvar</button></div>
+        </form>
+      </section>
+      <section className="adm-bloco">
+        <h3>Últimos 30 dias</h3>
+        <p><strong>{total.exibidos}</strong> anúncios exibidos · <strong>{total.completos}</strong> vistos até o fim · <strong>{total.cliques}</strong> cliques</p>
+        {p.dias.length === 0 ? <Vazio texto="Nenhum anúncio exibido ainda." /> : (
+          <Rolagem>
+            <table className="adm-tabela">
+              <thead><tr><th>Dia</th><th>Pedidos</th><th>Exibidos</th><th>Até o fim</th><th>Cliques</th><th>Falhas</th></tr></thead>
+              <tbody>{[...p.dias].reverse().map((d) => (
+                <tr key={d.dia}><td data-rotulo="Dia">{d.dia.split('-').reverse().join('/')}</td><td data-rotulo="Pedidos">{d.pedidos}</td>
+                  <td data-rotulo="Exibidos">{d.exibidos}</td><td data-rotulo="Até o fim">{d.completos}</td>
+                  <td data-rotulo="Cliques">{d.cliques}</td><td data-rotulo="Falhas">{d.falhas}</td></tr>
+              ))}</tbody>
+            </table>
+          </Rolagem>
+        )}
+      </section>
+    </div>
+  );
+}
+
 /* ───────────── erros dos aparelhos ───────────── */
 
 const NOME_TIPO_ERRO: Record<string, string> = { js: 'JavaScript', promessa: 'Promessa', player: 'Player', servidor: 'Servidor', outro: 'Outro' };
@@ -2267,6 +2327,7 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
           {rota.aba === 'erros' && <Erros />}
+          {rota.aba === 'anuncios' && <Anuncios />}
           {rota.aba === 'whatsapp' && <WhatsAppAdmin />}
           {rota.aba === 'provedores' && <Provedores />}
         </div>
