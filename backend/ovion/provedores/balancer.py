@@ -1,0 +1,273 @@
+"""O balancer: quem consultar, em que ordem, e o que fazer quando um cai."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+import time
+from collections import OrderedDict
+
+import httpx
+from sqlalchemy.orm import Session
+
+from .. import config as cfg
+from .base import FalhaPassageira, Fonte, Indisponivel, Pedido, Provedor, host_de
+from .conhecidos import criar, listas
+from .saude import Placar, placar
+
+log = logging.getLogger("ovion.provedores")
+
+#: Tempo máximo de uma consulta a um provedor, com a nova tentativa incluída.
+TEMPO_LIMITE_S = 4.0
+VALIDADE_CACHE_S = 10 * 60
+VALIDADE_CACHE_VAZIO_S = 2 * 60
+MAX_CACHE = 2000
+SONDAR_A_CADA_S = 5 * 60
+GRAVAR_A_CADA_S = 60
+AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+CHAVE_CONFIG = "provedores_config"
+CHAVE_SAUDE = "provedores_saude"
+
+
+def chave_provedor(pid: str) -> str:
+    return f"prov:{pid}"
+
+
+def chave_dominio(dominio: str) -> str:
+    return f"dom:{dominio}"
+
+
+def chave_host(host: str) -> str:
+    return f"host:{host}"
+
+
+class Balancer:
+    def __init__(self, provedores: list[Provedor], quadro: Placar) -> None:
+        self.provedores = provedores
+        self.placar = quadro
+        #: O que o super admin mudou no painel: {id: {"ligado": bool, "prioridade": int, "dominios": [..]}}.
+        self.config: dict[str, dict] = {}
+        self._cache: OrderedDict[str, tuple[float, dict[str, list[Fonte]]]] = OrderedDict()
+        self._cliente: httpx.AsyncClient | None = None
+
+    # ───── configuração ─────
+
+    def provedor(self, pid: str) -> Provedor | None:
+        return next((p for p in self.provedores if p.id == pid), None)
+
+    def ligado(self, p: Provedor) -> bool:
+        v = self.config.get(p.id, {}).get("ligado")
+        return p.ligado_padrao if v is None else bool(v)
+
+    def prioridade(self, p: Provedor) -> int:
+        v = self.config.get(p.id, {}).get("prioridade")
+        return p.prioridade if not isinstance(v, int) else v
+
+    def dominios(self, p: Provedor) -> list[str]:
+        v = self.config.get(p.id, {}).get("dominios")
+        return [d for d in v if isinstance(d, str) and d] if isinstance(v, list) and v else list(p.dominios)
+
+    def cliente(self) -> httpx.AsyncClient:
+        if self._cliente is None:
+            self._cliente = httpx.AsyncClient(timeout=httpx.Timeout(TEMPO_LIMITE_S, connect=3.0), follow_redirects=True,
+                                              headers={"user-agent": AGENTE, "accept": "application/json, */*"})
+        return self._cliente
+
+    async def fechar(self) -> None:
+        if self._cliente is not None:
+            await self._cliente.aclose()
+            self._cliente = None
+
+    def limpar_cache(self) -> None:
+        self._cache.clear()
+        listas.zerar()
+
+    # ───── consultar ─────
+
+    def _dominios_em_ordem(self, p: Provedor) -> list[str]:
+        """Os domínios de pé primeiro, na ordem configurada; os que estão fora vão para o fim."""
+        doms = self.dominios(p)
+        return sorted(doms, key=lambda d: not self.placar.disponivel(chave_dominio(d)))
+
+    def candidatos(self, pedido: Pedido) -> list[Provedor]:
+        lista = [p for p in self.provedores if self.ligado(p) and p.cobre(pedido)]
+        return sorted(lista, key=lambda p: (self.prioridade(p), -self.placar.nota(chave_provedor(p.id))))
+
+    async def _consultar(self, p: Provedor, pedido: Pedido | None) -> list[Fonte]:
+        """Pergunta a um provedor, trocando de domínio ou tentando de novo em erro passageiro.
+
+        `pedido` None = só a sonda do provedor.
+        """
+        inicio = time.monotonic()
+        ultimo_erro = ""
+        doms = self._dominios_em_ordem(p)
+        tentativas = doms if len(doms) > 1 else doms * 2
+        for n, dominio in enumerate(tentativas):
+            restante = TEMPO_LIMITE_S - (time.monotonic() - inicio)
+            if restante <= 0.3:
+                break
+            base = f"https://{dominio}"
+            t0 = time.monotonic()
+            try:
+                if pedido is None:
+                    await asyncio.wait_for(p.sondar(base, self.cliente()), timeout=restante)
+                    fontes: list[Fonte] = []
+                else:
+                    fontes = await asyncio.wait_for(p.fontes(pedido, base, self.cliente()), timeout=restante)
+            except Indisponivel:
+                fontes = []
+            except (FalhaPassageira, httpx.HTTPError, asyncio.TimeoutError, ValueError) as e:
+                ultimo_erro = f"{dominio}: {type(e).__name__} {e}".strip()[:200]
+                self.placar.registrar(chave_dominio(dominio), False, motivo=ultimo_erro)
+                if n + 1 < len(tentativas):
+                    await asyncio.sleep(random.uniform(0.1, 0.3))
+                continue
+            except Exception as e:  # noqa: BLE001 - um provedor com defeito não derruba os outros
+                log.exception("provedor %s falhou", p.id)
+                ultimo_erro = f"{dominio}: erro interno {type(e).__name__}"
+                self.placar.registrar(chave_dominio(dominio), False, motivo=ultimo_erro)
+                break
+            ms = (time.monotonic() - t0) * 1000
+            self.placar.registrar(chave_dominio(dominio), True, ms)
+            self.placar.registrar(chave_provedor(p.id), True, ms)
+            return fontes
+        self.placar.registrar(chave_provedor(p.id), False, motivo=ultimo_erro or "tempo esgotado")
+        return []
+
+    async def fontes(self, pedido: Pedido, usar_cache: bool = True) -> tuple[list[Fonte], list[dict]]:
+        """As fontes do título em ordem, e um resumo de cada provedor (para o app e o painel)."""
+        agora = time.time()
+        candidatos = self.candidatos(pedido)
+        guardado = self._cache.get(pedido.chave()) if usar_cache else None
+        por_prov: dict[str, list[Fonte]] = {}
+        if guardado and guardado[0] > agora:
+            por_prov = dict(guardado[1])
+        faltam = [p for p in candidatos if p.id not in por_prov and self.placar.disponivel(chave_provedor(p.id))]
+        if faltam:
+            resultados = await asyncio.gather(*(self._consultar(p, pedido) for p in faltam))
+            for p, r in zip(faltam, resultados):
+                por_prov[p.id] = r
+            validade = VALIDADE_CACHE_S if any(por_prov.values()) else VALIDADE_CACHE_VAZIO_S
+            self._cache[pedido.chave()] = (agora + validade, por_prov)
+            self._cache.move_to_end(pedido.chave())
+            while len(self._cache) > MAX_CACHE:
+                self._cache.popitem(last=False)
+        saida: list[Fonte] = []
+        vistas: set[str] = set()
+        resumo: list[dict] = []
+        for p in candidatos:
+            chave = chave_provedor(p.id)
+            achou = por_prov.get(p.id, [])
+            resumo.append({"id": p.id, "nome": p.nome, "situacao": self.placar.situacao(chave), "fontes": len(achou)})
+            if not self.placar.disponivel(chave):
+                continue
+            for f in achou:
+                if f.url not in vistas:
+                    vistas.add(f.url)
+                    saida.append(f)
+        return saida, resumo
+
+    # ───── servidores de vídeo (hosts dos links) ─────
+
+    def ordenar(self, urls: list[str]) -> tuple[list[str], list[str]]:
+        """Reordena links pela saúde do servidor, sem tirar nenhum.
+
+        Fica a ordem publicada (a melhor fonte primeiro) dentro de cada grupo: servidores bons
+        ou sem notícia, depois os instáveis, por último os que estão fora agora. Devolve também
+        a lista dos que estão fora.
+        """
+        def grupo(u: str) -> int:
+            sit = self.placar.situacao(chave_host(host_de(u)))
+            return 2 if sit == "fora" else 1 if sit == "instavel" else 0
+        ordenadas = sorted(urls, key=grupo)
+        return ordenadas, [u for u in urls if grupo(u) == 2]
+
+    def relatar(self, url: str, ok: bool, motivo: str = "", ms: float | None = None, relator: str | None = None,
+                provedor: str | None = None) -> bool:
+        """O app contou se a fonte tocou. Vale para o servidor do link e, se veio de um provedor, para ele."""
+        contou = False
+        host = host_de(url)
+        if host:
+            contou = self.placar.registrar(chave_host(host), ok, ms, motivo, relator=relator)
+        p = self.provedor(provedor or "")
+        if p is not None:
+            contou = self.placar.registrar(chave_provedor(p.id), ok, ms, motivo, relator=relator) or contou
+        return contou
+
+    # ───── sonda e gravação ─────
+
+    async def sondar(self) -> list[dict]:
+        ligados = [p for p in self.provedores if self.ligado(p)]
+        await asyncio.gather(*(self._consultar(p, None) for p in ligados))
+        return [{"id": p.id, "situacao": self.placar.situacao(chave_provedor(p.id))} for p in ligados]
+
+    async def sondar_um(self, pid: str) -> dict | None:
+        p = self.provedor(pid)
+        if p is None:
+            return None
+        await self._consultar(p, None)
+        e = self.placar.estado(chave_provedor(p.id))
+        return e.json() if e else None
+
+    def carregar(self, db: Session) -> None:
+        from ..modelos import Ajuste
+        self.config = {}
+        for chave, destino in ((CHAVE_CONFIG, "config"), (CHAVE_SAUDE, "saude")):
+            a = db.get(Ajuste, chave)
+            if a is None or not a.valor:
+                continue
+            try:
+                dados = json.loads(a.valor)
+            except ValueError:
+                continue
+            if destino == "config" and isinstance(dados, dict):
+                self.config = {k: v for k, v in dados.items() if isinstance(v, dict)}
+            elif destino == "saude":
+                self.placar.importar(dados)
+
+    def gravar(self, db: Session, so_config: bool = False) -> None:
+        from ..modelos import Ajuste
+        valores = {CHAVE_CONFIG: json.dumps(self.config, ensure_ascii=False)}
+        if not so_config:
+            valores[CHAVE_SAUDE] = json.dumps(self.placar.exportar(), separators=(",", ":"))
+            self.placar.mudou = False
+        for chave, valor in valores.items():
+            a = db.get(Ajuste, chave)
+            if a is None:
+                db.add(Ajuste(chave=chave, valor=valor))
+            else:
+                a.valor = valor
+        db.commit()
+
+
+balancer = Balancer(criar(), placar)
+
+
+def gravar_agora(fabrica) -> None:  # noqa: ANN001
+    db = fabrica()
+    try:
+        balancer.gravar(db)
+    except Exception:  # noqa: BLE001
+        log.exception("não deu para gravar a saúde dos provedores")
+    finally:
+        db.close()
+
+
+async def laco() -> None:
+    """Sonda os provedores a cada 5 min e grava o placar a cada minuto (ver main.ciclo)."""
+    from ..db import sessao
+    ultima_sonda = 0.0
+    while True:
+        await asyncio.sleep(GRAVAR_A_CADA_S if ultima_sonda else 20)
+        if cfg.config.sondar_provedores and time.monotonic() - ultima_sonda >= SONDAR_A_CADA_S - 1:
+            try:
+                await balancer.sondar()
+            except Exception:  # noqa: BLE001
+                log.exception("sonda dos provedores falhou")
+            ultima_sonda = time.monotonic()
+        elif not ultima_sonda:
+            ultima_sonda = time.monotonic()
+        if balancer.placar.mudou:
+            await asyncio.to_thread(gravar_agora, sessao)

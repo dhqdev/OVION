@@ -22,6 +22,9 @@ from .. import config as cfg
 from ..db import obter_db
 from ..deps import Erro, token_do_pedido
 from ..servicos import liberado, sessao_do_token
+from ..provedores.balancer import chave_host
+from ..provedores.base import host_de
+from ..provedores.saude import placar
 from ..uso import somar_trafego
 
 rotas = APIRouter(tags=["proxy"])
@@ -186,6 +189,15 @@ async def _contando(resp: httpx.Response, dono: int | None):
         somar_trafego(dono, total, 1)
 
 
+def _anotar_saude(url: str, ok: bool, motivo: str, dono: int | None) -> None:
+    """O proxy também vê quando um servidor de vídeo cai: conta para o placar (ver provedores/saude.py).
+
+    Uma vez a cada 30 s por conta e servidor, para um vídeo com milhares de pedaços não pesar."""
+    host = host_de(url)
+    if host:
+        placar.registrar(chave_host(host), ok, motivo=motivo, relator=f"proxy:{dono}")
+
+
 @rotas.options("/api/proxy")
 def proxy_options() -> Response:
     r = Response(status_code=204)
@@ -232,6 +244,7 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
         try:
             resp = await c.send(pedido, stream=True)
         except httpx.HTTPError as e:
+            _anotar_saude(atual, False, f"{type(e).__name__}", dono)
             return _cors(JSONResponse({"erro": "origem", "mensagem": f"Origem não respondeu: {type(e).__name__}"},
                                       status_code=502))
         if resp.is_redirect and resp.headers.get("location"):
@@ -240,6 +253,10 @@ async def proxy(req: Request, db: Session = Depends(obter_db)) -> Response:
             continue
         break
     assert resp is not None
+    if resp.status_code >= 500:
+        _anotar_saude(atual, False, f"HTTP {resp.status_code}", dono)
+    elif resp.status_code < 400 and req.headers.get("range", "bytes=0-").startswith("bytes=0-"):
+        _anotar_saude(atual, True, "", dono)
 
     tipo = resp.headers.get("content-type", "")
     if req.method == "GET" and resp.status_code < 400 and _eh_playlist(atual, tipo) and req.query_params.get("raw") != "1":

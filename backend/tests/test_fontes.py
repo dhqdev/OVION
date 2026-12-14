@@ -1,0 +1,314 @@
+"""Balancer de provedores: placar, disjuntor, failover e rotas /api/fontes."""
+from __future__ import annotations
+
+import asyncio
+import json
+
+import httpx
+import pytest
+
+from ovion.provedores import balancer as mod
+from ovion.provedores.base import FalhaPassageira, Fonte, Indisponivel, Pedido, Provedor, nome_de_canal
+from ovion.provedores.conhecidos import VidFast, WarezCdn, listas
+from ovion.provedores.saude import FALHAS_PARA_ABRIR, PAUSA_INICIAL_S, Placar
+
+from test_api import ADMIN, cliente, entrar, h  # noqa: F401  (fixture)
+
+
+@pytest.fixture(autouse=True)
+def _limpo(monkeypatch):
+    monkeypatch.setenv("OVION_SONDAR_PROVEDORES", "0")
+    original = list(mod.balancer.provedores)
+    mod.balancer.placar.zerar()
+    mod.balancer.config = {}
+    mod.balancer.limpar_cache()
+    yield
+    mod.balancer.provedores = original
+    mod.balancer.placar.zerar()
+    mod.balancer.config = {}
+    mod.balancer.limpar_cache()
+
+
+# ───────── placar e disjuntor ─────────
+
+def test_disjuntor_abre_dobra_e_fecha():
+    p = Placar()
+    for i in range(FALHAS_PARA_ABRIR - 1):
+        p.registrar("host:a", False, agora=100 + i)
+    assert p.disponivel("host:a", agora=103)
+    p.registrar("host:a", False, motivo="HTTP 502", agora=103)
+    assert not p.disponivel("host:a", agora=104)
+    assert p.situacao("host:a", agora=104) == "fora"
+    # Passou a pausa: a próxima tentativa decide. Falhou de novo: pausa dobra.
+    depois = 103 + PAUSA_INICIAL_S + 1
+    assert p.disponivel("host:a", agora=depois)
+    assert p.situacao("host:a", agora=depois) == "testando"
+    p.registrar("host:a", False, agora=depois)
+    assert not p.disponivel("host:a", agora=depois + PAUSA_INICIAL_S + 1)
+    assert p.disponivel("host:a", agora=depois + 2 * PAUSA_INICIAL_S + 1)
+    # Deu certo: sai do disjuntor, mas segue "instável" até o histórico recente melhorar.
+    p.registrar("host:a", True, ms=300, agora=depois + 100)
+    assert p.disponivel("host:a", agora=depois + 100)
+    assert p.situacao("host:a", agora=depois + 100) == "instavel"
+    assert p.estado("host:a").falhas_seguidas == 0
+    for n in range(6):
+        p.registrar("host:a", True, agora=depois + 101 + n)
+    assert p.situacao("host:a", agora=depois + 200) == "ok"
+
+
+def test_mesmo_relator_conta_uma_vez_a_cada_30s():
+    p = Placar()
+    assert p.registrar("host:a", False, relator="u1", agora=10)
+    assert not p.registrar("host:a", False, relator="u1", agora=20)
+    assert p.registrar("host:a", False, relator="u2", agora=20)
+    assert p.registrar("host:a", False, relator="u1", agora=41)
+    assert p.estado("host:a").falhas == 3
+
+
+def test_placar_vai_e_volta_do_banco():
+    p = Placar()
+    for _ in range(3):
+        p.registrar("prov:x", False, motivo="caiu")
+    p.registrar("host:b", True, ms=120)
+    q = Placar()
+    q.importar(json.loads(json.dumps(p.exportar())))
+    assert not q.disponivel("prov:x")
+    assert q.estado("host:b").sucessos == 1 and q.estado("prov:x").ultimo_erro == "caiu"
+
+
+def test_nome_de_canal():
+    assert nome_de_canal("GLOBO SP FHD") == nome_de_canal("Globo SP") == "globosp"
+    assert nome_de_canal("SporTV 2 [Alt] (H265)") == "sportv2"
+    assert nome_de_canal("Canal Ç&A") == "canalcea"
+
+
+# ───────── balancer com provedores falsos ─────────
+
+class Falso(Provedor):
+    def __init__(self, pid, comportamento, prioridade=50, dominios=("a.test",), **kw):
+        super().__init__(pid, pid.title(), frozenset({"filme", "serie"}), "iframe", "pt-BR", dominios,
+                         prioridade=prioridade, sonda=Pedido("filme", tmdb=1), **kw)
+        self.comportamento = comportamento
+        self.chamadas: list[str] = []
+
+    async def fontes(self, pedido, base, cliente):
+        self.chamadas.append(base)
+        return await self.comportamento(self, pedido, base)
+
+
+async def _ok(p, pedido, base):
+    return [Fonte(f"{base}/v/{pedido.tmdb}", "iframe", p.id)]
+
+
+async def _cai(p, pedido, base):
+    raise FalhaPassageira("HTTP 503")
+
+
+async def _nao_tem(p, pedido, base):
+    raise Indisponivel("fora da lista")
+
+
+async def _lento(p, pedido, base):
+    await asyncio.sleep(10)
+    return []
+
+
+def _balancer(*provs) -> mod.Balancer:
+    return mod.Balancer(list(provs), Placar())
+
+
+def test_ordem_por_prioridade_e_failover():
+    b = _balancer(Falso("segundo", _ok, prioridade=20, dominios=("b.test",)), Falso("primeiro", _cai, prioridade=10))
+    fontes, resumo = asyncio.run(b.fontes(Pedido("filme", tmdb=7)))
+    assert [f.provedor for f in fontes] == ["segundo"]
+    assert [r["id"] for r in resumo] == ["primeiro", "segundo"]
+    # Tentou de novo uma vez no mesmo domínio antes de desistir.
+    assert len(b.provedor("primeiro").chamadas) == 2
+    assert b.placar.estado("prov:primeiro").falhas == 1
+
+
+def test_provedor_que_cai_sai_da_fila_e_volta():
+    ruim = Falso("ruim", _cai, prioridade=10)
+    b = _balancer(ruim, Falso("bom", _ok, prioridade=20, dominios=("b.test",)))
+    for n in range(FALHAS_PARA_ABRIR):
+        asyncio.run(b.fontes(Pedido("filme", tmdb=100 + n)))
+    assert not b.placar.disponivel("prov:ruim")
+    antes = len(ruim.chamadas)
+    fontes, resumo = asyncio.run(b.fontes(Pedido("filme", tmdb=999)))
+    assert len(ruim.chamadas) == antes  # disjuntor aberto: nem pergunta
+    assert [f.provedor for f in fontes] == ["bom"]
+    assert resumo[0]["situacao"] == "fora"
+    b.placar.religar("prov:ruim")
+    ruim.comportamento = _ok
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=1000)))
+    assert [f.provedor for f in fontes] == ["ruim", "bom"]
+
+
+def test_troca_de_dominio_quando_um_cai():
+    async def so_o_segundo(p, pedido, base):
+        if "velho" in base:
+            raise httpx.ConnectError("sem rota")
+        return await _ok(p, pedido, base)
+    p = Falso("w", so_o_segundo, dominios=("velho.test", "novo.test"))
+    b = _balancer(p)
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=5)))
+    assert fontes[0].url == "https://novo.test/v/5"
+    assert b.placar.estado("dom:velho.test").falhas == 1
+    assert b.placar.estado("prov:w").sucessos == 1
+
+
+def test_titulo_que_nao_existe_nao_e_falha_e_fica_no_cache():
+    p = Falso("x", _nao_tem)
+    b = _balancer(p)
+    assert asyncio.run(b.fontes(Pedido("filme", tmdb=3)))[0] == []
+    assert b.placar.situacao("prov:x") == "ok"
+    asyncio.run(b.fontes(Pedido("filme", tmdb=3)))
+    assert len(p.chamadas) == 1
+
+
+def test_provedor_lento_nao_segura_os_outros(monkeypatch):
+    monkeypatch.setattr(mod, "TEMPO_LIMITE_S", 0.5)
+    b = _balancer(Falso("lento", _lento, prioridade=1), Falso("rapido", _ok, prioridade=2, dominios=("r.test",)))
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=9)))
+    assert [f.provedor for f in fontes] == ["rapido"]
+    assert b.placar.estado("prov:lento").falhas == 1
+
+
+def test_desligado_no_painel_nao_e_consultado():
+    p = Falso("x", _ok)
+    b = _balancer(p)
+    b.config = {"x": {"ligado": False}}
+    assert asyncio.run(b.fontes(Pedido("filme", tmdb=3)))[0] == []
+    assert p.chamadas == []
+
+
+def test_ordenar_poe_servidor_fora_no_fim_sem_tirar():
+    b = _balancer()
+    for _ in range(FALHAS_PARA_ABRIR):
+        b.placar.registrar("host:caiu.test", False)
+    for _ in range(6):
+        b.placar.registrar("host:instavel.test", False, agora=1)
+        b.placar.registrar("host:instavel.test", True, agora=1)
+    b.placar.registrar("host:instavel.test", False, agora=2)
+    b.placar.registrar("host:instavel.test", False, agora=3)
+    urls = ["http://caiu.test/1.mp4", "http://instavel.test/2.mp4", "http://bom.test/3.mp4", "http://novo.test/4.mp4"]
+    ordenadas, fora = b.ordenar(urls)
+    assert ordenadas == ["http://bom.test/3.mp4", "http://novo.test/4.mp4", "http://instavel.test/2.mp4",
+                         "http://caiu.test/1.mp4"]
+    assert fora == ["http://caiu.test/1.mp4"]
+
+
+# ───────── provedores de verdade, com a rede simulada ─────────
+
+def _cliente_falso(rotas: dict[str, object]) -> httpx.AsyncClient:
+    def responder(req: httpx.Request) -> httpx.Response:
+        chave = req.url.path + ("?" + req.url.params.get("category", "") if req.url.params.get("category") else "")
+        corpo = rotas.get(chave)
+        if corpo is None:
+            return httpx.Response(404)
+        if isinstance(corpo, int):
+            return httpx.Response(corpo)
+        return httpx.Response(200, json=corpo)
+    return httpx.AsyncClient(transport=httpx.MockTransport(responder))
+
+
+def test_warezcdn_usa_a_lista_e_acha_canal_pelo_nome():
+    listas.zerar()
+    w = WarezCdn("warezcdn", "WarezCDN", frozenset({"filme", "serie", "canal"}), "iframe", "pt-BR", ("w.test",))
+    c = _cliente_falso({
+        "/lista?filme": ["550", "598"], "/lista?serie": ["1396"], "/lista?anime": ["37854"], "/lista?dorama": [],
+        "/lista?canais": {"success": True, "data": [{"id": "globosp", "name": "Globo SP", "logo_url": "https://w.test/img/g.png",
+                                                     "embed_url": "https://w.test/canal/globosp"}]},
+    })
+
+    async def rodar():
+        filme = await w.fontes(Pedido("filme", tmdb=550), "https://w.test", c)
+        serie = await w.fontes(Pedido("serie", tmdb=1396, temporada=2, episodio=3), "https://w.test", c)
+        anime = await w.fontes(Pedido("serie", tmdb=37854, temporada=1, episodio=1), "https://w.test", c)
+        canal = await w.fontes(Pedido("canal", canal="GLOBO SP FHD"), "https://w.test", c)
+        with pytest.raises(Indisponivel):
+            await w.fontes(Pedido("filme", tmdb=1), "https://w.test", c)
+        with pytest.raises(Indisponivel):
+            await w.fontes(Pedido("canal", canal="Canal Que Não Existe"), "https://w.test", c)
+        return filme, serie, anime, canal
+
+    filme, serie, anime, canal = asyncio.run(rodar())
+    assert filme[0].url == "https://w.test/filme/550#noLink" and filme[0].modo == "iframe"
+    assert serie[0].url == "https://w.test/serie/1396/2/3#noLink#noEpList"
+    assert anime[0].url.startswith("https://w.test/serie/37854/1/1")
+    assert canal[0].url == "https://w.test/canal/globosp#noLink" and canal[0].logo
+
+
+def test_vidfast_respeita_a_disponibilidade():
+    v = VidFast("vidfast", "VidFast", frozenset({"filme", "serie"}), "iframe", "original", ("p.test",))
+    c = _cliente_falso({"/v1/availability/movie/550": {"available": True},
+                        "/v1/availability/movie/1": {"available": False},
+                        "/v1/availability/tv/1396/1/1": 503})
+
+    async def rodar():
+        ok = await v.fontes(Pedido("filme", tmdb=550), "https://p.test", c)
+        with pytest.raises(Indisponivel):
+            await v.fontes(Pedido("filme", tmdb=1), "https://p.test", c)
+        with pytest.raises(FalhaPassageira):
+            await v.fontes(Pedido("serie", tmdb=1396, temporada=1, episodio=1), "https://p.test", c)
+        return ok
+
+    ok = asyncio.run(rodar())
+    assert ok[0].url == "https://p.test/movie/550?autoPlay=true"
+    assert not v.cobre(Pedido("filme", imdb="tt0137523"))
+
+
+# ───────── rotas ─────────
+
+def test_rotas_de_fontes(cliente):  # noqa: F811
+    assert cliente.get("/api/fontes?tipo=filme&tmdb=550").status_code == 401
+    t = entrar(cliente, *ADMIN)
+    mod.balancer.provedores = [Falso("falso", _ok)]
+    r = cliente.get("/api/fontes?tipo=filme&tmdb=550", headers=h(t))
+    assert r.status_code == 200, r.text
+    assert r.json()["fontes"] == [{"url": "https://a.test/v/550", "modo": "iframe", "provedor": "falso",
+                                   "versao": "", "rotulo": ""}]
+    assert cliente.get("/api/fontes?tipo=filme&imdb=nada", headers=h(t)).status_code == 400
+
+    r = cliente.post("/api/fontes/relato", headers=h(t), json={"url": "http://x.test/a.mp4", "ok": False, "motivo": "rede"})
+    assert r.json() == {"ok": True, "contou": True}
+    r = cliente.post("/api/fontes/relato", headers=h(t), json={"url": "http://x.test/b.mp4", "ok": False})
+    assert r.json()["contou"] is False  # mesma conta, mesmo servidor, menos de 30 s
+    r = cliente.post("/api/fontes/ordenar", headers=h(t), json={"urls": ["http://x.test/a.mp4", "http://y.test/b.mp4"]})
+    assert r.json()["urls"] == ["http://x.test/a.mp4", "http://y.test/b.mp4"]
+
+    assert cliente.get("/api/info/omdb?imdb=tt0137523", headers=h(t)).status_code == 404
+
+
+def test_cliente_sem_assinatura_nao_usa(cliente):  # noqa: F811
+    r = cliente.post("/v1/senha/cadastrar", json={"email": "bia@exemplo.com", "senha": "senha-boa-1"})
+    tok = r.json()["token"]
+    assert cliente.get("/api/fontes?tipo=filme&tmdb=550", headers=h(tok)).status_code == 402
+    assert cliente.post("/api/fontes/relato", headers=h(tok), json={"url": "http://x.test/a", "ok": False}).status_code == 402
+    assert cliente.get("/api/admin/provedores", headers=h(tok)).status_code == 403
+
+
+def test_painel_de_provedores(cliente):  # noqa: F811
+    t = entrar(cliente, *ADMIN)
+    r = cliente.get("/api/admin/provedores", headers=h(t))
+    assert r.status_code == 200
+    ids = [p["id"] for p in r.json()["provedores"]]
+    assert ids[:2] == ["warezcdn", "vidfast"]
+    vidapi = next(p for p in r.json()["provedores"] if p["id"] == "vidapi")
+    assert vidapi["ligado"] is False and r.json()["omdb"]["configurado"] is False
+
+    r = cliente.patch("/api/admin/provedores/warezcdn", headers=h(t),
+                      json={"prioridade": 5, "dominios": ["https://warezcdn.novo/", "warezcdn.sbs"], "ligado": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["provedor"]["dominios"] == ["warezcdn.novo", "warezcdn.sbs"]
+    assert r.json()["provedor"]["prioridade"] == 5
+    assert cliente.patch("/api/admin/provedores/warezcdn", headers=h(t), json={"dominios": ["nada de dominio"]}).status_code == 400
+    assert cliente.patch("/api/admin/provedores/naoexiste", headers=h(t), json={"ligado": False}).status_code == 404
+    # Domínios vazios: volta ao padrão.
+    r = cliente.patch("/api/admin/provedores/warezcdn", headers=h(t), json={"dominios": []})
+    assert r.json()["provedor"]["dominios"] == r.json()["provedor"]["dominiosPadrao"]
+
+    mod.balancer.placar.registrar("host:caiu.test", False)
+    r = cliente.get("/api/admin/provedores", headers=h(t))
+    assert r.json()["servidores"][0]["host"] == "caiu.test"
+    assert cliente.post("/api/admin/provedores/servidores/religar", headers=h(t), json={"host": "caiu.test"}).json() == {"ok": True}

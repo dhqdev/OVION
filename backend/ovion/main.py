@@ -17,7 +17,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__, atualizacao, db, uso, whatsapp
 from . import config as cfg
 from .protecao import Protecao
-from .rotas import acervo, acervo_tv, admin, chat, conta, proxy, tmdb
+from .provedores import balancer as provedores
+from .provedores import omdb
+from .rotas import acervo, acervo_tv, admin, chat, conta, fontes, proxy, tmdb
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -35,6 +37,7 @@ def preparar_banco() -> None:
         garantir_planos_iniciais(s)
         atualizar_planos_padrao(s)
         limpar_rastros_de_apagados(s)
+        provedores.balancer.carregar(s)
     finally:
         s.close()
 
@@ -45,14 +48,19 @@ async def ciclo(_: FastAPI):
     log.info("Ovion %s no ar%s", __version__, f" (commit {atualizacao.COMMIT[:7]})" if atualizacao.COMMIT else "")
     gravando = asyncio.create_task(uso.laco_de_gravacao())
     atualizando = asyncio.create_task(atualizacao.laco_automatico())
+    sondando = asyncio.create_task(provedores.laco())
     whatsapp.iniciar()
     yield
     gravando.cancel()
     atualizando.cancel()
+    sondando.cancel()
     await whatsapp.parar()
     uso.gravar_agora(db.sessao)  # o tráfego somado em memória não se perde ao reiniciar
+    provedores.gravar_agora(db.sessao)  # o placar dos servidores também
     await proxy.fechar_cliente()
     await tmdb.fechar_cliente()
+    await provedores.balancer.fechar()
+    await omdb.fechar()
 
 
 def criar_app() -> FastAPI:
@@ -108,6 +116,8 @@ def criar_app() -> FastAPI:
     app.include_router(tmdb.rotas)
     app.include_router(acervo.rotas)
     app.include_router(acervo_tv.rotas)
+    app.include_router(fontes.rotas)
+    app.include_router(fontes.admin)
     app.include_router(rotas_whatsapp.rotas)
 
     from pathlib import Path

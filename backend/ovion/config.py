@@ -68,6 +68,10 @@ class Config:
     tmdb_chaves: list[str] = field(default_factory=lambda: list(dict.fromkeys(
         [c.strip() for c in os.getenv("OVION_TMDB_CHAVE", "").split(",") if c.strip()]
         + [c.strip() for c in os.getenv("OVION_TMDB_CHAVE_RESERVA", "15d2ea6d0dc1d476efbca3eba2b9bbfb").split(",") if c.strip()])))
+    # Chave do OMDb (omdbapi.com/apikey.aspx): reserva de nota, sinopse e pôster quando o TMDB falha.
+    omdb_chave: str = field(default_factory=lambda: os.getenv("OVION_OMDB_CHAVE", "").strip())
+    # O servidor confere as APIs de vídeo (WarezCDN, VidFast...) a cada 5 min. 0 = só quando o app pede.
+    sondar_provedores: bool = field(default_factory=lambda: _bool("OVION_SONDAR_PROVEDORES", True))
     # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
     imagem_atualizacao: str = field(default_factory=lambda: os.getenv("OVION_IMAGEM_ATUALIZACAO", "ghcr.io/dhqdev/ovion:latest").strip())
     # Botão "Atualizar agora": webhook que baixa a imagem nova e reinicia (Portainer: webhook do serviço;
