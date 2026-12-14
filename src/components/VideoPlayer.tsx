@@ -17,6 +17,7 @@ import { iniciarVigiaAoVivo, type VigiaAoVivoHandle, type LatenciaInfo } from '.
 import './VideoPlayer.css';
 import './AvisoApp.css';
 import { ehTv } from '../plataforma/tv';
+import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { BotaoModoTela } from './BotaoModoTela';
 import { ErroPlayer } from './ErroPlayer';
 import { useModoTela } from '../hooks/useModoTela';
@@ -1527,6 +1528,17 @@ export const VideoPlayer = memo(function VideoPlayer({
                   <>
                     <h3>Transmitir para dispositivo</h3>
                     <p>Escolha como deseja transmitir "{channel.name}"</p>
+                    {!ehTv() && (
+                      <AbrirNaTv
+                        montarPedido={() => ({ tipo: 'canal', canal: channel.id })}
+                        aoEnviar={(tv) => {
+                          try { videoRef.current?.pause(); } catch { /* já parado */ }
+                          setShowCastModal(false);
+                          setCastMessage(`Abrindo em ${tv}`);
+                          setTimeout(() => setCastMessage(null), 4000);
+                        }}
+                      />
+                    )}
                     
                     <div className="cast-options">
                       {castService.getAvailableMethods(channel.url).map((method) => (

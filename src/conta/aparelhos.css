@@ -11,3 +11,8 @@
   display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
   background: rgba(45, 212, 191, 0.15); color: #4fe3d0; font-size: 0.75rem; font-weight: 600; vertical-align: middle;
 }
+
+/* "Abrir na TV" dentro do Transmitir do player. */
+.abrir-na-tv { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; text-align: left; }
+.abrir-na-tv-titulo { font-size: 0.95rem; }
+.abrir-na-tv .conta-dica, .abrir-na-tv .conta-erro { margin: 0; }

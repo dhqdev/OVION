@@ -935,3 +935,34 @@ def test_dono_ve_e_tira_aparelhos(cliente):
     # Os acessos da própria conta, e só dela.
     acessos = cliente.get("/v1/acessos", headers=h(cel)).json()["acessos"]
     assert len(acessos) == 2 and all(a["sucesso"] for a in acessos)
+
+
+def test_abrir_na_tv(cliente):
+    from ovion import comandos
+    comandos._fila.clear(); comandos._visto.clear(); comandos._acordar.clear()
+    t = entrar(cliente, *ADMIN)
+    mensal = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}["Mensal"]
+    cliente.post("/api/admin/usuarios", headers=h(t), json={"email": "casa@ex.com", "senha": "SenhaBoa123", "planoId": mensal["id"]})
+    cel, tv = entrar(cliente, "casa@ex.com", "SenhaBoa123"), entrar(cliente, "casa@ex.com", "SenhaBoa123")
+    tv_id = [a for a in cliente.get("/v1/aparelhos", headers=h(tv)).json()["aparelhos"] if a["este"]][0]["id"]
+    filme = {"tipo": "vod", "item": {"tipo": "f", "titulo": "Filme X", "letra": "F", "ano": "2020", "capa": ""}, "pos": 600000, "lixo": 1}
+    # TV sem o Ovion aberto: o celular fica sabendo.
+    r = cliente.post(f"/v1/aparelhos/{tv_id}/abrir", headers=h(cel), json=filme)
+    assert r.status_code == 409 and r.json()["erro"] == "tv-fechada"
+    # A TV abre o app e passa a esperar.
+    assert cliente.get("/v1/comandos?espera=0", headers=h(tv)).json()["comandos"] == []
+    assert [a for a in cliente.get("/v1/aparelhos", headers=h(cel)).json()["aparelhos"] if a["id"] == tv_id][0]["naTv"] is True
+    # O celular estava tocando no perfil principal: ao mandar para a TV, a tela dele solta.
+    assert cliente.post("/v1/assistindo", headers=h(cel), json={"perfil": "principal", "titulo": "Filme X"}).status_code == 200
+    assert cliente.post(f"/v1/aparelhos/{tv_id}/abrir", headers=h(cel), json=filme).status_code == 200
+    cmds = cliente.get("/v1/comandos?espera=0", headers=h(tv)).json()["comandos"]
+    assert len(cmds) == 1 and cmds[0]["item"]["titulo"] == "Filme X" and cmds[0]["pos"] == 600000 and "lixo" not in cmds[0]
+    assert cliente.post("/v1/assistindo", headers=h(tv), json={"perfil": "principal", "titulo": "Filme X"}).status_code == 200
+    # Entregue uma vez só; canal também vai; pedido torto é recusado; outra conta não alcança a TV.
+    assert cliente.get("/v1/comandos?espera=0", headers=h(tv)).json()["comandos"] == []
+    assert cliente.post(f"/v1/aparelhos/{tv_id}/abrir", headers=h(cel), json={"tipo": "canal", "canal": "globo"}).status_code == 200
+    assert cliente.get("/v1/comandos?espera=0", headers=h(tv)).json()["comandos"][0]["canal"] == "globo"
+    assert cliente.post(f"/v1/aparelhos/{tv_id}/abrir", headers=h(cel), json={"tipo": "vod", "item": {"tipo": "x"}}).status_code == 400
+    assert cliente.post(f"/v1/aparelhos/{tv_id}/abrir", headers=h(t), json=filme).status_code == 404
+    cliente.cookies.clear()
+    assert cliente.get("/v1/comandos?espera=0", headers=h("token-que-nao-existe")).status_code == 401

@@ -1,4 +1,5 @@
 import { ehTv, setaRecente } from '../plataforma/tv';
+import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
 import { QuadrosTv } from './QuadrosTv';
@@ -2601,6 +2602,23 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               <>
                 <h3>Transmitir para dispositivo</h3>
                 <p>Escolha como deseja transmitir "{movie?.name}"</p>
+                {!ehTv() && (
+                  <AbrirNaTv
+                    montarPedido={() => {
+                      if (!movie?.origem) return null;
+                      const v = videoRef.current;
+                      const pos = v && Number.isFinite(v.currentTime) ? Math.round(v.currentTime * 1000) : undefined;
+                      const dur = v && Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : undefined;
+                      return { tipo: 'vod', item: { ...movie.origem }, rotulo: movie.name, pos, dur, temporada: movie.seasonNumber, episodio: movie.episodeNumber };
+                    }}
+                    aoEnviar={(tv) => {
+                      try { videoRef.current?.pause(); } catch { /* já parado */ }
+                      setShowCastModal(false);
+                      setCastMessage(`Abrindo em ${tv}`);
+                      setTimeout(() => setCastMessage(null), 4000);
+                    }}
+                  />
+                )}
                 
                 <div className="cast-options">
                   {castService.getAvailableMethods(urlAtiva).map((method) => (

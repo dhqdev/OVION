@@ -23,7 +23,7 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import avisos, chat, pix, whatsapp
+from .. import avisos, chat, comandos, pix, whatsapp
 from ..modelos import Acesso, CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Reproducao, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
@@ -349,7 +349,7 @@ def meus_aparelhos(s: Sessao = Depends(sessao_atual), db: Session = Depends(obte
     for x in _sessoes_do_cliente(db, s.usuario_id):
         r = vendo.get(x.id)
         lista.append({"id": x.id, "aparelho": x.aparelho or "Aparelho", "criadaEm": x.criada_em, "vistaEm": x.vista_em,
-                      "este": x.id == s.id,
+                      "este": x.id == s.id, "naTv": comandos.ligada(x.id),
                       "assistindo": {"titulo": r.titulo, "perfil": r.perfil_nome, "desde": r.iniciada_em} if r else None})
     return {"aparelhos": lista, "limite": max_aparelhos(db, s.usuario)}
 
@@ -367,7 +367,78 @@ def tirar_aparelho(sid: int, s: Sessao = Depends(sessao_atual), db: Session = De
     db.execute(delete(Reproducao).where(Reproducao.sessao_id == alvo.id))
     db.delete(alvo)
     db.commit()
+    comandos.esquecer(sid)
     return {"ok": True}
+
+
+# ───────────── abrir na TV (o celular manda, a TV com o Ovion aberto abre) ─────────────
+
+_TIPOS_VOD = {"f", "s", "a", "d"}
+
+
+def _texto(v: Any, n: int) -> str:
+    return str(v)[:n] if isinstance(v, (str, int, float)) else ""
+
+
+def _numero(v: Any, maximo: float) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= maximo else None
+
+
+def _pedido_de_abrir(j: dict) -> dict:
+    """Só o que a TV precisa para abrir o título ou o canal; o resto do corpo fica de fora."""
+    if j.get("tipo") == "canal":
+        canal = _texto(j.get("canal"), 200)
+        if not canal:
+            raise Erro(400, "Faltou o canal", "pedido")
+        return {"t": "abrir", "tipo": "canal", "canal": canal}
+    item = j.get("item")
+    if j.get("tipo") != "vod" or not isinstance(item, dict) or item.get("tipo") not in _TIPOS_VOD or not _texto(item.get("titulo"), 200):
+        raise Erro(400, "Faltou o título", "pedido")
+    limpo = {"tipo": item["tipo"], "titulo": _texto(item.get("titulo"), 200), "letra": _texto(item.get("letra"), 8),
+             "ano": _texto(item.get("ano"), 8), "capa": _texto(item.get("capa"), 500)}
+    for k in ("tmdbId", "imdbId", "addonMetaId"):
+        if item.get(k) not in (None, ""):
+            limpo[k] = _texto(item.get(k), 120)
+    pedido: dict[str, Any] = {"t": "abrir", "tipo": "vod", "item": limpo, "rotulo": _texto(j.get("rotulo"), 200)}
+    for k, teto in (("pos", 6 * 3600 * 1000), ("dur", 6 * 3600 * 1000), ("temporada", 999), ("episodio", 9999)):
+        n = _numero(j.get(k), teto)
+        if n is not None:
+            pedido[k] = int(n)
+    return pedido
+
+
+@rotas.post("/aparelhos/{sid}/abrir")
+async def abrir_na_tv(sid: int, req: Request, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
+    """O celular pede para a TV abrir o que ele está vendo. A TV precisa estar com o Ovion aberto."""
+    j = await corpo(req, 8 * 1024)
+    pedido = _pedido_de_abrir(j)
+    alvo = db.get(Sessao, sid)
+    if alvo is None or alvo.usuario_id != s.usuario_id or alvo.por_admin_id is not None or alvo.id == s.id:
+        raise Erro(404, "Essa TV não está mais na conta", "aparelho")
+    if not comandos.ligada(sid):
+        raise Erro(409, f"Abra o Ovion em {alvo.aparelho or 'na TV'} e tente de novo", "tv-fechada")
+    # O celular para aqui: a tela e o perfil passam para a TV.
+    soltar_tela(db, s)
+    comandos.mandar(sid, {**pedido, "de": (s.aparelho or "Celular")[:80]})
+    return {"ok": True, "aparelho": alvo.aparelho}
+
+
+def _sessao_da_tv(token: str | None) -> int | None:
+    db = abrir_sessao()
+    try:
+        s = sessao_do_token(db, token)
+        return s.id if s is not None else None
+    finally:
+        db.close()
+
+
+@rotas.get("/comandos")
+async def esperar_comandos(req: Request, espera: float = 25) -> dict:
+    """A TV fica esperando aqui (até `espera` segundos) o que o celular mandar abrir."""
+    sid = await run_in_threadpool(_sessao_da_tv, token_do_pedido(req))
+    if sid is None:
+        raise Erro(401, "Entre na sua conta", "sessao")
+    return {"comandos": await comandos.esperar(sid, max(0.0, min(espera, 25.0)))}
 
 
 @rotas.get("/acessos")

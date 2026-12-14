@@ -222,6 +222,27 @@ export async function acessosDaConta(): Promise<AcessoDaConta[]> {
   return Array.isArray(j.acessos) ? j.acessos : [];
 }
 
+/* ───────────── abrir na TV ───────────── */
+
+/** O que o celular manda a TV abrir: um título do acervo (com o ponto) ou um canal ao vivo. */
+export type PedidoAbrir =
+  | { tipo: 'vod'; item: Record<string, unknown>; rotulo?: string; pos?: number; dur?: number; temporada?: number; episodio?: number }
+  | { tipo: 'canal'; canal: string };
+
+export type ComandoRecebido = PedidoAbrir & { t: 'abrir'; id: number; de?: string };
+
+/** Manda a TV (aparelho `id` da conta) abrir o pedido. Devolve o nome da TV. */
+export async function abrirNaTv(id: number, pedido: PedidoAbrir): Promise<string> {
+  const j = await api('POST', `/v1/aparelhos/${id}/abrir`, pedido);
+  return String(j.aparelho || 'a TV');
+}
+
+/** A TV espera (até `segundos`) o que o celular mandar abrir. */
+export async function esperarComandos(segundos = 25): Promise<ComandoRecebido[]> {
+  const j = await api('GET', `/v1/comandos?espera=${segundos}`);
+  return Array.isArray(j.comandos) ? j.comandos : [];
+}
+
 /** O código da TV num link do QR (…/conectar?c=ABCD2345) ou digitado (ABCD-2345). */
 export function codigoDoQr(texto: string): string | null {
   const m = /[?&]c=([A-Za-z0-9-]{8,9})/.exec(texto) ?? /^([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$/.exec(texto.trim());

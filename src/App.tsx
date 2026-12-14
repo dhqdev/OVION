@@ -15,6 +15,7 @@ import { Toast } from './components/Toast';
 import { NavegacaoMobile } from './components/NavegacaoMobile';
 import { telaTrocou } from './plataforma/transicaoTela';
 import { TravaDeTela } from './ovion/TravaDeTela';
+import { ComandosDaTv } from './conta/ComandosDaTv';
 import { useVoltarFecha } from './hooks/useVoltarFecha';
 import { useArrastavel } from './hooks/useArrastavel';
 import { ehTv } from './plataforma/tv';
@@ -917,6 +918,8 @@ function AppLayout() {
     {/* A página /apoie é só o conteúdo: sem a barra do celular e sem o botão flutuante. */}
     {!semMoldura && <NavegacaoMobile />}
     {!semMoldura && <TravaDeTela />}
+    {/* TV com a conta: abre o que o celular mandar ("Abrir na TV"). */}
+    {!semMoldura && ehTv() && <ComandosDaTv />}
     </>
   );
   return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><PreviaCartao /><IntroAoEntrar naTelaDoApp={ehTelaDoApp(location.pathname)} />
