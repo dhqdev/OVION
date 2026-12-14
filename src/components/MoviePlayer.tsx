@@ -5,6 +5,8 @@ import { BotaoModoTela } from './BotaoModoTela';
 import { QuadrosTv } from './QuadrosTv';
 import { passoDosQuadros } from '../utils/passoDosQuadros';
 import { ErroPlayer } from './ErroPlayer';
+import { PlayerAlternativo } from './PlayerAlternativo';
+import { fontesDeReserva, relatarFonte, reservasPermitidas, type FonteReserva, type PedidoDeFontes } from '../services/balancer';
 import { useDpad } from '../contexts/dpadContexto';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo, gravarModoTela } from '../utils/modoTela';
@@ -80,6 +82,21 @@ function guardarPonto(video: HTMLVideoElement, movie: Movie): void {
     const obra = movie.origem?.titulo || movie.seriesName || movie.name;
     marcarAssistido(obra, movie.seasonNumber, movie.episodeNumber, duracao);
   }
+}
+
+/** Link do catálogo (conta para a saúde do servidor); addons e Debrid são da pessoa e não contam. */
+const ehDoCatalogo = (f?: MovieSource) => !!f && !(f.addonId || f.infoHash || f.debridResolvido || f.url.startsWith('addon-'));
+
+/** O que pedir ao balancer do servidor quando nenhum link do título abriu. */
+function pedidoDeReserva(m: Movie): PedidoDeFontes {
+  const serie = m.type === 'series';
+  return {
+    tipo: serie ? 'serie' : 'filme',
+    tmdbId: m.tmdbId,
+    imdbId: m.imdbId,
+    temporada: serie ? m.seasonNumber : undefined,
+    episodio: serie ? m.episodeNumber : undefined,
+  };
 }
 
 /** Pula para um ponto do vídeo; ignora valor não finito (duração ainda desconhecida em TV). */
@@ -346,6 +363,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const viaProxy = needsProxy(urlAtiva) && proxyDeVideoLiberado();
     const espera = tocouRef.current ? 20000 : viaProxy ? 15000 : 10000;
     const timeout = setTimeout(() => {
+      // Não abriu no tempo: o servidor do link conta uma falha (o placar é de todos os aparelhos).
+      if (!tocouRef.current && ehDoCatalogo(fontes[fonteIdx])) {
+        relatarFonte(urlAtiva, false, { motivo: `sem resposta em ${espera / 1000}s` });
+      }
       const proxima = proximaNaoTentada(fonteIdx);
       if (proxima === -1) {
         // Todas já foram tentadas: a atual segue tentando, e o aviso mínimo aparece
@@ -361,7 +382,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     }, espera);
 
     return () => clearTimeout(timeout);
-  }, [resolvendo, isLoading, error, fonteIdx, fontes.length, urlAtiva, proximaNaoTentada]);
+  }, [resolvendo, isLoading, error, fonteIdx, fontes, urlAtiva, proximaNaoTentada]);
 
   // Carregar vídeo quando movie/fonte mudar.
   //
@@ -476,9 +497,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const url = ehExternaAddon ? urlAtiva : getProxiedUrl(urlAtiva);
     urlTocandoRef.current = { url, hls: isHls(urlAtiva) };
     let jaTocou = false;
+    const inicioCarga = Date.now();
+    const contaParaSaude = !ehExternaAddon && ehDoCatalogo(fonteObj);
 
-    const tentarProximaFonte = (detalhe: string): boolean => {
+    const tentarProximaFonte = (detalhe: string, contar = true): boolean => {
       if (!atual()) return false;
+      if (contar && contaParaSaude && !jaTocou) relatarFonte(urlAtiva, false, { motivo: detalhe });
       const proxima = proximaNaoTentada(fonteIdx);
       if (proxima === -1) return false;
       console.info(`fonte ${fonteIdx + 1} de ${fontes.length} falhou (${detalhe}); tentando a ${proxima + 1}`);
@@ -527,7 +551,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       if (!atual()) return;
       const videoError = (event.currentTarget as HTMLVideoElement)?.error;
       const code = videoError?.code;
-      if (tentarProximaFonte(`vídeo: código ${code ?? '?'}`)) return;
+      // Código 1 é carregamento cancelado aqui mesmo: não é culpa do servidor.
+      if (tentarProximaFonte(`vídeo: código ${code ?? '?'}`, code !== 1)) return;
 
       setIsLoading(false);
       let message = 'Não foi possível reproduzir este vídeo nas fontes disponíveis.';
@@ -649,6 +674,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         jaTocou = true;
         // A fonte que de fato abriu vira a preferida do próximo episódio da série.
         lembrarFonte(serieDe(movie), fontes, fonteIdx);
+        if (contaParaSaude) relatarFonte(urlAtiva, true, { ms: Date.now() - inicioCarga });
       }
       tocouRef.current = true;
       setError(null);
@@ -1886,20 +1912,39 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     else setRodada((r) => r + 1);
   }, [movie, fontes, fonteIdx]);
 
+  const idDoFilme = movie?.id ?? '';
+
+  // Nenhum link do OVION abriu: no navegador e no celular o título passa para o player de um
+  // provedor parceiro (o balancer do servidor diz quais têm o título e estão de pé). Na TV, ou
+  // sem parceiro com o título, fica o aviso de antes. `fontes: null` = perguntando ao servidor.
+  const [reserva, setReserva] = useState<{ id: string; fontes: FonteReserva[] | null } | null>(null);
+  const reservaDoFilme = reserva?.id === idDoFilme ? reserva : null;
+  const usarReserva = !!error && !!movie && !/Debrid/.test(error) && reservasPermitidas()
+    && !(reservaDoFilme?.fontes && reservaDoFilme.fontes.length === 0);
+  const buscandoReserva = usarReserva && !reservaDoFilme?.fontes;
+  useEffect(() => {
+    if (!usarReserva || !movie || reservaDoFilme) return;
+    const id = movie.id;
+    setReserva({ id, fontes: null });
+    void fontesDeReserva(pedidoDeReserva(movie)).then((achadas) => {
+      setReserva((atual) => (atual?.id === id ? { id, fontes: achadas } : atual));
+    });
+  }, [usarReserva, movie, reservaDoFilme]);
+  const voltarAosLinks = useCallback(() => { setReserva(null); handleRetry(); }, [handleRetry]);
+
   // Falhou tudo: antes de avisar, tenta mais uma vez sozinho (a fonte muitas vezes só engasgou).
-  // Enquanto isso a tela segue em "carregando", sem piscar erro.
+  // Enquanto isso a tela segue em "carregando", sem piscar erro. Com player parceiro, vai direto a ele.
   const sozinhoRef = useRef<{ id: string; vezes: number }>({ id: '', vezes: 0 });
   const [retentando, setRetentando] = useState(false);
-  const idDoFilme = movie?.id ?? '';
   useLayoutEffect(() => {
-    if (!error || soNosApps || semFonte || /Debrid/.test(error)) return;
+    if (!error || soNosApps || semFonte || usarReserva || /Debrid/.test(error)) return;
     if (sozinhoRef.current.id !== idDoFilme) sozinhoRef.current = { id: idDoFilme, vezes: 0 };
     if (sozinhoRef.current.vezes >= 1) return;
     sozinhoRef.current.vezes += 1;
     setRetentando(true);
     const t = window.setTimeout(() => { setRetentando(false); retryRef.current(); }, 1200);
     return () => { window.clearTimeout(t); setRetentando(false); };
-  }, [error, soNosApps, semFonte, idDoFilme]);
+  }, [error, soNosApps, semFonte, usarReserva, idDoFilme]);
   const retryRef = useRef(handleRetry);
   useEffect(() => { retryRef.current = handleRetry; }, [handleRetry]);
 
@@ -2009,7 +2054,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       )}
 
       {/* Loading overlay */}
-      {(isLoading || retentando) && (
+      {(isLoading || retentando || buscandoReserva) && (
         <div className="player-overlay loading" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           {/* A troca de fonte é automática (relógio acima): sem botão manual aqui. */}
           <CuboCarregando tamanho="tela" className="cubo-no-player" />
@@ -2017,7 +2062,20 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       )}
 
       {/* Nada abriu, depois de tentar todas as fontes duas vezes sozinho. */}
-      {error && !retentando && (
+      {usarReserva && !!reservaDoFilme?.fontes?.length && (
+        <PlayerAlternativo
+          key={movie.id}
+          titulo={movie.name}
+          fontes={reservaDoFilme.fontes}
+          mini={mini}
+          aoVoltar={onBack}
+          aoTentarOvion={voltarAosLinks}
+          proximo={nextEpisode ? { rotulo: 'Próximo episódio', aoClicar: handleNextEpisode } : undefined}
+          oQue={movie.type === 'series' ? 'este episódio' : 'este filme'}
+        />
+      )}
+
+      {error && !retentando && !usarReserva && (
         <ErroPlayer
           titulo={soNosApps ? 'Este título abre só no aplicativo' : 'Este título não está disponível agora'}
           texto={/Debrid/.test(error) ? error : 'Já tentamos todas as fontes dele. Tente de novo mais tarde ou escolha outro título.'}

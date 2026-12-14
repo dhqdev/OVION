@@ -5,6 +5,7 @@
     GET  /api/fontes?tipo=canal&canal=Globo SP
     POST /api/fontes/ordenar   {"urls": [...]}       reordena links pela saúde de cada servidor
     POST /api/fontes/relato    {"url", "ok", ...}    o player conta se tocou ou falhou
+    GET  /api/fontes/servidores                      servidores fora agora e instáveis (para os canais)
     GET  /api/info/omdb?imdb=tt0137523               reserva de dados do título (precisa de chave)
 
 E, para o super admin, /api/admin/provedores: estado, ligar/desligar, prioridade e domínios.
@@ -56,6 +57,10 @@ async def fontes(tipo: str = Query(..., pattern="^(filme|serie|canal)$"), tmdb: 
                  _: Sessao = Depends(_assinante)) -> dict:
     if imdb and not _IMDB.match(imdb):
         raise Erro(400, "IMDb inválido", "imdb")
+    if tipo == "serie":
+        # Os players de série sempre abrem num episódio: sem dizer qual, o primeiro.
+        temporada = 1 if temporada is None else temporada
+        episodio = 1 if episodio is None else episodio
     pedido = Pedido(tipo, tmdb=tmdb, imdb=imdb or None, temporada=temporada, episodio=episodio,
                     canal=(canal or "").strip() or None)
     achadas, resumo = await balancer.fontes(pedido)
@@ -71,6 +76,12 @@ def ordenar(d: Ordenar, _: Sessao = Depends(_assinante)) -> dict:
     urls = [u[:2048] for u in d.urls if isinstance(u, str)]
     ordenadas, fora = balancer.ordenar(urls)
     return {"urls": ordenadas, "fora": fora}
+
+
+@rotas.get("/api/fontes/servidores")
+def servidores(_: Sessao = Depends(_assinante)) -> dict:
+    """Os servidores de vídeo com problema agora (o app reordena os canais com isso, sem esperar)."""
+    return balancer.servidores_com_problema()
 
 
 class Relato(BaseModel):

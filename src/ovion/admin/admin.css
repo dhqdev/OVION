@@ -1097,3 +1097,13 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
   .adm-quadrado { aspect-ratio: 4 / 3; padding: 12px; border-radius: 16px; }
   .adm-folha-numeros strong { font-size: 14px; }
 }
+
+/* Provedores de vídeo (balancer). */
+.adm-provedor { display: flex; flex-direction: column; gap: 6px; }
+.adm-provedor p { margin: 0; }
+.adm-provedor-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+.adm-provedor-topo h3 { margin: 0; }
+.adm-provedor textarea { width: 100%; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.adm-provedor-dominios { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.adm-provedores-intro { flex: 1 1 320px; margin: 0; }
+.adm-provedores-titulo { display: flex; align-items: center; gap: 8px; margin: 24px 0 4px; font-size: 15px; }

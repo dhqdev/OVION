@@ -15,7 +15,7 @@ import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type AjustesPix, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Sessao, type Usuario, type UsoCliente,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -24,7 +24,7 @@ import { CalendarioRecebimentos } from './Calendario';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'whatsapp';
+type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'whatsapp' | 'provedores';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -39,6 +39,7 @@ const Icone = {
   curtidas: <svg {...IC}><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3m0 11V11m0 11h10.3a2 2 0 0 0 2-1.7l1.4-9A2 2 0 0 0 18.7 9H14V5a3 3 0 0 0-3-3l-4 9" /></svg>,
   acessos: <svg {...IC}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>,
   whatsapp: <svg {...IC}><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" /><path d="M9 9.2c0 3 2.6 5.8 5.8 5.8l1.2-1.4-2-1-1 .8a4.5 4.5 0 0 1-2.4-2.4l.8-1-1-2z" /></svg>,
+  provedores: <svg {...IC}><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
   sair: <svg {...IC}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5M5 12h11" /></svg>,
@@ -92,6 +93,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
   { id: 'acessos', nome: 'Acessos', descricao: 'Logins e aparelhos', grupo: 'Segurança', icone: Icone.acessos },
   { id: 'whatsapp', nome: 'WhatsApp', descricao: 'Avisos e liberar pelo celular', grupo: 'Integrações', icone: Icone.whatsapp },
+  { id: 'provedores', nome: 'Provedores', descricao: 'Fontes de vídeo e servidores', grupo: 'Integrações', icone: Icone.provedores },
 ];
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
 /** Celular: só as seções do dia a dia vão na barra de baixo; o resto fica no "Mais". */
@@ -1336,6 +1338,146 @@ function WhatsAppAdmin() {
   );
 }
 
+/* ───────────── provedores de vídeo (balancer) ───────────── */
+
+const NOME_SITUACAO: Record<Saude['situacao'], [string, string]> = {
+  ok: ['No ar', 'verde'], instavel: ['Instável', 'amarelo'], testando: ['Testando', 'azul'],
+  fora: ['Fora', 'vermelho'], 'sem dados': ['Sem dados', 'cinza'],
+};
+const NOME_TIPO: Record<string, string> = { filme: 'Filmes', serie: 'Séries', canal: 'Canais' };
+
+function SeloSaude({ s }: { s: Saude | null | undefined }) {
+  const [nome, cor] = NOME_SITUACAO[s?.situacao ?? 'sem dados'] ?? NOME_SITUACAO['sem dados'];
+  return <span className={`adm-selo ${cor}`}>{nome}</span>;
+}
+
+function textoSaude(s: Saude | null | undefined): string {
+  if (!s || !s.tentativas) return 'Ainda sem tentativas.';
+  const partes = [`${Math.round((s.taxa ?? 0) * 100)}% de acerto em ${s.tentativas}`];
+  if (s.msMedio) partes.push(`${s.msMedio} ms`);
+  if (s.foraAte) partes.push(`pausado até ${dataHora(s.foraAte)}`);
+  return partes.join(' · ');
+}
+
+function CartaoProvedor({ p, aoMudar }: { p: ProvedorVideo; aoMudar: (p: ProvedorVideo) => void }) {
+  const [prioridade, setPrioridade] = useState(String(p.prioridade));
+  const [dominios, setDominios] = useState(p.dominios.join('\n'));
+  const [ocupado, setOcupado] = useState(false);
+  const agir = async (f: () => Promise<{ provedor: ProvedorVideo }>, ok?: string) => {
+    setOcupado(true);
+    const r = await tentar(f, ok);
+    setOcupado(false);
+    if (r) {
+      aoMudar(r.provedor);
+      setPrioridade(String(r.provedor.prioridade));
+      setDominios(r.provedor.dominios.join('\n'));
+    }
+  };
+  const salvar = (e: FormEvent) => {
+    e.preventDefault();
+    const n = Number(prioridade);
+    if (!Number.isInteger(n) || n < 0 || n > 1000) { avisar('Prioridade de 0 a 1000', true); return; }
+    void agir(() => adminApi.editarProvedor(p.id, {
+      prioridade: n, dominios: dominios.split(/[\s,]+/).map((d) => d.trim()).filter(Boolean),
+    }), 'Provedor salvo');
+  };
+  const mudou = prioridade !== String(p.prioridade) || dominios !== p.dominios.join('\n');
+  return (
+    <section className="adm-bloco adm-provedor">
+      <div className="adm-provedor-topo">
+        <h3>{p.nome}</h3>
+        <SeloSaude s={p.saude} />
+        {!p.ligado && <span className="adm-selo cinza">Desligado</span>}
+      </div>
+      <p className="adm-fraco">{p.tipos.map((t) => NOME_TIPO[t] ?? t).join(', ')} · {p.modo === 'iframe' ? 'player em página (só navegador e celular)' : 'link direto'} · {p.idioma}</p>
+      {p.observacao && <p className="adm-fraco">{p.observacao}</p>}
+      <p className="adm-fraco">{textoSaude(p.saude)}{p.saude?.ultimoErro ? ` · último erro: ${p.saude.ultimoErro}` : ''}</p>
+      <label className="adm-check">
+        <input type="checkbox" checked={p.ligado} disabled={ocupado}
+          onChange={(e) => void agir(() => adminApi.editarProvedor(p.id, { ligado: e.target.checked }), e.target.checked ? 'Provedor ligado' : 'Provedor desligado')} />
+        Usar este provedor{p.ligado !== p.ligadoPadrao ? ` (padrão: ${p.ligadoPadrao ? 'ligado' : 'desligado'})` : ''}
+      </label>
+      <form className="adm-form" onSubmit={salvar}>
+        <Campo rotulo={`Prioridade (menor vai primeiro; padrão ${p.prioridadePadrao})`}>
+          <input inputMode="numeric" value={prioridade} onChange={(e) => setPrioridade(e.target.value)} />
+        </Campo>
+        <Campo rotulo="Domínios, um por linha (o primeiro que responder vale)">
+          <textarea rows={Math.max(2, p.dominios.length)} value={dominios} spellCheck={false} onChange={(e) => setDominios(e.target.value)} />
+        </Campo>
+        <ul className="adm-provedor-dominios">
+          {p.saudeDominios.map((d) => (
+            <li key={d.dominio}><span className="adm-mono">{d.dominio}</span> <SeloSaude s={d} /></li>
+          ))}
+        </ul>
+        <small className="adm-fraco">Vazio volta para os domínios padrão: {p.dominiosPadrao.join(', ')}.</small>
+        <div className="adm-acoes">
+          <button type="button" className="adm-secundario" disabled={ocupado} onClick={() => void agir(() => adminApi.testarProvedor(p.id), 'Teste feito')}>Testar agora</button>
+          <button className="adm-primario" disabled={ocupado || !mudou}>Salvar</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function Provedores() {
+  const [d, setD] = useState<PainelProvedores | null>(null);
+  const carregar = useCallback(() => { void tentar(adminApi.provedores).then((r) => r && setD(r)); }, []);
+  useEffect(carregar, [carregar]);
+  const trocar = (p: ProvedorVideo) => setD((x) => x && { ...x, provedores: x.provedores.map((o) => (o.id === p.id ? p : o)) });
+  const religar = async (host: string) => {
+    if (await tentar(() => adminApi.religarServidor(host), 'Servidor liberado')) carregar();
+  };
+  if (!d) return <EsqueletoLinhas linhas={6} />;
+  const comProblema = d.servidores.filter((s) => s.situacao === 'fora' || s.situacao === 'instavel' || s.situacao === 'testando');
+  return (
+    <>
+      <div className="adm-barra">
+        <p className="adm-fraco adm-provedores-intro">
+          Quando nenhum link do acervo abre, o app (no navegador e no celular) passa o título para o primeiro provedor ligado
+          que tem ele. Provedor que falha 3 vezes seguidas fica pausado e volta sozinho.
+        </p>
+        <button className="adm-secundario" onClick={carregar}>Atualizar</button>
+      </div>
+      <div className="adm-duas">
+        {d.provedores.map((p) => <CartaoProvedor key={p.id} p={p} aoMudar={trocar} />)}
+        <section className="adm-bloco">
+          <div className="adm-provedor-topo"><h3>OMDb</h3><SeloSaude s={d.omdb.configurado ? d.omdb.saude : { situacao: 'sem dados' }} /></div>
+          <p className="adm-fraco">
+            {d.omdb.configurado
+              ? `Reserva das fichas (sinopse, nota, elenco) quando o TMDB não responde. ${textoSaude(d.omdb.saude)}`
+              : 'Sem chave. Para ligar, ponha a chave do OMDb na variável OVION_OMDB_CHAVE do servidor e reinicie.'}
+          </p>
+        </section>
+      </div>
+      <h3 className="adm-provedores-titulo">Servidores de vídeo {comProblema.length > 0 && <span className="adm-selo vermelho">{comProblema.length} com problema</span>}</h3>
+      <p className="adm-fraco">O que os aparelhos contam ao tocar. Servidor fora vai para o fim da fila de links (não some) até voltar a responder.</p>
+      {d.servidores.length === 0 ? <Vazio texto="Nenhum aparelho contou nada ainda." /> : (
+        <Rolagem>
+          <table className="adm-tabela">
+            <thead><tr><th>Servidor</th><th>Situação</th><th>Acerto</th><th>Tempo</th><th>Último erro</th><th /></tr></thead>
+            <tbody>
+              {d.servidores.map((s) => (
+                <tr key={s.host}>
+                  <td data-rotulo="Servidor" className="adm-mono">{s.host}</td>
+                  <td data-rotulo="Situação"><SeloSaude s={s} />{s.foraAte ? <small className="adm-fraco"> até {dataHora(s.foraAte)}</small> : null}</td>
+                  <td data-rotulo="Acerto">{s.tentativas ? `${Math.round((s.taxa ?? 0) * 100)}% de ${s.tentativas}` : '—'}</td>
+                  <td data-rotulo="Tempo">{s.msMedio ? `${s.msMedio} ms` : '—'}</td>
+                  <td data-rotulo="Último erro">{s.ultimoErro || '—'}</td>
+                  <td className="adm-acoes-celula">
+                    {s.situacao !== 'ok' && s.situacao !== 'sem dados' && (
+                      <div className="adm-botoes"><button onClick={() => void religar(s.host)}>Liberar</button></div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Rolagem>
+      )}
+    </>
+  );
+}
+
 /* ───────────── acessos e sessões ───────────── */
 
 function aparelhoCurto(agente: string, aparelho: string): string {
@@ -2055,6 +2197,7 @@ export default function Admin() {
           {rota.aba === 'curtidas' && <Curtidas inicial={rota.filtro} irPara={irPara} />}
           {rota.aba === 'acessos' && <Acessos inicial={rota.filtro} />}
           {rota.aba === 'whatsapp' && <WhatsAppAdmin />}
+          {rota.aba === 'provedores' && <Provedores />}
         </div>
       </main>
 

@@ -113,6 +113,27 @@ export async function baixarComprovante(id: number): Promise<Blob> {
   return r.blob();
 }
 
+/** Saúde de um provedor, domínio ou servidor de vídeo (placar do balancer). */
+export interface Saude {
+  chave?: string; situacao: 'ok' | 'instavel' | 'testando' | 'fora' | 'sem dados'; nota?: number; taxa?: number;
+  tentativas?: number; sucessos?: number; falhas?: number; falhasSeguidas?: number; msMedio?: number;
+  foraAte?: number | null; ultimoErro?: string; ultimoOkEm?: number | null; ultimaFalhaEm?: number | null;
+}
+
+/** Um provedor de vídeo do balancer (WarezCDN, VidFast...). */
+export interface ProvedorVideo {
+  id: string; nome: string; tipos: string[]; modo: 'iframe' | 'direto'; idioma: string; observacao: string;
+  ligado: boolean; ligadoPadrao: boolean; prioridade: number; prioridadePadrao: number;
+  dominios: string[]; dominiosPadrao: string[]; saude: Saude | null;
+  saudeDominios: (Saude & { dominio: string })[];
+}
+
+export interface PainelProvedores {
+  provedores: ProvedorVideo[];
+  servidores: (Saude & { host: string })[];
+  omdb: { configurado: boolean; saude: Saude | null };
+}
+
 const q = (p: Record<string, string | number | boolean | undefined | null>) => {
   const s = Object.entries(p).filter(([, v]) => v !== undefined && v !== null && v !== '')
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
@@ -155,6 +176,11 @@ export const adminApi = {
   conectarWhatsapp: () => chamarConta<RespWhatsApp>('POST', '/api/admin/whatsapp/conectar'),
   desconectarWhatsapp: () => chamarConta<RespWhatsApp>('POST', '/api/admin/whatsapp/desconectar'),
   testarWhatsapp: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/whatsapp/teste'),
+  provedores: () => chamarConta<PainelProvedores>('GET', '/api/admin/provedores'),
+  editarProvedor: (id: string, d: { ligado?: boolean; prioridade?: number; dominios?: string[] }) =>
+    chamarConta<{ provedor: ProvedorVideo }>('PATCH', `/api/admin/provedores/${encodeURIComponent(id)}`, d),
+  testarProvedor: (id: string) => chamarConta<{ provedor: ProvedorVideo }>('POST', `/api/admin/provedores/${encodeURIComponent(id)}/testar`),
+  religarServidor: (host: string) => chamarConta<{ ok: boolean }>('POST', '/api/admin/provedores/servidores/religar', { host }),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
 

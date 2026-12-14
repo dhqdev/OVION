@@ -184,6 +184,19 @@ class Balancer:
         ordenadas = sorted(urls, key=grupo)
         return ordenadas, [u for u in urls if grupo(u) == 2]
 
+    def servidores_com_problema(self, limite: int = 500) -> dict[str, list[str]]:
+        """Servidores de vídeo fora agora ou instáveis. O app guarda a lista e reordena sem esperar
+        o servidor (a troca de canal precisa ser na hora)."""
+        fora: list[str] = []
+        instaveis: list[str] = []
+        for chave in self.placar.chaves(chave_host("")):
+            sit = self.placar.situacao(chave)
+            if sit == "fora":
+                fora.append(chave[len(chave_host("")):])
+            elif sit == "instavel":
+                instaveis.append(chave[len(chave_host("")):])
+        return {"fora": sorted(fora)[:limite], "instaveis": sorted(instaveis)[:limite]}
+
     def relatar(self, url: str, ok: bool, motivo: str = "", ms: float | None = None, relator: str | None = None,
                 provedor: str | None = None) -> bool:
         """O app contou se a fonte tocou. Vale para o servidor do link e, se veio de um provedor, para ele."""

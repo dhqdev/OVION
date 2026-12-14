@@ -20,6 +20,8 @@ import { ehTv } from '../plataforma/tv';
 import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { BotaoModoTela } from './BotaoModoTela';
 import { ErroPlayer } from './ErroPlayer';
+import { PlayerAlternativo } from './PlayerAlternativo';
+import { fontesDeReserva, ordenarPeloPlacar, relatarFonte, reservasPermitidas, type FonteReserva } from '../services/balancer';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo } from '../utils/modoTela';
 import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, soltarOrientacao } from '../utils/telaCheia';
@@ -186,7 +188,8 @@ export const VideoPlayer = memo(function VideoPlayer({
     const sources: ChannelSource[] = channel.sources?.length
       ? channel.sources
       : channel.url ? [{ url: channel.url }] : [];
-    return buildAttempts(sources);
+    // Servidor que caiu para todo mundo (placar do servidor) fica para o fim, sem sair da lista.
+    return ordenarPeloPlacar(buildAttempts(sources), (a) => a.source.url);
   }, [channel]);
 
   // Site: canal cujas fontes todas exigem Referer/User-Agent (ou CDN sem CORS de navegador)
@@ -348,6 +351,7 @@ export const VideoPlayer = memo(function VideoPlayer({
     let tocou = false;
     let ultimoTempo = -1;
     let ultimoAvanco = performance.now();
+    const inicioTentativa = performance.now();
     /** Como pedir a esta fonte que volte sozinha, sem trocar de origem. */
     let retomar: (() => void) | null = null;
 
@@ -358,6 +362,8 @@ export const VideoPlayer = memo(function VideoPlayer({
       if (!video.paused && video.readyState >= 2 && t > 0.1 && t > ultimoTempo + 0.2) {
         ultimoTempo = t;
         ultimoAvanco = performance.now();
+        // Primeira imagem: o servidor do link conta como de pé (placar de todos os aparelhos).
+        if (!tocou) relatarFonte(source.url, true, { ms: ultimoAvanco - inicioTentativa });
         tocou = true;
         recoveryAttemptsRef.current = 0;
       }
@@ -406,6 +412,9 @@ export const VideoPlayer = memo(function VideoPlayer({
       // Falhou direto e existe a mesma fonte pelo proxy: da próxima vez começa
       // por ela, em vez de gastar o relógio de novo no mesmo tropeço.
       if (!viaProxy) marcarSemCors(source.url);
+      // Só a falha pelo proxy conta contra o servidor: a direta pode ser só o navegador
+      // barrando (CORS), com o servidor de pé.
+      if (viaProxy) relatarFonte(source.url, false, { motivo });
       // Pula o que não tem como abrir aqui: uma fonte http adiante não é uma
       // chance a mais, é mais doze segundos de espera pelo mesmo aviso.
       const seguinte = attempts.findIndex((a, i) => i > sourceIndex && tentavel(a));
@@ -913,6 +922,24 @@ export const VideoPlayer = memo(function VideoPlayer({
     setReloadTick((t) => t + 1);
   }, [channel]);
 
+  // Nenhuma fonte do canal abriu: no navegador e no celular, o canal passa para o player de um
+  // provedor parceiro (o servidor procura pelo nome). Na TV, ou sem parceiro, fica o aviso.
+  const idDoCanal = channel?.id ?? '';
+  const [reserva, setReserva] = useState<{ id: string; fontes: FonteReserva[] | null } | null>(null);
+  const reservaDoCanal = reserva?.id === idDoCanal ? reserva : null;
+  const usarReserva = !!error && !!channel && !isMultiScreen && reservasPermitidas()
+    && !(reservaDoCanal?.fontes && reservaDoCanal.fontes.length === 0);
+  const buscandoReserva = usarReserva && !reservaDoCanal?.fontes;
+  useEffect(() => {
+    if (!usarReserva || !channel || reservaDoCanal) return;
+    const id = channel.id;
+    setReserva({ id, fontes: null });
+    void fontesDeReserva({ tipo: 'canal', canal: channel.name }).then((achadas) => {
+      setReserva((atual) => (atual?.id === id ? { id, fontes: achadas } : atual));
+    });
+  }, [usarReserva, channel, reservaDoCanal]);
+  const voltarAosLinks = useCallback(() => { setReserva(null); retryLoad(); }, [retryLoad]);
+
   // Mantém ref atualizada para usar no timeout
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -1076,7 +1103,7 @@ export const VideoPlayer = memo(function VideoPlayer({
             </button>
           )}
 
-          {isLoading && (
+          {(isLoading || buscandoReserva) && (
             <div className="loading-overlay">
               {/* Canal abrindo: o esqueleto da tela do vídeo (o cubo fica só nos filmes e episódios). */}
               <div className="ao-vivo-esqueleto" role="status" aria-live="polite" aria-label={`Carregando ${channel.name}`}>
@@ -1088,7 +1115,18 @@ export const VideoPlayer = memo(function VideoPlayer({
             </div>
           )}
 
-          {error && (
+          {usarReserva && !!reservaDoCanal?.fontes?.length && (
+            <PlayerAlternativo
+              key={channel.id}
+              titulo={channel.name}
+              fontes={reservaDoCanal.fontes}
+              aoTentarOvion={voltarAosLinks}
+              proximo={onNextChannel ? { rotulo: 'Próximo canal', aoClicar: onNextChannel } : undefined}
+              oQue="este canal"
+            />
+          )}
+
+          {error && !usarReserva && (
             <ErroPlayer
               titulo="Este canal está fora do ar agora"
               texto="Já tentamos todas as fontes dele. Tente de novo daqui a pouco ou veja outro canal."

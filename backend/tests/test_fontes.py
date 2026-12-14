@@ -279,6 +279,22 @@ def test_rotas_de_fontes(cliente):  # noqa: F811
 
     assert cliente.get("/api/info/omdb?imdb=tt0137523", headers=h(t)).status_code == 404
 
+    # Série sem episódio abre no primeiro.
+    pedidos = []
+
+    async def _anota(p, pedido, base):
+        pedidos.append(pedido)
+        return [Fonte(f"{base}/s", "iframe", p.id)]
+    mod.balancer.provedores = [Falso("falso", _anota)]
+    assert cliente.get("/api/fontes?tipo=serie&tmdb=1396", headers=h(t)).status_code == 200
+    assert (pedidos[0].temporada, pedidos[0].episodio) == (1, 1)
+
+    # Servidor que caiu aparece na lista que o app guarda para os canais.
+    for i in range(3):
+        mod.balancer.relatar("http://caiu.test/a.m3u8", False, relator=f"r{i}")
+    r = cliente.get("/api/fontes/servidores", headers=h(t))
+    assert r.json() == {"fora": ["caiu.test"], "instaveis": []}
+
 
 def test_cliente_sem_assinatura_nao_usa(cliente):  # noqa: F811
     r = cliente.post("/v1/senha/cadastrar", json={"email": "bia@exemplo.com", "senha": "senha-boa-1"})
