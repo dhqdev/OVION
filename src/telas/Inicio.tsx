@@ -417,7 +417,11 @@ export function Inicio() {
   // ou com o mouse. O celular continua com as capas em pé.
   const deitado = !celular;
   const classeDeitada = deitado ? ' fileira-deitada' : '';
-  const cartao = (i: ItemDestaque) => (deitado ? (
+  // TV: as outras fileiras são de capas em pé, com o foco sempre no canto esquerdo e o banner
+  // do título em foco na vitrine lá em cima. Só o Continuar assistindo fica deitado (a barrinha).
+  const deitadoFileiras = deitado && !tv;
+  const classeFileiras = deitadoFileiras ? ' fileira-deitada' : '';
+  const cartao = (i: ItemDestaque) => (deitadoFileiras ? (
     <CartaoDeitado key={`${i.tipo}${i.titulo}${i.ano}`} item={i} fundo={(i as ItemPopular).fundo}
       rotulo={[ROTULO_TIPO[i.tipo], i.ano].filter(Boolean).join(' · ')}
       aoAbrir={() => abrirVod(i)} aoAssistir={() => assistir(i)} aoPassar={passar(i)} />
@@ -439,7 +443,7 @@ export function Inicio() {
       );
     }
     return (
-      <Fileira key={fila.id} titulo={fila.titulo} className={classeDeitada}
+      <Fileira key={fila.id} titulo={fila.titulo} className={classeFileiras}
         aoVerTodos={() => navigate('/movies', { state: { secao: fila.id.endsWith('series') ? 'series' : 'filmes' } })}
         rotuloVerTodos="Ver mais">
         {fila.itens.map(cartao)}
@@ -522,12 +526,12 @@ export function Inicio() {
         </Fileira>
       )}
 
-      {carregando && <EsqueletoFileiras quantas={3} deitado={deitado} rotulo="Carregando as fileiras" className="inicio-esqueleto" />}
+      {carregando && <EsqueletoFileiras quantas={3} deitado={deitadoFileiras} rotulo="Carregando as fileiras" className="inicio-esqueleto" />}
 
       {primeiraFamosa && fileiraDe(primeiraFamosa)}
 
       {fileirasGenero.map((fila) => (
-        <Fileira key={fila.id} titulo={fila.titulo} className={`fileira-genero${classeDeitada}`}>
+        <Fileira key={fila.id} titulo={fila.titulo} className={`fileira-genero${classeFileiras}`}>
           {fila.itens.map(cartao)}
         </Fileira>
       ))}
@@ -545,7 +549,7 @@ export function Inicio() {
       {outrasFamosas.slice(0, 3).map(fileiraDe)}
 
       {parecidos && (
-        <Fileira titulo={`Porque você curtiu ${parecidos.de}`} className={classeDeitada}>
+        <Fileira titulo={`Porque você curtiu ${parecidos.de}`} className={classeFileiras}>
           {parecidos.itens.map(cartao)}
         </Fileira>
       )}
@@ -553,7 +557,7 @@ export function Inicio() {
       {outrasFamosas.slice(3).map(fileiraDe)}
 
       {filas.map((fila) => (
-        <Fileira key={fila.titulo} titulo={fila.titulo} className={classeDeitada} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
+        <Fileira key={fila.titulo} titulo={fila.titulo} className={classeFileiras} aoVerTodos={() => navigate('/movies')} rotuloVerTodos="Ver mais">
           {fila.itens.map(cartao)}
         </Fileira>
       ))}

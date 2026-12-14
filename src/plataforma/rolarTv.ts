@@ -29,11 +29,28 @@ function rolarDeLado(el: HTMLElement): void {
 /** O que precisa aparecer inteiro: a fileira com o título dela, e não só o cartão. */
 const blocoDe = (el: HTMLElement) => el.closest<HTMLElement>('.fileira') ?? el;
 
-export function rolarNaTv(el: HTMLElement): void {
-  rolarDeLado(el);
+/**
+ * Início: o cartão em foco fica sempre no canto esquerdo da fileira, no mesmo lugar, e a fileira
+ * anda por baixo dele. Devolve false fora de um trilho.
+ */
+function encostarNoCanto(el: HTMLElement): boolean {
+  const trilho = el.closest<HTMLElement>('.fileira-trilho');
+  if (!trilho) return false;
+  let cartao: HTMLElement | null = el;
+  while (cartao && cartao.parentElement !== trilho) cartao = cartao.parentElement;
+  if (!cartao) return false;
+  const c = trilho.getBoundingClientRect();
+  const escala = escalaDe(trilho, c);
+  const recuo = (parseFloat(window.getComputedStyle(trilho).paddingLeft) || 0) * escala;
+  const falta = cartao.getBoundingClientRect().left - c.left - recuo;
+  if (Math.abs(falta) > 1) trilho.scrollLeft += falta / escala;
+  return true;
+}
 
+export function rolarNaTv(el: HTMLElement): void {
   // Fileiras debaixo da vitrine (Início): a do foco encosta no alto da área delas.
   const areaFileiras = el.closest<HTMLElement>('[data-rolar-fileira]');
+  if (!areaFileiras || !encostarNoCanto(el)) rolarDeLado(el);
   if (areaFileiras) {
     const bloco = el.closest<HTMLElement>('.fileira, .inicio-convite-gostos') ?? el;
     const c = areaFileiras.getBoundingClientRect();

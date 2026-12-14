@@ -62,32 +62,33 @@
 .modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho { padding-left: 0; padding-right: 48px; scroll-padding-left: 0; }
 .modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho { padding-right: 140px; }
 .inicio-tv-fileiras::-webkit-scrollbar { display: none; }
-/* Altura fixa da área das fileiras (1080 menos a vitrine), sem depender do flex encolher a caixa:
-   no Chromium antigo da LG a área crescia do tamanho das fileiras, deixava de rolar e o foco
-   descia para fileiras fora da tela. */
-.modo-tv .tela-inicio.com-vitrine > .vitrine-tv { height: 590px; }
-.modo-tv .tela-inicio.com-vitrine > .vitrine-tv.com-foco { height: 380px; }
-.modo-tv .tela-inicio.com-vitrine > .inicio-tv-fileiras { flex: none; height: 490px; }
-.modo-tv .tela-inicio.com-vitrine > .vitrine-tv.com-foco ~ .inicio-tv-fileiras { height: 700px; }
-.modo-tv .inicio-tv-fileiras .cartao-capa { width: 232px; }
-.modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 8px; }
-/* Com uma capa em foco, a vitrine encolhe para 380 px e as fileiras ganham 700 px: a do foco
-   inteira, a de baixo inteira e um pedaço da terceira. O cartão em foco cresce dentro da própria
-   fileira (cada uma guarda a altura do cartão grande), sem cobrir a de baixo; o nome, a linha e a
-   sinopse dele estão na vitrine logo acima, então o painel embaixo do cartão sai daqui.
-   Fileira: título 52 + trilho 243 + 6 = 301 px. Trilho com 8 px de folga em volta: a moldura roxa
-   de 4 px não é cortada nem no primeiro cartão. */
-.modo-tv .vitrine-tv.com-foco { flex: 0 0 380px; }
-.modo-tv .vitrine-tv.com-foco .vitrine-tv-texto { top: 52px; }
-.modo-tv .vitrine-tv.com-foco .vitrine-tv-texto h1 { font-size: 2.4rem; -webkit-line-clamp: 1; }
-.modo-tv .vitrine-tv.com-foco .vitrine-tv-logo img { max-height: 104px; }
-.modo-tv .vitrine-tv.com-foco .vitrine-tv-texto p { -webkit-line-clamp: 2; }
-.modo-tv .tela-inicio .inicio-tv-fileiras .fileira.fileira-deitada { margin-bottom: 6px; }
-.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada > header { height: 52px; margin: 0; align-items: center; }
-.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada h2 { margin: 0; line-height: 52px; }
-.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada .fileira-trilho {
-  height: 243px; padding-top: 8px; padding-bottom: 0; padding-left: 8px; margin-left: -8px;
+/* Início da TV no jeito dos grandes serviços: a vitrine fica sempre com 600 px e mostra o banner
+   e a descrição do título em foco; embaixo, 480 px de fileiras. A fileira do foco encosta no alto
+   da área, com o cartão em foco sempre no canto esquerdo (plataforma/rolarTv.ts), e a de baixo
+   aparece pela metade. Alturas fixas, sem depender do flex encolher a caixa: no Chromium antigo
+   da LG a área crescia do tamanho das fileiras e deixava de rolar.
+   Fileira de capas: título 48 + trilho 316 (capa 300 e 8 px de folga para a moldura) + 4 = 368. */
+.modo-tv .tela-inicio.com-vitrine > .vitrine-tv { flex: none; height: 600px; }
+.modo-tv .tela-inicio.com-vitrine > .inicio-tv-fileiras { flex: none; height: 480px; }
+.modo-tv .inicio-tv-fileiras .fileira { margin-bottom: 4px; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira > header { height: 48px; margin: 0; align-items: center; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira h2 { margin: 0; line-height: 48px; font-size: 1.15rem; }
+/* Folga de 8 px em volta para a moldura roxa. O espaço no fim (::after, e não padding: o
+   Chromium antigo não conta o padding do fim na rolagem) deixa o último cartão chegar ao canto.
+   Sem gap (o flex do Chromium 38 não tem): o espaço é a margem do cartão. */
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho {
+  gap: 0; padding-top: 8px; padding-bottom: 8px; padding-left: 8px; margin-left: -8px; padding-right: 0;
 }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho::after { content: ''; flex: none; width: 1400px; height: 1px; }
+.modo-tv .inicio-tv-fileiras .fileira-trilho.longe { min-height: 316px; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-trilho > * { flex: none; margin-right: 16px; }
+.modo-tv .inicio-tv-fileiras .cartao-capa { width: 200px; }
+.modo-tv .inicio-tv-fileiras .cartao-capa-img { width: 200px; height: 300px; }
+.modo-tv .inicio-tv-fileiras .cartao-capa strong,
+.modo-tv .inicio-tv-fileiras .cartao-capa small { display: none; }
+/* Continuar assistindo: cartões deitados, com a barrinha. Título 48 + trilho 243. */
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira.fileira-deitada { margin-bottom: 4px; }
+.modo-tv .tela-inicio .inicio-tv-fileiras .fileira-deitada .fileira-trilho { height: 243px; padding-bottom: 0; }
 .modo-tv .inicio-tv-fileiras .cartao-deitado-abrir { width: 360px; }
 .modo-tv .inicio-tv-fileiras .cartao-deitado-img { height: 203px; }
 .modo-tv .inicio-tv-fileiras .cartao-deitado-abrir.dpad-focused { width: 400px; }
