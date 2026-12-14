@@ -267,7 +267,7 @@ function PlayerVertical({ base, novelinha: n, aoFechar }: { base: string; noveli
 
         <div className="novelinha-topo">
           <button className="novelinha-botao" onClick={aoFechar} aria-label="Fechar">
-            <svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" /></svg>
+            <svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6" /></svg>
           </button>
           <div className="novelinha-titulo">
             <strong>{n.titulo}</strong>
@@ -277,14 +277,14 @@ function PlayerVertical({ base, novelinha: n, aoFechar }: { base: string; noveli
 
         <div className="novelinha-lado">
           <button className="novelinha-botao" onClick={() => ir(ep - 1)} disabled={ep <= 1} aria-label="Episódio anterior">
-            <svg viewBox="0 0 24 24"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z" /></svg>
+            <svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>
           </button>
           <button className="novelinha-botao" onClick={() => setLista(true)} aria-label="Episódios">
-            <svg viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" /></svg>
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11" /></svg>
             <small>{ep}/{n.episodios}</small>
           </button>
           <button className="novelinha-botao" onClick={() => ir(ep + 1)} disabled={ep >= n.episodios} aria-label="Próximo episódio">
-            <svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z" /></svg>
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         </div>
 
@@ -309,7 +309,7 @@ function PlayerVertical({ base, novelinha: n, aoFechar }: { base: string; noveli
             <header>
               <strong>{n.titulo}</strong>
               <button className="novelinha-botao" onClick={() => setLista(false)} aria-label="Fechar lista">
-                <svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4l5.6 5.6 1.4-1.4-5.6-5.6z" /></svg>
+                <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>
             </header>
             <div className="novelinha-episodios-grade">
@@ -325,8 +325,8 @@ function PlayerVertical({ base, novelinha: n, aoFechar }: { base: string; noveli
 }
 
 function IconePlay() {
-  return <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>;
+  return <svg viewBox="0 0 24 24"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L8.7 4.5a.8.8 0 0 0-1.2.7z" /></svg>;
 }
 function IconePause() {
-  return <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6zm8-14v14h4V5z" /></svg>;
+  return <svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.5" height="14" rx="1" /><rect x="14" y="5" width="3.5" height="14" rx="1" /></svg>;
 }

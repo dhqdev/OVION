@@ -197,7 +197,7 @@ export function EscolhaPerfil() {
                   onClick={() => setModo({ editar: null, volta: 'escolher' })}>
                   <span className="perfis-moldura">
                     <span className="perfis-mais" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
+                      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
                     </span>
                   </span>
                   <span className="perfis-nome">Adicionar perfil</span>
@@ -257,7 +257,7 @@ export function EscolhaPerfil() {
                 <button type="button" className="perfis-item perfis-novo" data-focusable="true" onClick={() => irEditar(null)}>
                   <span className="perfis-moldura">
                     <span className="perfis-mais" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
+                      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
                     </span>
                   </span>
                   <span className="perfis-nome">Novo perfil</span>
@@ -498,13 +498,13 @@ function EditarPerfil({ perfil, aoVoltar, aoSalvar }: { perfil: Perfil | null; a
 
 function IconeCadeado() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7z" /></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" /></svg>
   );
 }
 
 function IconeLapis() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" /><path d="m13.5 6.5 4 4" /></svg>
   );
 }
 

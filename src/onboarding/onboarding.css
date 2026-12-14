@@ -76,7 +76,7 @@
   outline: none;
 }
 .onb-voltar { justify-self: start; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
-.onb-voltar svg { width: 24px; height: 24px; fill: currentColor; }
+.onb-voltar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .onb-voltar:hover, .onb-voltar:focus-visible { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .onb-pular { grid-column: 3; justify-self: end; font-weight: 600; font-size: 15px; padding: 8px 12px; border-radius: 999px; }
 .onb-pular:hover, .onb-pular:focus-visible { color: #fff; background: rgba(255, 255, 255, 0.08); }
@@ -246,7 +246,7 @@
   position: absolute !important; top: 10px; right: 10px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
   background: #fff; transform: scale(0); transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.onb-genero-marca svg { width: 16px; height: 16px; fill: #111; }
+.onb-genero-marca svg { width: 16px; height: 16px; fill: none; stroke: #111; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .onb-genero.on .onb-genero-marca { transform: scale(1); }
 
 /* ── pronto ── */
@@ -256,7 +256,7 @@
   box-shadow: 0 0 0 12px rgba(79, 227, 208, 0.12), 0 20px 60px rgba(139, 92, 246, 0.5);
   animation: onb-marca 0.9s cubic-bezier(0.2, 0.9, 0.2, 1.3) both;
 }
-.onb-check svg { width: 52px; height: 52px; fill: #05101a; }
+.onb-check svg { width: 52px; height: 52px; fill: none; stroke: #05101a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .onb-pronto h1 { animation: onb-sobe-texto 0.6s 0.2s ease both; }
 .onb-pronto > p { animation: onb-sobe-texto 0.6s 0.3s ease both; }
 .onb-pronto-perfis { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 26px 0 0; padding: 0; }

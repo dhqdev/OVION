@@ -917,6 +917,12 @@ export function DpadNavigationProvider({ children }: { children: React.ReactNode
       if (focusable) {
         setFocus(focusable, false);
         // NÃO desativa D-pad no clique - permite continuar usando D-pad após clique
+        // Fora da TV o clique do mouse não deixa o anel de foco no botão (ficava uma borda
+        // roxa grossa no que foi clicado). As setas continuam a partir dele e marcam de novo.
+        if (!ehTv() && event.detail > 0) {
+          focusable.classList.remove('dpad-focused');
+          focusable.setAttribute('data-focused', 'false');
+        }
       }
     };
 

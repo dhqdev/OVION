@@ -2,16 +2,17 @@
    ESTILOS DE FOCO D-PAD PARA NAVEGAÇÃO TV/CONTROLE
    ============================================ */
 
-/* Variáveis de tema para foco - SUPER VISÍVEL */
+/* Variáveis de tema para foco. Anel fino e sem brilho: o foco aparece, mas não pesa.
+   Na TV o anel é outro, mais grosso (ver .modo-tv no fim deste arquivo). */
 :root {
-  --focus-ring-color: #a855f7;
-  --focus-ring-color-rgb: 168, 85, 247;
+  --focus-ring-color: #a78bfa;
+  --focus-ring-color-rgb: 167, 139, 250;
   --focus-ring-secondary: #06b6d4;
   --focus-ring-secondary-rgb: 6, 182, 212;
-  --focus-ring-width: 5px;
-  --focus-ring-offset: 3px;
-  --focus-glow-size: 35px;
-  --focus-transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --focus-ring-width: 1.5px;
+  --focus-ring-offset: 2px;
+  --focus-glow-size: 0px;
+  --focus-transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 /* Reset do outline padrão para elementos focáveis D-pad */
@@ -21,7 +22,7 @@
   position: relative;
 }
 
-/* Estado de foco principal - MUITO VISÍVEL */
+/* Estado de foco principal */
 [data-focusable="true"].dpad-focused,
 [data-focusable="true"]:focus-visible,
 [data-focusable="true"]:focus,
@@ -30,42 +31,16 @@
   z-index: 100 !important;
 }
 
-/* Anel de foco com glow - para botões e links */
+/* Anel de foco: só com teclado/controle (o clique do mouse não deixa marca). */
 [data-focusable="true"].dpad-focused::before,
-[data-focusable="true"]:focus-visible::before,
-[data-focusable="true"]:focus::before {
+[data-focusable="true"]:focus-visible::before {
   content: '';
   position: absolute;
   inset: calc(var(--focus-ring-offset) * -1);
   border-radius: inherit;
-  border: var(--focus-ring-width) solid var(--focus-ring-color);
-  box-shadow: 
-    0 0 var(--focus-glow-size) rgba(var(--focus-ring-color-rgb), 0.8),
-    0 0 calc(var(--focus-glow-size) * 2) rgba(var(--focus-ring-secondary-rgb), 0.5),
-    inset 0 0 var(--focus-glow-size) rgba(var(--focus-ring-color-rgb), 0.2);
+  border: var(--focus-ring-width) solid rgba(var(--focus-ring-color-rgb), 0.85);
   pointer-events: none;
   z-index: 1;
-  animation: focusPulse 1.2s ease-in-out infinite;
-}
-
-/* Animação de pulse no foco - MAIS INTENSA */
-@keyframes focusPulse {
-  0%, 100% {
-    box-shadow: 
-      0 0 var(--focus-glow-size) rgba(var(--focus-ring-color-rgb), 0.8),
-      0 0 calc(var(--focus-glow-size) * 2) rgba(var(--focus-ring-secondary-rgb), 0.5),
-      inset 0 0 var(--focus-glow-size) rgba(var(--focus-ring-color-rgb), 0.2);
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 
-      0 0 calc(var(--focus-glow-size) * 1.8) rgba(var(--focus-ring-color-rgb), 1),
-      0 0 calc(var(--focus-glow-size) * 2.5) rgba(var(--focus-ring-secondary-rgb), 0.7),
-      inset 0 0 calc(var(--focus-glow-size) * 1.5) rgba(var(--focus-ring-color-rgb), 0.3);
-    opacity: 0.95;
-    transform: scale(1.02);
-  }
 }
 
 /* ============================================
@@ -74,61 +49,41 @@
 
 /* Botões de ação (play, favorito, controles) */
 .control-btn[data-focusable="true"].dpad-focused {
-  transform: scale(1.15);
-  background: rgba(var(--focus-ring-color-rgb), 0.3) !important;
-  box-shadow: 
-    0 0 20px rgba(var(--focus-ring-color-rgb), 0.6),
-    0 0 40px rgba(var(--focus-ring-color-rgb), 0.3);
+  background: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* Controles do player de vídeo */
 .player-controls button[data-focusable="true"].dpad-focused {
-  transform: scale(1.2);
-  background: rgba(var(--focus-ring-color-rgb), 0.4) !important;
-  border-radius: 50%;
-  box-shadow: 
-    0 0 25px rgba(var(--focus-ring-color-rgb), 0.7),
-    0 0 50px rgba(var(--focus-ring-color-rgb), 0.4);
+  background: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* Barra de volume */
 .volume-slider[data-focusable="true"].dpad-focused {
-  box-shadow: 
-    0 0 15px rgba(var(--focus-ring-color-rgb), 0.5);
+  box-shadow: none;
 }
 
 /* Skip intro */
 .skip-intro-btn[data-focusable="true"].dpad-focused,
 .skip-intro-btn[data-focusable="true"]:focus-visible {
-  background: var(--focus-ring-color) !important;
-  transform: scale(1.1);
-  box-shadow: 
-    0 0 30px rgba(var(--focus-ring-color-rgb), 0.7);
+  background: rgba(255, 255, 255, 0.18) !important;
 }
 
 /* Botão de próximo episódio */
 .next-episode-btn[data-focusable="true"].dpad-focused,
 .next-episode-btn[data-focusable="true"]:focus-visible {
-  background: var(--focus-ring-color) !important;
-  transform: scale(1.05);
-  box-shadow: 
-    0 0 30px rgba(var(--focus-ring-color-rgb), 0.7);
+  background: rgba(255, 255, 255, 0.18) !important;
 }
 
 /* Botão de dismiss do próximo episódio */
 .next-dismiss-btn[data-focusable="true"].dpad-focused,
 .next-dismiss-btn[data-focusable="true"]:focus-visible {
-  background: rgba(255, 255, 255, 0.2) !important;
-  transform: scale(1.2);
-  box-shadow: 
-    0 0 15px rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.14) !important;
 }
 
 /* Dropdown de player externo */
 .external-dropdown button[data-focusable="true"].dpad-focused,
 .external-dropdown button[data-focusable="true"]:focus-visible {
-  background: rgba(var(--focus-ring-color-rgb), 0.3) !important;
-  transform: translateX(5px);
+  background: rgba(255, 255, 255, 0.08) !important;
 }
 
 /* Settings dropdown */
@@ -137,8 +92,7 @@
 .settings-dropdown input[data-focusable="true"].dpad-focused,
 .settings-dropdown input[data-focusable="true"]:focus-visible {
   border-color: var(--focus-ring-color) !important;
-  box-shadow: 
-    0 0 15px rgba(var(--focus-ring-color-rgb), 0.5);
+  box-shadow: none;
 }
 
 /* ============================================
@@ -223,17 +177,12 @@
 /* Para telas grandes (TV) */
 @media (min-width: 1400px) {
   :root {
-    --focus-ring-width: 4px;
-    --focus-glow-size: 30px;
+    --focus-ring-width: 2px;
   }
 }
 
 /* Para quando o usuário usa controle */
-@media (pointer: coarse) {
-  [data-focusable="true"].dpad-focused::before {
-    --focus-ring-width: 4px;
-  }
-}
+
 
 /* Desabilita animações para preferência de movimento reduzido */
 @media (prefers-reduced-motion: reduce) {

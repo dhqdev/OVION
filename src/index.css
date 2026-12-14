@@ -45,6 +45,21 @@ body {
   outline-offset: 0px;
 }
 
+/* Ícones de linha finos no sistema todo: cada ícone 24×24 de traço vinha com 2 a 3 de
+   espessura, o que pesava. Aqui fica um traço só, fino e de pontas redondas. Os ícones
+   preenchidos e os desenhos com outro viewBox (anéis, gráficos, carregando) não mudam. */
+svg[viewBox="0 0 24 24"][stroke="currentColor"] {
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Na TV, vista de longe, um pouco mais de traço. */
+.modo-tv svg[viewBox="0 0 24 24"][stroke="currentColor"] { stroke-width: 1.9; }
+
+/* Clique sem marca: o botão clicado com o mouse não fica com anel nem contorno. O anel
+   aparece só com teclado ou controle (:focus-visible e .dpad-focused). */
+:focus:not(:focus-visible) { outline: none; }
+
 /* Sem barra de rolagem à vista (pedido do david): a rolagem continua pela
    roda, trackpad, dedo e teclado. Vale para a página e para as listas. */
 * {

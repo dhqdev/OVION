@@ -140,7 +140,7 @@
   cursor: pointer;
 }
 .guia-cmd-copiar:hover,
-.guia-cmd-copiar:focus { background: rgba(139, 92, 246, 0.55); outline: none; }
+.guia-cmd-copiar:focus-visible { background: rgba(139, 92, 246, 0.55); outline: none; }
 
 .guia-inst-ip { display: block; margin: 4px 0 10px; }
 .guia-inst-ip span { display: block; margin-bottom: 4px; font-size: 0.85rem; font-weight: 600; color: #fff; }

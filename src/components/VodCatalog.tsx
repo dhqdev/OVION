@@ -2866,7 +2866,7 @@ export function VodCatalog({
                                     else marcarAssistido(aberto.titulo, e.temporada, e.numero, 0, true);
                                   }}
                                 >
-                                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
                                 </span>
                                 {progressoFracao > 0 && !assistido && (
                                   <div className="vod-ep-progresso-trilho">
@@ -2878,9 +2878,7 @@ export function VodCatalog({
                                 )}
                                 <div className="vod-ep-play-overlay" aria-hidden="true">
                                   <div className="vod-ep-play-circulo">
-                                    <svg viewBox="0 0 24 24" fill="currentColor">
-                                      <path d="M8 5v14l11-7z" />
-                                    </svg>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L8.7 4.5a.8.8 0 0 0-1.2.7z" /></svg>
                                   </div>
                                 </div>
                               </div>

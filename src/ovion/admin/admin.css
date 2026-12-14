@@ -141,8 +141,8 @@
   border-radius: 0 3px 3px 0;
   background: linear-gradient(var(--adm-acento), var(--adm-roxo));
 }
-.adm .adm-lateral nav button.ativo .adm-nav-icone { background: linear-gradient(140deg, #4fe3d0, #8b5cf6); color: #071018; }
-.adm .adm-lateral button:focus-visible, .adm-lateral a:focus-visible { outline: 2px solid var(--adm-acento); outline-offset: 1px; }
+.adm .adm-lateral nav button.ativo .adm-nav-icone { background: none; color: var(--adm-acento); }
+.adm .adm-lateral button:focus-visible, .adm-lateral a:focus-visible { outline: 1.5px solid rgba(79, 227, 208, 0.7); outline-offset: 1px; }
 
 .adm .adm-lateral-receita {
   flex: none;
@@ -339,7 +339,7 @@
 .adm-primario:hover, .adm-secundario:hover, .adm-perigo:hover { filter: brightness(1.12); }
 .adm-primario:active, .adm-secundario:active, .adm-perigo:active { transform: scale(0.97); }
 .adm-primario:disabled, .adm-secundario:disabled { opacity: 0.6; cursor: default; }
-.adm button:focus-visible, .adm input:focus-visible, .adm select:focus-visible, .adm tr:focus-visible { outline: 2px solid var(--adm-acento); outline-offset: 2px; }
+.adm button:focus-visible, .adm input:focus-visible, .adm select:focus-visible, .adm tr:focus-visible { outline: 1.5px solid rgba(79, 227, 208, 0.7); outline-offset: 2px; }
 
 /* tabelas */
 .adm-rolagem { overflow-x: auto; border: 1px solid var(--adm-borda); border-radius: 14px; background: var(--adm-painel); }

@@ -1104,9 +1104,7 @@ export const VideoPlayer = memo(function VideoPlayer({
               data-focus-key="btn-play-center"
               aria-label="Assistir"
             >
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5v14l11-7z" />
-              </svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L8.7 4.5a.8.8 0 0 0-1.2.7z" /></svg>
             </button>
           )}
 
@@ -1187,10 +1185,7 @@ export const VideoPlayer = memo(function VideoPlayer({
                   title="Canal anterior (⌘↑)"
                   data-focusable="true"
                 >
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="19 20 9 12 19 4 19 20" />
-                    <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" strokeWidth="2.5" />
-                  </svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 6v12L9 12l8.5-6z" /><path d="M6.5 6v12" /></svg>
                 </button>
               )}
 
@@ -1202,10 +1197,7 @@ export const VideoPlayer = memo(function VideoPlayer({
                   title="Próximo canal (⌘↓)"
                   data-focusable="true"
                 >
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="5 4 15 12 5 20 5 4" />
-                    <line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" strokeWidth="2.5" />
-                  </svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 6v12L15 12 6.5 6z" /><path d="M17.5 6v12" /></svg>
                 </button>
               )}
 
