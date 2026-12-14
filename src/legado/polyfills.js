@@ -435,5 +435,21 @@
     }
   }
 
+  // Listas do DOM com o Symbol.iterator do próprio navegador (NodeList só no Chrome 51). O core-js
+  // até dá iteração a elas, mas no Chromium 38 ele não confia no Symbol nativo e grava a chave num
+  // nome dele: o for...of e o [...lista] do app (Babel) procuram Symbol.iterator e quebravam.
+  if (w.Symbol && w.Symbol.iterator && Array.prototype[w.Symbol.iterator]) {
+    var listas = ['NodeList', 'HTMLCollection', 'DOMTokenList', 'TextTrackList', 'AudioTrackList',
+      'VideoTrackList', 'TextTrackCueList', 'FileList', 'HTMLOptionsCollection', 'HTMLFormControlsCollection'];
+    for (var li = 0; li < listas.length; li++) {
+      var C = w[listas[li]];
+      if (C && C.prototype && !C.prototype[w.Symbol.iterator]) {
+        try {
+          Object.defineProperty(C.prototype, w.Symbol.iterator, { configurable: true, writable: true, value: Array.prototype[w.Symbol.iterator] });
+        } catch (e) { /* lista fechada */ }
+      }
+    }
+  }
+
   // HTMLElement.inert, dialog etc. ficam sem polyfill: o app só usa onde já testa se existe.
 })();

@@ -191,7 +191,10 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
   useEffect(() => {
     const raiz = painel.current;
     if (!raiz) return;
-    for (const el of raiz.querySelectorAll<HTMLElement>('.pa-miolo, .pa-conteudo')) el.scrollTop = 0;
+    // Laço com índice: no Chromium 38 (LG antiga) a NodeList não tem Symbol.iterator e o for...of
+    // quebrava a tela de ajustes ("Invalid attempt to iterate non-iterable instance").
+    const caixas = raiz.querySelectorAll<HTMLElement>('.pa-miolo, .pa-conteudo');
+    for (let i = 0; i < caixas.length; i++) caixas[i].scrollTop = 0;
     if (!ehTv()) return;
     const el = raiz.querySelector<HTMLElement>('.pa-conteudo .pa-opcao.ativa, .pa-conteudo .pa-chip.ativa, .pa-item.ativa, .pa-item');
     el?.focus({ preventScroll: true });
