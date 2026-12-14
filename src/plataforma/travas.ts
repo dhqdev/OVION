@@ -60,7 +60,9 @@ function travarZoom(): void {
 
 function travarDevtools(): void {
   window.addEventListener('keydown', (e) => {
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    // O preenchimento automático do Chrome dispara keydown sem key: sem isto, dava erro a cada um.
+    const tecla = typeof e.key === 'string' ? e.key : ''
+    const k = tecla.length === 1 ? tecla.toLowerCase() : tecla
     const ctrl = e.ctrlKey || e.metaKey
     const bloqueia =
       k === 'F12'
