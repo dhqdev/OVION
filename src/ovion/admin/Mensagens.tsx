@@ -153,12 +153,16 @@ export function Mensagens({ usuario, abrir, fechar, verCliente, aoMudarNaoLidas 
   return (
     <div className={`adm-chat${usuario ? ' com-conversa' : ''}`}>
       <section className="adm-chat-lista">
-        <div className="adm-chat-busca">
-          <input type="search" placeholder="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar conversa" />
+        <div className="adm-chat-cabeca">
+          <h2>Conversas</h2>
           <button type="button" className="adm-chat-nova" onClick={() => setNova(true)} title="Nova conversa" aria-label="Nova conversa">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           </button>
         </div>
+        <label className="adm-chat-busca">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input type="search" placeholder="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar conversa" />
+        </label>
         {!notificar && typeof Notification !== 'undefined' && Notification.permission !== 'denied' && (
           <button type="button" className="adm-chat-notif" onClick={() => void pedirNotificacao()}>
             Avisar no computador quando chegar mensagem
