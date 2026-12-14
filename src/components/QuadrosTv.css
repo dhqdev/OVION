@@ -1,13 +1,80 @@
-/* Escolher o ponto do filme na TV (QuadrosTv.tsx): faixa fina e discreta, como a dos apps de streaming. Medidas na área de 1920 x 1080. */
-.qtv { position: absolute; left: 0; right: 0; bottom: 0; z-index: 60; height: 360px; padding: 64px 0 0; box-sizing: border-box; overflow: hidden; color: #fff; pointer-events: none; background: linear-gradient(to top, rgba(5, 6, 12, 0.82) 0%, rgba(5, 6, 12, 0.55) 60%, rgba(5, 6, 12, 0) 100%); }
-.qtv-trilha { display: flex; align-items: center; justify-content: center; height: 188px; white-space: nowrap; }
-.qtv-quadro { position: relative; flex: none; box-sizing: border-box; width: 232px; height: 131px; margin: 0 8px; border-radius: 6px; background: rgba(28, 30, 48, 0.78); }
+/*
+ * Escolher o ponto do filme na TV (QuadrosTv.tsx): o filme fica atrás, escurecido, e na frente a
+ * trilha de quadros grandes com as cenas, como nos apps de streaming. Medidas na área de 1920 x 1080.
+ * Sem variáveis de CSS, sem desfoque e com uma única animação curta (desligada na TV antiga): o
+ * Chromium das LGs antigas não tem as primeiras e engasga com o resto.
+ */
+.qtv {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 60;
+  overflow: hidden; color: #fff; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0.6) 100%) rgba(0, 0, 0, 0.5);
+}
+
+/* A trilha: o do meio no centro da tela, os vizinhos saindo pelas bordas. */
+.qtv-trilha {
+  position: absolute; left: 0; right: 0; bottom: 320px; height: 340px;
+  display: flex; align-items: center; justify-content: center; white-space: nowrap;
+}
+.qtv-quadro {
+  position: relative; flex: none; box-sizing: border-box; overflow: hidden;
+  width: 400px; height: 225px; margin: 0 12px; border-radius: 6px;
+  background: rgba(24, 26, 40, 0.92); opacity: 0.7;
+}
 .qtv-quadro.fora { visibility: hidden; }
-.qtv-quadro strong { position: absolute; left: 12px; bottom: 8px; font-size: 22px; line-height: 26px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
-.qtv-quadro.no-meio { width: 320px; height: 180px; margin: 0 14px; background: rgba(5, 6, 12, 0.18); box-shadow: 0 0 0 3px #fff; }
-.qtv-quadro.no-meio strong { left: 0; right: 0; bottom: auto; top: 54px; text-align: center; font-size: 46px; line-height: 52px; font-weight: 700; color: #fff; }
-.qtv-quadro small { position: absolute; left: 0; right: 0; top: 112px; text-align: center; font-size: 19px; line-height: 24px; color: rgba(255, 255, 255, 0.72); }
-.qtv-pe { display: flex; align-items: center; margin: 34px 200px 0; font-size: 24px; color: rgba(255, 255, 255, 0.85); }
-.qtv-pe span { flex: none; }
-.qtv-linha { flex: 1 1 auto; height: 3px; margin: 0 24px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
-.qtv-linha i { display: block; height: 3px; background: #ef4444; }
+.qtv-quadro.no-meio {
+  width: 576px; height: 324px; margin: 0 22px; border-radius: 8px; opacity: 1;
+  box-shadow: 0 0 0 5px #fff, 0 18px 50px rgba(0, 0, 0, 0.7);
+}
+.qtv-quadro img {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  object-fit: cover; border-radius: inherit;
+  animation: qtv-surge 0.16s ease-out;
+}
+@keyframes qtv-surge { from { opacity: 0; } to { opacity: 1; } }
+html.legado .qtv-quadro img { animation: none; }
+
+/* Sem imagem (ainda carregando, ou o vídeo não deu): o tempo do ponto no lugar. */
+.qtv-tempo {
+  position: absolute; left: 0; right: 0; top: 50%; margin-top: -18px;
+  text-align: center; font-size: 30px; line-height: 36px; font-weight: 600; color: rgba(255, 255, 255, 0.6);
+}
+.qtv-quadro.no-meio .qtv-tempo { margin-top: -34px; font-size: 56px; line-height: 64px; font-weight: 700; color: #fff; }
+.qtv-quadro small {
+  position: absolute; left: 0; right: 0; top: 50%; margin-top: 40px;
+  text-align: center; font-size: 24px; line-height: 30px; color: rgba(255, 255, 255, 0.75);
+}
+
+/* Embaixo do quadro do meio: o tempo do ponto e quanto ele anda de onde o filme estava. */
+.qtv-legenda {
+  position: absolute; left: 0; right: 0; bottom: 240px;
+  text-align: center; white-space: nowrap; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+.qtv-legenda strong { font-size: 46px; line-height: 56px; font-weight: 700; letter-spacing: 0.5px; }
+.qtv-legenda span {
+  display: inline-block; vertical-align: top; margin: 12px 0 0 20px; padding: 2px 14px;
+  border-radius: 18px; background: rgba(255, 255, 255, 0.16);
+  font-size: 26px; line-height: 32px; font-weight: 600; color: rgba(255, 255, 255, 0.9);
+}
+
+/* A linha do filme: vermelha até o ponto, com uma marquinha de onde o filme estava. */
+.qtv-pe {
+  position: absolute; left: 140px; right: 140px; bottom: 160px; height: 34px;
+  display: flex; align-items: center; font-size: 28px; color: rgba(255, 255, 255, 0.9);
+}
+.qtv-pe span { flex: none; margin-left: 28px; }
+.qtv-linha { position: relative; flex: 1 1 auto; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.qtv-linha i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #e50914; }
+.qtv-linha b { position: absolute; top: -5px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: rgba(255, 255, 255, 0.7); }
+.qtv-linha em { position: absolute; top: -9px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #e50914; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35); }
+
+/* O que cada tecla faz. */
+.qtv-dica {
+  position: absolute; left: 0; right: 0; bottom: 86px;
+  text-align: center; white-space: nowrap; font-size: 24px; line-height: 40px; color: rgba(255, 255, 255, 0.72);
+}
+.qtv-dica span { margin: 0 22px; }
+.qtv-dica kbd {
+  display: inline-block; min-width: 40px; margin-right: 10px; padding: 0 12px; box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 8px;
+  font-family: inherit; font-size: 20px; line-height: 32px; font-weight: 700; color: #fff; text-align: center;
+}

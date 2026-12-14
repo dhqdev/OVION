@@ -6,7 +6,7 @@ import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { AjustesDoPlayer } from './AjustesDoPlayer';
 import { BotaoModoTela } from './BotaoModoTela';
 import { QuadrosTv } from './QuadrosTv';
-import { passoDosQuadros } from '../utils/passoDosQuadros';
+import { proximoPonto } from '../utils/passoDosQuadros';
 import { ErroPlayer } from './ErroPlayer';
 import { PlayerAlternativo } from './PlayerAlternativo';
 import { fontesDeReserva, relatarFonte, reservasPermitidas, type FonteReserva, type PedidoDeFontes } from '../services/balancer';
@@ -29,7 +29,7 @@ import { configQualidade, guardarQualidadePreferida, lembrarBanda, nivelPreferid
 import { aoBloquearExtensao, extensaoBloqueada } from '../plataforma/bloqueioExtensoes';
 import type { Movie, SeriesEpisodeInfo, MovieSource } from '../types/movie';
 import { getProxiedUrl, needsProxy } from '../utils/proxyUrl';
-import { isHls, proxyDeVideoLiberado } from '../utils/streamUrl';
+import { isHls, proxyBase, proxyDeVideoLiberado } from '../utils/streamUrl';
 import { httpsFirst, initialSourceIndex } from '../utils/sourceOrder';
 import { fontePreferida, lembrarFonte } from '../utils/fontePreferida';
 import { resolveVodSources } from '../utils/resolveVodSources';
@@ -933,8 +933,11 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         controlsTimeoutRef.current = window.setTimeout(() => {
           if (segurandoBarraRef.current) return;
           setShowControls(false);
-          // TV: controles escondidos, o foco volta para a barra (setas = tempo).
-          if (ehTv()) window.dispatchEvent(new CustomEvent('saimo-focar-barra'));
+          // TV: controles escondidos, o foco volta para a barra (setas = tempo). Com um menu aberto
+          // por cima (ajustes, episódios, transmitir), o foco fica nele.
+          if (ehTv() && !document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .pa-fundo')) {
+            window.dispatchEvent(new CustomEvent('saimo-focar-barra'));
+          }
         }, ehTv() ? 5000 : 3000);
       }
     };
@@ -1475,8 +1478,17 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // TV: a seta para o lado pausa o filme onde ele está e abre a trilha de quadrados (QuadrosTv):
   // as setas andam por ela (segurando, mais depressa), OK assiste dali e Voltar volta ao ponto de
   // antes. Parado num ponto, o filme vai para aquela cena atrás da trilha, mas continua pausado.
-  const [quadros, setQuadros] = useState<{ alvo: number; buscando: boolean } | null>(null);
-  const quadrosRef = useRef<{ alvo: number; origem: number; tocava: boolean; pronto: boolean; passos: number } | null>(null);
+  const [quadros, setQuadros] = useState<{ alvo: number; origem: number; lado: 1 | -1; buscando: boolean } | null>(null);
+  const quadrosRef = useRef<{ alvo: number; origem: number; lado: 1 | -1; tocava: boolean; pronto: boolean; passos: number } | null>(null);
+  // As imagens das cenas vêm do servidor do Ovion (/api/quadro), que abre o mesmo vídeo; sem ele, a
+  // trilha mostra os tempos e o filme atrás vai para a cena quando a pessoa para de andar.
+  const imagemDoQuadro = useMemo(() => {
+    if (!ehTv() || !proxyDeVideoLiberado() || !/^https?:\/\//i.test(urlAtiva)) return null;
+    const base = `${proxyBase()}/api/quadro?url=${encodeURIComponent(urlAtiva)}`;
+    return (t: number) => `${base}&t=${t}`;
+  }, [urlAtiva]);
+  const comImagensRef = useRef(false);
+  useEffect(() => { comImagensRef.current = imagemDoQuadro !== null; }, [imagemDoQuadro]);
   const esperaCena = useRef(0);
   const mostrarCena = useCallback(() => {
     const q = quadrosRef.current;
@@ -1488,7 +1500,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     barraEmFocoNaSeta = true;
     pontoBom = q.alvo;
     posicionar(v, q.alvo);
-    setQuadros({ alvo: q.alvo, buscando: false });
+    setQuadros({ alvo: q.alvo, origem: q.origem, lado: q.lado, buscando: false });
   }, []);
   const fecharQuadros = useCallback((valer: boolean) => {
     const q = quadrosRef.current;
@@ -1512,18 +1524,22 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
     let q = quadrosRef.current;
     if (!q) {
-      q = { alvo: v.currentTime, origem: v.currentTime, tocava: !v.paused, pronto: false, passos: 0 };
+      q = { alvo: v.currentTime, origem: v.currentTime, lado, tocava: !v.paused, pronto: false, passos: 0 };
       quadrosRef.current = q;
     }
+    // De 10 em 10 segundos, sempre na mesma grade (o primeiro toque já anda até o próximo ponto).
     // Segurando por mais tempo, anda mais depressa: um filme de 2 h se atravessa em segundos.
     q.passos += 1;
-    const vezes = q.passos > 45 ? 6 : q.passos > 25 ? 4 : q.passos > 12 ? 2 : 1;
-    q.alvo = Math.max(0, Math.min(v.duration - 5, q.alvo + lado * passoDosQuadros(v.duration) * vezes));
+    const vezes = q.passos > 80 ? 18 : q.passos > 45 ? 6 : q.passos > 25 ? 3 : q.passos > 12 ? 2 : 1;
+    q.alvo = Math.max(0, Math.min(Math.max(0, v.duration - 5), proximoPonto(q.alvo, lado, vezes)));
+    q.lado = lado;
     q.pronto = false;
     if (!v.paused) v.pause();
-    setQuadros({ alvo: q.alvo, buscando: true });
+    setQuadros({ alvo: q.alvo, origem: q.origem, lado, buscando: true });
     window.clearTimeout(esperaCena.current);
-    esperaCena.current = window.setTimeout(mostrarCena, 450);
+    // Com as imagens na trilha, o filme atrás só vai para a cena quando a pessoa para de verdade
+    // (cada pulo dele baixa um pedaço do vídeo); sem elas, é ele que mostra a cena.
+    esperaCena.current = window.setTimeout(mostrarCena, comImagensRef.current ? 800 : 450);
   }, [mostrarCena]);
   const quadrosAbertos = quadros !== null;
   useEffect(() => (quadrosAbertos ? registerBackHandler(() => fecharQuadros(false)) : undefined), [quadrosAbertos, registerBackHandler, fecharQuadros]);
@@ -1572,6 +1588,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       if (!semFoco && !noTopo && !naBarra && !nosBotoes) return;
       const k = e.key === 'Left' ? 'ArrowLeft' : e.key === 'Right' ? 'ArrowRight' : e.key === 'Up' ? 'ArrowUp' : e.key === 'Down' ? 'ArrowDown' : e.key;
       const parar = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+      // OK no meio do controle, com o filme na tela (nada em foco) ou na barra: pausa; de novo, continua.
+      // Segurar o OK não fica alternando. Nos botões o OK continua apertando o botão em foco.
+      if ((k === 'Enter' || e.keyCode === 13) && (semFoco || naBarra)) {
+        if (document.querySelector('.movie-player .player-controls.com-erro')) return;
+        parar();
+        if (!e.repeat) togglePlay();
+        return;
+      }
       if (semFoco || noTopo) {
         if (k === 'ArrowDown') {
           parar();
@@ -1620,7 +1644,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       window.removeEventListener('keydown', aoTeclar, true);
       window.removeEventListener('saimo-focar-barra', aoEsconder);
     };
-  }, [focarDpad, andarQuadros, fecharQuadros]);
+  }, [focarDpad, andarQuadros, fecharQuadros, togglePlay]);
 
   useMediaSession({
     titulo: movie?.name,
@@ -2263,7 +2287,17 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         />
       )}
 
-      {quadros && <QuadrosTv alvo={quadros.alvo} duracao={duration} buscando={quadros.buscando} formatar={formatTime} />}
+      {quadros && (
+        <QuadrosTv
+          alvo={quadros.alvo}
+          origem={quadros.origem}
+          lado={quadros.lado}
+          duracao={duration}
+          buscando={quadros.buscando}
+          formatar={formatTime}
+          imagem={imagemDoQuadro}
+        />
+      )}
 
       {barraTv && !quadros && !isPlaying && !isLoading && !retentando && !error && !terminou && duration > 0 && (
         <PausaTv tmdbId={movie.tmdbId} serie={movie.type === 'series'} />

@@ -113,6 +113,12 @@ class Config:
     radios_abertas: bool = field(default_factory=lambda: _bool("OVION_RADIOS_ABERTAS", True))
     # O servidor confere as APIs de vídeo (WarezCDN, VidFast...) a cada 5 min. 0 = só quando o app pede.
     sondar_provedores: bool = field(default_factory=lambda: _bool("OVION_SONDAR_PROVEDORES", True))
+    # E também os servidores dos links (os que caíram, de 5 em 5 min): o app pula quem está fora
+    # sem ninguém ter que esperar ele falhar. 0 = só pelo que os aparelhos contam.
+    sondar_servidores: bool = field(default_factory=lambda: _bool("OVION_SONDAR_SERVIDORES", True))
+    # Miniaturas das cenas na trilha de quadros da TV (/api/quadro, ovion/quadros.py): o servidor
+    # tira a foto do ponto do filme. 0 = a trilha mostra só os tempos.
+    miniaturas: bool = field(default_factory=lambda: _bool("OVION_MINIATURAS", True))
     # Aviso de atualização no painel: imagem publicada que o servidor compara com a que está rodando.
     imagem_atualizacao: str = field(default_factory=lambda: os.getenv("OVION_IMAGEM_ATUALIZACAO", "ghcr.io/dhqdev/ovion:latest").strip())
     # Botão "Atualizar agora": webhook que baixa a imagem nova e reinicia (Portainer: webhook do serviço;

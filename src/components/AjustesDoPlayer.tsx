@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { NOME_DO_MODO, type ModoTela } from '../utils/modoTela';
 import { ehTv } from '../plataforma/tv';
+import { useDpad } from '../contexts/dpadContexto';
 import { definirEstiloDeLegenda, estiloAtual, OPCOES, aoMudarEstiloDeLegenda, type EstiloDeLegenda } from '../plataforma/legendaEstilo';
 import { CHAVE_AO_INICIAR, type AoIniciar } from '../plataforma/reproducao';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -102,6 +103,21 @@ const NOMES: Record<Secao, string> = {
 };
 const ORDEM: Secao[] = ['qualidade', 'audio', 'legendas', 'velocidade', 'imagem', 'reproducao', 'pular'];
 
+/*
+ * Onde o foco do controle entra (TV), em ordem de preferência. Um seletor por vez: o querySelector
+ * com a lista separada por vírgula devolve o primeiro da página que bate com qualquer um, e não o
+ * preferido (a seção aberta virava sempre a primeira, e a opção escolhida, a primeira da lista).
+ */
+const NA_SECAO = ['.pa-item.ativa', '.pa-item'];
+const NAS_OPCOES = ['.pa-conteudo .pa-opcao.ativa:not(:disabled)', '.pa-conteudo .pa-chip.ativa', '.pa-conteudo [data-focusable="true"]:not(:disabled)'];
+function primeiroQue(raiz: HTMLElement, seletores: string[]): HTMLElement | null {
+  for (let i = 0; i < seletores.length; i++) {
+    const el = raiz.querySelector<HTMLElement>(seletores[i]);
+    if (el) return el;
+  }
+  return null;
+}
+
 /** Modal com as duas colunas (seções e opções) quando há espaço; senão, uma tela de cada vez. */
 function useLargo(): boolean {
   const consulta = '(min-width: 760px) and (min-height: 520px)';
@@ -155,11 +171,17 @@ function Chips<T extends string | number>({ valor, opcoes, aoEscolher }: {
 }
 
 export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
-  const largo = useLargo();
+  // Na TV, sempre as duas colunas, numa gaveta grande à direita (AjustesDoPlayer.css, html.modo-tv).
+  const tv = ehTv();
+  const largo = useLargo() || tv;
+  const { setFocus: focarDpad } = useDpad();
   // No celular começa na lista; no modal largo, já na primeira seção.
   const [secao, setSecao] = useState<Secao | null>(null);
   const atual: Secao | null = secao ?? (largo ? 'qualidade' : null);
   const painel = useRef<HTMLDivElement>(null);
+  // TV: a seção muda só de passar o foco por ela (as opções aparecem ao lado); aí o foco fica na seção.
+  // Com OK nela, o foco vai para as opções. Ao abrir, o foco começa nas seções.
+  const focoNaSecao = useRef(true);
 
   const [estilo, setEstilo] = useState<EstiloDeLegenda>(estiloAtual);
   useEffect(() => aoMudarEstiloDeLegenda(() => setEstilo(estiloAtual())), []);
@@ -171,7 +193,13 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
   const mudarNivelar = (v: boolean) => { audioInteligenteService.setAtivo(v); setNivelar(v); };
   const mudarAtraso = (m: ModoZeroDelay) => { zeroDelayService.setModo(m); setAtraso(m); };
 
-  // Esc (e o voltar do controle): sai da seção; na lista, fecha.
+  // Esc (e o voltar do controle): sai da seção; na lista, fecha. Na TV, com o foco nas opções,
+  // o voltar primeiro leva o foco de volta às seções.
+  // O ouvinte é um só enquanto o painel está aberto, lendo os valores do momento: refeito a cada
+  // render, ele se perdia quando a própria tecla fazia o player redesenhar (a tecla mostra os
+  // controles escondidos) e o Voltar ia direto para o app, que fechava o filme.
+  const paraTecla = useRef({ secao, largo, tv, aoFechar: p.aoFechar, focarDpad });
+  useEffect(() => { paraTecla.current = { secao, largo, tv, aoFechar: p.aoFechar, focarDpad }; });
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' && e.key !== 'Backspace' && e.key !== 'GoBack') return;
@@ -179,15 +207,22 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
       if (e.key === 'Backspace' && alvo && /^(INPUT|TEXTAREA)$/.test(alvo.tagName)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (secao && !largo) setSecao(null);
-      else p.aoFechar();
+      const agora = paraTecla.current;
+      const item = agora.tv ? painel.current?.querySelector<HTMLElement>('.pa-item.ativa') : null;
+      if (item && painel.current?.querySelector('.pa-conteudo .dpad-focused')) {
+        focoNaSecao.current = true;
+        agora.focarDpad(item);
+        return;
+      }
+      if (agora.secao && !agora.largo) setSecao(null);
+      else agora.aoFechar();
     };
     window.addEventListener('keydown', tecla, true);
     return () => window.removeEventListener('keydown', tecla, true);
-  }, [secao, largo, p]);
+  }, []);
 
-  // Trocou de seção: as opções começam do alto. Na TV, o foco vai para a
-  // opção escolhida (o controle remoto precisa de um ponto de partida).
+  // Trocou de seção: as opções começam do alto. Na TV, o foco vai para a seção (ao abrir, ou
+  // passando por ela) ou para a opção escolhida (OK na seção): o controle precisa de um ponto de partida.
   useEffect(() => {
     const raiz = painel.current;
     if (!raiz) return;
@@ -195,10 +230,27 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
     // quebrava a tela de ajustes ("Invalid attempt to iterate non-iterable instance").
     const caixas = raiz.querySelectorAll<HTMLElement>('.pa-miolo, .pa-conteudo');
     for (let i = 0; i < caixas.length; i++) caixas[i].scrollTop = 0;
-    if (!ehTv()) return;
-    const el = raiz.querySelector<HTMLElement>('.pa-conteudo .pa-opcao.ativa, .pa-conteudo .pa-chip.ativa, .pa-item.ativa, .pa-item');
-    el?.focus({ preventScroll: true });
-  }, [atual]);
+    if (!tv) return;
+    const naSecao = focoNaSecao.current;
+    focoNaSecao.current = false;
+    const el = naSecao ? primeiroQue(raiz, NA_SECAO) : primeiroQue(raiz, NAS_OPCOES) ?? primeiroQue(raiz, NA_SECAO);
+    if (el && !el.classList.contains('dpad-focused')) focarDpad(el);
+  }, [atual, tv, focarDpad]);
+
+  const escolherSecao = (s: Secao) => {
+    // OK na seção que já está aberta (na TV, aberta só de passar o foco): vai para as opções.
+    if (tv && s === atual) {
+      const el = painel.current ? primeiroQue(painel.current, NAS_OPCOES) : null;
+      if (el) focarDpad(el);
+      return;
+    }
+    setSecao(s);
+  };
+  const passarPelaSecao = (s: Secao) => {
+    if (!tv || s === atual) return;
+    focoNaSecao.current = true;
+    setSecao(s);
+  };
 
   const valorQualidade = [
     p.qualidade >= 0
@@ -423,8 +475,11 @@ export function AjustesDoPlayer(p: AjustesDoPlayerProps) {
                   key={s}
                   type="button"
                   className={`pa-item${atual === s ? ' ativa' : ''}`}
-                  onClick={() => setSecao(s)}
+                  onClick={() => escolherSecao(s)}
+                  onFocus={() => passarPelaSecao(s)}
                   aria-current={atual === s ? 'true' : undefined}
+                  // TV: o painel abre com o foco na seção aberta (o D-pad foca o data-autofocus da janela nova).
+                  data-autofocus={tv && atual === s ? 'true' : undefined}
                   data-focusable="true"
                   data-nav-group="player-ajustes"
                 >

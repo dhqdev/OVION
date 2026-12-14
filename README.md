@@ -28,10 +28,12 @@
 8. [Arquitetura](#arquitetura)
 9. [Estrutura de pastas](#estrutura-de-pastas)
 10. [Desenvolvimento](#desenvolvimento)
-11. [Apps para TV (Samsung e LG)](#apps-para-tv-samsung-e-lg)
-12. [CI, imagens e releases](#ci-imagens-e-releases)
-13. [Documentação](#documentação)
-14. [Origem e licença](#origem-e-licença)
+11. [Apps (TV, celular e computador)](#apps-tv-celular-e-computador)
+12. [O player na TV](#o-player-na-tv)
+13. [Fontes de vídeo: rápido e sem travar](#fontes-de-vídeo-rápido-e-sem-travar)
+14. [Atualizar (GitHub Actions)](#atualizar-github-actions)
+15. [Documentação](#documentação)
+16. [Origem e licença](#origem-e-licença)
 
 ---
 
@@ -46,6 +48,11 @@
 - Tudo sincroniza entre aparelhos: perfis, favoritos, onde parou, listas e curtidas.
 - Funciona no navegador, no celular (instalável como app), em TVs Samsung e LG e em TV box.
   Uma TV entra na conta pelo QR code, sem digitar senha.
+- Na TV, o player é feito para o controle remoto: OK pausa e continua, as setas abrem a trilha com as
+  imagens das cenas de 10 em 10 segundos (como nos apps de streaming) e a engrenagem abre um painel
+  grande de ajustes (veja [O player na TV](#o-player-na-tv)).
+- Cada título tem várias fontes; se uma trava ou cai, o player passa para a próxima sozinho, e o
+  servidor tira da frente da fila os servidores que estão fora.
 
 **Para quem administra**
 
@@ -227,8 +234,12 @@ O modelo comentado está em [`.env.example`](.env.example). As variáveis princi
 |---|---|---|
 | `OVION_LISTA_CANAIS` / `OVION_LISTA_FILMES` | — | listas que já vêm preenchidas em Ajustes > Listas |
 | `OVION_TMDB_CHAVE` | — | chave do TMDB (capas e sinopses); fica só no servidor. Aceita várias, separadas por vírgula |
-| `OVION_PROXY_ABERTO` | `0` | `0`: o proxy de vídeo só atende assinantes logados |
+| `OVION_PROXY_ABERTO` | `0` | `0`: o proxy de vídeo (e as imagens das cenas) só atendem assinantes logados |
 | `OVION_PROXY_REDE_INTERNA` | `0` | `1` deixa o proxy acessar IPs da rede local |
+| `OVION_PROVEDORES` | `1` | `0` desliga as APIs de vídeo parceiras (WarezCDN, VidFast...) |
+| `OVION_SONDAR_PROVEDORES` | `1` | testa as APIs de vídeo a cada 5 min; `0` = só quando o app pede |
+| `OVION_SONDAR_SERVIDORES` | `1` | testa a cada 5 min os servidores dos filmes (primeiros bytes de um link de cada) |
+| `OVION_MINIATURAS` | `1` | imagens das cenas na trilha da TV (`/api/quadro`); `0` = a trilha mostra só os tempos |
 
 **Banco, e-mail e atualização**
 
@@ -254,6 +265,7 @@ o servidor já lê `X-Forwarded-*`.
 │   ├─ /v1/*        conta: login, sessão, sincronização, TV por QR  │
 │   ├─ /api/admin/* painel do super admin                           │
 │   ├─ /api/proxy   proxy de vídeo/HLS (só assinantes)              │
+│   ├─ /api/quadro  imagem de uma cena (trilha da TV, PyAV/FFmpeg)  │
 │   ├─ /api/tmdb/*  TMDB pelo servidor (a chave não vai ao navegador)│
 │   └─ /api/saude   healthcheck                                     │
 │  SQLite em /data (volume)  ou  Postgres                           │
@@ -278,7 +290,9 @@ OVION/
 ├── backend/                 servidor em Python (FastAPI)
 │   ├── ovion/               o pacote do servidor
 │   │   ├── main.py          cria o app, liga as rotas e serve o front
-│   │   ├── rotas/           conta.py (/v1), admin.py, proxy.py, tmdb.py
+│   │   ├── rotas/           conta.py (/v1), admin.py, proxy.py, quadros.py (/api/quadro), tmdb.py
+│   │   ├── provedores/      APIs de vídeo, placar de saúde (saude.py, balancer.py) e sonda dos servidores
+│   │   ├── quadros.py       imagens das cenas para a trilha da TV (PyAV)
 │   │   ├── modelos.py       tabelas (SQLAlchemy)     db.py  conexão com o banco
 │   │   ├── servicos.py      regras: assinatura, sessões, super admin
 │   │   ├── juntar.py        junta os dados sincronizados dos aparelhos
@@ -401,6 +415,67 @@ O site serve os arquivos em `/apps/`, e a página Baixar o app (`/app`) aponta p
 
 `bash scripts/montar_apps.sh` monta os de TV e Android (o APK precisa de JDK 17 e do Android SDK;
 `OVION_SEM_APK=1` pula). No GitHub, o `atualizar.yml` monta tudo antes da imagem.
+
+---
+
+## O player na TV
+
+O player ([`src/components/MoviePlayer.tsx`](src/components/MoviePlayer.tsx)) muda de jeito no modo TV.
+Tudo é medido numa área de 1920 x 1080 e funciona também no Chromium 38 das LGs antigas (pacote legado).
+
+| Tecla do controle | O que faz |
+|---|---|
+| **OK** (meio do controle) | pausa; de novo, continua. Nos botões, aperta o botão em foco |
+| **◀ ▶** com o filme na tela | pausa e abre a trilha de cenas, já andando 10 s para aquele lado |
+| **◀ ▶** na trilha | anda de 10 em 10 s; segurando, acelera (20 s, 30 s, 1 min, 3 min por toque) |
+| **OK** na trilha | assiste a partir da cena escolhida |
+| **Voltar** na trilha | cancela e volta ao ponto onde estava, tocando como antes |
+| **▼** | mostra os controles: barra de progresso e, embaixo, os botões |
+| **Play / Pause** do controle | pausa e continua (as teclas de mídia da LG e da Samsung) |
+
+**Trilha de cenas** ([`QuadrosTv.tsx`](src/components/QuadrosTv.tsx)): o filme fica atrás, escurecido; na
+frente, o quadro do ponto escolhido (grande, com borda branca), os vizinhos saindo pelas bordas da tela,
+o tempo, quanto andou de onde estava, a linha vermelha do filme (com a marca de onde saiu) e o que cada
+tecla faz. As imagens vêm do servidor, de `/api/quadro`
+([`backend/ovion/quadros.py`](backend/ovion/quadros.py)): nas TVs não dá para tirar a foto do próprio
+player (o vídeo é desenhado pelo hardware e só existe um decodificador). O servidor abre o vídeo com
+PyAV (FFmpeg já vem no pacote), pula para o quadro-chave mais perto de cada ponto e devolve um JPEG de
+480 px (uns 10 a 30 KB):
+
+- MP4/MKV: lê só os pedaços que precisa (range). HLS: escolhe a variante mais leve e baixa só o segmento
+  do ponto. HLS criptografado e páginas no lugar do vídeo dão 404, e a trilha mostra o tempo naquele quadro.
+- O primeiro quadro de um filme leva 1 a 3 s (abrir o vídeo); os seguintes, 0,05 a 0,7 s. O vídeo fica
+  aberto enquanto a pessoa usa a trilha e as imagens ficam guardadas (48 MB) no servidor e um dia na TV.
+- A TV pede primeiro o quadro do meio, depois os vizinhos e alguns adiantados para o lado em que se anda,
+  no máximo 3 de cada vez; andou de novo, o que estava na fila dá lugar ao ponto novo.
+- Mesmo acesso do proxy: só assinantes (no plano grátis, só se o proxy estiver liberado). Cada endereço é
+  conferido contra a rede interna a cada redirecionamento, como no proxy.
+
+**Ajustes** (a engrenagem, [`AjustesDoPlayer.tsx`](src/components/AjustesDoPlayer.tsx)): na TV vira uma
+gaveta grande à direita, na altura toda, com o filme à vista do lado. As seções ficam à esquerda; passar o
+foco por uma já mostra as opções dela ao lado; **▶** ou OK entra nas opções; Voltar volta às seções e,
+de novo, fecha. Textos de 32 px, opções de 96 px de altura e foco em branco.
+
+---
+
+## Fontes de vídeo: rápido e sem travar
+
+Cada filme ou episódio pode ter várias fontes (servidores diferentes, dublado e legendado). O que deixa
+o play rápido e sem travar:
+
+- **No aparelho** ([`MoviePlayer.tsx`](src/components/MoviePlayer.tsx),
+  [`src/services/balancer.ts`](src/services/balancer.ts)): a fila de fontes é ordenada pelo placar do
+  servidor (servidor fora vai para o fim, instável para o meio). Fonte que não começa em 10 s (15 s pelo
+  proxy), ou que dá erro, passa para a próxima sem a pessoa fazer nada. O resultado de cada tentativa
+  volta para o placar.
+- **No servidor** ([`backend/ovion/provedores/`](backend/ovion/provedores/)): o placar junta o que os
+  aparelhos contam e os testes do próprio servidor. Depois de falhas seguidas o servidor fica "fora" por
+  um tempo e é testado de novo ("testando") antes de voltar; enquanto testa, continua no fim da fila.
+  A cada 5 min o servidor testa as APIs de vídeo (`OVION_SONDAR_PROVEDORES`) e os servidores dos filmes
+  (`OVION_SONDAR_SERVIDORES`): guarda um link de cada servidor que os aparelhos abriram e pede só os
+  primeiros 2 KB. Assim o servidor que caiu sai da frente antes de alguém ter de esperar ele falhar.
+- **Lista de fontes desligadas** ([`src/services/fontesDesativadas.ts`](src/services/fontesDesativadas.ts)):
+  o `fontes-desativadas.json` publicado no site tira de vez um servidor que não volta mais.
 
 ---
 

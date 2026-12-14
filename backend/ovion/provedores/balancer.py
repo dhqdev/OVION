@@ -30,6 +30,15 @@ AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, l
 
 CHAVE_CONFIG = "provedores_config"
 CHAVE_SAUDE = "provedores_saude"
+CHAVE_AMOSTRAS = "servidores_amostras"
+#: Servidores de vídeo lembrados para a sonda (um link de cada, o último que alguém abriu).
+MAX_AMOSTRAS = 400
+#: Servidor sem ninguém abrindo link dele há mais que isto sai da sonda.
+AMOSTRA_VALE_S = 7 * 24 * 3600
+#: Situações que mandam o servidor para depois dos bons na fila (ainda é tentado se os outros falharem).
+#: "testando" é quem caiu e acabou de sair da pausa: sem isto, um servidor morto voltava para a frente
+#: da fila a cada pausa vencida e todo mundo esperava ele falhar de novo.
+SITUACOES_RUINS = ("instavel", "testando")
 
 
 def chave_provedor(pid: str) -> str:
@@ -54,6 +63,9 @@ class Balancer:
         self.config_mudou = False
         self._cache: OrderedDict[str, tuple[float, dict[str, list[Fonte]]]] = OrderedDict()
         self._cliente: httpx.AsyncClient | None = None
+        #: host -> (link, quando foi visto): o que a sonda dos servidores de vídeo testa.
+        self.amostras: OrderedDict[str, tuple[str, float]] = OrderedDict()
+        self.amostras_mudaram = False
 
     # ───── configuração e regras automáticas ─────
 
@@ -263,7 +275,7 @@ class Balancer:
         """
         def grupo(u: str) -> int:
             sit = self.placar.situacao(chave_host(host_de(u)))
-            return 2 if sit == "fora" else 1 if sit == "instavel" else 0
+            return 2 if sit == "fora" else 1 if sit in SITUACOES_RUINS else 0
         ordenadas = sorted(urls, key=grupo)
         return ordenadas, [u for u in urls if grupo(u) == 2]
 
@@ -322,9 +334,33 @@ class Balancer:
             sit = self.placar.situacao(chave)
             if sit == "fora":
                 fora.append(chave[len(chave_host("")):])
-            elif sit == "instavel":
+            elif sit in SITUACOES_RUINS:
                 instaveis.append(chave[len(chave_host("")):])
         return {"fora": sorted(fora)[:limite], "instaveis": sorted(instaveis)[:limite]}
+
+    def lembrar_amostra(self, url: str, agora: float | None = None) -> None:
+        """Guarda um link do servidor (o último visto) para a sonda testar o servidor sozinha."""
+        host = host_de(url)
+        if not host or not url.startswith(("https://", "http://")) or len(url) > 2048:
+            return
+        agora = time.time() if agora is None else agora
+        antes = self.amostras.get(host)
+        if antes is not None and antes[0] == url and agora - antes[1] < 3600:
+            return
+        self.amostras[host] = (url, agora)
+        self.amostras.move_to_end(host)
+        while len(self.amostras) > MAX_AMOSTRAS:
+            self.amostras.popitem(last=False)
+        self.amostras_mudaram = True
+
+    def amostras_para_sondar(self, limite: int = 80, agora: float | None = None) -> list[tuple[str, str]]:
+        """(host, link) a testar: os que estão com problema primeiro (é a sonda que traz eles de volta
+        ou confirma que caíram), depois os bons (para notar quem caiu antes de alguém esperar por ele)."""
+        agora = time.time() if agora is None else agora
+        vivos = [(h, u) for h, (u, em) in self.amostras.items() if agora - em <= AMOSTRA_VALE_S]
+        peso = {"fora": 0, "testando": 0, "instavel": 1}
+        vivos.sort(key=lambda hu: peso.get(self.placar.situacao(chave_host(hu[0]), agora), 2))
+        return vivos[:limite]
 
     def relatar(self, url: str, ok: bool, motivo: str = "", ms: float | None = None, relator: str | None = None,
                 provedor: str | None = None) -> bool:
@@ -332,6 +368,7 @@ class Balancer:
         contou = False
         host = host_de(url)
         if host:
+            self.lembrar_amostra(url)
             contou = self.placar.registrar(chave_host(host), ok, ms, motivo, relator=relator)
         p = self.provedor(provedor or "")
         if p is not None:
@@ -360,7 +397,7 @@ class Balancer:
     def carregar(self, db: Session) -> None:
         from ..modelos import Ajuste
         self.config = {}
-        for chave, destino in ((CHAVE_CONFIG, "config"), (CHAVE_SAUDE, "saude")):
+        for chave, destino in ((CHAVE_CONFIG, "config"), (CHAVE_SAUDE, "saude"), (CHAVE_AMOSTRAS, "amostras")):
             a = db.get(Ajuste, chave)
             if a is None or not a.valor:
                 continue
@@ -372,6 +409,11 @@ class Balancer:
                 self.config = {k: _migrar(v) for k, v in dados.items() if isinstance(v, dict)}
             elif destino == "saude":
                 self.placar.importar(dados)
+            elif destino == "amostras" and isinstance(dados, dict):
+                self.amostras = OrderedDict(
+                    (h, (str(v[0]), float(v[1]))) for h, v in dados.items()
+                    if isinstance(h, str) and isinstance(v, list) and len(v) == 2 and isinstance(v[0], str)
+                    and isinstance(v[1], (int, float)))
 
     def gravar(self, db: Session, so_config: bool = False) -> None:
         from ..modelos import Ajuste
@@ -379,6 +421,10 @@ class Balancer:
         if not so_config:
             valores[CHAVE_SAUDE] = json.dumps(self.placar.exportar(), separators=(",", ":"))
             self.placar.mudou = False
+            if self.amostras_mudaram:
+                valores[CHAVE_AMOSTRAS] = json.dumps({h: [u, round(em)] for h, (u, em) in self.amostras.items()},
+                                                     separators=(",", ":"))
+                self.amostras_mudaram = False
         self.config_mudou = False
         for chave, valor in valores.items():
             a = db.get(Ajuste, chave)
@@ -417,18 +463,24 @@ def gravar_agora(fabrica) -> None:  # noqa: ANN001
 
 
 async def laco() -> None:
-    """Sonda os provedores a cada 5 min e grava o placar a cada minuto (ver main.ciclo)."""
+    """Sonda os provedores e os servidores de vídeo a cada 5 min e grava o placar a cada minuto
+    (ver main.ciclo)."""
     from ..db import sessao
+    from .servidores import sondar_servidores
     ultima_sonda = 0.0
     while True:
         await asyncio.sleep(GRAVAR_A_CADA_S if ultima_sonda else 20)
-        if cfg.config.sondar_provedores and time.monotonic() - ultima_sonda >= SONDAR_A_CADA_S - 1:
-            try:
-                await balancer.sondar()
-            except Exception:  # noqa: BLE001
-                log.exception("sonda dos provedores falhou")
+        if time.monotonic() - ultima_sonda >= SONDAR_A_CADA_S - 1 or not ultima_sonda:
+            if cfg.config.sondar_provedores:
+                try:
+                    await balancer.sondar()
+                except Exception:  # noqa: BLE001
+                    log.exception("sonda dos provedores falhou")
+            if cfg.config.sondar_servidores:
+                try:
+                    await sondar_servidores(balancer)
+                except Exception:  # noqa: BLE001
+                    log.exception("sonda dos servidores de vídeo falhou")
             ultima_sonda = time.monotonic()
-        elif not ultima_sonda:
-            ultima_sonda = time.monotonic()
-        if balancer.placar.mudou or balancer.config_mudou:
+        if balancer.placar.mudou or balancer.config_mudou or balancer.amostras_mudaram:
             await asyncio.to_thread(gravar_agora, sessao)

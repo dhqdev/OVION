@@ -157,3 +157,88 @@
 @media (prefers-reduced-motion: reduce) {
   .pa-fundo, .pa-painel, .pa-conteudo { animation: none; }
 }
+
+/* -----------------------------------------------------------------------------------------------
+ * TV (área de 1920 x 1080, controle remoto): uma gaveta grande à direita, na altura toda, com o
+ * filme à vista do lado esquerdo. Seções à esquerda da gaveta, opções à direita, tudo grande e com
+ * o foco bem marcado (fundo branco, texto escuro), como nos apps de streaming da TV.
+ * ----------------------------------------------------------------------------------------------- */
+html.modo-tv .pa-fundo,
+html.modo-tv .pa-fundo.largo {
+  align-items: stretch; justify-content: flex-end; padding: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.5) 30%, rgba(0, 0, 0, 0.78) 100%);
+}
+html.modo-tv .pa-fundo .pa-painel,
+html.modo-tv .pa-fundo.largo .pa-painel {
+  width: 1280px; height: 100%; max-height: none; padding: 0;
+  border: 0; border-left: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0;
+  background: rgba(13, 11, 22, 0.97);
+  box-shadow: -40px 0 120px rgba(0, 0, 0, 0.6);
+  animation-name: pa-entra-lado;
+}
+html.legado .pa-fundo, html.legado .pa-painel, html.legado .pa-conteudo { animation: none; }
+html.modo-tv .pa-alca { display: none; }
+
+html.modo-tv .pa-topo,
+html.modo-tv .pa-fundo.largo .pa-topo { gap: 20px; padding: 46px 56px 26px 64px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+html.modo-tv .pa-topo h3 { font-size: 46px; line-height: 56px; }
+html.modo-tv .pa-voltar, html.modo-tv .pa-fechar { width: 76px; height: 76px; transition: none; }
+html.modo-tv .pa-voltar svg, html.modo-tv .pa-fechar svg { width: 36px; height: 36px; }
+html.modo-tv .pa-voltar.dpad-focused, html.modo-tv .pa-fechar.dpad-focused { color: #111; background: #fff; }
+
+/* Seções */
+html.modo-tv .pa-fundo.largo .pa-miolo { grid-template-columns: 480px 1fr; }
+html.modo-tv .pa-fundo.largo .pa-secoes { gap: 8px; padding: 28px 24px 40px 40px; }
+html.modo-tv .pa-item { gap: 24px; min-height: 112px; padding: 16px 24px; border-radius: 22px; transition: none; }
+html.modo-tv .pa-item-icone { width: 68px; height: 68px; border-radius: 18px; }
+html.modo-tv .pa-item-icone svg { width: 36px; height: 36px; }
+html.modo-tv .pa-item-texto { gap: 6px; }
+html.modo-tv .pa-item-texto strong { font-size: 32px; line-height: 40px; }
+html.modo-tv .pa-item-texto small { font-size: 23px; line-height: 30px; }
+html.modo-tv .pa-fundo.largo .pa-item.ativa { background: rgba(167, 139, 250, 0.16); }
+html.modo-tv .pa-item.dpad-focused,
+html.modo-tv .pa-fundo.largo .pa-item.dpad-focused { color: #111; background: #fff; }
+html.modo-tv .pa-item.dpad-focused .pa-item-texto small { color: rgba(17, 17, 17, 0.62); }
+html.modo-tv .pa-item.dpad-focused .pa-item-icone { color: #fff; background: var(--ovion-gradiente); }
+
+/* Opções */
+html.modo-tv .pa-fundo.largo .pa-conteudo { padding: 30px 60px 64px 48px; }
+html.modo-tv .pa-conteudo-titulo { margin: 8px 24px 24px; font-size: 40px; line-height: 48px; }
+html.modo-tv .pa-lista { gap: 8px; }
+html.modo-tv .pa-opcao { gap: 24px; min-height: 96px; padding: 16px 28px; border-radius: 20px; transition: none; }
+html.modo-tv .pa-opcao-texto { gap: 6px; }
+html.modo-tv .pa-opcao-texto strong { font-size: 32px; line-height: 40px; }
+html.modo-tv .pa-opcao-texto small { font-size: 23px; line-height: 30px; }
+html.modo-tv .pa-marca { width: 46px; height: 46px; border-width: 3px; transition: none; }
+html.modo-tv .pa-marca svg { width: 26px; height: 26px; }
+html.modo-tv .pa-opcao.dpad-focused { color: #111; background: #fff; }
+html.modo-tv .pa-opcao.dpad-focused .pa-opcao-texto small { color: rgba(17, 17, 17, 0.62); }
+html.modo-tv .pa-opcao.dpad-focused:not(.ativa) .pa-marca { border-color: rgba(17, 17, 17, 0.28); }
+
+html.modo-tv .pa-sub { margin: 40px 24px 16px; font-size: 22px; line-height: 28px; letter-spacing: 0.1em; }
+html.modo-tv .pa-sub-primeiro { margin-top: 8px; }
+html.modo-tv .pa-aviso { margin: 16px 24px 0; font-size: 24px; line-height: 34px; }
+html.modo-tv .pa-aviso-topo { margin: 4px 24px 20px; }
+
+/* Chips: o escolhido leva um visto, para continuar à vista com o foco (branco) em cima dele. */
+html.modo-tv .pa-chips { gap: 16px; padding: 0 16px; }
+html.modo-tv .pa-chip { height: 72px; padding: 0 34px; font-size: 27px; border-width: 2px; transition: none; }
+html.modo-tv .pa-chip.ativa::before {
+  content: ''; display: inline-block; vertical-align: middle; width: 10px; height: 20px; margin: -8px 18px 0 0;
+  border: solid currentColor; border-width: 0 4px 4px 0; transform: rotate(45deg);
+}
+html.modo-tv .pa-chip.dpad-focused { color: #111; background: #fff; border-color: #fff; }
+
+/* Sincronia da legenda */
+html.modo-tv .pa-passo { gap: 20px; padding: 0 16px; }
+html.modo-tv .pa-passo button { width: 88px; height: 88px; border-radius: 22px; font-size: 44px; border-width: 2px; }
+html.modo-tv .pa-passo button.dpad-focused { color: #111; background: #fff; }
+html.modo-tv .pa-passo strong { font-size: 34px; line-height: 42px; }
+html.modo-tv .pa-passo small { font-size: 22px; line-height: 28px; }
+
+/* Brilho */
+html.modo-tv .pa-brilho { gap: 24px; padding: 12px 24px; }
+html.modo-tv .pa-brilho span { width: 100px; font-size: 30px; }
+html.modo-tv .pa-brilho input[type='range'] { height: 12px; border-radius: 6px; }
+html.modo-tv .pa-brilho input[type='range']::-webkit-slider-thumb { width: 44px; height: 44px; }
+html.modo-tv .pa-brilho input[type='range'].dpad-focused { outline: 4px solid #fff; outline-offset: 14px; }

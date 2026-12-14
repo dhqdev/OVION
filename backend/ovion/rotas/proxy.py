@@ -196,6 +196,9 @@ def _anotar_saude(url: str, ok: bool, motivo: str, dono: int | None) -> None:
     host = host_de(url)
     if host:
         placar.registrar(chave_host(host), ok, motivo=motivo, relator=f"proxy:{dono}")
+        # Um link do servidor fica lembrado: a sonda testa o servidor sozinha (provedores/servidores.py).
+        from ..provedores.balancer import balancer
+        balancer.lembrar_amostra(url)
 
 
 @rotas.options("/api/proxy")

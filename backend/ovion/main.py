@@ -14,12 +14,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, atualizacao, db, uso, whatsapp
+from . import __version__, atualizacao, db, quadros, uso, whatsapp
 from . import config as cfg
 from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
 from .provedores import omdb
+from .provedores import servidores as servidores_de_video
 from .rotas import acervo, acervo_tv, admin, anuncios, chat, conta, dois_fatores, erros, fontes, pagamentos, proxy, tmdb
+from .rotas import quadros as rotas_quadros
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -60,7 +62,9 @@ async def ciclo(_: FastAPI):
     await proxy.fechar_cliente()
     await tmdb.fechar_cliente()
     await provedores.balancer.fechar()
+    await servidores_de_video.fechar()
     await omdb.fechar()
+    quadros.fechar()
 
 
 def criar_app() -> FastAPI:
@@ -137,6 +141,7 @@ def criar_app() -> FastAPI:
     app.include_router(anuncios.rotas)
     app.include_router(pagamentos.rotas)
     app.include_router(proxy.rotas)
+    app.include_router(rotas_quadros.rotas)
     app.include_router(tmdb.rotas)
     app.include_router(acervo.rotas)
     app.include_router(acervo_tv.rotas)
