@@ -22,7 +22,7 @@ import { AbrirNaTv } from '../conta/AbrirNaTv';
 import { BotaoModoTela } from './BotaoModoTela';
 import { ErroPlayer } from './ErroPlayer';
 import { PlayerAlternativo } from './PlayerAlternativo';
-import { fontesDeReserva, ordenarPeloPlacar, relatarFonte, reservasPermitidas, type FonteReserva } from '../services/balancer';
+import { FONTE_PARCEIRO, fontesDeReserva, ordenarPeloPlacar, relatarFonte, reservasPermitidas, type FonteReserva } from '../services/balancer';
 import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo } from '../utils/modoTela';
 import { alternarTelaCheia, elementoEmTelaCheia, EVENTOS_TELA_CHEIA, soltarOrientacao } from '../utils/telaCheia';
@@ -122,7 +122,9 @@ export const VideoPlayer = memo(function VideoPlayer({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Falha do player vai para a aba Erros do painel (sem título nem endereço do vídeo).
-  useEffect(() => { if (error) relatarErro('player', error, 'canal'); }, [error]);
+  // Canal só do parceiro não "falha": ele abre direto no player parceiro.
+  const soParceiro = channel?.url === FONTE_PARCEIRO && !channel.sources?.length;
+  useEffect(() => { if (error && !soParceiro) relatarErro('player', error, 'canal'); }, [error, soParceiro]);
   // Na TV os controles começam escondidos: só aparecem quando pedidos (Configurações, OK).
   const [showControls, setShowControls] = useState(() => !ehTv());
   const [videoResolution, setVideoResolution] = useState<string | null>(null);
@@ -188,9 +190,11 @@ export const VideoPlayer = memo(function VideoPlayer({
    */
   const attempts = useMemo<Attempt[]>(() => {
     if (!channel) return [];
-    const sources: ChannelSource[] = channel.sources?.length
+    const sources: ChannelSource[] = (channel.sources?.length
       ? channel.sources
-      : channel.url ? [{ url: channel.url }] : [];
+      : channel.url ? [{ url: channel.url }] : []
+    // Canal só do parceiro (Ao vivo automático): nada para o player do app; vai direto à reserva.
+    ).filter((s) => s.url !== FONTE_PARCEIRO);
     // Servidor que caiu para todo mundo (placar do servidor) fica para o fim, sem sair da lista.
     return ordenarPeloPlacar(buildAttempts(sources), (a) => a.source.url);
   }, [channel]);

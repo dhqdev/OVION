@@ -87,6 +87,33 @@ async def _pedir_com_reserva(caminho: str, params: dict[str, str], chaves: list[
     return ultima
 
 
+_imdbs: OrderedDict[str, str] = OrderedDict()
+
+
+async def imdb_de(tmdb: int, serie: bool) -> str | None:
+    """O id do IMDb de um título do TMDB (alguns players só acham o título pelo IMDb)."""
+    chave = f"{'tv' if serie else 'movie'}/{tmdb}"
+    if chave in _imdbs:
+        return _imdbs[chave] or None
+    chaves = cfg.config.tmdb_chaves
+    if not chaves:
+        return None
+    r = await _pedir_com_reserva(f"{chave}/external_ids", {}, chaves)
+    if r is None or r.status_code not in (200, 404):
+        return None
+    achado = ""
+    if r.status_code == 200:
+        try:
+            v = r.json().get("imdb_id") or ""
+        except ValueError:
+            v = ""
+        achado = v if isinstance(v, str) and v.startswith("tt") and v[2:].isdigit() else ""
+    _imdbs[chave] = achado
+    while len(_imdbs) > 5000:
+        _imdbs.popitem(last=False)
+    return achado or None
+
+
 @rotas.get("/api/tmdb/{caminho:path}")
 async def tmdb(caminho: str, req: Request, db: Session = Depends(obter_db)) -> Response:
     if sessao_do_token(db, token_do_pedido(req)) is None:

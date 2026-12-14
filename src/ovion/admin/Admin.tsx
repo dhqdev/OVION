@@ -1508,6 +1508,25 @@ function Provedores() {
           <section className="adm-bloco"><p className="adm-fraco">Os provedores estão desligados no servidor (OVION_PROVEDORES=0). Tire essa variável da stack para eles voltarem.</p></section>
         )}
         {d.provedores.map((p, i) => <CartaoProvedor key={p.id} p={p} ordem={i + 1} aoMudar={trocar} />)}
+        {(d.listas ?? []).map((l) => (
+          <section key={l.id} className="adm-bloco">
+            <div className="adm-provedor-topo">
+              <h3>{l.nome}</h3>
+              <SeloSaude s={l.ligada ? l.saude : { situacao: 'sem dados' }} />
+              {!l.ligada && <span className="adm-selo cinza">Desligada</span>}
+            </div>
+            <p className="adm-fraco">
+              {l.id === 'canais'
+                ? 'Ao vivo automático: entra quando o cliente está sem lista de canais ou a lista não responde.'
+                : 'Rádios automáticas: entram quando o cliente está sem lista ou a lista não responde.'}
+            </p>
+            <p className="adm-fraco">
+              {l.itens ? `${l.itens} ${l.id === 'canais' ? 'canais' : 'rádios'}` : 'Ainda não baixada (baixa no primeiro pedido)'}
+              {l.atualizadoEm ? ` · atualizada em ${dataHora(l.atualizadoEm)}` : ''}
+              {l.saude?.ultimoErro ? ` · último erro: ${l.saude.ultimoErro}` : ''}
+            </p>
+          </section>
+        ))}
         <section className="adm-bloco">
           <div className="adm-provedor-topo"><h3>OMDb</h3><SeloSaude s={d.omdb.configurado ? d.omdb.saude : { situacao: 'sem dados' }} /></div>
           <p className="adm-fraco">

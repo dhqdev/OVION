@@ -286,6 +286,33 @@ class Balancer:
                 break
         return ids
 
+    async def canais_parceiros(self) -> list[dict]:
+        """Os canais ao vivo que os provedores ligados listam (WarezCDN), no formato do app.
+
+        Eles só abrem como página (iframe): o app guarda o nome e, ao tocar, pede a fonte com
+        /api/fontes?tipo=canal (que já respeita a regra e a saúde do provedor).
+        """
+        saida: list[dict] = []
+        for p in sorted(self.provedores, key=self.ordem):
+            listar = getattr(p, "canais", None)
+            if (listar is None or "canal" not in p.tipos or not self.ligado(p)
+                    or not self.placar.disponivel(chave_provedor(p.id))):
+                continue
+            for dominio in self._dominios_em_ordem(p):
+                try:
+                    itens = await listar(f"https://{dominio}", self.cliente())
+                except (FalhaPassageira, Indisponivel, httpx.HTTPError, ValueError):
+                    continue
+                for c in itens:
+                    nome = " ".join(str(c.get("name") or "").split())
+                    if nome:
+                        logo = str(c.get("logo_url") or "")
+                        saida.append({"id": f"parceiro-{p.id}-{c.get('id') or nome}", "nome": nome[:80],
+                                      "logo": logo if logo.startswith("https://") else "",
+                                      "categoria": "Parceiros", "fontes": [], "parceiro": True})
+                break
+        return saida
+
     def servidores_com_problema(self, limite: int = 500) -> dict[str, list[str]]:
         """Servidores de vídeo fora agora ou instáveis. O app guarda a lista e reordena sem esperar
         o servidor (a troca de canal precisa ser na hora)."""

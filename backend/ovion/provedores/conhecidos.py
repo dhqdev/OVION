@@ -126,11 +126,19 @@ class WarezCdn(Provedor):
         if ident not in await self._ids(base, cliente, categoria, tipo_id) and not await self._em_outra_lista(
                 base, cliente, pedido, ident, tipo_id):
             raise Indisponivel("título fora da lista")
-        if pedido.tipo == "filme":
-            url = f"{base}/filme/{ident}#noLink"
-        else:
-            url = f"{base}/serie/{ident}/{pedido.temporada}/{pedido.episodio}#noLink#noEpList"
-        return [Fonte(url, "iframe", self.id, "dub", f"{self.nome} (dublado e legendado)")]
+        # O player acha o título pelo IMDb ou pelo TMDB, mas nem sempre pelos dois (dez/2026: um
+        # filme da lista deu 404 pelo TMDB). Vão as duas opções, IMDb primeiro; o app troca sozinho
+        # quando a pessoa toca em "Trocar player".
+        ids = list(dict.fromkeys(i for i in (pedido.imdb, str(pedido.tmdb) if pedido.tmdb else None) if i))
+        fontes = []
+        for n, i in enumerate(ids):
+            if pedido.tipo == "filme":
+                url = f"{base}/filme/{i}#noLink"
+            else:
+                url = f"{base}/serie/{i}/{pedido.temporada}/{pedido.episodio}#noLink#noEpList"
+            nome = self.nome if n == 0 else f"{self.nome} · opção {n + 1}"
+            fontes.append(Fonte(url, "iframe", self.id, "dub", f"{nome} (dublado e legendado)"))
+        return fontes
 
 
 class VidFast(Provedor):

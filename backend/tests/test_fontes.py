@@ -18,7 +18,12 @@ from test_api import ADMIN, cliente, entrar, h  # noqa: F401  (fixture)
 @pytest.fixture(autouse=True)
 def _limpo(monkeypatch):
     monkeypatch.setenv("OVION_SONDAR_PROVEDORES", "0")
-    monkeypatch.setenv("OVION_PROVEDORES", "1")  # desligados por padrão (player puro)
+    monkeypatch.setenv("OVION_PROVEDORES", "1")
+
+    async def sem_imdb(tmdb, serie):
+        return None
+    from ovion.rotas import fontes as rotas_fontes
+    monkeypatch.setattr(rotas_fontes, "imdb_de", sem_imdb)  # sem ir ao TMDB de verdade nos testes
     from ovion import config
     config.recarregar()
     original = list(mod.balancer.provedores)
@@ -308,6 +313,9 @@ def test_warezcdn_usa_a_lista_e_acha_canal_pelo_nome():
 
     async def rodar():
         filme = await w.fontes(Pedido("filme", tmdb=550), "https://w.test", c)
+        dois = await w.fontes(Pedido("filme", tmdb=550, imdb="tt0137523"), "https://w.test", c)
+        assert [f.url for f in dois] == ["https://w.test/filme/tt0137523#noLink", "https://w.test/filme/550#noLink"]
+        assert "opção 2" in dois[1].rotulo
         serie = await w.fontes(Pedido("serie", tmdb=1396, temporada=2, episodio=3), "https://w.test", c)
         anime = await w.fontes(Pedido("serie", tmdb=37854, temporada=1, episodio=1), "https://w.test", c)
         canal = await w.fontes(Pedido("canal", canal="GLOBO SP FHD"), "https://w.test", c)
@@ -431,3 +439,91 @@ def test_painel_de_provedores(cliente):  # noqa: F811
     r = cliente.get("/api/admin/provedores", headers=h(t))
     assert r.json()["servidores"][0]["host"] == "caiu.test"
     assert cliente.post("/api/admin/provedores/servidores/religar", headers=h(t), json={"host": "caiu.test"}).json() == {"ok": True}
+
+
+# ───────── listas automáticas (Ao vivo e Rádios sem lista) ─────────
+
+M3U = """#EXTM3U
+#EXTINF:-1 tvg-id="Band.br" tvg-logo="https://logo/band.png" group-title="General",Band (720p)
+https://band.test/720.m3u8
+#EXTINF:-1 tvg-id="Band.br" group-title="General",Band (576p) [Not 24/7]
+http://band.test/576.m3u8
+#EXTINF:-1 group-title="News;General",BandNews (1080p)
+#EXTVLCOPT:http-referrer=https://bandnews.test/
+https://news.test/a.m3u8
+#EXTINF:-1 group-title="XXX",Proibido
+https://xxx.test/a.m3u8
+#EXTINF:-1 group-title="Kids",Sem link
+#EXTINF:-1 group-title="Kids",Gloob Livre
+https://gloob.test/a.m3u8
+"""
+
+
+def test_le_m3u_de_canais_abertos():
+    from ovion.provedores.abertos import ler_m3u
+    canais = {c["nome"]: c for c in ler_m3u(M3U)}
+    assert set(canais) == {"Band", "BandNews", "Gloob Livre"}
+    assert [f["url"] for f in canais["Band"]["fontes"]] == ["https://band.test/720.m3u8", "http://band.test/576.m3u8"]
+    assert canais["Band"]["logo"] == "https://logo/band.png" and canais["Band"]["categoria"] == "TV Aberta"
+    assert canais["BandNews"]["categoria"] == "Noticias"
+    assert canais["BandNews"]["fontes"][0]["referer"] == "https://bandnews.test/"
+    assert canais["Gloob Livre"]["categoria"] == "Infantil"
+
+
+def test_le_radios_do_radio_browser():
+    from ovion.provedores.abertos import ler_radios
+    r = ler_radios([{"name": " Rádio  Boa ", "url_resolved": "https://r.test/a", "favicon": "https://r.test/f.png",
+                     "countrycode": "BR"},
+                    {"name": "Quebrada", "url_resolved": "https://q.test", "lastcheckok": 0},
+                    {"name": "Sem url"}], "BR")
+    assert r == [{"nome": "Rádio Boa", "url": "https://r.test/a", "logo": "https://r.test/f.png", "pais": "br"}]
+    with pytest.raises(ValueError):
+        ler_radios({"erro": 1}, "BR")
+
+
+def test_lista_velha_vale_enquanto_a_nova_nao_vem():
+    from ovion.provedores.abertos import _Lista
+    lista = _Lista("lista:teste", 3600)
+
+    async def boa():
+        return [{"nome": "A"}]
+
+    async def ruim():
+        raise httpx.ConnectError("caiu")
+    assert asyncio.run(lista.obter(boa)) == [{"nome": "A"}]
+    lista.vale_ate = 0
+    assert asyncio.run(lista.obter(ruim)) == [{"nome": "A"}]
+    assert mod.placar.estado("lista:teste").falhas == 1
+
+
+def test_rotas_de_canais_e_radios_automaticos(cliente, monkeypatch):  # noqa: F811
+    from ovion.provedores import abertos
+    abertos.canais_abertos.zerar()
+    abertos.radios_abertas.zerar()
+
+    async def canais_falsos(cli):
+        return abertos.ler_m3u(M3U)
+
+    async def radios_falsas(cli):
+        return [{"nome": "Rádio", "url": "https://r.test", "logo": "", "pais": "br"}]
+
+    async def parceiros():
+        return [{"id": "parceiro-w-band", "nome": "BAND HD", "logo": "", "categoria": "Parceiros", "fontes": [],
+                 "parceiro": True},
+                {"id": "parceiro-w-espn", "nome": "ESPN", "logo": "", "categoria": "Parceiros", "fontes": [],
+                 "parceiro": True}]
+    monkeypatch.setattr(abertos, "_baixar_canais", canais_falsos)
+    monkeypatch.setattr(abertos, "_baixar_radios", radios_falsas)
+    monkeypatch.setattr(mod.balancer, "canais_parceiros", parceiros)
+    t = entrar(cliente, *ADMIN)
+    r = cliente.get("/api/fontes/canais", headers=h(t))
+    assert r.status_code == 200, r.text
+    nomes = [c["nome"] for c in r.json()["canais"]]
+    # Band aberta já cobre o "BAND HD" do parceiro (que vira reserva pelo nome); a ESPN entra como parceiro.
+    assert nomes == ["Band", "BandNews", "Gloob Livre", "ESPN"]
+    assert r.json()["canais"][-1]["parceiro"] is True
+    assert cliente.get("/api/fontes/radios", headers=h(t)).json()["radios"][0]["nome"] == "Rádio"
+    painel = cliente.get("/api/admin/provedores", headers=h(t)).json()
+    assert {x["id"]: x["itens"] for x in painel["listas"]} == {"canais": 3, "radios": 1}
+    abertos.canais_abertos.zerar()
+    abertos.radios_abertas.zerar()

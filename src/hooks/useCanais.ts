@@ -11,6 +11,7 @@ import { useListas } from '../services/listas';
 import { aoMudar as aoMudarMinhasListas, atualizarVencidas, canaisDasListas, chaveDoNome } from '../services/minhasListas';
 import { useAdultMode } from '../contexts/adultoContexto';
 import type { Channel } from '../types/channel';
+import { canaisAutomaticos, canaisAutomaticosGuardados } from '../services/automaticas';
 
 const VAZIO: Channel[] = [];
 
@@ -33,6 +34,9 @@ export function useCanais(): Channel[] {
   const [personalizados, setPersonalizados] = useState<Channel[]>(locais);
   // Minhas listas (.m3u do usuário): lidas do aparelho; restritos só depois do desbloqueio.
   const [minhas, setMinhas] = useState<Channel[]>(VAZIO);
+  // Lista que não respondeu e não tinha nada guardado: entram os canais automáticos no lugar.
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const [automaticos, setAutomaticos] = useState<Channel[]>(canaisAutomaticosGuardados);
 
   // O que está em estado só vale para o endereço com que foi lido.
   const doLink = remotos.link === link ? remotos.lista : null;
@@ -52,8 +56,14 @@ export function useCanais(): Channel[] {
       atualizarFontesDesativadas()
         .catch(() => false)
         .then(() => fetchChannels())
-        .then((lista) => { if (vivo && lista) trocar(lista); })
-        .catch((err) => console.error('Erro ao carregar catálogo remoto:', err));
+        .then((lista) => {
+          if (!vivo) return;
+          if (lista) { trocar(lista); setFalhou(null); } else if (!cachedChannels()) setFalhou(link);
+        })
+        .catch((err) => {
+          console.error('Erro ao carregar catálogo remoto:', err);
+          if (vivo && !cachedChannels()) setFalhou(link);
+        });
     };
     recarregar();
     const aoFocar = () => { if (document.visibilityState === 'visible') recarregar(); };
@@ -107,12 +117,24 @@ export function useCanais(): Channel[] {
     return () => { vivo = false; sair(); };
   }, [isAdultUnlocked, categoriasDaLista]);
 
+  /*
+   * Sem lista de canais (e sem lista própria), ou com a lista fora do ar: o Ao vivo vem sozinho
+   * do servidor (canais abertos e dos parceiros). O cliente não precisa preencher nada.
+   */
+  const usarAutomaticos = (!link && !minhas.length && !personalizados.length) || (!!link && falhou === link && !doLink);
+  useEffect(() => {
+    if (!usarAutomaticos) return;
+    let vivo = true;
+    void canaisAutomaticos().then((l) => { if (vivo && l) setAutomaticos(l.length ? l : VAZIO); });
+    return () => { vivo = false; };
+  }, [usarAutomaticos]);
+
   const canais = useMemo(() => {
-    const base = doLink ?? VAZIO;
+    const base = doLink ?? (usarAutomaticos ? automaticos : VAZIO);
     const comRestritos = isAdultUnlocked && restritosDoLink.length ? [...base, ...restritosDoLink] : base;
     const comPersonalizados = personalizados.length ? [...comRestritos, ...personalizados] : comRestritos;
     return minhas.length ? [...comPersonalizados, ...minhas] : comPersonalizados;
-  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas]);
+  }, [doLink, restritosDoLink, isAdultUnlocked, personalizados, minhas, usarAutomaticos, automaticos]);
 
   /*
    * O guia procura a programação pelo nome do canal, então só pode começar

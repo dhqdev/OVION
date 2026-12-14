@@ -23,6 +23,7 @@ import { useCanais } from './hooks/useCanais';
 import { useListas } from './services/listas';
 import { useTemAddons } from './services/addons';
 import { reservasPermitidas } from './services/balancer';
+import { automaticasPermitidas } from './services/automaticas';
 import { useTemMinhasListas } from './hooks/useTemMinhasListas';
 import { useTemVodDeListas } from './services/minhasListas';
 import { RaizDoSite, raizAbreOApp } from './landing/RaizDoSite';
@@ -136,7 +137,8 @@ function TVPage() {
   const listas = useListas();
   // Sem endereço do Ovion mas com lista própria (M3U ou usuário e senha), o Ao vivo funciona.
   const temMinhas = useTemMinhasListas();
-  const temCanais = !!listas.canais || temMinhas;
+  // Sem lista, o Ao vivo vem sozinho do servidor (canais abertos e dos parceiros).
+  const temCanais = !!listas.canais || temMinhas || automaticasPermitidas();
 
   // Sem canal escolhido nesta visita, vale o último da visita anterior — assim
   // que a lista (que vem da rede) o trouxer. Derivado, e não copiado para o

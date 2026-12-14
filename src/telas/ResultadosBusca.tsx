@@ -28,6 +28,7 @@ import { chave } from '../services/radios';
 import { acervoNoServidor, buscarNaTv, secaoDaTv } from '../services/acervoTv';
 import { ROTULO_TIPO, useAbrirVod } from './compartilhado';
 import { reservasPermitidas, soNoParceiro } from '../services/balancer';
+import { automaticasPermitidas } from '../services/automaticas';
 
 const RECENTES = 'saimo-buscas-recentes';
 const lerRecentes = (): string[] => {
@@ -244,7 +245,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
           </>
         )}
         {!t && !recentes.length && !abertos.length && !sugestoes.length && <p className="busca-dica">Filmes, séries, animes, doramas e canais.</p>}
-        {!links.canais && !temMinhas && !temAddons && <SemLista tipo="canais" />}
+        {!links.canais && !temMinhas && !temAddons && !automaticasPermitidas() && <SemLista tipo="canais" />}
         {!podeVod && <SemLista tipo="filmes" />}
         {nada && (links.canais || temMinhas || podeVod) && <div className="tela-vazio"><h2>Nada encontrado</h2><p>Nada para “{t}”. Tente outro nome.</p></div>}
       </div>

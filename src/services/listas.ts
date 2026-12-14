@@ -33,14 +33,20 @@ export type Lista = 'canais' | 'filmes';
 const ARQUIVO_DE_TESTE: Record<Lista, string> = { canais: 'catalogo.txt', filmes: 'indice.txt' };
 
 /**
- * Os padrões do servidor; sem servidor (build solto), nenhum. O Ovion é só o player:
- * não vem lista nenhuma, cada pessoa adiciona as suas em Ajustes > Listas.
+ * Os padrões do servidor; sem servidor (build solto), os do Ovion. Dez/2026: o acervo original
+ * voltou a ser o padrão, com os parceiros e as listas abertas de reserva.
  */
-const PADRAO_FIXO: Record<Lista, string> = { canais: '', filmes: '' };
+const ACERVO_ORIGINAL: Record<Lista, string> = {
+  canais: 'https://canais-saimo.pages.dev/',
+  filmes: 'https://filmes-saimo.pages.dev/',
+};
+const PADRAO_FIXO: Record<Lista, string> = ACERVO_ORIGINAL;
 
-/** Endereços que já foram o padrão e saíram (o servidor manda; sem servidor, os antigos). */
-const RETIRADAS_FIXAS = ['https://canais-saimo.pages.dev/', 'https://filmes-saimo.pages.dev/'];
+/** Endereços que saíram do padrão (o servidor manda; sem servidor, nenhum). */
+const RETIRADAS_FIXAS: string[] = [];
 const CHAVE_RETIRADAS = 'ovion-listas-retiradas-v1';
+/** O player puro (14/12/2026, manhã) esvaziou o acervo original nos aparelhos; esta volta ele uma vez. */
+const CHAVE_VOLTOU = 'ovion-acervo-voltou-v1';
 
 type DoServidor = Partial<Record<Lista, string>> & { retiradas?: unknown };
 
@@ -99,6 +105,27 @@ export function esquecerListasRetiradas(): void {
   if (retiradas.has(memoria.canais)) definirLink('canais', '');
   if (retiradas.has(memoria.filmes)) definirLink('filmes', '');
   try { localStorage.setItem(CHAVE_RETIRADAS, '1'); } catch { /* tenta de novo na próxima */ }
+}
+
+/**
+ * Uma vez por aparelho: devolve o acervo original a quem o player puro esvaziou (a lista ficou
+ * guardada como vazia). Leva a hora de agora, então vale também para os outros aparelhos da conta.
+ * Quem já pôs outro endereço continua com ele.
+ */
+export function voltarAcervoOriginal(): void {
+  try {
+    if (localStorage.getItem(CHAVE_VOLTOU)) return;
+    const esvaziou = !!localStorage.getItem(CHAVE_RETIRADAS);
+    localStorage.setItem(CHAVE_VOLTOU, '1');
+    // Já passou pela versão de hoje cedo: quem ficou com a lista vazia volta ao padrão.
+    if (!esvaziou) return;
+    localStorage.removeItem(CHAVE_RETIRADAS);
+  } catch { return; }
+  carregar();
+  for (const lista of ['canais', 'filmes'] as const) {
+    const padrao = enderecoPadrao(lista);
+    if (padrao && !memoria[lista]) definirLink(lista, padrao);
+  }
 }
 
 function assinar(aviso: () => void): () => void {

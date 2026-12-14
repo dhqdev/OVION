@@ -140,6 +140,8 @@ export interface PainelProvedores {
   provedores: ProvedorVideo[];
   servidores: (Saude & { host: string })[];
   omdb: { configurado: boolean; saude: Saude | null };
+  /** Ao vivo e Rádios automáticos (para quem está sem lista). */
+  listas: { id: string; nome: string; ligada: boolean; itens: number; atualizadoEm: number | null; saude: Saude | null }[];
 }
 
 const q = (p: Record<string, string | number | boolean | undefined | null>) => {
