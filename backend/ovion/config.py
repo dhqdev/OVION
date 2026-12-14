@@ -47,7 +47,7 @@ class Config:
     admin_2fa_horas: int = field(default_factory=lambda: _int("OVION_ADMIN_2FA_HORAS", 12))
 
     # Plano grátis com anúncios ligado de fábrica (o painel, aba Anúncios, muda depois). 0 = só assinatura.
-    plano_gratis: bool = field(default_factory=lambda: _bool("OVION_PLANO_GRATIS", True))
+    plano_gratis: bool = field(default_factory=lambda: _bool("OVION_PLANO_GRATIS", False))
 
     # Qualquer pessoa pode criar conta pela tela de entrada?
     cadastro_aberto: bool = field(default_factory=lambda: _bool("OVION_CADASTRO_ABERTO", False))
