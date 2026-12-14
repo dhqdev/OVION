@@ -8,6 +8,12 @@ import { EVENTO_CHAT, aoMudarConta, chamarConta, estadoConta } from '../conta/co
 import { ehTv } from '../plataforma/tv';
 import type { Mensagem } from './api';
 
+/** O painel do admin: no endereço próprio dele quando o servidor tem um (OVION_ADMIN_HOST). */
+function enderecoDoPainel(): string {
+  const p = (window as unknown as { __OVION_PAINEL__?: string }).__OVION_PAINEL__;
+  return typeof p === 'string' && p ? p : '/admin';
+}
+
 export interface EstadoChat {
   aberto: boolean;
   naoLidas: number;
@@ -28,7 +34,7 @@ export function chatDisponivel(): boolean {
 
 export function abrirChat(): void {
   if (ehTv()) return;
-  if (estado.suporte) { location.assign('/admin#mensagens'); return; }
+  if (estado.suporte) { location.assign(`${enderecoDoPainel()}#mensagens`); return; }
   mudar({ aberto: true, chegou: null });
 }
 export function fecharChat(): void { mudar({ aberto: false }); }

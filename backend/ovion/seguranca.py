@@ -4,7 +4,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import secrets
+import struct
 import threading
 import time
 
@@ -91,9 +93,94 @@ class Limitador:
             self._erros.clear()
 
 
+# ───────────── verificação em duas etapas (TOTP, RFC 6238) ─────────────
+
+TOTP_PASSO_S = 30
+TOTP_DIGITOS = 6
+
+
+def novo_segredo_totp() -> str:
+    """160 bits em base32, sem o '=' do fim (o formato que os apps autenticadores leem)."""
+    return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def _hotp(segredo: str, contador: int) -> str:
+    chave = base64.b32decode(segredo.upper() + "=" * (-len(segredo) % 8))
+    h = hmac.new(chave, struct.pack(">Q", contador), hashlib.sha1).digest()
+    o = h[-1] & 0x0F
+    numero = (int.from_bytes(h[o:o + 4], "big") & 0x7FFFFFFF) % (10 ** TOTP_DIGITOS)
+    return f"{numero:0{TOTP_DIGITOS}d}"
+
+
+def codigo_totp(segredo: str, quando: float | None = None) -> str:
+    return _hotp(segredo, int((time.time() if quando is None else quando) // TOTP_PASSO_S))
+
+
+def conferir_totp(segredo: str, codigo: str, ultimo: int = 0, quando: float | None = None) -> int | None:
+    """O passo (contador) do código certo, ou None. Aceita o passo de antes e o de depois
+    (relógio do celular um pouco fora) e recusa um passo já usado (`ultimo`), para o mesmo
+    código não servir duas vezes."""
+    codigo = "".join(c for c in (codigo or "") if c.isdigit())
+    if not segredo or len(codigo) != TOTP_DIGITOS:
+        return None
+    agora = int((time.time() if quando is None else quando) // TOTP_PASSO_S)
+    for passo in (agora - 1, agora, agora + 1):
+        if passo > ultimo and hmac.compare_digest(_hotp(segredo, passo), codigo):
+            return passo
+    return None
+
+
+def uri_totp(segredo: str, conta: str, emissor: str = "OVION") -> str:
+    from urllib.parse import quote
+    return (f"otpauth://totp/{quote(emissor)}:{quote(conta)}?secret={segredo}&issuer={quote(emissor)}"
+            f"&algorithm=SHA1&digits={TOTP_DIGITOS}&period={TOTP_PASSO_S}")
+
+
+_ALFABETO_RECUPERACAO = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def _normalizar_recuperacao(codigo: str) -> str:
+    return "".join(c for c in (codigo or "").lower() if c.isalnum())
+
+
+def codigos_de_recuperacao(n: int = 8) -> tuple[list[str], str]:
+    """Os códigos para mostrar uma vez (xxxxx-xxxxx) e o JSON com os hashes para guardar."""
+    codigos = []
+    for _ in range(n):
+        bruto = "".join(secrets.choice(_ALFABETO_RECUPERACAO) for _ in range(10))
+        codigos.append(f"{bruto[:5]}-{bruto[5:]}")
+    hashes = [hashlib.sha256(_normalizar_recuperacao(c).encode()).hexdigest() for c in codigos]
+    return codigos, json.dumps(hashes)
+
+
+def usar_recuperacao(codigo: str, guardados: str) -> str | None:
+    """Confere um código de recuperação; certo, devolve o JSON sem ele (cada um vale uma vez)."""
+    normal = _normalizar_recuperacao(codigo)
+    if len(normal) != 10:
+        return None
+    try:
+        hashes = [h for h in json.loads(guardados or "[]") if isinstance(h, str)]
+    except ValueError:
+        return None
+    alvo = hashlib.sha256(normal.encode()).hexdigest()
+    for h in hashes:
+        if hmac.compare_digest(h, alvo):
+            return json.dumps([x for x in hashes if x != h])
+    return None
+
+
+def recuperacoes_restantes(guardados: str) -> int:
+    try:
+        return len([h for h in json.loads(guardados or "[]") if isinstance(h, str)])
+    except ValueError:
+        return 0
+
+
 limite_login = Limitador(maximo=8, janela_s=15 * 60)
 limite_por_email = Limitador(maximo=25, janela_s=30 * 60)
 # TV pedindo QR (sem login): segura quem tenta encher o banco de pedidos.
 limite_tv = Limitador(maximo=30, janela_s=10 * 60)
 # Códigos de TV errados por conta: impede adivinhar o código de outra pessoa.
 limite_aprovar_tv = Limitador(maximo=15, janela_s=10 * 60)
+# Códigos da verificação em duas etapas errados por conta (6 números: sem limite dava para chutar).
+limite_2fa = Limitador(maximo=6, janela_s=15 * 60)

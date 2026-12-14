@@ -22,6 +22,8 @@ def cliente(tmp_path):
         "OVION_DIAS_DE_TESTE": "0",
         "OVION_DEV": "1",
         "OVION_WHATSAPP": "0",
+        "OVION_ADMIN_2FA": "0",
+        "OVION_ADMIN_HOST": "",
     })
     from ovion import config
     config.recarregar()
@@ -393,7 +395,7 @@ def test_banco_da_1_0_ganha_colunas_e_precos_novos(tmp_path):
     con.commit()
     con.close()
     os.environ.update({"DATABASE_URL": f"sqlite:///{caminho}", "OVION_ADMIN_EMAIL": ADMIN[0], "OVION_ADMIN_SENHA": ADMIN[1],
-                       "OVION_STATIC_DIR": str(tmp_path / "sem-front")})
+                       "OVION_STATIC_DIR": str(tmp_path / "sem-front"), "OVION_ADMIN_2FA": "0"})
     from ovion import config
     config.recarregar()
     import ovion.main

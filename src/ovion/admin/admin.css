@@ -1107,3 +1107,13 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 .adm-provedor-dominios { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .adm-provedores-intro { flex: 1 1 320px; margin: 0; }
 .adm-provedores-titulo { display: flex; align-items: center; gap: 8px; margin: 24px 0 4px; font-size: 15px; }
+
+/* Verificação em duas etapas (DoisFatores.tsx) */
+.adm-2fa { max-width: 440px; }
+.adm-2fa-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.adm-2fa-qr-img { background: #fff; padding: 12px; border-radius: 12px; line-height: 0; }
+.adm-2fa-qr-img svg { width: 200px; height: 200px; }
+.adm-2fa-segredo { word-break: break-all; user-select: all; }
+.adm-2fa-campo { text-align: center; font-size: 1.4rem; letter-spacing: 0.2em; }
+.adm-2fa-codigos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; margin: 8px 0 12px; padding-left: 1.4em; text-align: left; }
+.adm-2fa-codigos code { font-size: 1rem; user-select: all; }

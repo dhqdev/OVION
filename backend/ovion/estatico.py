@@ -21,8 +21,11 @@ def _injetar() -> str:
     listas = json.dumps({"canais": c.lista_canais, "filmes": c.lista_filmes,
                          "retiradas": c.listas_retiradas}).replace("</", "<\\/")
     provedores = "true" if c.provedores else "false"
+    # Onde fica o painel (OVION_ADMIN_HOST): os atalhos do app para o admin vão para lá.
+    painel = json.dumps(f"https://{c.admin_host}/admin" if c.admin_host else "/admin")
     return ("<script>window.__SAIMO_PROXY__=location.origin;window.__OVION_SERVIDOR__=true;"
-            f"window.__OVION_LISTAS__={listas};window.__OVION_PROVEDORES__={provedores};</script>")
+            f"window.__OVION_LISTAS__={listas};window.__OVION_PROVEDORES__={provedores};"
+            f"window.__OVION_PAINEL__={painel};</script>")
 
 
 # Script com código dentro (sem src). `\ssrc` e não `\bsrc`: o `data-src=` do script que liga o

@@ -381,7 +381,7 @@ def extinguir_papel_admin(db: Session) -> None:
 
 
 def garantir_super_admin(db: Session) -> None:
-    """Cria o super admin do .env (ou sobe o papel e troca a senha se ele já existir)."""
+    """Cria o super admin do .env (ou sobe o papel se ele já existir; a senha só com OVION_ADMIN_SENHA_REDEFINIR=1)."""
     c = cfg.config
     if not c.admin_email:
         total = db.scalar(select(func.count()).select_from(Usuario).where(Usuario.papel == "superadmin")) or 0
@@ -404,7 +404,8 @@ def garantir_super_admin(db: Session) -> None:
         u.papel, mudou = "superadmin", True
     if not u.ativo:
         u.ativo, mudou = True, True
-    if c.admin_senha and not _mesma_senha(c.admin_senha, u.senha_hash):
+    # A senha do .env só volta com OVION_ADMIN_SENHA_REDEFINIR=1: a trocada no app fica.
+    if c.admin_senha and c.admin_senha_redefinir and not _mesma_senha(c.admin_senha, u.senha_hash):
         u.senha_hash, mudou = hash_senha(c.admin_senha), True
     if mudou:
         db.commit()

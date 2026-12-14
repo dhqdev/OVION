@@ -27,6 +27,13 @@ class Usuario(Base):
     ultimo_acesso_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # Quando ganhou o teste grátis (um por conta, mesmo que o admin apague a assinatura depois).
     teste_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Verificação em duas etapas (app autenticador): segredo base32, se já está valendo,
+    # o último passo de 30 s usado (o mesmo código não vale duas vezes) e os hashes dos
+    # códigos de recuperação (JSON).
+    totp_segredo: Mapped[str] = mapped_column(String(64), default="")
+    totp_ativo: Mapped[bool] = mapped_column(Boolean, default=False)
+    totp_ultimo: Mapped[int] = mapped_column(BigInteger, default=0)
+    totp_recuperacao: Mapped[str] = mapped_column(Text, default="")
 
     assinaturas: Mapped[list["Assinatura"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
     sessoes: Mapped[list["Sessao"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
@@ -95,6 +102,8 @@ class Sessao(Base):
     vista_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
     # Sessão aberta pelo super admin ("entrar como"): não ocupa tela do cliente e dura pouco.
     por_admin_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Quando esta sessão passou pela verificação em duas etapas (painel do admin).
+    dois_fatores_em: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     usuario: Mapped[Usuario] = relationship(back_populates="sessoes")
 

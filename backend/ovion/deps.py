@@ -1,9 +1,12 @@
 """Quem está chamando: token, sessão, papel."""
 from __future__ import annotations
 
+import time
+
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from . import config as cfg
 from .db import obter_db
 from .modelos import Sessao, Usuario
 from .servicos import sessao_do_token
@@ -48,13 +51,35 @@ def usuario_atual(s: Sessao = Depends(sessao_atual)) -> Usuario:
     return s.usuario
 
 
-def admin_atual(u: Usuario = Depends(usuario_atual)) -> Usuario:
+def dois_fatores_em_dia(s: Sessao) -> bool:
+    """Esta sessão passou pelo código do app autenticador há menos de OVION_ADMIN_2FA_HORAS?"""
+    if not s.dois_fatores_em:
+        return False
+    return time.time() * 1000 - s.dois_fatores_em < cfg.config.admin_2fa_horas * 3600_000
+
+
+def exigir_dois_fatores(s: Sessao) -> None:
+    """Painel do admin: com OVION_ADMIN_2FA (padrão), só com a verificação em duas etapas ativa
+    na conta e o código digitado nesta sessão. O app mostra a tela certa pelo código do erro."""
+    if not cfg.config.admin_2fa:
+        return
+    if not s.usuario.totp_ativo:
+        raise Erro(403, "Ative a verificação em duas etapas para usar o painel", "2fa_configurar")
+    if not dois_fatores_em_dia(s):
+        raise Erro(403, "Digite o código do app autenticador", "2fa")
+
+
+def admin_atual(s: Sessao = Depends(sessao_atual)) -> Usuario:
+    u = s.usuario
     if not u.eh_admin:
         raise Erro(403, "Só administradores", "permissao")
+    exigir_dois_fatores(s)
     return u
 
 
-def super_admin_atual(u: Usuario = Depends(usuario_atual)) -> Usuario:
+def super_admin_atual(s: Sessao = Depends(sessao_atual)) -> Usuario:
+    u = s.usuario
     if u.papel != "superadmin":
         raise Erro(403, "Só o super admin", "permissao")
+    exigir_dois_fatores(s)
     return u

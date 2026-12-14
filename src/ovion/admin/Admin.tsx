@@ -21,6 +21,7 @@ import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
 import { EsqueletoAdmin, EsqueletoBloco, EsqueletoLinhas } from '../../components/Esqueleto';
 import { CalendarioRecebimentos } from './Calendario';
+import { PortaoDoisFatores } from './DoisFatores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
@@ -1978,6 +1979,33 @@ export default function Admin() {
   const sessao = useConta();
   // A conta conferida e para qual token: token diferente do atual = ainda carregando.
   const [conferida, setConferida] = useState<{ token: string; conta: ContaOvion | null } | null>(null);
+  useEffect(() => {
+    const token = sessao.token;
+    if (!token) return;
+    minhaConta().then((c) => setConferida({ token, conta: c })).catch(() => setConferida({ token, conta: null }));
+  }, [sessao.token]);
+  const eu = !sessao.token ? null : conferida?.token === sessao.token ? conferida.conta : undefined;
+  const ehAdmin = !!eu && eu.papel === 'superadmin';
+
+  if (!sessao.token) return <TelaEntrada titulo="Painel do super admin" />;
+  // Conferindo a conta: o esqueleto do painel, sem animação de entrada (pedido do david).
+  if (eu === undefined) return <EsqueletoAdmin tela />;
+  if (!ehAdmin) {
+    return (
+      <div className="ovion-tela"><div className="ovion-cartao">
+        <MarcaOvion tamanho={56} /><h1>Sem permissão</h1>
+        <p className="ovion-sub">{eu ? `${eu.email} não é o super admin.` : 'Não consegui conferir a sua conta.'}</p>
+        <a className="ovion-botao adm-link-botao" href="/home">Ir para o app</a>
+        <button className="ovion-link" onClick={() => void sair()}>Entrar com outra conta</button>
+      </div></div>
+    );
+  }
+
+  // Verificação em duas etapas antes de qualquer pedido do painel.
+  return <PortaoDoisFatores key={sessao.token}><PainelAdmin eu={eu as ContaOvion} /></PortaoDoisFatores>;
+}
+
+function PainelAdmin({ eu }: { eu: ContaOvion }) {
   const [rota, setRota] = useState<Rota>(lerRota);
   const [planos, setPlanos] = useState<Plano[]>([]);
   const [resumo, setResumo] = useState<Resumo | null>(null);
@@ -2012,14 +2040,8 @@ export default function Admin() {
     window.addEventListener('hashchange', mudou);
     return () => window.removeEventListener('hashchange', mudou);
   }, []);
-  useEffect(() => {
-    const token = sessao.token;
-    if (!token) return;
-    minhaConta().then((c) => setConferida({ token, conta: c })).catch(() => setConferida({ token, conta: null }));
-  }, [sessao.token]);
-  const eu = !sessao.token ? null : conferida?.token === sessao.token ? conferida.conta : undefined;
   const carregarPlanos = useCallback(() => { void tentar(adminApi.planos).then((r) => r && setPlanos(r.planos)); }, []);
-  const ehAdmin = !!eu && eu.papel === 'superadmin';
+  const ehAdmin = true;
   useEffect(() => { if (ehAdmin) carregarPlanos(); }, [ehAdmin, carregarPlanos]);
   // Tem versão nova publicada? Confere ao abrir e a cada 30 min (o servidor guarda a resposta por 10 min).
   const conferirAtualizacao = useCallback(async (forcar = false) => {
@@ -2094,20 +2116,6 @@ export default function Admin() {
   }, [irPara]);
 
   const titulo = useMemo(() => rota.usuario && rota.aba === 'usuarios' ? 'Usuário' : ABAS.find((a) => a.id === rota.aba)?.nome ?? '', [rota]);
-
-  if (!sessao.token) return <TelaEntrada titulo="Painel do super admin" />;
-  // Conferindo a conta: o esqueleto do painel, sem animação de entrada (pedido do david).
-  if (eu === undefined) return <EsqueletoAdmin tela />;
-  if (!ehAdmin) {
-    return (
-      <div className="ovion-tela"><div className="ovion-cartao">
-        <MarcaOvion tamanho={56} /><h1>Sem permissão</h1>
-        <p className="ovion-sub">{eu ? `${eu.email} não é o super admin.` : 'Não consegui conferir a sua conta.'}</p>
-        <a className="ovion-botao adm-link-botao" href="/home">Ir para o app</a>
-        <button className="ovion-link" onClick={() => void sair()}>Entrar com outra conta</button>
-      </div></div>
-    );
-  }
 
   const contador: Partial<Record<Aba, ReactNode>> = resumo ? {
     mensagens: chatNaoLidas ? <b className="adm-nav-alerta">{chatNaoLidas}</b> : undefined,

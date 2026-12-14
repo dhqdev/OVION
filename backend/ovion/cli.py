@@ -3,6 +3,7 @@
   python -m ovion.cli criar-admin EMAIL SENHA [NOME]   cria ou promove um super admin
   python -m ovion.cli trocar-senha EMAIL SENHA         troca a senha de qualquer usuário
   python -m ovion.cli listar-admins                    mostra os administradores
+  python -m ovion.cli desligar-2fa EMAIL               desliga a verificação em duas etapas (perdeu o celular)
 
 No Docker:  docker compose exec ovion python -m ovion.cli criar-admin voce@exemplo.com 'SenhaForte123'
 """
@@ -53,6 +54,18 @@ def main(argv: list[str]) -> int:
                 s.delete(sess)
             s.commit()
             print(f"Senha trocada: {email}")
+            return 0
+        if cmd == "desligar-2fa" and len(argv) >= 2:
+            email = normalizar_email(argv[1])
+            u = s.scalars(select(Usuario).where(Usuario.email == email)).first()
+            if u is None:
+                print("Usuário não encontrado")
+                return 1
+            u.totp_ativo, u.totp_segredo, u.totp_recuperacao, u.totp_ultimo = False, "", "", 0
+            for sess in s.scalars(select(Sessao).where(Sessao.usuario_id == u.id)):
+                sess.dois_fatores_em = None
+            s.commit()
+            print(f"Verificação em duas etapas desligada: {email}. No próximo acesso ao painel, ative de novo.")
             return 0
         if cmd == "listar-admins":
             for u in s.scalars(select(Usuario).where(Usuario.papel == "superadmin")):

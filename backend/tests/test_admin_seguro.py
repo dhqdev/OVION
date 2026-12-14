@@ -1,0 +1,158 @@
+"""Painel do admin: verificação em duas etapas, endereço próprio e player puro."""
+from __future__ import annotations
+
+import importlib
+import os
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from test_api import ADMIN, cliente, entrar, h  # noqa: F401  (fixture)
+
+
+def _app(tmp_path, **extra: str) -> TestClient:
+    os.environ.update({
+        "DATABASE_URL": f"sqlite:///{tmp_path}/seguro.db",
+        "OVION_ADMIN_EMAIL": ADMIN[0], "OVION_ADMIN_SENHA": ADMIN[1],
+        "OVION_STATIC_DIR": str(tmp_path / "sem-front"), "OVION_DEV": "1", "OVION_WHATSAPP": "0",
+        "OVION_ADMIN_2FA": "1", "OVION_ADMIN_HOST": "", **extra,
+    })
+    from ovion import config
+    config.recarregar()
+    from ovion.seguranca import limite_2fa, limite_login
+    limite_login.zerar()
+    limite_2fa.zerar()
+    import ovion.main
+    importlib.reload(ovion.main)
+    return TestClient(ovion.main.app)
+
+
+@pytest.fixture()
+def seguro(tmp_path):
+    with _app(tmp_path) as c:
+        yield c
+    os.environ["OVION_ADMIN_2FA"] = "0"
+
+
+def test_totp_confere_o_codigo_e_nao_aceita_repetido():
+    from ovion.seguranca import codigo_totp, conferir_totp, novo_segredo_totp
+    segredo = novo_segredo_totp()
+    agora = time.time()
+    passo = conferir_totp(segredo, codigo_totp(segredo, agora), 0, agora)
+    assert passo is not None
+    assert conferir_totp(segredo, codigo_totp(segredo, agora), passo, agora) is None  # mesmo código, de novo
+    assert conferir_totp(segredo, "000000" if codigo_totp(segredo, agora) != "000000" else "111111", 0, agora) is None
+
+
+def test_totp_vetor_da_rfc():
+    # RFC 6238, apêndice B (SHA1, segredo "12345678901234567890"), 6 dígitos.
+    import base64
+    from ovion.seguranca import codigo_totp
+    segredo = base64.b32encode(b"12345678901234567890").decode().rstrip("=")
+    assert codigo_totp(segredo, 59) == "287082"
+    assert codigo_totp(segredo, 1111111109) == "081804"
+
+
+def test_painel_exige_2fa_e_ativa(seguro):
+    from ovion.seguranca import codigo_totp
+    t = entrar(seguro, *ADMIN)
+    r = seguro.get("/api/admin/resumo", headers=h(t))
+    assert r.status_code == 403 and r.json()["erro"] == "2fa_configurar"
+    est = seguro.get("/api/admin/2fa", headers=h(t)).json()
+    assert est["obrigatorio"] and not est["ativo"]
+    segredo = seguro.post("/api/admin/2fa/iniciar", headers=h(t)).json()["segredo"]
+    errado = "000000" if codigo_totp(segredo) != "000000" else "111111"
+    assert seguro.post("/api/admin/2fa/ativar", headers=h(t), json={"codigo": errado}).status_code == 400
+    r = seguro.post("/api/admin/2fa/ativar", headers=h(t), json={"codigo": codigo_totp(segredo)})
+    assert r.status_code == 200, r.text
+    codigos = r.json()["codigosDeRecuperacao"]
+    assert len(codigos) == 8 and r.json()["verificada"]
+    assert seguro.get("/api/admin/resumo", headers=h(t)).status_code == 200
+
+    # Outra sessão do mesmo admin precisa do código.
+    t2 = entrar(seguro, *ADMIN)
+    r = seguro.get("/api/admin/resumo", headers=h(t2))
+    assert r.status_code == 403 and r.json()["erro"] == "2fa"
+    # Código de recuperação vale uma vez.
+    r = seguro.post("/api/admin/2fa/verificar", headers=h(t2), json={"codigo": codigos[0].upper()})
+    assert r.status_code == 200 and r.json()["usouRecuperacao"] and r.json()["recuperacoesRestantes"] == 7
+    assert seguro.get("/api/admin/resumo", headers=h(t2)).status_code == 200
+    t3 = entrar(seguro, *ADMIN)
+    assert seguro.post("/api/admin/2fa/verificar", headers=h(t3), json={"codigo": codigos[0]}).status_code == 400
+
+
+def test_cliente_nao_mexe_no_2fa(seguro):
+    t = entrar(seguro, *ADMIN)
+    from ovion import db
+    from ovion.modelos import Usuario
+    from ovion.seguranca import hash_senha
+    s = db.sessao()
+    s.add(Usuario(email="bia@exemplo.com", nome="Bia", senha_hash=hash_senha("senha-boa-1"), papel="usuario", ativo=True))
+    s.commit()
+    s.close()
+    tok = entrar(seguro, "bia@exemplo.com", "senha-boa-1")
+    assert seguro.get("/api/admin/2fa", headers=h(tok)).status_code == 403
+    assert seguro.post("/api/admin/2fa/iniciar", headers=h(tok)).status_code == 403
+    assert t
+
+
+def test_codigo_errado_demais_bloqueia(seguro):
+    t = entrar(seguro, *ADMIN)
+    seguro.post("/api/admin/2fa/iniciar", headers=h(t))
+    for _ in range(6):
+        seguro.post("/api/admin/2fa/ativar", headers=h(t), json={"codigo": "123456"})
+    assert seguro.post("/api/admin/2fa/ativar", headers=h(t), json={"codigo": "123456"}).status_code == 429
+
+
+def test_senha_do_env_nao_volta_no_reinicio(tmp_path):
+    with _app(tmp_path, OVION_ADMIN_2FA="0"):
+        pass
+    from ovion import db, servicos
+    from ovion.modelos import Usuario
+    from ovion.seguranca import hash_senha
+    s = db.sessao()
+    u = s.query(Usuario).filter_by(email=ADMIN[0]).one()
+    u.senha_hash = hash_senha("OutraSenha456")
+    s.commit()
+    servicos.garantir_super_admin(s)
+    from ovion.seguranca import conferir_senha
+    assert conferir_senha("OutraSenha456", s.query(Usuario).filter_by(email=ADMIN[0]).one().senha_hash)
+    os.environ["OVION_ADMIN_SENHA_REDEFINIR"] = "1"
+    from ovion import config
+    config.recarregar()
+    try:
+        servicos.garantir_super_admin(s)
+        assert conferir_senha(ADMIN[1], s.query(Usuario).filter_by(email=ADMIN[0]).one().senha_hash)
+    finally:
+        os.environ["OVION_ADMIN_SENHA_REDEFINIR"] = "0"
+        config.recarregar()
+        s.close()
+
+
+def test_painel_so_no_endereco_dele(tmp_path):
+    with _app(tmp_path, OVION_ADMIN_2FA="0", OVION_ADMIN_HOST="admin-ovion.exemplo.com") as c:
+        t = entrar(c, *ADMIN)
+        assert c.get("/api/admin/resumo", headers=h(t)).status_code == 404
+        assert c.get("/admin", headers=h(t)).status_code == 404
+        r = c.get("/api/admin/resumo", headers={**h(t), "host": "admin-ovion.exemplo.com"})
+        assert r.status_code == 200
+        r = c.get("/", headers={"host": "admin-ovion.exemplo.com:443"}, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == "/admin"
+        # O app segue no endereço normal.
+        assert c.get("/api/saude").status_code == 200
+    os.environ["OVION_ADMIN_HOST"] = ""
+
+
+def test_player_puro_sem_listas_nem_provedores(tmp_path):
+    os.environ.pop("OVION_LISTA_FILMES", None)
+    os.environ.pop("OVION_PROVEDORES", None)
+    os.environ["OVION_LISTA_CANAIS"] = "https://canais-saimo.pages.dev/"  # stack antiga: ignorado
+    try:
+        from ovion import config
+        c = config.recarregar()
+        assert c.lista_filmes == "" and c.lista_canais == "" and c.provedores is False
+        from ovion.provedores.balancer import balancer
+        assert not any(balancer.ligado(p) for p in balancer.provedores)
+    finally:
+        os.environ.pop("OVION_LISTA_CANAIS", None)

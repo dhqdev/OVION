@@ -34,6 +34,18 @@ class Config:
     admin_senha: str = field(default_factory=lambda: os.getenv("OVION_ADMIN_SENHA", ""))
     admin_nome: str = field(default_factory=lambda: os.getenv("OVION_ADMIN_NOME", "Super Admin"))
 
+    # A senha do .env só vale na criação do super admin: depois, a que ele trocar no app fica.
+    # 1 = volta para a do .env a cada reinício (para recuperar o acesso; depois tire).
+    admin_senha_redefinir: bool = field(default_factory=lambda: _bool("OVION_ADMIN_SENHA_REDEFINIR", False))
+    # Endereço só do painel (ex.: admin-ovion.tekvosoft.com). Definido, /admin e /api/admin/* só
+    # respondem nele; no endereço do app dão 404. Vazio: o painel abre em qualquer endereço.
+    admin_host: str = field(default_factory=lambda: os.getenv("OVION_ADMIN_HOST", "").strip().lower().removeprefix(
+        "https://").removeprefix("http://").rstrip("/"))
+    # Verificação em duas etapas (app autenticador) obrigatória para usar o painel. 0 desliga.
+    admin_2fa: bool = field(default_factory=lambda: _bool("OVION_ADMIN_2FA", True))
+    # Por quanto tempo o código vale na mesma sessão do painel (horas).
+    admin_2fa_horas: int = field(default_factory=lambda: _int("OVION_ADMIN_2FA_HORAS", 12))
+
     # Qualquer pessoa pode criar conta pela tela de entrada?
     cadastro_aberto: bool = field(default_factory=lambda: _bool("OVION_CADASTRO_ABERTO", False))
     # Dias de teste grátis no primeiro acesso de cada cliente (0 = sem teste; precisa de assinatura do admin).

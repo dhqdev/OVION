@@ -18,6 +18,9 @@ from test_api import ADMIN, cliente, entrar, h  # noqa: F401  (fixture)
 @pytest.fixture(autouse=True)
 def _limpo(monkeypatch):
     monkeypatch.setenv("OVION_SONDAR_PROVEDORES", "0")
+    monkeypatch.setenv("OVION_PROVEDORES", "1")  # desligados por padrão (player puro)
+    from ovion import config
+    config.recarregar()
     original = list(mod.balancer.provedores)
     mod.balancer.placar.zerar()
     mod.balancer.config = {}

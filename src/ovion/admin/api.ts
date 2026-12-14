@@ -181,8 +181,21 @@ export const adminApi = {
     chamarConta<{ provedor: ProvedorVideo }>('PATCH', `/api/admin/provedores/${encodeURIComponent(id)}`, d),
   testarProvedor: (id: string) => chamarConta<{ provedor: ProvedorVideo }>('POST', `/api/admin/provedores/${encodeURIComponent(id)}/testar`),
   religarServidor: (host: string) => chamarConta<{ ok: boolean }>('POST', '/api/admin/provedores/servidores/religar', { host }),
+  estado2fa: () => chamarConta<Estado2fa>('GET', '/api/admin/2fa'),
+  iniciar2fa: () => chamarConta<{ segredo: string; uri: string }>('POST', '/api/admin/2fa/iniciar'),
+  ativar2fa: (codigo: string) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/ativar', { codigo }),
+  verificar2fa: (codigo: string) => chamarConta<Estado2fa>('POST', '/api/admin/2fa/verificar', { codigo }),
+  novosCodigos2fa: () => chamarConta<Estado2fa>('POST', '/api/admin/2fa/novos-codigos'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
+
+/** Verificação em duas etapas do painel (app autenticador). */
+export interface Estado2fa {
+  obrigatorio: boolean; ativo: boolean; verificada: boolean; recuperacoesRestantes: number; validadeHoras: number;
+  /** Só na ativação e ao trocar: aparecem uma vez. */
+  codigosDeRecuperacao?: string[];
+  usouRecuperacao?: boolean;
+}
 
 export const reais = (centavos: number) =>
   (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

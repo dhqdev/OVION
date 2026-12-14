@@ -16,10 +16,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, atualizacao, db, uso, whatsapp
 from . import config as cfg
-from .protecao import Protecao
+from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
 from .provedores import omdb
-from .rotas import acervo, acervo_tv, admin, chat, conta, fontes, proxy, tmdb
+from .rotas import acervo, acervo_tv, admin, chat, conta, dois_fatores, fontes, proxy, tmdb
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -78,6 +78,9 @@ def criar_app() -> FastAPI:
         allow_credentials="*" not in c.cors,
     )
 
+    # O painel só no endereço dele (OVION_ADMIN_HOST), antes de qualquer rota.
+    if c.admin_host:
+        app.add_middleware(SoNoEnderecoDoAdmin, host=c.admin_host)
     # Por fora de tudo: cabeçalhos de segurança em toda resposta e limite de tamanho.
     app.add_middleware(Protecao)
 
@@ -110,6 +113,7 @@ def criar_app() -> FastAPI:
         return {"versao": __version__, "nome": "Ovion", "commit": atualizacao.COMMIT}
 
     app.include_router(conta.rotas)
+    app.include_router(dois_fatores.rotas)
     app.include_router(admin.rotas)
     app.include_router(chat.rotas)
     app.include_router(proxy.rotas)

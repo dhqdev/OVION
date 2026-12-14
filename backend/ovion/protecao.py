@@ -138,3 +138,45 @@ class Protecao:
             await send(msg)
 
         await self.app(scope, receive, enviar)
+
+
+def _host_do_pedido(scope: Scope) -> str:
+    """O Host do pedido, minúsculo e sem a porta."""
+    for nome, valor in scope.get("headers") or []:
+        if nome == b"host":
+            host = valor.decode("latin-1").strip().lower()
+            if host.startswith("["):  # IPv6: [::1]:8000
+                return host.split("]", 1)[0] + "]"
+            return host.split(":", 1)[0]
+    return ""
+
+
+def _eh_do_painel(caminho: str) -> bool:
+    return caminho == "/admin" or caminho.startswith(("/admin/", "/api/admin/")) or caminho == "/api/admin"
+
+
+class SoNoEnderecoDoAdmin:
+    """Com OVION_ADMIN_HOST, o painel (/admin e /api/admin/*) só existe naquele endereço:
+    nos outros responde 404, como se não houvesse painel. No endereço do painel, "/" leva a /admin."""
+
+    def __init__(self, app: App, host: str) -> None:
+        self.app = app
+        self.host = host
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.host and scope.get("type") == "http":
+            caminho = scope.get("path", "")
+            no_painel = _host_do_pedido(scope) == self.host
+            if _eh_do_painel(caminho) and not no_painel:
+                corpo = b'{"erro":"nao_encontrado","mensagem":"Nada aqui"}'
+                await send({"type": "http.response.start", "status": 404,
+                            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(corpo)).encode()),
+                                        (b"cache-control", b"no-store")]})
+                await send({"type": "http.response.body", "body": corpo})
+                return
+            if no_painel and caminho == "/":
+                await send({"type": "http.response.start", "status": 302,
+                            "headers": [(b"location", b"/admin"), (b"content-length", b"0"), (b"cache-control", b"no-store")]})
+                await send({"type": "http.response.body", "body": b""})
+                return
+        await self.app(scope, receive, send)
