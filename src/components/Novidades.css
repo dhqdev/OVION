@@ -13,28 +13,6 @@
 .nov-pagina header p { margin: 0 0 20px; color: #9aa1b2; }
 .nov-aviso { color: #9aa1b2; }
 
-.nov-rodada {
-  margin-bottom: 12px;
-  border: 1px solid #232733;
-  border-radius: 12px;
-  background: #11141c;
-}
-
-.nov-rodada > summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  padding: 14px 16px;
-  cursor: pointer;
-  list-style: none;
-}
-.nov-rodada > summary::-webkit-details-marker { display: none; }
-.nov-quando strong::first-letter { text-transform: uppercase; }
-.nov-quando strong { font-weight: 600; }
-.nov-turno { color: #7ee0d2; font-size: 0.85rem; }
-.nov-contagem { margin-left: auto; color: #9aa1b2; font-size: 0.85rem; }
-
 .nov-secao { padding: 0 16px 16px; }
 .nov-secao h3 { margin: 4px 0 10px; font-size: 1rem; font-weight: 600; }
 .nov-secao h3 span { color: #9aa1b2; font-weight: 400; margin-left: 6px; }
@@ -110,3 +88,43 @@
 }
 .nov-tipo { margin-top: 2px; color: #9aa1b2; font-size: 0.72rem; }
 .nov-resto { margin: 10px 0 0; color: #9aa1b2; font-size: 0.85rem; }
+
+/* Calendário: semanas em fileiras flex (sem grid nem gap, para a TV antiga). */
+.nov-cal-layout { display: flex; align-items: flex-start; }
+.nov-cal { flex: none; width: 392px; margin-right: 28px; padding: 16px; border: 1px solid #232733; border-radius: 14px; background: #11141c; box-sizing: border-box; }
+.nov-cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.nov-cal-topo strong { font-size: 1.05rem; font-weight: 600; }
+.nov-cal-seta {
+  width: 40px; height: 40px; border-radius: 10px; border: 1px solid #2a2f3d; background: #171b25; color: #e8eaf0;
+  font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; padding: 0;
+}
+.nov-cal-seta:disabled { opacity: 0.3; cursor: default; }
+.nov-cal-seta:focus-visible, .nov-cal-seta:hover:not(:disabled) { outline: none; border-color: #a78bfa; }
+.nov-cal-semana { display: flex; }
+.nov-cal-cel {
+  flex: 1 1 0; min-width: 0; height: 48px; margin: 2px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 10px; font-size: 0.9rem; color: #5d6476;
+}
+.nov-cal-nomes .nov-cal-cel { height: 24px; font-size: 0.72rem; font-weight: 600; color: #7c8497; }
+.nov-cal-fora { visibility: hidden; }
+.nov-cal-dia { border: 1px solid transparent; background: none; padding: 0; font: inherit; }
+.nov-cal-dia.hoje { border-color: #3a3f4f; }
+.nov-cal-dia.tem { cursor: pointer; color: #e8eaf0; background: rgba(139, 92, 246, 0.16); border-color: rgba(167, 139, 250, 0.25); transition: transform 0.12s ease; }
+.nov-cal-dia.tem:hover, .nov-cal-dia.tem:focus-visible { outline: none; border-color: #a78bfa; transform: scale(1.06); }
+.nov-cal-dia.on { background: #7c3aed; border-color: #a78bfa; color: #fff; }
+.nov-cal-num { font-weight: 600; line-height: 1.1; }
+.nov-cal-qtd { font-size: 0.62rem; line-height: 1.1; color: #c4b5fd; }
+.nov-cal-dia.on .nov-cal-qtd { color: #ede9fe; }
+.nov-cal-legenda { margin: 10px 2px 0; font-size: 0.75rem; color: #7c8497; }
+.nov-cal-dia-painel { flex: 1 1 auto; min-width: 0; }
+.nov-cal-titulo { margin: 4px 0 2px; font-size: 1.2rem; font-weight: 600; }
+.nov-cal-titulo::first-letter { text-transform: uppercase; }
+.nov-cal-resumo { margin: 0 0 14px; color: #9aa1b2; font-size: 0.85rem; }
+.nov-cal-dia-painel .nov-secao { padding: 0 0 16px; }
+
+@media (max-width: 899px) {
+  .nov-cal-layout { flex-direction: column; align-items: stretch; }
+  .nov-cal { width: auto; margin: 0 0 18px; padding: 12px; }
+  .nov-cal-cel { height: 42px; margin: 1px; }
+}
