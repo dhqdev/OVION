@@ -21,6 +21,12 @@
 }
 
 .eg {
+  /* Medidas: o componente troca pelas da tela (style); estas são o valor de partida, que o
+     CSS da TV antiga (sem variáveis) usa no lugar. Na TV as regras .modo-tv abaixo valem. */
+  --eg-canal: 208px;
+  --eg-linha: 64px;
+  --eg-regua: 48px;
+  --eg-hora: 240px;
   --eg-fundo: #0e0e13;
   --eg-fundo-2: #15151c;
   --eg-borda: rgba(255, 255, 255, 0.08);
@@ -910,3 +916,20 @@
 .modo-tv .eg-tag { font-size: 16px; }
 /* TV antiga sem sticky: a régua e a coluna andam por transform (prenderNaMao no componente). */
 .sem-sticky .eg-regua, .sem-sticky .eg-canto, .sem-sticky .eg-canais { position: relative; }
+
+/*
+ * Medidas da TV escritas por extenso (iguais às MEDIDAS_TV do componente): a TV antiga não
+ * lê as variáveis que o componente põe no style, e sem elas a coluna de canais e as linhas
+ * ficavam sem largura e sem altura (o guia aparecia só com traços).
+ */
+.modo-tv .eg-canto, .modo-tv .eg-canais { width: 360px; }
+.modo-tv .eg-regua { height: 60px; }
+.modo-tv .eg .eg-canal, .modo-tv .eg-linha { height: 96px; }
+.modo-tv .eg-grade {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, transparent 95px, rgba(255, 255, 255, 0.08) 95px);
+  background-size: 420px 100%, 100% 96px;
+}
+.modo-tv .eg-vazio-texto { left: 372px; }
+.sem-sticky .eg-prog-texto, .sem-sticky .eg-vazio-texto { position: relative; left: 0; }
