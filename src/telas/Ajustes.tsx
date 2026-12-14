@@ -3,7 +3,7 @@
  * (ícone, nome, uma linha do que tem dentro e a seta). Cada grupo tem a
  * própria página (/ajustes#grupo).
  */
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { aoMudarVibracao, ligarVibracao, vibracaoLigada } from '../plataforma/vibrar';
 import { aoMudarSomDaIntro, ligarSomDaIntro, somDaIntroLigado } from '../ovion/intro/som';
@@ -25,6 +25,7 @@ import {
 import { adicionarLista, lerListaBaixada, resumoContagemLista } from '../services/minhasListas';
 import type { Channel } from '../types/channel';
 import './Ajustes.css';
+import { EsqueletoLinhas } from '../components/Esqueleto';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
 import { ContaOvion, useConta } from '../conta/ContaOvion';
@@ -44,6 +45,8 @@ import { GradeGeneros } from '../onboarding/GradeGeneros';
 import { definirGostos, useGostos } from '../perfis/gostos';
 
 /** Os gêneros favoritos do perfil em uso: montam as fileiras "Porque você curte ..." do Início. */
+const CalendarioNovidades = lazy(() => import('../components/CalendarioNovidades').then((m) => ({ default: m.CalendarioNovidades })));
+
 function GenerosFavoritos({ nome }: { nome: string }) {
   const gostos = useGostos();
   const alternar = (id: string) => definirGostos(gostos.includes(id) ? gostos.filter((x) => x !== id) : [...gostos, id]);
@@ -75,7 +78,7 @@ export function Ajustes() {
   );
 }
 
-type IdGrupo = 'conta' | 'aparelhos' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'privacidade' | 'mais' | 'parental';
+type IdGrupo = 'conta' | 'aparelhos' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'novidades' | 'privacidade' | 'mais' | 'parental';
 
 /** Os grupos da tela de Ajustes, na ordem dos cartões. */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean; oculto?: boolean }[] = [
@@ -84,6 +87,8 @@ const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semK
   { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
   { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
   { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, episódios novos e estatísticas', icone: 'grupo' },
+  // No meio dos cartões: o calendário com os filmes e séries que chegaram em cada dia.
+  { id: 'novidades', nome: 'Novidades', sobre: 'Calendário dos filmes e séries que chegaram em cada dia', icone: 'calendario', semKids: true },
   { id: 'privacidade', nome: 'Privacidade e dados', sobre: 'O que guardamos, onde fica e como apagar', icone: 'privacidade' },
   { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, ajuda e sobre', icone: 'mais' },
   { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto, senha e perfis Kids', icone: 'escudo', semKids: true },
@@ -133,7 +138,6 @@ let ultimoGrupo: IdGrupo | null = null;
 const MAIS: { rota: string; titulo: string; sobre: string; icone: NomeIcone }[] = [
   { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
   { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' },
-  { rota: '/novidades', titulo: 'Novidades', sobre: 'O que mudou nas últimas versões', icone: 'dica' },
   { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Perguntas frequentes e contato', icone: 'ajuda' },
   { rota: '/sobre', titulo: 'Sobre o Ovion', sobre: 'O que é, onde funciona e planos', icone: 'filme' },
 ];
@@ -229,7 +233,7 @@ function AjustesConteudo() {
     const t = window.setTimeout(() => {
       if (grupoAberto) {
         ultimoGrupo = grupoAberto;
-        const alvo = document.querySelector('.ajustes .ajustes-grupo-topo ~ * :is(button, input, a, select)') as HTMLElement | null;
+        const alvo = document.querySelector('.ajustes .ajustes-grupo-topo ~ * button, .ajustes .ajustes-grupo-topo ~ * input, .ajustes .ajustes-grupo-topo ~ * a, .ajustes .ajustes-grupo-topo ~ * select') as HTMLElement | null;
         alvo?.focus();
       } else if (ultimoGrupo) {
         (document.querySelector(`.ajc-cartao[data-grupo="${ultimoGrupo}"]`) as HTMLElement | null)?.focus();
@@ -398,6 +402,11 @@ function AjustesConteudo() {
             <NotificacoesAjustes />
             <EstatisticasPessoais />
           </>)}
+          {g.id === 'novidades' && (
+            <Suspense fallback={<EsqueletoLinhas linhas={6} rotulo="Carregando as novidades" />}>
+              <CalendarioNovidades />
+            </Suspense>
+          )}
           {g.id === 'privacidade' && <PrivacidadeEDados aviso={notificar} />}
           {g.id === 'mais' && (
             <nav className="ajc-grade ajc-grade-mais" aria-label="Mais opções">
