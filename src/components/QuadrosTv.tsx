@@ -1,5 +1,6 @@
 /**
- * Escolher o ponto do filme na TV: segurando a seta, abre uma trilha de quadrados com os tempos.
+ * Escolher o ponto do filme na TV: segurando a seta, abre uma faixa fina de quadros com os tempos,
+ * o do ponto escolhido no meio, e embaixo a linha com o tempo e a duração.
  *
  * O filme continua atrás e vai para o ponto escolhido assim que a pessoa para de andar: é ele que
  * mostra a cena. Não dá para pôr a miniatura dentro de cada quadrado nessas TVs: o vídeo é
@@ -9,7 +10,7 @@
 import { passoDosQuadros } from '../utils/passoDosQuadros';
 import './QuadrosTv.css';
 
-const LADOS = 4;
+const LADOS = 3;
 
 export function QuadrosTv({ alvo, duracao, buscando, formatar }: {
   alvo: number;
@@ -26,15 +27,18 @@ export function QuadrosTv({ alvo, duracao, buscando, formatar }: {
     quadros.push(
       <div key={i} className={`qtv-quadro${i === 0 ? ' no-meio' : ''}${fora ? ' fora' : ''}`}>
         {!fora && <strong>{formatar(t)}</strong>}
-        {i === 0 && <small>{buscando ? 'Buscando a cena…' : 'OK para assistir'}</small>}
+        {i === 0 && <small>{buscando ? 'Buscando a cena…' : 'OK assiste daqui'}</small>}
       </div>,
     );
   }
   return (
     <div className="qtv" aria-live="polite">
       <div className="qtv-trilha">{quadros}</div>
-      <div className="qtv-linha"><i style={{ width: `${duracao > 0 ? (alvo / duracao) * 100 : 0}%` }} /></div>
-      <div className="qtv-pe"><span>{formatar(alvo)} de {formatar(duracao)}</span><span>◀ ▶ andar · OK assistir daqui · Voltar cancela</span></div>
+      <div className="qtv-pe">
+        <span>{formatar(alvo)}</span>
+        <div className="qtv-linha"><i style={{ width: `${duracao > 0 ? Math.min(100, (alvo / duracao) * 100) : 0}%` }} /></div>
+        <span>{formatar(duracao)}</span>
+      </div>
     </div>
   );
 }
