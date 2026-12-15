@@ -72,6 +72,12 @@ class Config:
     # Deixa o proxy chamar endereços da rede interna (127.0.0.1, 192.168.x.x...).
     proxy_rede_interna: bool = field(default_factory=lambda: _bool("OVION_PROXY_REDE_INTERNA", False))
 
+    # Backups locais automáticos (copie os arquivos para fora do servidor para proteção real).
+    backup_ativo: bool = field(default_factory=lambda: _bool("OVION_BACKUP_ATIVO", False))
+    backup_dir: str = field(default_factory=lambda: os.getenv("OVION_BACKUP_DIR", "/data/backups"))
+    backup_intervalo_horas: int = field(default_factory=lambda: _int("OVION_BACKUP_INTERVALO_HORAS", 24))
+    backup_retencao_dias: int = field(default_factory=lambda: _int("OVION_BACKUP_RETENCAO_DIAS", 14))
+
     # E-mail (opcional): habilita entrar com código e recuperar senha.
     smtp_host: str = field(default_factory=lambda: os.getenv("SMTP_HOST", ""))
     smtp_porta: int = field(default_factory=lambda: _int("SMTP_PORTA", 587))

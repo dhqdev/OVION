@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, atualizacao, db, quadros, uso, whatsapp
+from . import __version__, atualizacao, backup, db, quadros, uso, whatsapp
 from . import config as cfg
 from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
@@ -51,11 +51,14 @@ async def ciclo(_: FastAPI):
     gravando = asyncio.create_task(uso.laco_de_gravacao())
     atualizando = asyncio.create_task(atualizacao.laco_automatico())
     sondando = asyncio.create_task(provedores.laco())
+    backup_automatico = asyncio.create_task(backup.laco()) if cfg.config.backup_ativo else None
     whatsapp.iniciar()
     yield
     gravando.cancel()
     atualizando.cancel()
     sondando.cancel()
+    if backup_automatico:
+        backup_automatico.cancel()
     await whatsapp.parar()
     uso.gravar_agora(db.sessao)  # o tráfego somado em memória não se perde ao reiniciar
     provedores.gravar_agora(db.sessao)  # o placar dos servidores também

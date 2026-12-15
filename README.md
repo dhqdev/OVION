@@ -522,6 +522,16 @@ Com o servidor rodando, a API fica documentada em `/docs` (Swagger).
 
 ---
 
+## Backups automáticos do banco
+
+Com `OVION_BACKUP_ATIVO=1`, o OVION cria um backup logo após iniciar e repete no intervalo configurado. SQLite usa a API de backup consistente do próprio SQLite; PostgreSQL usa `pg_dump` em formato customizado. Os arquivos ficam em `OVION_BACKUP_DIR` (por padrão `/data/backups`) e a retenção remove os mais antigos.
+
+Para restaurar SQLite, pare o OVION, preserve uma cópia do banco atual e substitua o arquivo do banco pelo backup `.sqlite3`. Para PostgreSQL, use `pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" arquivo.dump`. Faça primeiro em ambiente de teste. Como o backup fica no mesmo volume do banco, configure uma cópia externa/off-site para se proteger de perda do servidor ou do volume.
+
+## Monitoramento no painel
+
+A aba **Monitoramento** do painel (Geral) mostra latência do banco, sessões e reproduções ativas, o que está sendo assistido agora, tráfego de 24 horas, falhas de login, memória, disco e carga do servidor. Atualiza sozinha a cada 30 segundos (`GET /api/admin/monitoramento`).
+
 ## Origem e licença
 
 O Ovion começou como uma cópia do [Saimo-Site](https://github.com/SaimoTV/Saimo-Site).
