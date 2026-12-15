@@ -78,6 +78,9 @@ class Config:
     telegram_channel_id: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_CHANNEL_ID", "").strip())
     telegram_local_api: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_API_URL", "https://api.telegram.org").rstrip("/"))
     telegram_allowed_hosts: list[str] = field(default_factory=lambda: [h.strip().lower() for h in os.getenv("OVION_TELEGRAM_ALLOWED_HOSTS", "").split(",") if h.strip()])
+    # Pasta de dados do Local Bot API (modo --local), montada também no app: getFile devolve
+    # caminhos dentro dela e o gateway lê o vídeo direto do disco.
+    telegram_arquivos: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_ARQUIVOS", "/var/lib/telegram-bot-api"))
     telegram_cache_dir: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_CACHE_DIR", "/data/cache/telegram"))
     telegram_cache_max_bytes: int = field(default_factory=lambda: _int("OVION_TELEGRAM_CACHE_MAX_BYTES", 5 * 1024**3))
 

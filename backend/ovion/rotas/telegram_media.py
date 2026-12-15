@@ -4,9 +4,10 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, Request
@@ -78,12 +79,11 @@ async def resolver(d: ResolverArquivo, req: Request, db: Session = Depends(obter
     if item and item.status in {"pendente", "baixando", "enviando"}:
         return {"arquivado": False, "enfileirado": True, "conteudoId": item.conteudo_id,
                 "status": item.status}
-    host = (urlsplit(d.origemUrl).hostname or "").lower()
-    permitidos = cfg.config.telegram_allowed_hosts
-    if not permitidos or not any(host == dominio or host.endswith("." + dominio) for dominio in permitidos):
+    # Os servidores da lista de filmes do servidor entram sozinhos; a variável é só um extra.
+    if not telegram.host_permitido(d.origemUrl, await telegram.hosts_permitidos()):
         return {"arquivado": False, "enfileirado": False, "motivo": "dominio_fora_da_lista"}
     if not await asyncio.to_thread(telegram._url_publica, d.origemUrl):
-        raise Erro(400, "A origem precisa ser HTTPS pública e acessível.", "origem_url")
+        raise Erro(400, "A origem precisa ser um endereço http(s) público e acessível.", "origem_url")
     if item:
         item.titulo, item.categoria, item.origem_url = d.titulo, d.categoria, d.origemUrl
         item.temporada, item.episodio = d.temporada, d.episodio
@@ -116,6 +116,20 @@ def _diretorio_cache() -> Path:
 def _url_arquivo(caminho: str) -> str:
     base = cfg.config.telegram_local_api.rstrip("/")
     return f"{base}/file/bot{cfg.config.telegram_bot_token}/{quote(caminho, safe='/')}"
+
+
+def _arquivo_local(caminho: str) -> Path | None:
+    """Com o Local Bot API em modo --local, getFile devolve um caminho absoluto no disco dele.
+
+    Esse disco é o volume compartilhado (OVION_TELEGRAM_ARQUIVOS); fora dele não lê nada.
+    """
+    if not caminho.startswith("/"):
+        return None
+    raiz = Path(cfg.config.telegram_arquivos).resolve()
+    alvo = Path(caminho).resolve()
+    if raiz not in alvo.parents or not alvo.is_file():
+        raise RuntimeError("O arquivo do Telegram não está no volume compartilhado (OVION_TELEGRAM_ARQUIVOS).")
+    return alvo
 
 
 def _limpar_cache(preservar: Path) -> None:
@@ -153,14 +167,20 @@ async def _garantir_cache(item: TelegramArquivo) -> Path:
         parcial = Path(temporario)
         total = 0
         try:
-            async with _http().stream("GET", _url_arquivo(caminho)) as resp:
-                resp.raise_for_status()
-                with parcial.open("wb") as f:
-                    async for bloco in resp.aiter_bytes(1024 * 1024):
-                        total += len(bloco)
-                        if item.tamanho_bytes and total > item.tamanho_bytes + 1024 * 1024:
-                            raise RuntimeError("O tamanho baixado do Telegram não confere com o índice.")
-                        f.write(bloco)
+            local = _arquivo_local(caminho)
+            if local is not None:
+                # Local Bot API com --local: o arquivo já está no volume compartilhado.
+                await asyncio.to_thread(shutil.copyfile, local, parcial)
+                total = parcial.stat().st_size
+            else:
+                async with _http().stream("GET", _url_arquivo(caminho)) as resp:
+                    resp.raise_for_status()
+                    with parcial.open("wb") as f:
+                        async for bloco in resp.aiter_bytes(1024 * 1024):
+                            total += len(bloco)
+                            if item.tamanho_bytes and total > item.tamanho_bytes + 1024 * 1024:
+                                raise RuntimeError("O tamanho baixado do Telegram não confere com o índice.")
+                            f.write(bloco)
             if total <= 0:
                 raise RuntimeError("Telegram retornou um arquivo vazio.")
             parcial.replace(destino)

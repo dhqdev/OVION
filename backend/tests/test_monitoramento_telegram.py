@@ -67,6 +67,7 @@ def test_resolver_telegram_enfileira_na_primeira_reproducao(cliente, monkeypatch
     monkeypatch.setattr(config.config, "telegram_bot_token", "123:teste")
     monkeypatch.setattr(config.config, "telegram_channel_id", "-100123")
     monkeypatch.setattr(config.config, "telegram_allowed_hosts", ["media.example"])
+    monkeypatch.setattr(config.config, "lista_filmes", "")
     monkeypatch.setattr(telegram, "_url_publica", lambda _url: True)
 
     async def nao_processar(_id):
@@ -155,3 +156,94 @@ def test_gateway_telegram_entrega_range_com_cache_local(cliente, tmp_path):
     head = cliente.head(f"/api/telegram-media/{arquivo_id}", headers=h(token))
     assert head.status_code == 200
     assert head.headers["content-length"] == "10"
+
+
+def test_hosts_da_lista_le_as_bases_e_ignora_desativados():
+    from ovion.telegram import hosts_da_lista
+    texto = (
+        "base: 0 http://desativado.invalid/up.kiwi/movie/u/s/\n"
+        "base: 2 http://tjtor8411.com:80/movie/u/s/\n"
+        "base: 18 https://nixplay.lat/movie/saimo-vods/221097/\n"
+        "A\t10\t2\n"
+    )
+    assert hosts_da_lista(texto) == {"tjtor8411.com", "nixplay.lat"}
+
+
+def test_resolver_aceita_http_de_servidor_da_lista(cliente, monkeypatch):
+    import time
+    from ovion import config, telegram
+    monkeypatch.setattr(config.config, "telegram_bot_token", "123:teste")
+    monkeypatch.setattr(config.config, "telegram_channel_id", "-100123")
+    monkeypatch.setattr(config.config, "telegram_allowed_hosts", [])
+    monkeypatch.setattr(telegram, "_HOSTS_DA_LISTA", (time.time(), {"tjtor8411.com"}))
+    monkeypatch.setattr(telegram, "_url_publica", lambda _url: True)
+
+    async def nao_processar(_id):
+        import asyncio
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(telegram, "_processar", nao_processar)
+    token = entrar(cliente, *ADMIN)
+    base = {"titulo": "Filme", "categoria": "Filmes"}
+    ok = cliente.post("/api/telegram-media/resolve", headers=h(token), json={
+        **base, "conteudoId": "tmdb:movie:900", "origemUrl": "http://tjtor8411.com:80/movie/u/s/1.mp4"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["enfileirado"] is True
+    fora = cliente.post("/api/telegram-media/resolve", headers=h(token), json={
+        **base, "conteudoId": "tmdb:movie:901", "origemUrl": "http://outro.example/1.mp4"})
+    assert fora.status_code == 200, fora.text
+    assert fora.json()["motivo"] == "dominio_fora_da_lista"
+
+
+def test_download_segue_redirecionamento(monkeypatch, tmp_path):
+    import asyncio
+    import httpx
+    from ovion import telegram
+
+    def responder(pedido: httpx.Request) -> httpx.Response:
+        if pedido.url.host == "iptv.example":
+            return httpx.Response(302, headers={"location": "http://cdn.example/arquivo.mp4?t=1"})
+        assert pedido.headers["user-agent"].startswith("Mozilla/")
+        return httpx.Response(200, headers={"content-type": "video/mp4"}, content=b"x" * 2048)
+
+    cliente_falso = httpx.AsyncClient(transport=httpx.MockTransport(responder), follow_redirects=False)
+    monkeypatch.setattr(telegram, "_cliente", lambda: cliente_falso)
+    vistos = []
+    monkeypatch.setattr(telegram, "_url_publica", lambda url: vistos.append(url) or True)
+    destino = tmp_path / "v.mp4"
+    total = asyncio.run(telegram._baixar("http://iptv.example/movie/u/s/1.mp4", destino, 10_000))
+    assert total == 2048 and destino.stat().st_size == 2048
+    assert vistos == ["http://iptv.example/movie/u/s/1.mp4", "http://cdn.example/arquivo.mp4?t=1"]
+
+
+def test_download_recusa_redirecionamento_para_rede_interna(monkeypatch, tmp_path):
+    import asyncio
+    import httpx
+    import pytest
+    from ovion import telegram
+
+    def responder(pedido: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "http://127.0.0.1/segredo"})
+
+    monkeypatch.setattr(telegram, "_cliente", lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(responder), follow_redirects=False))
+    monkeypatch.setattr(telegram, "_url_publica", lambda url: "127.0.0.1" not in url)
+    with pytest.raises(RuntimeError, match="públic"):
+        asyncio.run(telegram._baixar("http://iptv.example/1.mp4", tmp_path / "v.mp4", 10_000))
+
+
+def test_arquivo_local_so_dentro_do_volume(monkeypatch, tmp_path):
+    import pytest
+    from ovion import config
+    from ovion.rotas.telegram_media import _arquivo_local
+    raiz = tmp_path / "bot"
+    (raiz / "tok" / "videos").mkdir(parents=True)
+    video = raiz / "tok" / "videos" / "file_0.mp4"
+    video.write_bytes(b"abc")
+    monkeypatch.setattr(config.config, "telegram_arquivos", str(raiz))
+    assert _arquivo_local(str(video)) == video.resolve()
+    assert _arquivo_local("videos/file_0.mp4") is None
+    fora = tmp_path / "fora.mp4"
+    fora.write_bytes(b"x")
+    with pytest.raises(RuntimeError):
+        _arquivo_local(str(fora))

@@ -15,14 +15,22 @@ OVION_TELEGRAM_CHANNEL_ID=-1001234567890
 OVION_TELEGRAM_API_URL=https://api.telegram.org
 ```
 
-A lista `OVION_TELEGRAM_ALLOWED_HOSTS` é obrigatória para o arquivamento automático pelo player; informe os hosts reais da sua API/CDN, separados por vírgula. Isso impede que um cliente force o servidor a baixar endereços arbitrários. Adicione o bot como administrador do canal com permissão para publicar mensagens. Para usar
+Os servidores das linhas `base:` do `indice.txt` da lista de filmes do servidor
+(`OVION_LISTA_FILMES`) entram sozinhos na lista de hosts permitidos (relida a cada 30 min).
+`OVION_TELEGRAM_ALLOWED_HOSTS` é só para domínios extras, separados por vírgula. Só a lista do
+servidor conta (não a que o cliente põe em Ajustes), para que ninguém force o servidor a baixar
+endereços arbitrários. O download aceita http e https, segue até 5 redirecionamentos e confere
+em cada salto que o destino é um IP público. Adicione o bot como administrador do canal com permissão para publicar mensagens. Para usar
 o menu do bot, envie `/start` ou `/catalogo` em uma conversa privada com ele.
 
 A Bot API hospedada limita `sendVideo` a 50 MB e o download de arquivos por `getFile` a
 20 MB. Para arquivos maiores, execute o [Telegram Local Bot API Server](https://github.com/tdlib/telegram-bot-api)
 na mesma rede Docker e configure `OVION_TELEGRAM_API_URL`, por exemplo
-`http://telegram-bot-api:8081`. O servidor local permite upload de até 2 GB e downloads
-sem o limite de 20 MB da Bot API hospedada.
+`http://ovion-telegram:8081`. O servidor local permite upload de até 2 GB e downloads
+sem o limite de 20 MB da Bot API hospedada. A stack `deploy/portainer-stack.yml` já traz o
+serviço `ovion-telegram` em modo `--local`; nesse modo `getFile` devolve um caminho no disco, e
+o app lê o vídeo pelo volume `ovion_telegram`, montado nos dois em `/var/lib/telegram-bot-api`
+(`OVION_TELEGRAM_ARQUIVOS`).
 
 ## Fluxo de reprodução
 

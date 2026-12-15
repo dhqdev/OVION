@@ -318,8 +318,8 @@ def telegram_arquivar(d: ArquivarTelegram, _: Usuario = Depends(admin_atual),
         raise Erro(400, "Configure OVION_TELEGRAM_BOT_TOKEN e OVION_TELEGRAM_CHANNEL_ID no servidor.", "telegram_config")
     from urllib.parse import urlsplit
     p = urlsplit(d.origemUrl)
-    if p.scheme != "https" or not p.hostname or p.username or p.password:
-        raise Erro(400, "A origem precisa ser uma URL HTTPS pública de um vídeo autorizado.", "origem_url")
+    if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
+        raise Erro(400, "A origem precisa ser uma URL http(s) pública de um vídeo autorizado.", "origem_url")
     conteudo_id = telegram.gerar_id_conteudo(d.titulo, d.categoria, d.temporada, d.episodio, d.conteudoId)
     item = db.scalar(select(TelegramArquivo).where(TelegramArquivo.conteudo_id == conteudo_id))
     if item and item.status == "concluido":

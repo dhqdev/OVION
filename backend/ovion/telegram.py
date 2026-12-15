@@ -2,8 +2,9 @@
 
 A Bot API não permite listar o histórico do canal. Por isso o OVION mantém
 um índice no banco e usa message_id/file_id para resolver cada conteúdo.
-A primeira versão aceita arquivos MP4 progressivos; HLS precisa ser remuxado
-para um arquivo antes de entrar nesta fila.
+Aceita MP4 progressivo e HLS (remuxado para MP4), por http ou https, seguindo
+redirecionamentos. Os servidores da lista de filmes do servidor entram sozinhos na lista
+de hosts permitidos (hosts_permitidos).
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import socket
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from sqlalchemy import select, func, update
@@ -30,6 +31,12 @@ log = logging.getLogger("ovion.telegram")
 _CLIENTE: httpx.AsyncClient | None = None
 _OFFSET = 0
 _LIMITE_BYTES = int(os.getenv("OVION_TELEGRAM_MAX_BYTES", str(2 * 1024**3)))
+# Servidor IPTV costuma recusar quem não parece um navegador: o download usa o mesmo agente do proxy.
+_AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+_MAX_REDIRECIONAMENTOS = 5
+# Servidores das linhas "base:" da lista de filmes do servidor (OVION_LISTA_FILMES): (quando leu, hosts).
+_HOSTS_DA_LISTA: tuple[float, set[str]] = (0.0, set())
+_VALIDADE_HOSTS = 30 * 60
 
 
 def gerar_id_conteudo(titulo: str, categoria: str, temporada: int = 0, episodio: int = 0,
@@ -67,14 +74,70 @@ async def fechar() -> None:
 
 
 def _url_publica(url: str) -> bool:
+    """http ou https, sem usuário/senha na URL e só para IPs públicos (nada da rede interna)."""
     try:
         p = urlsplit(url)
-        if p.scheme != "https" or not p.hostname or p.username or p.password:
+        if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
             return False
-        ips = [ipaddress.ip_address(x[4][0]) for x in socket.getaddrinfo(p.hostname, p.port or 443, type=socket.SOCK_STREAM)]
+        porta = p.port or (443 if p.scheme == "https" else 80)
+        ips = [ipaddress.ip_address(x[4][0]) for x in socket.getaddrinfo(p.hostname, porta, type=socket.SOCK_STREAM)]
         return bool(ips) and all(ip.is_global for ip in ips)
     except (ValueError, OSError):
         return False
+
+
+def hosts_da_lista(texto: str) -> set[str]:
+    """Hosts das linhas "base: N endereço" do indice.txt (os desativados, *.invalid, ficam de fora)."""
+    hosts: set[str] = set()
+    for linha in texto.splitlines():
+        if not linha.startswith("base:"):
+            continue
+        partes = linha[len("base:"):].split()
+        if len(partes) < 2:
+            continue
+        host = (urlsplit(partes[1]).hostname or "").lower()
+        if host and not host.endswith(".invalid"):
+            hosts.add(host)
+    return hosts
+
+
+async def hosts_permitidos() -> set[str]:
+    """OVION_TELEGRAM_ALLOWED_HOSTS mais os servidores da lista de filmes do servidor.
+
+    Só a lista do servidor entra (não a que cada cliente põe em Ajustes): assim ninguém faz o
+    servidor baixar um endereço qualquer. A lista é relida a cada 30 min; se não der para ler,
+    os hosts da última leitura continuam valendo e tenta de novo em 5 min.
+    """
+    global _HOSTS_DA_LISTA
+    fixos = set(cfg.config.telegram_allowed_hosts)
+    lido_em, hosts = _HOSTS_DA_LISTA
+    if time.time() - lido_em < _VALIDADE_HOSTS:
+        return fixos | hosts
+    base = cfg.config.lista_filmes.strip()
+    proxima = time.time()
+    if base.startswith(("http://", "https://")):
+        base = base if base.endswith("/") else base + "/"
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=10), follow_redirects=True) as c:
+                r = await c.get(base + "indice.txt", params={"v": str(int(time.time() // 300))})
+                r.raise_for_status()
+            novos = hosts_da_lista(r.text)
+            if novos:
+                hosts = novos
+        except httpx.HTTPError as exc:
+            log.warning("telegram: não deu para ler os servidores da lista de filmes (%s)", exc)
+            proxima = time.time() - _VALIDADE_HOSTS + 5 * 60
+    _HOSTS_DA_LISTA = (proxima, hosts)
+    return fixos | hosts
+
+
+def host_permitido(url: str, permitidos: set[str]) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return bool(host) and any(host == d or host.endswith("." + d) for d in permitidos)
+
+
+def _eh_hls(url: str) -> bool:
+    return urlsplit(url).path.lower().endswith((".m3u8", ".m3u"))
 
 
 async def bot(metodo: str, dados: dict | None = None) -> dict:
@@ -138,6 +201,46 @@ def _remux_hls(url: str, destino: Path, limite: int) -> int:
             saida.close()
 
 
+async def _baixar(url: str, arquivo: Path, limite: int) -> int:
+    """Baixa a origem para `arquivo`, seguindo redirecionamentos (cada salto conferido de novo).
+
+    Servidor IPTV costuma responder /movie/... com um redirecionamento para onde o arquivo está.
+    HLS (pela extensão ou pelo content-type) é remuxado para MP4 sem recodificar.
+    """
+    cabecalhos = {"user-agent": _AGENTE, "accept": "*/*"}
+    atual = url
+    for _ in range(_MAX_REDIRECIONAMENTOS + 1):
+        if not await asyncio.to_thread(_url_publica, atual):
+            raise RuntimeError("A origem precisa ser um endereço http(s) público; endereços internos não são aceitos.")
+        if _eh_hls(atual):
+            # PyAV usa as bibliotecas FFmpeg já incluídas na dependência `av`.
+            # Faz remux (sem recodificar) para um MP4 progressivo que o Telegram
+            # e os players suportem. O processamento roda fora do event loop.
+            return await asyncio.to_thread(_remux_hls, atual, arquivo, limite)
+        async with _cliente().stream("GET", atual, headers=cabecalhos) as resp:
+            if resp.is_redirect:
+                destino = resp.headers.get("location", "").strip()
+                if not destino:
+                    raise RuntimeError("A origem redirecionou sem dizer para onde.")
+                atual = urljoin(atual, destino)
+                continue
+            resp.raise_for_status()
+            tipo = resp.headers.get("content-type", "").lower()
+            if "mpegurl" in tipo:
+                return await asyncio.to_thread(_remux_hls, atual, arquivo, limite)
+            if "text/" in tipo or "json" in tipo:
+                raise RuntimeError("A origem não retornou um arquivo de vídeo.")
+            total = 0
+            with arquivo.open("wb") as f:
+                async for bloco in resp.aiter_bytes(1024 * 1024):
+                    total += len(bloco)
+                    if total > limite:
+                        raise RuntimeError(f"Arquivo excede o limite configurado ({limite // 1024**2} MB).")
+                    f.write(bloco)
+            return total
+    raise RuntimeError(f"A origem redirecionou mais de {_MAX_REDIRECIONAMENTOS} vezes.")
+
+
 async def _processar(id_: int) -> None:
     db = sessao()
     arquivo = None
@@ -154,31 +257,11 @@ async def _processar(id_: int) -> None:
         if not item:
             return
         url = item.origem_url
-        if not _url_publica(url):
-            raise RuntimeError("A origem precisa ser HTTPS pública; endereços privados não são aceitos.")
-        p = urlsplit(url)
         fd, nome = tempfile.mkstemp(prefix="ovion-telegram-", suffix=".mp4")
         os.close(fd)
         arquivo = Path(nome)
         limite = min(_LIMITE_BYTES, 2 * 1024**3 if cfg.config.telegram_local_api != "https://api.telegram.org" else 50 * 1024**2)
-        if p.path.lower().endswith((".m3u8", ".m3u")):
-            # PyAV usa as bibliotecas FFmpeg já incluídas na dependência `av`.
-            # Faz remux (sem recodificar) para um MP4 progressivo que o Telegram
-            # e os players suportem. O processamento roda fora do event loop.
-            total = await asyncio.to_thread(_remux_hls, url, arquivo, limite)
-        else:
-            total = 0
-            async with _cliente().stream("GET", url, headers={"user-agent": "OVION-Media-Archive/1.0"}) as resp:
-                resp.raise_for_status()
-                tipo = resp.headers.get("content-type", "").lower()
-                if "text/" in tipo or "mpegurl" in tipo or "json" in tipo:
-                    raise RuntimeError("A origem não retornou um arquivo de vídeo.")
-                with arquivo.open("wb") as f:
-                    async for bloco in resp.aiter_bytes(1024 * 1024):
-                        total += len(bloco)
-                        if total > limite:
-                            raise RuntimeError(f"Arquivo excede o limite configurado ({limite // 1024**2} MB).")
-                        f.write(bloco)
+        total = await _baixar(url, arquivo, limite)
         item = db.get(TelegramArquivo, id_)
         item.status = "enviando"
         item.tamanho_bytes = total
@@ -343,7 +426,8 @@ def resumo(db) -> dict:
     itens = list(db.scalars(select(TelegramArquivo).order_by(TelegramArquivo.atualizado_em.desc()).limit(100)))
     return {"configurado": configurado(), "botConfigurado": bool(cfg.config.telegram_bot_token),
             "canalConfigurado": bool(cfg.config.telegram_channel_id),
-            "dominiosPermitidosConfigurados": bool(cfg.config.telegram_allowed_hosts),
+            "dominiosPermitidosConfigurados": bool(cfg.config.telegram_allowed_hosts or _HOSTS_DA_LISTA[1]
+                                                    or cfg.config.lista_filmes.strip()),
             "total": total,
             "concluidos": concluidos, "pendentes": pendentes, "falhas": falhas,
             "itens": [{"id": x.id, "conteudoId": x.conteudo_id, "titulo": x.titulo, "categoria": x.categoria,

@@ -1665,12 +1665,12 @@ function TelegramAdmin() {
       </section>}
       <div className="adm-duas" style={{ marginTop: 16 }}>
         <section className="adm-bloco"><h3>Adicionar vídeo ao arquivo</h3>
-          <p className="adm-fraco">Use somente URLs HTTPS de conteúdo que você tem autorização para armazenar.</p>
+          <p className="adm-fraco">Use somente URLs (http ou https) de conteúdo que você tem autorização para armazenar.</p>
           <form className="adm-form" onSubmit={enviar}>
             <Campo rotulo="Identificador único (opcional)"><input maxLength={180} value={conteudoId} onChange={(e) => setConteudoId(e.target.value)} /></Campo>
             <Campo rotulo="Título"><input required maxLength={300} value={titulo} onChange={(e) => setTitulo(e.target.value)} /></Campo>
             <Campo rotulo="Categoria"><input required maxLength={80} value={categoria} onChange={(e) => setCategoria(e.target.value)} /></Campo>
-            <Campo rotulo="URL HTTPS do arquivo MP4"><input required type="url" value={origemUrl} onChange={(e) => setOrigemUrl(e.target.value)} placeholder="https://midia.exemplo.com/video.mp4" /></Campo>
+            <Campo rotulo="URL do arquivo de vídeo (MP4 ou M3U8)"><input required type="url" value={origemUrl} onChange={(e) => setOrigemUrl(e.target.value)} placeholder="https://midia.exemplo.com/video.mp4" /></Campo>
             <div className="adm-acoes"><button className="adm-primario" disabled={ocupado || !d.configurado}>{ocupado ? 'Adicionando…' : 'Adicionar à fila'}</button></div>
           </form>
         </section>
