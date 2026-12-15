@@ -16,7 +16,7 @@ import { IconePolegar } from '../../components/Avaliar';
 import {
   type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento, type PainelTelegram,
+  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento, type PainelTelegram, type TelegramArquivoAdmin,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -1635,55 +1635,71 @@ function MonitoramentoAdmin() {
 
 function TelegramAdmin() {
   const [d, setD] = useState<PainelTelegram | null>(null);
-  const [conteudoId, setConteudoId] = useState('');
-  const [titulo, setTitulo] = useState('');
-  const [categoria, setCategoria] = useState('Filmes');
-  const [origemUrl, setOrigemUrl] = useState('');
-  const [ocupado, setOcupado] = useState(false);
+  const [busca, setBusca] = useState('');
   const carregar = useCallback(() => { void tentar(adminApi.telegram).then((x) => x && setD(x)); }, []);
-  useEffect(() => { carregar(); const t = window.setInterval(carregar, 10000); return () => window.clearInterval(t); }, [carregar]);
-  const enviar = async (e: FormEvent) => {
-    e.preventDefault(); setOcupado(true);
-    try {
-      const resultado = await tentar(() => adminApi.arquivarTelegram({ conteudoId, titulo, categoria, origemUrl }), 'Vídeo adicionado à fila de arquivamento');
-      if (resultado) { setConteudoId(''); setTitulo(''); setOrigemUrl(''); carregar(); }
-    } finally { setOcupado(false); }
-  };
+  // Enquanto algo está sendo enviado, atualiza a cada 3 s para o progresso andar; parado, a cada 15 s.
+  const enviando = (d?.andamento.length ?? 0) > 0;
+  useEffect(() => { carregar(); const t = window.setInterval(carregar, enviando ? 3000 : 15000); return () => window.clearInterval(t); }, [carregar, enviando]);
+  const nome = (x: TelegramArquivoAdmin) => x.titulo;
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return (d?.arquivados ?? []).filter((x) => !termo || x.titulo.toLowerCase().includes(termo));
+  }, [d, busca]);
   return <>
-    <div className="adm-barra"><p className="adm-fraco">Arquivo de mídia autorizada no Telegram. Atualização automática da biblioteca.</p>
+    <div className="adm-barra"><p className="adm-fraco">Todo filme da sua lista assistido pela primeira vez vai sozinho para o canal; das próximas vezes ele toca de lá. Nada é gravado no servidor.</p>
       <button className="adm-secundario" onClick={carregar}>Atualizar</button></div>
     {!d ? <EsqueletoLinhas linhas={6} /> : <>
       <div className="adm-destaques">
-        <div className="adm-destaque"><span>Configuração</span><strong>{d.configurado ? 'Conectado' : 'Pendente'}</strong><small>{d.botConfigurado ? 'Bot configurado' : 'Falta token'} · {d.canalConfigurado ? 'Canal configurado' : 'Falta canal'}</small></div>
-        <div className="adm-destaque"><span>Arquivados</span><strong>{d.concluidos}</strong></div>
-        <div className="adm-destaque"><span>Na fila</span><strong>{d.pendentes}</strong></div>
+        <div className="adm-destaque"><span>Telegram</span><strong>{d.configurado ? 'Conectado' : 'Incompleto'}</strong>
+          <small>{d.configurado ? 'Enviando sozinho' : `Falta ${d.faltando.join(', ')}`}</small></div>
+        <div className="adm-destaque"><span>No canal</span><strong>{d.concluidos}</strong></div>
+        <div className="adm-destaque"><span>Enviando</span><strong>{d.emAndamento}</strong></div>
         <div className="adm-destaque"><span>Falhas</span><strong>{d.falhas}</strong></div>
       </div>
-      {!d.configurado && <section className="adm-bloco" style={{ marginTop: 16 }}>
-        <h3>Configuração necessária</h3>
-        <p className="adm-fraco">Defina OVION_TELEGRAM_BOT_TOKEN, OVION_TELEGRAM_CHANNEL_ID e OVION_TELEGRAM_ALLOWED_HOSTS no ambiente do container. Adicione o bot como administrador do canal com permissão para publicar.</p>
+
+      <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Enviando agora</h3>
+        {d.andamento.length === 0 ? <Vazio texto="Nenhum envio em andamento. Assim que alguém assistir um filme novo da lista, ele aparece aqui." />
+          : <div className="adm-lista">{d.andamento.map((x) => {
+            const pct = x.tamanhoBytes > 0 ? Math.min(100, Math.round((x.enviadosBytes / x.tamanhoBytes) * 100)) : 0;
+            const naFila = x.status === 'pendente';
+            return <div key={x.id} className="adm-lista-item" style={{ display: 'block' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <strong>{nome(x)}{x.temporada || x.episodio ? <small className="adm-fraco"> · T{x.temporada}E{x.episodio}</small> : null}</strong>
+                <small className="adm-fraco">{naFila ? 'Na fila' : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
+              </div>
+              <div className="adm-medidor" style={{ marginTop: 8 }}><i style={{ width: `${naFila ? 0 : pct}%` }} /></div>
+            </div>;
+          })}</div>}
+      </section>
+
+      {d.falhados.length > 0 && <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Falharam</h3>
+        <Rolagem><table className="adm-tabela">
+          <thead><tr><th>Filme</th><th>Motivo</th><th>Quando</th><th /></tr></thead>
+          <tbody>{d.falhados.map((x) => <tr key={x.id}>
+            <td data-rotulo="Filme"><strong>{nome(x)}</strong></td>
+            <td data-rotulo="Motivo"><small className="adm-erro">{x.erro || 'Erro desconhecido'}</small></td>
+            <td data-rotulo="Quando">{dataHora(x.atualizadoEm)}</td>
+            <td><button className="adm-secundario" onClick={() => void tentar(() => adminApi.repetirTelegram(x.id), 'Filme recolocado na fila').then(carregar)}>Tentar novamente</button></td>
+          </tr>)}</tbody>
+        </table></Rolagem>
       </section>}
-      <div className="adm-duas" style={{ marginTop: 16 }}>
-        <section className="adm-bloco"><h3>Adicionar vídeo ao arquivo</h3>
-          <p className="adm-fraco">Use somente URLs (http ou https) de conteúdo que você tem autorização para armazenar.</p>
-          <form className="adm-form" onSubmit={enviar}>
-            <Campo rotulo="Identificador único (opcional)"><input maxLength={180} value={conteudoId} onChange={(e) => setConteudoId(e.target.value)} /></Campo>
-            <Campo rotulo="Título"><input required maxLength={300} value={titulo} onChange={(e) => setTitulo(e.target.value)} /></Campo>
-            <Campo rotulo="Categoria"><input required maxLength={80} value={categoria} onChange={(e) => setCategoria(e.target.value)} /></Campo>
-            <Campo rotulo="URL do arquivo de vídeo (MP4 ou M3U8)"><input required type="url" value={origemUrl} onChange={(e) => setOrigemUrl(e.target.value)} placeholder="https://midia.exemplo.com/video.mp4" /></Campo>
-            <div className="adm-acoes"><button className="adm-primario" disabled={ocupado || !d.configurado}>{ocupado ? 'Adicionando…' : 'Adicionar à fila'}</button></div>
-          </form>
-        </section>
-        <section className="adm-bloco"><h3>Bot Telegram</h3>
-          <p className="adm-fraco">Após configurar o bot e iniciar o serviço, envie /start ou /catalogo em uma conversa privada para consultar as categorias e encaminhar os vídeos arquivados.</p>
-          <p className="adm-fraco">Para arquivos acima do limite da Bot API hospedada, configure um Telegram Local Bot API Server.</p>
-        </section>
-      </div>
-      <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Biblioteca recente</h3>
-        {d.itens.length === 0 ? <Vazio texto="Nenhum vídeo cadastrado no arquivo." /> : <Rolagem><table className="adm-tabela">
-          <thead><tr><th>Conteúdo</th><th>Categoria</th><th>Status</th><th>Tamanho</th><th>Atualizado</th><th /></tr></thead>
-          <tbody>{d.itens.map((x) => <tr key={x.id}><td><strong>{x.titulo}</strong><small className="adm-fraco adm-mono">{x.conteudoId}</small>{x.erro && <small className="adm-erro">{x.erro}</small>}</td><td>{x.categoria}</td><td>{x.status}</td><td>{tamanho(x.tamanhoBytes)}</td><td>{dataHora(x.atualizadoEm)}</td><td>{x.status === 'falhou' && <button className="adm-secundario" onClick={() => void tentar(() => adminApi.repetirTelegram(x.id), 'Vídeo recolocado na fila').then(carregar)}>Tentar novamente</button>}</td></tr>)}</tbody>
-        </table></Rolagem>}
+
+      <section className="adm-bloco" style={{ marginTop: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <h3>No canal</h3>
+          {d.arquivados.length > 0 && <input className="adm-busca" placeholder="Buscar filme" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ maxWidth: 280 }} />}
+        </div>
+        {d.arquivados.length === 0 ? <Vazio texto="Nenhum filme no canal ainda." />
+          : filtrados.length === 0 ? <Vazio texto="Nenhum filme com esse nome." />
+          : <Rolagem><table className="adm-tabela">
+            <thead><tr><th>Filme</th><th>Categoria</th><th>Tamanho</th><th>Enviado em</th></tr></thead>
+            <tbody>{filtrados.map((x) => <tr key={x.id}>
+              <td data-rotulo="Filme"><strong>{nome(x)}</strong>{x.temporada || x.episodio ? <small className="adm-fraco"> T{x.temporada}E{x.episodio}</small> : null}</td>
+              <td data-rotulo="Categoria">{x.categoria}</td>
+              <td data-rotulo="Tamanho">{tamanho(x.tamanhoBytes)}</td>
+              <td data-rotulo="Enviado em">{dataHora(x.atualizadoEm)}</td>
+            </tr>)}</tbody>
+          </table></Rolagem>}
       </section>
     </>}
   </>;

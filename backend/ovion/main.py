@@ -29,6 +29,9 @@ from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ovion")
+# O httpx registra cada pedido com a URL inteira, e a URL da Bot API leva o token do bot.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("telethon").setLevel(logging.WARNING)
 
 
 def preparar_banco() -> None:

@@ -168,12 +168,12 @@ export interface Monitoramento {
 }
 
 export interface TelegramArquivoAdmin {
-  id: number; conteudoId: string; titulo: string; categoria: string; status: string;
-  tamanhoBytes: number; erro: string; telegramMessageId: number | null; atualizadoEm: number;
+  id: number; conteudoId: string; titulo: string; categoria: string; temporada: number; episodio: number; status: string;
+  tamanhoBytes: number; enviadosBytes: number; erro: string; criadoEm: number; atualizadoEm: number;
 }
 export interface PainelTelegram {
-  configurado: boolean; botConfigurado: boolean; canalConfigurado: boolean; dominiosPermitidosConfigurados: boolean; total: number;
-  concluidos: number; pendentes: number; falhas: number; itens: TelegramArquivoAdmin[];
+  configurado: boolean; faltando: string[]; concluidos: number; emAndamento: number; falhas: number;
+  andamento: TelegramArquivoAdmin[]; arquivados: TelegramArquivoAdmin[]; falhados: TelegramArquivoAdmin[];
 }
 
 export const adminApi = {

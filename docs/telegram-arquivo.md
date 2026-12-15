@@ -1,70 +1,48 @@
 # Arquivamento e reprodução pelo Telegram
 
-O OVION mantém um índice local (`telegram_arquivos`) e usa o Telegram como armazenamento
-de mídia. A Bot API não oferece uma operação para enumerar todo o histórico do canal;
-por isso a aplicação consulta o índice por `conteudo_id` e guarda `file_id` e `message_id`
-retornados pelo envio.
+Todo filme da lista de filmes do servidor que alguém assiste pela primeira vez vai sozinho
+para o canal do Telegram; das próximas vezes ele toca de lá. Nada do vídeo é gravado no
+servidor: ele passa só pela memória, em pedaços.
 
 ## Configuração
 
-Defina no ambiente do container:
-
 ```env
-OVION_TELEGRAM_BOT_TOKEN=123456:token
+OVION_TELEGRAM_BOT_TOKEN=123456:token        # @BotFather; o bot é administrador do canal
 OVION_TELEGRAM_CHANNEL_ID=-1001234567890
-OVION_TELEGRAM_API_URL=https://api.telegram.org
+OVION_TELEGRAM_API_ID=12345678                # my.telegram.org > API development tools
+OVION_TELEGRAM_API_HASH=0123456789abcdef...
+OVION_TELEGRAM_ALLOWED_HOSTS=                 # só domínios extras (opcional)
 ```
 
-Os servidores das linhas `base:` do `indice.txt` da lista de filmes do servidor
-(`OVION_LISTA_FILMES`) entram sozinhos na lista de hosts permitidos (relida a cada 30 min).
-`OVION_TELEGRAM_ALLOWED_HOSTS` é só para domínios extras, separados por vírgula. Só a lista do
-servidor conta (não a que o cliente põe em Ajustes), para que ninguém force o servidor a baixar
-endereços arbitrários. O download aceita http e https, segue até 5 redirecionamentos e confere
-em cada salto que o destino é um IP público. Adicione o bot como administrador do canal com permissão para publicar mensagens. Para usar
-o menu do bot, envie `/start` ou `/catalogo` em uma conversa privada com ele.
+O envio e a reprodução usam a conexão direta com o Telegram (MTProto, biblioteca Telethon),
+logada como o bot. A sessão fica na tabela `ajustes` (`telegram_mtproto_sessao`). A Bot API
+normal (api.telegram.org) fica só para o menu do bot (`/start`, `/catalogo`).
 
-A Bot API hospedada limita `sendVideo` a 50 MB e o download de arquivos por `getFile` a
-20 MB. Para arquivos maiores, execute o [Telegram Local Bot API Server](https://github.com/tdlib/telegram-bot-api)
-na mesma rede Docker e configure `OVION_TELEGRAM_API_URL`, por exemplo
-`http://ovion-telegram:8081`. O servidor local permite upload de até 2 GB e downloads
-sem o limite de 20 MB da Bot API hospedada. A stack `deploy/portainer-stack.yml` já traz o
-serviço `ovion-telegram` em modo `--local`; nesse modo `getFile` devolve um caminho no disco, e
-o app lê o vídeo pelo volume `ovion_telegram`, montado nos dois em `/var/lib/telegram-bot-api`
-(`OVION_TELEGRAM_ARQUIVOS`).
+## Envio (`ovion/telegram.py`, `ovion/telegram_mt.py`)
 
-## Fluxo de reprodução
+1. O player chama `POST /api/telegram-media/resolve` com o link do filme. Só entram links de
+   servidores das linhas `base:` do `indice.txt` da lista do servidor (relida a cada 30 min) ou de
+   `OVION_TELEGRAM_ALLOWED_HOSTS`. Addons, Debrid e players parceiros ficam de fora.
+2. A fila (um envio por vez) segue os redirecionamentos da origem, conferindo em cada salto que o
+   destino é um IP público, http ou https.
+3. Lê só o cabeçalho do vídeo pela rede (largura, altura, sample aspect ratio, rotação, duração) e
+   tira uma miniatura de um quadro, para o Telegram mostrar o vídeo na proporção certa.
+4. Abre o download da origem e repassa cada pedaço de 512 KB direto para o upload do Telegram.
+   A origem precisa informar `Content-Length`. Limite: 2000 MB por arquivo. HLS (`.m3u8`) não é
+   arquivado, porque sem disco não há como saber o tamanho final.
 
-O `MoviePlayer` cria um identificador estável a partir do ID TMDB e, em séries, temporada e
-episódio. Ao iniciar um título do catálogo próprio, chama `POST /api/telegram-media/resolve`.
-Se o vídeo já estiver arquivado, recebe um `playbackUrl` e passa a reproduzir pelo gateway
-autenticado do OVION. Se não estiver, a origem original continua tocando e o worker arquiva
-o conteúdo em segundo plano. Addons e fontes Debrid não entram no arquivo.
+O painel (aba Telegram) mostra o progresso de cada envio, os que já estão no canal e os que
+falharam, com o motivo e o botão para tentar de novo.
 
-O worker aceita MP4/M4V/MOV progressivo e playlists HLS. HLS é remuxado para MP4 usando PyAV
-(FFmpeg embutido na dependência `av`), sem recodificação. O arquivo temporário é removido
-após o envio. Arquivos acima do limite da API configurada são marcados como falha e podem ser
-reenfileirados no painel administrativo.
+## Reprodução (`ovion/rotas/telegram_media.py`)
 
-O gateway `/api/telegram-media/{arquivo_id}` exige sessão e assinatura ativa, consulta `getFile`
-e encaminha `Range`/`206 Partial Content` para permitir seek. O download de vídeos grandes
-pelo gateway exige o servidor local da Bot API, pois o `getFile` hospedado limita downloads
-a 20 MB.
+`GET /api/telegram-media/{id}` exige sessão e assinatura ativa e atende `Range`: cada pedido do
+player puxa do Telegram só aquele trecho. Se o Telegram falhar, a resposta é um erro (nunca um
+vídeo cortado) e o player volta sozinho para a origem.
 
-## Painel e menu
+## Limitações
 
-No painel administrativo, a aba **Telegram** mostra a configuração, a fila, as falhas e a
-biblioteca recente. Também permite adicionar manualmente uma URL HTTPS pública de conteúdo
-autorizado e repetir falhas.
-
-O bot apresenta as categorias cadastradas e encaminha o vídeo selecionado em uma conversa
-privada. O índice no banco do OVION é a fonte de consulta; o canal não é varrido a cada
-reprodução.
-
-## Limitações operacionais
-
-- Telegram é armazenamento, não CDN de streaming. O gateway do OVION retransmite os bytes
-  e consome banda de saída; faça testes de latência, concorrência e seek antes de produção.
-- A primeira reprodução usa a origem original enquanto o worker arquiva o arquivo completo.
-- A Bot API e o Local Bot API Server têm limites operacionais próprios; configure disco temporário
-  suficiente e monitore falhas e espaço livre.
+- Telegram é armazenamento, não CDN: os bytes de quem assiste passam pelo servidor do OVION.
+- A primeira reprodução de cada filme usa a origem enquanto o envio acontece.
+- Conta IPTV com limite de uma conexão pode estranhar o envio enquanto alguém assiste.
 - Arquive somente conteúdo próprio ou cujo contrato permita armazenamento e redistribuição.

@@ -50,13 +50,14 @@ services:
       # Também atualiza sozinho: a cada 2 min confere se o GitHub publicou imagem nova (0 = só pelo botão).
       - OVION_ATUALIZAR_SOZINHO=1
       # --- Telegram: todo filme da lista assistido pela 1ª vez vai para o canal; depois toca de lá ---
+      # Vai direto da origem para o Telegram, em pedaços: nada do vídeo é gravado no servidor.
       # Bot (fale com o @BotFather) que é administrador do canal, com permissão de publicar.
       - OVION_TELEGRAM_BOT_TOKEN=
       # ID do canal (começa com -100)
       - OVION_TELEGRAM_CHANNEL_ID=
-      # Servidor local da Bot API (serviço ovion-telegram, abaixo): aceita vídeos de até 2 GB.
-      # Sem ele (https://api.telegram.org) o limite é 50 MB e filme nenhum passa.
-      - OVION_TELEGRAM_API_URL=http://ovion-telegram:8081
+      # my.telegram.org > API development tools (conexão direta, envio de até 2 GB)
+      - OVION_TELEGRAM_API_ID=
+      - OVION_TELEGRAM_API_HASH=
       # Os servidores da lista de filmes (OVION_LISTA_FILMES) já entram sozinhos.
       # Aqui só domínios EXTRAS, separados por vírgula (vazio = só os da lista).
       - OVION_TELEGRAM_ALLOWED_HOSTS=
@@ -68,8 +69,6 @@ services:
       - SMTP_REMETENTE=
     volumes:
       - ovion_dados:/data
-      # Mesmo volume do ovion-telegram: o app lê os vídeos arquivados direto do disco.
-      - ovion_telegram:/var/lib/telegram-bot-api
     networks:
       - network_public
       - ovion_interna
@@ -118,28 +117,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-    deploy:
-      mode: replicated
-      replicas: 1
-      placement:
-        constraints:
-          - node.role == manager
-      restart_policy:
-        condition: any
-        delay: 5s
-
-  # Servidor local da Bot API do Telegram (modo --local): envio de vídeos até 2 GB e leitura sem
-  # o limite de 20 MB. Só na rede interna. api_id e api_hash: my.telegram.org > API development tools.
-  ovion-telegram:
-    image: aiogram/telegram-bot-api:latest
-    environment:
-      - TELEGRAM_API_ID=TROQUE_API_ID
-      - TELEGRAM_API_HASH=TROQUE_API_HASH
-      - TELEGRAM_LOCAL=1
-    volumes:
-      - ovion_telegram:/var/lib/telegram-bot-api
-    networks:
-      - ovion_interna
     deploy:
       mode: replicated
       replicas: 1
@@ -264,8 +241,6 @@ volumes:
     name: ovion_dados
   ovion_postgres:
     name: ovion_postgres
-  ovion_telegram:
-    name: ovion_telegram
 
 networks:
   network_public:

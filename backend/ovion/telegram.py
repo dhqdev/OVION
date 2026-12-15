@@ -1,9 +1,11 @@
 """Arquivamento de mídia autorizada no Telegram e menu de catálogo do bot.
 
+Envio e reprodução vão pela conexão direta (telegram_mt, MTProto), sem gravar em disco.
+A Bot API (api.telegram.org) fica só para o menu do bot (/start, /catalogo).
+
 A Bot API não permite listar o histórico do canal. Por isso o OVION mantém
 um índice no banco e usa message_id/file_id para resolver cada conteúdo.
-Aceita MP4 progressivo e HLS (remuxado para MP4), por http ou https, seguindo
-redirecionamentos. Os servidores da lista de filmes do servidor entram sozinhos na lista
+Aceita arquivos de vídeo (não HLS), por http ou https, seguindo redirecionamentos. Os servidores da lista de filmes do servidor entram sozinhos na lista
 de hosts permitidos (hosts_permitidos).
 """
 from __future__ import annotations
@@ -15,22 +17,21 @@ import ipaddress
 import logging
 import os
 import socket
-import tempfile
 import time
-from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 from sqlalchemy import select, func, update
 
-from . import config as cfg
+from . import config as cfg, telegram_mt
 from .db import sessao, agora_ms
 from .modelos import Ajuste, TelegramArquivo
 
 log = logging.getLogger("ovion.telegram")
 _CLIENTE: httpx.AsyncClient | None = None
 _OFFSET = 0
-_LIMITE_BYTES = int(os.getenv("OVION_TELEGRAM_MAX_BYTES", str(2 * 1024**3)))
+# Bot no Telegram envia arquivos de até 2 GB (2000 MB).
+_LIMITE_BYTES = int(os.getenv("OVION_TELEGRAM_MAX_BYTES", str(2000 * 1024**2)))
 # Servidor IPTV costuma recusar quem não parece um navegador: o download usa o mesmo agente do proxy.
 _AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 _MAX_REDIRECIONAMENTOS = 5
@@ -52,7 +53,7 @@ def gerar_id_conteudo(titulo: str, categoria: str, temporada: int = 0, episodio:
 
 
 def configurado() -> bool:
-    return bool(cfg.config.telegram_bot_token and cfg.config.telegram_channel_id)
+    return telegram_mt.configurado()
 
 
 def _api(metodo: str) -> str:
@@ -71,6 +72,7 @@ async def fechar() -> None:
     if _CLIENTE:
         await _CLIENTE.aclose()
         _CLIENTE = None
+    await telegram_mt.fechar()
 
 
 def _url_publica(url: str) -> bool:
@@ -171,72 +173,19 @@ async def bot(metodo: str, dados: dict | None = None) -> dict:
     return _resultado(r, metodo)
 
 
-def _remux_hls(url: str, destino: Path, limite: int) -> int:
-    """Converte uma playlist HLS autorizada em MP4 sem recodificação."""
-    try:
-        import av
-    except ImportError as exc:  # pragma: no cover - a dependência é obrigatória no Docker
-        raise RuntimeError("PyAV não está instalado; não é possível arquivar HLS.") from exc
-    entrada = None
-    saida = None
-    try:
-        entrada = av.open(url, mode="r", options={"user_agent": "OVION-Media-Archive/1.0"})
-        saida = av.open(str(destino), mode="w", format="mp4", options={"movflags": "+faststart"})
-        mapa = {}
-        for stream in entrada.streams:
-            if stream.type not in {"video", "audio", "subtitle"}:
-                continue
-            try:
-                mapa[stream.index] = saida.add_stream_from_template(stream)
-            except Exception:
-                if stream.type in {"video", "audio"}:
-                    raise
-        if not mapa:
-            raise RuntimeError("A playlist HLS não contém faixas de áudio ou vídeo compatíveis.")
-        for packet in entrada.demux():
-            if packet.stream.index not in mapa or packet.size <= 0:
-                continue
-            packet.stream = mapa[packet.stream.index]
-            saida.mux(packet)
-            try:
-                tamanho = destino.stat().st_size
-            except OSError:
-                tamanho = 0
-            if tamanho > limite:
-                raise RuntimeError(f"Arquivo excede o limite configurado ({limite // 1024**2} MB).")
-        saida.close()
-        saida = None
-        tamanho = destino.stat().st_size
-        if tamanho <= 0:
-            raise RuntimeError("A origem HLS não produziu um arquivo de vídeo.")
-        return tamanho
-    except Exception as exc:
-        if isinstance(exc, RuntimeError):
-            raise
-        raise RuntimeError(f"Não foi possível remuxar a playlist HLS: {str(exc)[:300]}") from exc
-    finally:
-        if entrada is not None:
-            entrada.close()
-        if saida is not None:
-            saida.close()
+# Progresso dos envios em andamento: id -> (bytes enviados, total). Só em memória.
+PROGRESSO: dict[int, tuple[int, int]] = {}
 
 
-async def _baixar(url: str, arquivo: Path, limite: int) -> int:
-    """Baixa a origem para `arquivo`, seguindo redirecionamentos (cada salto conferido de novo).
-
-    Servidor IPTV costuma responder /movie/... com um redirecionamento para onde o arquivo está.
-    HLS (pela extensão ou pelo content-type) é remuxado para MP4 sem recodificar.
-    """
-    cabecalhos = {"user-agent": _AGENTE, "accept": "*/*"}
+async def _origem_final(url: str) -> str:
+    """Segue os redirecionamentos da origem (conferindo cada salto) até o endereço do arquivo."""
     atual = url
+    cabecalhos = {"user-agent": _AGENTE, "accept": "*/*", "range": "bytes=0-0"}
     for _ in range(_MAX_REDIRECIONAMENTOS + 1):
         if not await asyncio.to_thread(_url_publica, atual):
             raise RuntimeError("A origem precisa ser um endereço http(s) público; endereços internos não são aceitos.")
         if _eh_hls(atual):
-            # PyAV usa as bibliotecas FFmpeg já incluídas na dependência `av`.
-            # Faz remux (sem recodificar) para um MP4 progressivo que o Telegram
-            # e os players suportem. O processamento roda fora do event loop.
-            return await asyncio.to_thread(_remux_hls, atual, arquivo, limite)
+            raise RuntimeError("Origem HLS (.m3u8) não é arquivada: o envio direto, sem disco, precisa de um arquivo de vídeo.")
         async with _cliente().stream("GET", atual, headers=cabecalhos) as resp:
             if resp.is_redirect:
                 destino = resp.headers.get("location", "").strip()
@@ -244,31 +193,32 @@ async def _baixar(url: str, arquivo: Path, limite: int) -> int:
                     raise RuntimeError("A origem redirecionou sem dizer para onde.")
                 atual = urljoin(atual, destino)
                 continue
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                raise RuntimeError(f"A origem respondeu HTTP {resp.status_code}.")
             tipo = resp.headers.get("content-type", "").lower()
             if "mpegurl" in tipo:
-                return await asyncio.to_thread(_remux_hls, atual, arquivo, limite)
+                raise RuntimeError("Origem HLS (.m3u8) não é arquivada: o envio direto, sem disco, precisa de um arquivo de vídeo.")
             if "text/" in tipo or "json" in tipo:
                 raise RuntimeError("A origem não retornou um arquivo de vídeo.")
-            total = 0
-            with arquivo.open("wb") as f:
-                async for bloco in resp.aiter_bytes(1024 * 1024):
-                    total += len(bloco)
-                    if total > limite:
-                        raise RuntimeError(f"Arquivo excede o limite configurado ({limite // 1024**2} MB).")
-                    f.write(bloco)
-            return total
+            return atual
     raise RuntimeError(f"A origem redirecionou mais de {_MAX_REDIRECIONAMENTOS} vezes.")
 
 
+def _nome_arquivo(titulo: str, url: str) -> str:
+    base = unicodedata.normalize("NFKD", titulo).encode("ascii", "ignore").decode()
+    base = "".join(ch if ch.isalnum() or ch in " -_" else " " for ch in base).strip() or "video"
+    ext = urlsplit(url).path.rsplit(".", 1)[-1].lower()
+    return f"{' '.join(base.split())[:80]}.{ext if ext in ('mp4', 'mkv', 'mov', 'm4v', 'avi', 'webm') else 'mp4'}"
+
+
 async def _processar(id_: int) -> None:
+    """Envia direto da origem para o canal, em pedaços: nada do vídeo é gravado em disco."""
     db = sessao()
-    arquivo = None
     try:
         reivindicado = db.execute(
             update(TelegramArquivo)
             .where(TelegramArquivo.id == id_, TelegramArquivo.status == "pendente")
-            .values(status="baixando", erro="", atualizado_em=agora_ms())
+            .values(status="enviando", erro="", atualizado_em=agora_ms())
         )
         db.commit()
         if reivindicado.rowcount != 1:
@@ -276,51 +226,53 @@ async def _processar(id_: int) -> None:
         item = db.get(TelegramArquivo, id_)
         if not item:
             return
-        url = item.origem_url
-        fd, nome = tempfile.mkstemp(prefix="ovion-telegram-", suffix=".mp4")
-        os.close(fd)
-        arquivo = Path(nome)
-        limite = min(_LIMITE_BYTES, 2 * 1024**3 if cfg.config.telegram_local_api != "https://api.telegram.org" else 50 * 1024**2)
-        total = await _baixar(url, arquivo, limite)
+        titulo = item.titulo
+        url = await _origem_final(item.origem_url)
+        # Só o cabeçalho e um quadro: largura, altura, duração e miniatura (a proporção certa).
+        try:
+            info = await asyncio.wait_for(asyncio.to_thread(telegram_mt.sondar, url, _AGENTE), timeout=90)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("telegram: não deu para ler o cabeçalho de #%s (%s); vai sem proporção", id_, exc)
+            info = telegram_mt.InfoVideo()
+        async with _cliente().stream("GET", url, headers={"user-agent": _AGENTE, "accept": "*/*"},
+                                     timeout=httpx.Timeout(30, read=180)) as resp:
+            if resp.status_code >= 400:
+                raise RuntimeError(f"A origem respondeu HTTP {resp.status_code}.")
+            try:
+                total = int(resp.headers.get("content-length") or 0)
+            except ValueError:
+                total = 0
+            if total <= 0:
+                raise RuntimeError("A origem não informou o tamanho do vídeo; sem ele não dá para enviar sem gravar em disco.")
+            if total > _LIMITE_BYTES:
+                raise RuntimeError(f"O vídeo tem {total // 1024**2} MB; o Telegram aceita até {_LIMITE_BYTES // 1024**2} MB por bot.")
+            item.tamanho_bytes = total
+            item.atualizado_em = agora_ms()
+            db.commit()
+            PROGRESSO[id_] = (0, total)
+            leitor = telegram_mt.LeitorDaOrigem(resp.aiter_bytes(512 * 1024), total,
+                                               lambda lidos: PROGRESSO.__setitem__(id_, (lidos, total)))
+            message_id, tamanho = await telegram_mt.enviar(leitor, info, titulo, _nome_arquivo(titulo, url))
         item = db.get(TelegramArquivo, id_)
-        item.status = "enviando"
-        item.tamanho_bytes = total
-        item.atualizado_em = agora_ms()
-        db.commit()
-        dados = {"chat_id": cfg.config.telegram_channel_id, "caption": item.titulo[:900],
-                 "supports_streaming": True}
-        with arquivo.open("rb") as f:
-            resposta = await _cliente().post(
-                _api("sendVideo"), data=dados,
-                files={"video": (arquivo.name, f, "video/mp4")},
-                timeout=httpx.Timeout(60, read=600),
-            )
-        msg = _resultado(resposta, "sendVideo")
-        video = msg.get("video") or msg.get("document") or {}
-        item = db.get(TelegramArquivo, id_)
-        item.telegram_file_id = str(video.get("file_id") or "")
-        item.telegram_message_id = int(msg["message_id"])
-        item.tamanho_bytes = int(video.get("file_size") or total)
+        item.telegram_file_id = "mtproto"
+        item.telegram_message_id = message_id
+        item.tamanho_bytes = tamanho
         item.status = "concluido"
         item.atualizado_em = agora_ms()
         item.erro = ""
         db.commit()
-        log.info("Mídia arquivada no Telegram: %s (%s bytes)", item.conteudo_id, item.tamanho_bytes)
+        log.info("Mídia arquivada no Telegram: %s (%s bytes, %sx%s)", item.conteudo_id, tamanho, info.largura, info.altura)
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         item = db.get(TelegramArquivo, id_)
         if item:
             item.status = "falhou"
-            item.erro = _sem_token(str(exc))[:1000]
+            item.erro = _sem_token(str(exc) or exc.__class__.__name__)[:1000]
             item.atualizado_em = agora_ms()
             db.commit()
-        log.warning("Falha no arquivamento Telegram #%s: %s", id_, exc)
+        log.warning("Falha no arquivamento Telegram #%s: %s", id_, _sem_token(str(exc)))
     finally:
-        if arquivo:
-            try:
-                arquivo.unlink(missing_ok=True)
-            except OSError:
-                pass
+        PROGRESSO.pop(id_, None)
         db.close()
 
 
@@ -330,12 +282,10 @@ async def fila() -> None:
         db = sessao()
         try:
             agora = agora_ms()
-            limite = agora - 6 * 60 * 60_000
-            # Recupera tarefas deixadas em estado intermediário por reinício abrupto.
+            # A fila é uma só e sequencial: quando ela chega aqui, nada está sendo enviado. O que
+            # ficou "enviando" é de um reinício no meio do envio e volta para a fila.
             antigas = db.scalars(select(TelegramArquivo).where(
-                TelegramArquivo.status.in_(["baixando", "enviando"]),
-                TelegramArquivo.atualizado_em < limite,
-            )).all()
+                TelegramArquivo.status.in_(["baixando", "enviando"]))).all()
             for antiga in antigas:
                 antiga.status = "pendente"
                 antiga.atualizado_em = agora
@@ -435,17 +385,30 @@ async def menu_bot() -> None:
 
 
 def resumo(db) -> dict:
-    total = db.scalar(select(func.count()).select_from(TelegramArquivo)) or 0
-    concluidos = db.scalar(select(func.count()).select_from(TelegramArquivo).where(TelegramArquivo.status == "concluido")) or 0
-    pendentes = db.scalar(select(func.count()).select_from(TelegramArquivo).where(TelegramArquivo.status.in_(["pendente", "baixando", "enviando"]))) or 0
-    falhas = db.scalar(select(func.count()).select_from(TelegramArquivo).where(TelegramArquivo.status == "falhou")) or 0
-    itens = list(db.scalars(select(TelegramArquivo).order_by(TelegramArquivo.atualizado_em.desc()).limit(100)))
-    return {"configurado": configurado(), "botConfigurado": bool(cfg.config.telegram_bot_token),
-            "canalConfigurado": bool(cfg.config.telegram_channel_id),
-            "dominiosPermitidosConfigurados": bool(cfg.config.telegram_allowed_hosts or _HOSTS_DA_LISTA[1]
-                                                    or cfg.config.lista_filmes.strip()),
-            "total": total,
-            "concluidos": concluidos, "pendentes": pendentes, "falhas": falhas,
-            "itens": [{"id": x.id, "conteudoId": x.conteudo_id, "titulo": x.titulo, "categoria": x.categoria,
-                       "status": x.status, "tamanhoBytes": x.tamanho_bytes, "erro": x.erro,
-                       "telegramMessageId": x.telegram_message_id, "atualizadoEm": x.atualizado_em} for x in itens]}
+    """Painel: o que está sendo enviado (com progresso), o que já está no canal e o que falhou."""
+    def contar(*status: str) -> int:
+        return db.scalar(select(func.count()).select_from(TelegramArquivo)
+                         .where(TelegramArquivo.status.in_(status))) or 0
+
+    def lista(status: tuple[str, ...], limite: int) -> list[dict]:
+        itens = db.scalars(select(TelegramArquivo).where(TelegramArquivo.status.in_(status))
+                           .order_by(TelegramArquivo.atualizado_em.desc()).limit(limite))
+        saida = []
+        for x in itens:
+            enviados, total = PROGRESSO.get(x.id, (0, x.tamanho_bytes or 0))
+            saida.append({"id": x.id, "conteudoId": x.conteudo_id, "titulo": x.titulo, "categoria": x.categoria,
+                          "temporada": x.temporada, "episodio": x.episodio, "status": x.status,
+                          "tamanhoBytes": total or x.tamanho_bytes, "enviadosBytes": enviados, "erro": x.erro,
+                          "criadoEm": x.criado_em, "atualizadoEm": x.atualizado_em})
+        return saida
+
+    c = cfg.config
+    return {"configurado": configurado(),
+            "faltando": [nome for nome, valor in (
+                ("OVION_TELEGRAM_BOT_TOKEN", c.telegram_bot_token), ("OVION_TELEGRAM_CHANNEL_ID", c.telegram_channel_id),
+                ("OVION_TELEGRAM_API_ID", c.telegram_api_id), ("OVION_TELEGRAM_API_HASH", c.telegram_api_hash)) if not valor],
+            "concluidos": contar("concluido"), "emAndamento": contar("pendente", "baixando", "enviando"),
+            "falhas": contar("falhou"),
+            "andamento": lista(("enviando", "baixando", "pendente"), 50),
+            "arquivados": lista(("concluido",), 200),
+            "falhados": lista(("falhou",), 50)}

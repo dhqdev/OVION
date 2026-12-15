@@ -331,6 +331,18 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const semFonte = resolvidas?.movie === movie && resolvidas!.sources.length === 0;
   const urlOrigemAtiva = semFonte ? '' : (fontes[fonteIdx]?.url ?? movie?.url ?? '');
   const urlAtiva = telegramArquivo && telegramArquivo.movieId === movie?.id ? telegramArquivo.url : urlOrigemAtiva;
+  const tocandoDoTelegram = urlAtiva !== urlOrigemAtiva;
+  /** Títulos cujo vídeo do Telegram falhou nesta sessão: tocam pela origem, sem perguntar de novo. */
+  const telegramFalhouRef = useRef<Set<string>>(new Set());
+  /** O vídeo do Telegram não abriu: volta para a origem (sem contar falha dela nem trocar de fonte). */
+  const voltarParaOrigem = useCallback((motivo: string) => {
+    if (!movie) return;
+    console.info(`[MoviePlayer] vídeo do Telegram falhou (${motivo}); tocando pela origem`);
+    telegramFalhouRef.current.add(movie.id);
+    setTelegramArquivo(null);
+    setError(null);
+    setIsLoading(true);
+  }, [movie]);
 
   // Arquiva em segundo plano na primeira reprodução. Nas próximas, se o ID
   // já estiver no Telegram, troca a origem pelo gateway autenticado do OVION.
@@ -363,6 +375,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       episodio: movie.episodeNumber || 0,
     }).then((resultado) => {
       if (!ativo || !resultado.arquivado || !resultado.playbackUrl) return;
+      if (telegramFalhouRef.current.has(movie.id)) return;
       setTelegramArquivo({ movieId: movie.id, url: new URL(resultado.playbackUrl, CONTA_API).toString() });
     }).catch(() => {
       // Telegram opcional: uma indisponibilidade nunca deve impedir a reprodução original.
@@ -410,10 +423,14 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // volta sozinha: o progresso é salvo ao trocar e lido pela fonte nova.
   const atualEhDoCatalogo = ehDoCatalogo(fontes[fonteIdx]);
   useEffect(() => {
-    if (resolvendo || !isLoading || error || fontes.length <= 1) return;
+    if (resolvendo || !isLoading || error || (fontes.length <= 1 && !tocandoDoTelegram)) return;
     const viaProxy = needsProxy(urlAtiva) && proxyDeVideoLiberado();
     const espera = tocouRef.current ? 20000 : viaProxy ? 15000 : 10000;
     const timeout = setTimeout(() => {
+      if (tocandoDoTelegram) {
+        if (!tocouRef.current) voltarParaOrigem(`sem resposta em ${espera / 1000}s`);
+        return;
+      }
       // Não abriu no tempo: o servidor do link conta uma falha (o placar é de todos os aparelhos).
       if (!tocouRef.current && atualEhDoCatalogo) {
         relatarFonte(urlAtiva, false, { motivo: `sem resposta em ${espera / 1000}s` });
@@ -433,7 +450,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     }, espera);
 
     return () => clearTimeout(timeout);
-  }, [resolvendo, isLoading, error, fonteIdx, fontes.length, urlAtiva, proximaNaoTentada, atualEhDoCatalogo]);
+  }, [resolvendo, isLoading, error, fonteIdx, fontes.length, urlAtiva, proximaNaoTentada, atualEhDoCatalogo, tocandoDoTelegram, voltarParaOrigem]);
 
   // Carregar vídeo quando movie/fonte mudar.
   //
@@ -553,6 +570,11 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
     const tentarProximaFonte = (detalhe: string, contar = true): boolean => {
       if (!atual()) return false;
+      // Quem falhou foi o vídeo do Telegram, não a fonte: volta para ela.
+      if (tocandoDoTelegram) {
+        voltarParaOrigem(detalhe);
+        return true;
+      }
       if (contar && contaParaSaude && !jaTocou) relatarFonte(urlAtiva, false, { motivo: detalhe });
       const proxima = proximaNaoTentada(fonteIdx);
       if (proxima === -1) return false;
