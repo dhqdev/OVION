@@ -2,14 +2,17 @@
  * Página de apresentação do Ovion, minimalista: um herói com parede de capas
  * em movimento, o app de verdade numa TV que "se levanta" ao rolar, poucos
  * recursos em texto, os aparelhos, os preços e um convite final.
- * Os cartazes são desenhos próprios com títulos inventados (o Ovion vem vazio). Quem pede menos
+ * Os cartazes são desenhos próprios com títulos inventados (o Ovion vem vazio).
+ * A faixa de serviços mostra só os NOMES (sem os logotipos oficiais) e fala do
+ * "Onde assistir" da ficha: o Ovion não tem ligação com esses serviços nem
+ * oferece o catálogo deles, e a página não pode dar a entender isso. Quem pede menos
  * movimento (prefers-reduced-motion) recebe tudo parado.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Cabecalho, Rodape } from './Moldura';
 import { abrirApp, SITE } from './config';
-import { Revelar } from './Efeitos';
+import { Aurora, Contador, Esteira, Revelar, TextoBrilhante } from './Efeitos';
 import { Precos } from './Precos';
 import { TelaDoApp } from './TelaDoApp';
 import './landing.css';
@@ -25,6 +28,25 @@ const RECURSOS = [
 ];
 
 const APARELHOS = ['TV Box', 'Smart TV Samsung', 'Smart TV LG', 'Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'];
+
+/**
+ * Serviços que aparecem no "Onde assistir no Brasil" da ficha (dados da JustWatch via TMDB).
+ * `cor` só acende no passar do ponteiro. Nomes em texto, nunca os logotipos oficiais.
+ */
+const SERVICOS_A = [
+  { nome: 'Netflix', cor: '#e50914' }, { nome: 'Prime Video', cor: '#1fa2ff' }, { nome: 'Disney+', cor: '#4f8cff' },
+  { nome: 'Max', cor: '#7b5cff' }, { nome: 'Globoplay', cor: '#ff5a36' }, { nome: 'Apple TV+', cor: '#f5f5f7' },
+  { nome: 'Paramount+', cor: '#2f7bff' }, { nome: 'Mubi', cor: '#f5f5f7' },
+];
+const SERVICOS_B = [
+  { nome: 'ESPN', cor: '#ff2a2a' }, { nome: 'National Geographic', cor: '#ffcc00' }, { nome: 'Crunchyroll', cor: '#ff7a1a' },
+  { nome: 'Telecine', cor: '#ff3d6e' }, { nome: 'Pluto TV', cor: '#ffe14d' }, { nome: 'Discovery+', cor: '#2d8cff' },
+  { nome: 'Univer', cor: '#9f7bff' }, { nome: 'Looke', cor: '#4fe3d0' },
+];
+
+function NomeServico({ nome, cor }: { nome: string; cor: string }) {
+  return <span className="lm-servico" style={{ '--cor': cor } as CSSProperties}>{nome}</span>;
+}
 
 /** Cartazes desenhados para o Ovion (public/img/capas): títulos inventados, sem obra de terceiros. */
 const CAPAS = [
@@ -111,6 +133,15 @@ export function Landing() {
   const entrar = () => abrirApp(navegar, 'entrar');
   const cadastrar = () => abrirApp(navegar, 'criar');
   const vitrine = useProgressoAoRolar<HTMLElement>();
+  /** Holofote que segue o ponteiro sobre o recurso (SpotlightCard). */
+  const holofote = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'touch') return;
+    const li = (e.target as HTMLElement).closest('li');
+    if (!li) return;
+    const r = li.getBoundingClientRect();
+    li.style.setProperty('--hx', `${e.clientX - r.left}px`);
+    li.style.setProperty('--hy', `${e.clientY - r.top}px`);
+  };
 
   useEffect(() => {
     const tituloAnterior = document.title;
@@ -131,7 +162,7 @@ export function Landing() {
         <section className="lm-heroi">
           <ParedeDeCapas />
           <div className="lm-heroi-miolo">
-            <span className="lm-etiqueta lm-entra" style={{ animationDelay: '0.05s' }}><i aria-hidden="true" />Player para as suas listas</span>
+            <span className="lm-etiqueta lm-entra" style={{ animationDelay: '0.05s' }}><i aria-hidden="true" /><TextoBrilhante>Player para as suas listas</TextoBrilhante></span>
             <h1 className="lm-h1">
               <span className="lm-entra" style={{ animationDelay: '0.15s' }}>Tudo o que você assiste.</span>
               <span className="lm-entra lm-h1-fraco" style={{ animationDelay: '0.3s' }}>Em qualquer tela.</span>
@@ -144,6 +175,28 @@ export function Landing() {
             <Link to="/app" className="lm-baixar lm-entra" style={{ animationDelay: '0.75s' }}>Baixar para TV, celular e computador <span aria-hidden="true">→</span></Link>
           </div>
           <a href="#vitrine" className="lm-rolar" aria-label="Ver mais"><span /></a>
+        </section>
+
+        <section className="lm-servicos" aria-labelledby="lm-servicos-titulo">
+          <div className="lm-servicos-texto">
+            <Revelar><p className="lm-rotulo"><TextoBrilhante>Onde assistir</TextoBrilhante></p></Revelar>
+            <Revelar atraso={80}><h2 className="lm-titulo" id="lm-servicos-titulo">Saiba onde cada título passa.<br /><span>Em todos os serviços.</span></h2></Revelar>
+            <Revelar atraso={140}><p className="lm-sub">A ficha de cada filme e série mostra em quais serviços oficiais ele está no Brasil: assinatura, grátis ou aluguel.</p></Revelar>
+          </div>
+          <Revelar atraso={180} className="lm-servicos-faixas">
+            <Esteira rotulo="Serviços que aparecem no Onde assistir" segundos={38} itens={SERVICOS_A.map((s) => <NomeServico key={s.nome} {...s} />)} />
+            <Esteira segundos={46} sentido="direita" itens={SERVICOS_B.map((s) => <NomeServico key={s.nome} {...s} />)} />
+          </Revelar>
+          <p className="lm-servicos-nota">Nomes e marcas pertencem aos seus donos. O Ovion não tem ligação com esses serviços. Dados de onde assistir: JustWatch, via TMDB.</p>
+        </section>
+
+        <section className="lm-numeros" aria-label="O Ovion em números">
+          <ul>
+            <Revelar como="li"><b><Contador ate={3} /></b><span>telas assistindo juntas</span></Revelar>
+            <Revelar como="li" atraso={90}><b><Contador ate={3} /></b><span>perfis, com área Kids</span></Revelar>
+            <Revelar como="li" atraso={180}><b><Contador ate={APARELHOS.length} /></b><span>tipos de aparelho</span></Revelar>
+            <Revelar como="li" atraso={270}><b><Contador ate={0} /></b><span>anúncios na assinatura</span></Revelar>
+          </ul>
         </section>
 
         <section className="lm-vitrine" id="vitrine" ref={vitrine} aria-label="O app por dentro">
@@ -159,7 +212,7 @@ export function Landing() {
         <section className="lm-secao" id="recursos" aria-labelledby="lm-recursos-titulo">
           <Revelar><p className="lm-rotulo">Recursos</p></Revelar>
           <Revelar atraso={80}><h2 className="lm-titulo" id="lm-recursos-titulo">Sem complicação.<br /><span>Só o que importa.</span></h2></Revelar>
-          <ol className="lm-recursos">
+          <ol className="lm-recursos" onPointerMove={holofote}>
             {RECURSOS.map((r, i) => (
               <Revelar key={r.titulo} como="li" atraso={(i % 3) * 90}>
                 <span className="lm-num">{String(i + 1).padStart(2, '0')}</span>
@@ -185,6 +238,7 @@ export function Landing() {
         <div className="lm-precos"><Precos /></div>
 
         <section className="lm-final">
+          <Aurora />
           <Revelar>
             <h2 className="lm-gigante">Pronto para<br /><span>dar o play?</span></h2>
             <p className="lm-sub">Crie sua conta em menos de um minuto.</p>
