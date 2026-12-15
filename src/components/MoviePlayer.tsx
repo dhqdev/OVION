@@ -142,7 +142,9 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   /** Endereço que o player principal abriu (a prévia da barra abre o mesmo). */
   const urlTocandoRef = useRef<{ url: string; hls: boolean } | null>(null);
   
-  const [telegramArquivo, setTelegramArquivo] = useState<{ movieId: string; url: string } | null>(null);\n  const telegramConsultaRef = useRef('');\n  const [isPlaying, setIsPlaying] = useState(false);
+  const [telegramArquivo, setTelegramArquivo] = useState<{ movieId: string; url: string } | null>(null);
+  const telegramConsultaRef = useRef('');
+  const [isPlaying, setIsPlaying] = useState(false);
   const [showNextEpisodeButton, setShowNextEpisodeButton] = useState(false);
   /** O vídeo chegou ao fim (as sugestões ficam até a pessoa escolher ou sair). */
   const [terminou, setTerminou] = useState(false);
