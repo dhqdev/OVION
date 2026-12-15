@@ -15,7 +15,7 @@ import { useModoTela } from '../hooks/useModoTela';
 import { classeDoModo, gravarModoTela } from '../utils/modoTela';
 import { useRef, useEffect, useLayoutEffect, useState, useCallback, memo, useMemo } from 'react';
 import { useMediaSession } from '../hooks/useMediaSession';
-import { enviarAgora } from '../conta/conta';
+import { enviarAgora, chamarConta, CONTA_API } from '../conta/conta';
 import { registrar as registrarAndamento, posicao as posicaoDoAndamento } from '../services/continuar';
 import { marcarAssistido, somarTempo } from '../services/assistidos';
 import { aoMudarEstiloDeLegenda, linhaDaLegenda, posicionarFalas } from '../plataforma/legendaEstilo';
@@ -142,7 +142,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   /** Endereço que o player principal abriu (a prévia da barra abre o mesmo). */
   const urlTocandoRef = useRef<{ url: string; hls: boolean } | null>(null);
   
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [telegramArquivo, setTelegramArquivo] = useState<{ movieId: string; url: string } | null>(null);\n  const telegramConsultaRef = useRef('');\n  const [isPlaying, setIsPlaying] = useState(false);
   const [showNextEpisodeButton, setShowNextEpisodeButton] = useState(false);
   /** O vídeo chegou ao fim (as sugestões ficam até a pessoa escolher ou sair). */
   const [terminou, setTerminou] = useState(false);
@@ -327,7 +327,46 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
 
   // Resolvido sem fonte nenhuma: nada a tocar (o aviso já está na tela).
   const semFonte = resolvidas?.movie === movie && resolvidas!.sources.length === 0;
-  const urlAtiva = semFonte ? '' : (fontes[fonteIdx]?.url ?? movie?.url ?? '');
+  const urlOrigemAtiva = semFonte ? '' : (fontes[fonteIdx]?.url ?? movie?.url ?? '');
+  const urlAtiva = telegramArquivo?.movieId === movie?.id ? telegramArquivo.url : urlOrigemAtiva;
+
+  // Arquiva em segundo plano na primeira reprodução. Nas próximas, se o ID
+  // já estiver no Telegram, troca a origem pelo gateway autenticado do OVION.
+  // Addons/Debrid ficam fora: somente fontes do catálogo próprio entram no arquivo.
+  useEffect(() => {
+    setTelegramArquivo(null);
+    telegramConsultaRef.current = '';
+  }, [movie?.id]);
+
+  useEffect(() => {
+    if (!movie || !urlOrigemAtiva || !proxyDeVideoLiberado()) return;
+    const fonte = fontes[fonteIdx];
+    if (!ehDoCatalogo(fonte)) return;
+    const conteudoId = movie.tmdbId
+      ? `tmdb:${movie.type}:${movie.tmdbId}${movie.type === 'series' ? `:s${movie.seasonNumber || 0}e${movie.episodeNumber || 0}` : ''}`
+      : `ovion:${movie.id}`;
+    const chaveConsulta = `${conteudoId}|${urlOrigemAtiva}`;
+    if (telegramConsultaRef.current === chaveConsulta) return;
+    telegramConsultaRef.current = chaveConsulta;
+    let ativo = true;
+    const titulo = movie.type === 'series'
+      ? `${movie.seriesName || movie.name} - T${movie.seasonNumber || 0}E${movie.episodeNumber || 0} - ${movie.name}`
+      : movie.name;
+    void chamarConta<{ arquivado: boolean; playbackUrl?: string }>('POST', '/api/telegram-media/resolve', {
+      conteudoId,
+      titulo,
+      categoria: movie.type === 'series' ? 'Séries' : 'Filmes',
+      origemUrl: urlOrigemAtiva,
+      temporada: movie.seasonNumber || 0,
+      episodio: movie.episodeNumber || 0,
+    }).then((resultado) => {
+      if (!ativo || !resultado.arquivado || !resultado.playbackUrl) return;
+      setTelegramArquivo({ movieId: movie.id, url: new URL(resultado.playbackUrl, CONTA_API).toString() });
+    }).catch(() => {
+      // Telegram opcional: uma indisponibilidade nunca deve impedir a reprodução original.
+    });
+    return () => { ativo = false; };
+  }, [movie, movie?.id, urlOrigemAtiva, fontes, fonteIdx]);
   // Extensão de captura detectada: muda a dependência do efeito de carga, a
   // limpeza destrói o hls.js e a trava (extensaoBloqueada) não deixa recomeçar.
   const [bloqueado, setBloqueado] = useState(() => extensaoBloqueada() !== null);
