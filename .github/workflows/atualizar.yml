@@ -122,7 +122,12 @@ jobs:
 
       - name: Log do servidor (se falhou)
         if: failure()
-        run: tail -100 /tmp/ovion/servidor.log
+        run: |
+          if [ -f /tmp/ovion/servidor.log ]; then
+            tail -100 /tmp/ovion/servidor.log
+          else
+            echo "Arquivo de log não existe. Verifique a etapa que falhou anteriormente."
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
