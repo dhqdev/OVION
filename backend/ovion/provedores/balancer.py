@@ -26,6 +26,9 @@ MAX_CACHE = 2000
 SONDAR_A_CADA_S = 5 * 60
 GRAVAR_A_CADA_S = 60
 MAX_APRENDIDOS = 3
+# Página do player que respondeu "não existe" (404/410): o filme não está lá, mesmo constando na lista.
+PAGINA_SEM_FILME = (404, 410)
+PAGINA_VALE_S = 6 * 3600
 AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 CHAVE_CONFIG = "provedores_config"
@@ -62,6 +65,7 @@ class Balancer:
         self.config: dict[str, dict] = {}
         self.config_mudou = False
         self._cache: OrderedDict[str, tuple[float, dict[str, list[Fonte]]]] = OrderedDict()
+        self._paginas: OrderedDict[str, tuple[float, bool]] = OrderedDict()
         self._cliente: httpx.AsyncClient | None = None
         #: host -> (link, quando foi visto): o que a sonda dos servidores de vídeo testa.
         self.amostras: OrderedDict[str, tuple[str, float]] = OrderedDict()
@@ -214,12 +218,49 @@ class Balancer:
                 ultimo_erro = f"{dominio}: erro interno {type(e).__name__}"
                 self.placar.registrar(chave_dominio(dominio), False, motivo=ultimo_erro)
                 break
+            if fontes:
+                fontes = await self._so_paginas_que_existem(fontes)
             ms = (time.monotonic() - t0) * 1000
             self.placar.registrar(chave_dominio(dominio), True, ms)
             self.placar.registrar(chave_provedor(p.id), True, ms)
             return fontes
         self.placar.registrar(chave_provedor(p.id), False, motivo=ultimo_erro or "tempo esgotado")
         return []
+
+    async def _pagina_existe(self, url: str) -> bool:
+        """A página do player abre? Só 404/410 contam como "não tem o filme".
+
+        O provedor pode listar o filme como disponível e a página dar 404 (o WarezCDN faz isso), e o
+        cliente via uma tela de erro no lugar do filme. Qualquer outra resposta (200, verificação do
+        Cloudflare, erro de rede, demora) fica com o benefício da dúvida. Guardado por 6 h.
+        """
+        endereco = url.split("#", 1)[0]
+        agora = time.time()
+        guardado = self._paginas.get(endereco)
+        if guardado and guardado[0] > agora:
+            return guardado[1]
+        existe = True
+        try:
+            async with self.cliente().stream("GET", endereco, headers={"accept": "text/html,*/*"},
+                                             timeout=httpx.Timeout(5.0, connect=3.0)) as r:
+                existe = r.status_code not in PAGINA_SEM_FILME
+        except (httpx.HTTPError, asyncio.TimeoutError):
+            return True  # não deu para saber: não guarda, oferece
+        self._paginas[endereco] = (agora + PAGINA_VALE_S, existe)
+        self._paginas.move_to_end(endereco)
+        while len(self._paginas) > MAX_CACHE:
+            self._paginas.popitem(last=False)
+        return existe
+
+    async def _so_paginas_que_existem(self, fontes: list[Fonte]) -> list[Fonte]:
+        conferir = [f for f in fontes if f.modo == "iframe"]
+        if not conferir:
+            return fontes
+        resultados = await asyncio.gather(*(self._pagina_existe(f.url) for f in conferir))
+        sem_filme = {f.url for f, ok in zip(conferir, resultados) if not ok}
+        if sem_filme:
+            log.info("provedores: %s opção(ões) sem o filme (página 404) ficaram de fora", len(sem_filme))
+        return [f for f in fontes if f.url not in sem_filme]
 
     async def fontes(self, pedido: Pedido, usar_cache: bool = True) -> tuple[list[Fonte], list[dict]]:
         """As fontes do título em ordem, e um resumo de cada provedor (para o app e o painel).

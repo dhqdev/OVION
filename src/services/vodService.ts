@@ -1300,6 +1300,51 @@ export async function destaques(): Promise<FilaDestaque[]> {
   return out;
 }
 
+const temAno = (t: string) => /\(\d{4}\)\s*$/.test(t);
+
+/**
+ * O mesmo filme às vezes está duas vezes na lista: "Nome (2026)" num servidor e "Nome" (sem o ano)
+ * em outro. Os links do outro entram no fim, como última tentativa antes dos players parceiros.
+ * Só junta com e sem ano (anos diferentes são filmes diferentes); abrindo o "sem ano", só se houver
+ * um único "com ano" com aquele nome.
+ */
+export function juntarGemeos(f: Filme, texto: string, lerLinha: (linha: string) => Filme | null = lerFilme): Filme {
+  const limpo = nomeSemAno(f.titulo);
+  const outros: Filme[] = [];
+  for (let i = 0; i >= 0 && i < texto.length;) {
+    const fim = texto.indexOf('\n', i);
+    const linha = fim < 0 ? texto.slice(i) : texto.slice(i, fim);
+    i = fim < 0 ? -1 : fim + 1;
+    const tab = linha.indexOf('\t');
+    if (tab <= 0) continue;
+    const t = linha.slice(0, tab);
+    if (t === f.titulo || temAno(t) === temAno(f.titulo) || nomeSemAno(t) !== limpo) continue;
+    const o = lerLinha(linha);
+    if (o) outros.push(o);
+  }
+  if (!outros.length || (!temAno(f.titulo) && outros.length > 1)) return f;
+  const fontes: Record<string, string[]> = {};
+  for (const [v, urls] of Object.entries(f.fontes)) fontes[v] = [...urls];
+  for (const o of outros) {
+    for (const [v, urls] of Object.entries(o.fontes)) {
+      const atuais = (fontes[v] ??= []);
+      for (const u of urls) if (!atuais.includes(u)) atuais.push(u);
+    }
+  }
+  return { ...f, fontes };
+}
+
+async function comGemeos(letra: string, f: Filme): Promise<Filme> {
+  try {
+    return await comBases(async () => {
+      const texto = await arquivo(`filmes-${gaveta(letra)}.txt`);
+      return texto ? juntarGemeos(f, texto) : f;
+    });
+  } catch {
+    return f;
+  }
+}
+
 export async function filme(achado: Achado): Promise<Filme | null> {
   if (acervoNoServidor()) {
     const r = await tituloDaTv('f', achado.titulo, achado.letra, achado.ano);
@@ -1308,7 +1353,8 @@ export async function filme(achado: Achado): Promise<Filme | null> {
   }
   const f = await filmeBruto(achado);
   if (!f) return null;
-  return (await filtrarKids([f], (x) => x.titulo, () => false)).length ? f : null;
+  if (!(await filtrarKids([f], (x) => x.titulo, () => false)).length) return null;
+  return comGemeos(achado.letra, f);
 }
 
 export async function serie(achado: Achado): Promise<Serie | null> {

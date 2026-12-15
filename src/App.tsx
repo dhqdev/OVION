@@ -747,11 +747,18 @@ function MoviesPage() {
     setSeriesInfo(null);
     setMinimizado(false);
     setEmPip(false);
+    // No computador, fechar o filme volta para o Início (pedido do David, dez/2026). Na TV e no
+    // celular segue como era: volta para a ficha ou para a tela de onde o filme veio.
+    if (!ehTv() && !ehCelular()) {
+      setTocouDeFora(false);
+      navigate('/home');
+      return;
+    }
     if (tocouDeFora) {
       setTocouDeFora(false);
       fecharFichaRef.current?.();
     }
-  }, [tocouDeFora]);
+  }, [tocouDeFora, navigate]);
   const minimizar = useCallback(() => setMinimizado(true), []);
   const expandir = useCallback(() => setMinimizado(false), []);
   const aoPip = useCallback((ativo: boolean, tocando: boolean) => {
@@ -765,7 +772,8 @@ function MoviesPage() {
   }, []);
   // O voltar do celular reduz o player ao quadradinho e volta à ficha (na TV, fecha).
   // Veio direto de outra tela: não há ficha para onde voltar, então fecha.
-  const voltarFecha = ehTv() || tocouDeFora;
+  // No computador, voltar fecha o filme e vai para o Início (sem o quadradinho em cima da aba Filmes).
+  const voltarFecha = ehTv() || tocouDeFora || !ehCelular();
   useVoltarFecha(!!selectedMovie && !minimizado, voltarFecha ? handleBackFromMovie : minimizar);
   const playerTelaInteira = !!selectedMovie && !minimizado;
 

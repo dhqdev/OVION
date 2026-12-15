@@ -121,8 +121,12 @@ async def _lento(p, pedido, base):
     return []
 
 
-def _balancer(*provs) -> mod.Balancer:
-    return mod.Balancer(list(provs), Placar())
+def _balancer(*provs, paginas_404: tuple[str, ...] = ()) -> mod.Balancer:
+    b = mod.Balancer(list(provs), Placar())
+    # A conferência da página do player (404 = não tem o filme) não sai para a rede nos testes.
+    b._cliente = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: httpx.Response(404 if any(p in str(req.url) for p in paginas_404) else 200)))
+    return b
 
 
 def test_ordem_por_prioridade_e_failover():
@@ -529,3 +533,19 @@ def test_rotas_de_canais_e_radios_automaticos(cliente, monkeypatch):  # noqa: F8
     assert {x["id"]: x["itens"] for x in painel["listas"]} == {"canais": 3, "radios": 1}
     abertos.canais_abertos.zerar()
     abertos.radios_abertas.zerar()
+
+
+def test_opcao_com_pagina_404_fica_de_fora():
+    async def duas(p, pedido, base):
+        return [Fonte(f"{base}/filme/tt1#noLink", "iframe", p.id), Fonte(f"{base}/filme/{pedido.tmdb}#noLink", "iframe", p.id)]
+
+    b = _balancer(Falso("w", duas, prioridade=10, dominios=("w.test",)), paginas_404=("/filme/tt1",))
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=7, imdb="tt1")))
+    assert [f.url for f in fontes] == ["https://w.test/filme/7#noLink"]
+
+
+def test_provedor_sem_nenhuma_pagina_passa_para_o_proximo():
+    b = _balancer(Falso("w", _ok, prioridade=10, dominios=("w.test",)),
+                  Falso("v", _ok, prioridade=20, dominios=("v.test",)), paginas_404=("w.test",))
+    fontes, _ = asyncio.run(b.fontes(Pedido("filme", tmdb=7)))
+    assert [f.url for f in fontes] == ["https://v.test/v/7"]
