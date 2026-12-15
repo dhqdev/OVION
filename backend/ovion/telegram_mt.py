@@ -207,13 +207,29 @@ def _miniatura(entrada, video, info: InfoVideo) -> bytes | None:
 class LeitorDaOrigem:
     """Arquivo "de mentira" para o Telethon: cada read() puxa o próximo trecho da resposta HTTP."""
 
-    def __init__(self, partes: AsyncIterator[bytes], tamanho: int, progresso: Callable[[int], None]):
+    def __init__(self, partes: AsyncIterator[bytes], tamanho: int, progresso: Callable[[int], None],
+                 limite: Callable[[], int] | None = None):
         self._partes = partes
         self._buffer = bytearray()
         self._lidos = 0
         self.tamanho = tamanho
         self._progresso = progresso
+        # Bytes por segundo (0 = sem limite); lido a cada pedaço, então mudar no painel vale na hora.
+        self._limite = limite or (lambda: 0)
+        self._marco = (time.monotonic(), 0)
         self.name = "video.mp4"
+
+    async def _segurar(self) -> None:
+        """Segura o envio para não passar da velocidade máxima escolhida no painel."""
+        limite = self._limite()
+        inicio, lidos_no_inicio = self._marco
+        if limite <= 0:
+            self._marco = (time.monotonic(), self._lidos)
+            return
+        esperado = (self._lidos - lidos_no_inicio) / limite
+        passou = time.monotonic() - inicio
+        if esperado > passou:
+            await asyncio.sleep(esperado - passou)
 
     async def read(self, n: int = -1) -> bytes:
         while (n < 0 or len(self._buffer) < n):
@@ -227,6 +243,7 @@ class LeitorDaOrigem:
         del self._buffer[:n]
         self._lidos += len(saida)
         self._progresso(self._lidos)
+        await self._segurar()
         return saida
 
 

@@ -52,6 +52,9 @@ async def resolver(d: ResolverArquivo, req: Request, db: Session = Depends(obter
     if not telegram.configurado():
         return {"arquivado": False, "enfileirado": False, "motivo": "telegram_desativado"}
     item = db.scalar(select(TelegramArquivo).where(TelegramArquivo.conteudo_id == d.conteudoId))
+    # Envios pausados no painel: o que já está no canal continua tocando de lá; nada novo entra.
+    if not telegram.envio_ligado() and not (item and item.status == "concluido" and item.telegram_message_id):
+        return {"arquivado": False, "enfileirado": False, "motivo": "envio_pausado"}
     # O índice é consultado primeiro: conteúdo já arquivado não depende mais da origem atual.
     if item and item.status == "concluido" and item.telegram_file_id:
         return {"arquivado": True, "enfileirado": False, "conteudoId": item.conteudo_id,

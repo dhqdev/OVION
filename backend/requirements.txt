@@ -7,3 +7,5 @@ psycopg[binary]>=3.2,<4
 av>=14,<20
 # Conexão direta com o Telegram (envio e reprodução dos vídeos arquivados sem disco).
 telethon>=1.36,<2
+# Criptografia do Telegram em C: sem ela o envio criptografa em Python puro e ocupa a CPU inteira.
+cryptg>=0.4,<1

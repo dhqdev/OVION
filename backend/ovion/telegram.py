@@ -176,6 +176,58 @@ async def bot(metodo: str, dados: dict | None = None) -> dict:
 # Progresso dos envios em andamento: id -> (bytes enviados, total). Só em memória.
 PROGRESSO: dict[int, tuple[int, int]] = {}
 
+# Ajustes do painel (tabela ajustes): ligar/pausar os envios e a velocidade máxima de envio.
+_CHAVE_LIGADO = "telegram_envio_ligado"
+_CHAVE_LIMITE = "telegram_envio_limite_mbps"
+_AJUSTES: tuple[float, bool, int] = (0.0, True, 0)
+_ENVIO_ATUAL: asyncio.Task | None = None
+
+
+def _ler_ajustes() -> tuple[bool, int]:
+    global _AJUSTES
+    if time.time() - _AJUSTES[0] < 5:
+        return _AJUSTES[1], _AJUSTES[2]
+    db = sessao()
+    try:
+        lig = db.get(Ajuste, _CHAVE_LIGADO)
+        lim = db.get(Ajuste, _CHAVE_LIMITE)
+        ligado = (lig.valor if lig else "1") != "0"
+        try:
+            limite = max(0, int(lim.valor)) if lim else 0
+        except ValueError:
+            limite = 0
+    finally:
+        db.close()
+    _AJUSTES = (time.time(), ligado, limite)
+    return ligado, limite
+
+
+def envio_ligado() -> bool:
+    return _ler_ajustes()[0]
+
+
+def limite_mbps() -> int:
+    """Velocidade máxima de envio em megabits por segundo (0 = sem limite)."""
+    return _ler_ajustes()[1]
+
+
+def ajustar(db, ligado: bool | None = None, limite: int | None = None) -> None:
+    """Muda os ajustes pelo painel. Pausar interrompe o envio em andamento (ele volta para a fila)."""
+    global _AJUSTES
+    for chave, valor in ((_CHAVE_LIGADO, None if ligado is None else ("1" if ligado else "0")),
+                         (_CHAVE_LIMITE, None if limite is None else str(max(0, int(limite))))):
+        if valor is None:
+            continue
+        a = db.get(Ajuste, chave)
+        if a:
+            a.valor = valor
+        else:
+            db.add(Ajuste(chave=chave, valor=valor))
+    db.commit()
+    _AJUSTES = (0.0, True, 0)
+    if ligado is False and _ENVIO_ATUAL is not None and not _ENVIO_ATUAL.done():
+        _ENVIO_ATUAL.cancel()
+
 
 async def _origem_final(url: str) -> str:
     """Segue os redirecionamentos da origem (conferindo cada salto) até o endereço do arquivo."""
@@ -251,7 +303,8 @@ async def _processar(id_: int) -> None:
             db.commit()
             PROGRESSO[id_] = (0, total)
             leitor = telegram_mt.LeitorDaOrigem(resp.aiter_bytes(512 * 1024), total,
-                                               lambda lidos: PROGRESSO.__setitem__(id_, (lidos, total)))
+                                               lambda lidos: PROGRESSO.__setitem__(id_, (lidos, total)),
+                                               limite=lambda: limite_mbps() * 125_000)
             message_id, tamanho = await telegram_mt.enviar(leitor, info, titulo, _nome_arquivo(titulo, url))
         item = db.get(TelegramArquivo, id_)
         item.telegram_file_id = "mtproto"
@@ -262,6 +315,15 @@ async def _processar(id_: int) -> None:
         item.erro = ""
         db.commit()
         log.info("Mídia arquivada no Telegram: %s (%s bytes, %sx%s)", item.conteudo_id, tamanho, info.largura, info.altura)
+    except asyncio.CancelledError:
+        # Envio pausado pelo painel (ou app desligando): volta para a fila, do começo.
+        db.rollback()
+        item = db.get(TelegramArquivo, id_)
+        if item and item.status != "concluido":
+            item.status = "pendente"
+            item.atualizado_em = agora_ms()
+            db.commit()
+        raise
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         item = db.get(TelegramArquivo, id_)
@@ -278,6 +340,7 @@ async def _processar(id_: int) -> None:
 
 async def fila() -> None:
     """Worker persistente: uma tarefa por vez, sem bloquear a reprodução do cliente."""
+    global _ENVIO_ATUAL
     while True:
         db = sessao()
         try:
@@ -295,8 +358,18 @@ async def fila() -> None:
                 TelegramArquivo.status == "pendente").order_by(TelegramArquivo.criado_em).limit(1))
         finally:
             db.close()
-        if pendente and configurado():
-            await _processar(pendente)
+        if pendente and configurado() and envio_ligado():
+            _ENVIO_ATUAL = asyncio.create_task(_processar(pendente))
+            try:
+                await _ENVIO_ATUAL
+            except asyncio.CancelledError:
+                # Pausado pelo painel: a fila segue (parada). Se quem foi cancelado é a própria
+                # fila (app desligando), sai.
+                tarefa = asyncio.current_task()
+                if tarefa is not None and tarefa.cancelling():
+                    raise
+            finally:
+                _ENVIO_ATUAL = None
         else:
             await asyncio.sleep(5)
 
@@ -403,7 +476,8 @@ def resumo(db) -> dict:
         return saida
 
     c = cfg.config
-    return {"configurado": configurado(),
+    ligado, limite = _ler_ajustes()
+    return {"configurado": configurado(), "ligado": ligado, "limiteMbps": limite,
             "faltando": [nome for nome, valor in (
                 ("OVION_TELEGRAM_BOT_TOKEN", c.telegram_bot_token), ("OVION_TELEGRAM_CHANNEL_ID", c.telegram_channel_id),
                 ("OVION_TELEGRAM_API_ID", c.telegram_api_id), ("OVION_TELEGRAM_API_HASH", c.telegram_api_hash)) if not valor],

@@ -370,3 +370,99 @@ def test_processar_envia_direto_da_origem_sem_disco(cliente, monkeypatch, tmp_pa
     assert (recebido["info"].largura, recebido["info"].altura) == (1920, 800)
     assert recebido["nome"] == "Dia Ruim.mp4"
     assert item_id not in telegram.PROGRESSO
+
+
+def test_pausar_no_painel_para_envios_e_nao_enfileira(cliente, monkeypatch):
+    import time
+    from ovion import config, telegram
+    monkeypatch.setattr(config.config, "telegram_bot_token", "123:teste")
+    monkeypatch.setattr(config.config, "telegram_channel_id", "-100123")
+    monkeypatch.setattr(config.config, "telegram_api_id", "1")
+    monkeypatch.setattr(config.config, "telegram_api_hash", "h")
+    monkeypatch.setattr(telegram, "_HOSTS_DA_LISTA", (time.time(), {"media.example"}))
+    monkeypatch.setattr(telegram, "_url_publica", lambda _url: True)
+    token = entrar(cliente, *ADMIN)
+    r = cliente.post("/api/admin/telegram/ajustes", headers=h(token), json={"ligado": False, "limiteMbps": 20})
+    assert r.status_code == 200, r.text
+    assert r.json()["ligado"] is False and r.json()["limiteMbps"] == 20
+    resp = cliente.post("/api/telegram-media/resolve", headers=h(token), json={
+        "conteudoId": "tmdb:movie:950", "titulo": "Pausado", "categoria": "Filmes",
+        "origemUrl": "http://media.example/1.mp4"})
+    assert resp.json()["motivo"] == "envio_pausado"
+    r = cliente.post("/api/admin/telegram/ajustes", headers=h(token), json={"ligado": True, "limiteMbps": 0})
+    assert r.json()["ligado"] is True and r.json()["limiteMbps"] == 0
+
+
+def test_limite_de_velocidade_segura_o_envio(monkeypatch):
+    import asyncio
+    from ovion import telegram_mt
+    esperas = []
+    relogio = [100.0]
+
+    async def dormir(segundos):
+        esperas.append(segundos)
+        relogio[0] += segundos
+
+    monkeypatch.setattr(telegram_mt.asyncio, "sleep", dormir)
+    monkeypatch.setattr(telegram_mt.time, "monotonic", lambda: relogio[0])
+
+    async def partes():
+        for _ in range(4):
+            yield b"x" * 1000
+
+    leitor = telegram_mt.LeitorDaOrigem(partes(), 4000, lambda _l: None, limite=lambda: 1000)
+
+    async def ler():
+        while await leitor.read(1000):
+            pass
+
+    asyncio.run(ler())
+    # 4000 bytes a 1000 B/s: o envio é segurado até perto de 4 s no total.
+    assert 3.5 < sum(esperas) <= 4.0
+
+
+def test_pausar_interrompe_o_envio_e_devolve_para_a_fila(cliente, monkeypatch):
+    import asyncio
+    from ovion import db, telegram
+    from ovion.modelos import TelegramArquivo
+
+    async def demorado(id_):
+        sessao = db.sessao()
+        sessao.get(TelegramArquivo, id_).status = "enviando"
+        sessao.commit()
+        sessao.close()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            sessao = db.sessao()
+            sessao.get(TelegramArquivo, id_).status = "pendente"
+            sessao.commit()
+            sessao.close()
+            raise
+
+    monkeypatch.setattr(telegram, "_processar", demorado)
+    monkeypatch.setattr(telegram, "configurado", lambda: True)
+    sessao = db.sessao()
+    item = TelegramArquivo(conteudo_id="tmdb:movie:951", titulo="Longo", categoria="Filmes",
+                           origem_url="http://media.example/1.mp4", status="pendente")
+    sessao.add(item)
+    sessao.commit()
+    item_id = item.id
+
+    async def cenario():
+        fila = asyncio.create_task(telegram.fila())
+        for _ in range(50):
+            await asyncio.sleep(0.02)
+            if telegram._ENVIO_ATUAL is not None:
+                break
+        assert telegram._ENVIO_ATUAL is not None
+        telegram.ajustar(sessao, ligado=False)
+        await asyncio.sleep(0.1)
+        assert not fila.done()
+        fila.cancel()
+
+    asyncio.run(cenario())
+    sessao.expire_all()
+    assert sessao.get(TelegramArquivo, item_id).status == "pendente"
+    telegram.ajustar(sessao, ligado=True)
+    sessao.close()

@@ -1641,6 +1641,11 @@ function TelegramAdmin() {
   const enviando = (d?.andamento.length ?? 0) > 0;
   useEffect(() => { carregar(); const t = window.setInterval(carregar, enviando ? 3000 : 15000); return () => window.clearInterval(t); }, [carregar, enviando]);
   const nome = (x: TelegramArquivoAdmin) => x.titulo;
+  const [salvando, setSalvando] = useState(false);
+  const ajustar = async (mudanca: { ligado?: boolean; limiteMbps?: number }, aviso: string) => {
+    setSalvando(true);
+    try { const r = await tentar(() => adminApi.ajustarTelegram(mudanca), aviso); if (r) setD(r); } finally { setSalvando(false); }
+  };
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return (d?.arquivados ?? []).filter((x) => !termo || x.titulo.toLowerCase().includes(termo));
@@ -1649,23 +1654,42 @@ function TelegramAdmin() {
     <div className="adm-barra"><p className="adm-fraco">Todo filme da sua lista assistido pela primeira vez vai sozinho para o canal; das próximas vezes ele toca de lá. Nada é gravado no servidor.</p>
       <button className="adm-secundario" onClick={carregar}>Atualizar</button></div>
     {!d ? <EsqueletoLinhas linhas={6} /> : <>
+      <section className="adm-bloco" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div>
+          <h3 style={{ margin: 0 }}>Envio para o Telegram {d.ligado ? 'ligado' : 'pausado'}</h3>
+          <p className="adm-fraco" style={{ margin: '4px 0 0' }}>{d.ligado
+            ? 'Filmes novos assistidos entram na fila e vão para o canal.'
+            : 'Nada novo é enviado. O que já está no canal continua tocando de lá.'}</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <label className="adm-fraco" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Velocidade máxima
+            <select value={d.limiteMbps} disabled={salvando}
+              onChange={(e) => void ajustar({ limiteMbps: Number(e.target.value) }, 'Velocidade de envio atualizada')}>
+              {[0, 100, 50, 20, 10, 5].map((v) => <option key={v} value={v}>{v === 0 ? 'Sem limite' : `${v} Mbps`}</option>)}
+            </select>
+          </label>
+          <button className={d.ligado ? 'adm-secundario' : 'adm-primario'} disabled={salvando}
+            onClick={() => void ajustar({ ligado: !d.ligado }, d.ligado ? 'Envios pausados' : 'Envios ligados')}>
+            {d.ligado ? 'Pausar envios' : 'Ligar envios'}</button>
+        </div>
+      </section>
       <div className="adm-destaques">
-        <div className="adm-destaque"><span>Telegram</span><strong>{d.configurado ? 'Conectado' : 'Incompleto'}</strong>
-          <small>{d.configurado ? 'Enviando sozinho' : `Falta ${d.faltando.join(', ')}`}</small></div>
+        <div className="adm-destaque"><span>Telegram</span><strong>{!d.configurado ? 'Incompleto' : d.ligado ? 'Ligado' : 'Pausado'}</strong>
+          <small>{!d.configurado ? `Falta ${d.faltando.join(', ')}` : d.ligado ? 'Enviando sozinho' : 'Nada novo vai para o canal'}</small></div>
         <div className="adm-destaque"><span>No canal</span><strong>{d.concluidos}</strong></div>
         <div className="adm-destaque"><span>Enviando</span><strong>{d.emAndamento}</strong></div>
         <div className="adm-destaque"><span>Falhas</span><strong>{d.falhas}</strong></div>
       </div>
 
       <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Enviando agora</h3>
-        {d.andamento.length === 0 ? <Vazio texto="Nenhum envio em andamento. Assim que alguém assistir um filme novo da lista, ele aparece aqui." />
+        {d.andamento.length === 0 ? <Vazio texto={d.ligado ? 'Nenhum envio em andamento. Assim que alguém assistir um filme novo da lista, ele aparece aqui.' : 'Envios pausados.'} />
           : <div className="adm-lista">{d.andamento.map((x) => {
             const pct = x.tamanhoBytes > 0 ? Math.min(100, Math.round((x.enviadosBytes / x.tamanhoBytes) * 100)) : 0;
             const naFila = x.status === 'pendente';
             return <div key={x.id} className="adm-lista-item" style={{ display: 'block' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                 <strong>{nome(x)}{x.temporada || x.episodio ? <small className="adm-fraco"> · T{x.temporada}E{x.episodio}</small> : null}</strong>
-                <small className="adm-fraco">{naFila ? 'Na fila' : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
+                <small className="adm-fraco">{naFila ? (d.ligado ? 'Na fila' : 'Pausado') : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
               </div>
               <div className="adm-medidor" style={{ marginTop: 8 }}><i style={{ width: `${naFila ? 0 : pct}%` }} /></div>
             </div>;
