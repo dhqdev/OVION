@@ -11,6 +11,7 @@ sessão fica no banco (tabela ajustes), para não refazer o login a cada reiníc
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 import time
 from dataclasses import dataclass
@@ -147,13 +148,82 @@ def _rotacao(stream) -> int:
         return 0
 
 
-def sondar(url: str, agente: str) -> InfoVideo:
-    """Abre o vídeo pela rede e lê só o necessário: cabeçalho e um quadro para a miniatura."""
+class LeitorRemoto(io.RawIOBase):
+    """Arquivo da origem lido por trechos (HTTP Range), uma conexão por vez, fechada logo depois.
+
+    O FFmpeg, lendo direto pela rede, abre uma conexão nova para pular para o meio do filme antes
+    de fechar a anterior; conta IPTV com limite de conexões recusa. Aqui quem pede é o OVION, um
+    bloco de cada vez, e o que já veio fica em memória (poucos MB).
+    """
+
+    _BLOCO = 1024 * 1024
+
+    def __init__(self, url: str, total: int, agente: str):
+        import httpx
+        self._url, self.total = url, total
+        self._http = httpx.Client(headers={"user-agent": agente, "accept": "*/*"},
+                                  timeout=httpx.Timeout(30, read=60), follow_redirects=False)
+        self._pos = 0
+        self._blocos: dict[int, bytes] = {}
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, deslocamento: int, de_onde: int = 0) -> int:
+        base = {0: 0, 1: self._pos, 2: self.total}[de_onde]
+        self._pos = max(0, min(self.total, base + deslocamento))
+        return self._pos
+
+    def _bloco(self, n: int) -> bytes:
+        if n not in self._blocos:
+            inicio = n * self._BLOCO
+            fim = min(self.total, inicio + self._BLOCO) - 1
+            for espera in (0, 2, 5, 10):
+                if espera:
+                    time.sleep(espera)
+                r = self._http.get(self._url, headers={"range": f"bytes={inicio}-{fim}"})
+                if r.status_code == 206:
+                    break
+                if r.status_code not in (403, 429, 503):
+                    raise OSError(f"a origem respondeu HTTP {r.status_code} ao ler o vídeo")
+            else:
+                raise OSError(f"a origem recusou a leitura (HTTP {r.status_code})")
+            if len(self._blocos) > 24:  # até ~24 MB guardados; o mais antigo sai
+                self._blocos.pop(next(iter(self._blocos)))
+            self._blocos[n] = r.content
+        return self._blocos[n]
+
+    def readinto(self, destino) -> int:
+        if self._pos >= self.total:
+            return 0
+        n, dentro = divmod(self._pos, self._BLOCO)
+        dados = self._bloco(n)[dentro:dentro + len(destino)]
+        destino[:len(dados)] = dados
+        self._pos += len(dados)
+        return len(dados)
+
+    def close(self) -> None:
+        self._http.close()
+        super().close()
+
+
+def sondar(url: str, agente: str, total: int = 0) -> InfoVideo:
+    """Abre o vídeo pela rede e lê só o necessário: cabeçalho e um quadro para a miniatura.
+
+    Com o tamanho (total), a leitura passa pelo LeitorRemoto (uma conexão por vez)."""
     import av
     info = InfoVideo()
-    opcoes = {"user_agent": agente, "rw_timeout": "20000000", "timeout": "20000000",
-              "reconnect": "1", "reconnect_streamed": "1"}
-    with av.open(url, options=opcoes, timeout=(20, 20)) as entrada:
+    if total > 0:
+        alvo, opcoes = LeitorRemoto(url, total, agente), {}
+    else:
+        alvo, opcoes = url, {"user_agent": agente, "rw_timeout": "20000000", "timeout": "20000000"}
+    with av.open(alvo, options=opcoes, timeout=(20, 20)) as entrada:
         video = next((s for s in entrada.streams if s.type == "video"), None)
         if video is None:
             raise RuntimeError("A origem não tem faixa de vídeo.")

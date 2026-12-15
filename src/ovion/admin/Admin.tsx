@@ -1642,7 +1642,7 @@ function TelegramAdmin() {
   useEffect(() => { carregar(); const t = window.setInterval(carregar, enviando ? 3000 : 15000); return () => window.clearInterval(t); }, [carregar, enviando]);
   const nome = (x: TelegramArquivoAdmin) => x.titulo;
   const [salvando, setSalvando] = useState(false);
-  const ajustar = async (mudanca: { ligado?: boolean; limiteMbps?: number }, aviso: string) => {
+  const ajustar = async (mudanca: { ligado?: boolean; limiteMbps?: number; soOcioso?: boolean }, aviso: string) => {
     setSalvando(true);
     try { const r = await tentar(() => adminApi.ajustarTelegram(mudanca), aviso); if (r) setD(r); } finally { setSalvando(false); }
   };
@@ -1662,6 +1662,12 @@ function TelegramAdmin() {
             : 'Nada vai para o canal e nada toca de lá: o app usa só as origens (listas e APIs). O bot também fica parado.'}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <label className="adm-fraco" style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+            title="Não divide a conta IPTV nem a VM com quem está assistindo. Se alguém começar a assistir no meio do envio, ele para e recomeça depois.">
+            <input type="checkbox" checked={d.soOcioso} disabled={salvando}
+              onChange={(e) => void ajustar({ soOcioso: e.target.checked }, e.target.checked ? 'Envia só com ninguém assistindo' : 'Envia a qualquer hora')} />
+            Só enviar com ninguém assistindo
+          </label>
           <label className="adm-fraco" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Velocidade máxima
             <select value={d.limiteMbps} disabled={salvando}
               onChange={(e) => void ajustar({ limiteMbps: Number(e.target.value) }, 'Velocidade de envio atualizada')}>
@@ -1689,7 +1695,7 @@ function TelegramAdmin() {
             return <div key={x.id} className="adm-lista-item" style={{ display: 'block' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                 <strong>{nome(x)}{x.temporada || x.episodio ? <small className="adm-fraco"> · T{x.temporada}E{x.episodio}</small> : null}</strong>
-                <small className="adm-fraco">{naFila ? (d.ligado ? 'Na fila' : 'Parado') : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
+                <small className="adm-fraco">{naFila ? (!d.ligado ? 'Parado' : d.soOcioso && d.alguemAssistindo ? 'Esperando ninguém estar assistindo' : 'Na fila') : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
               </div>
               <div className="adm-medidor" style={{ marginTop: 8 }}><i style={{ width: `${naFila ? 0 : pct}%` }} /></div>
             </div>;

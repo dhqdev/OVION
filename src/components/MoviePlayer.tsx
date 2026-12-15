@@ -347,7 +347,10 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // Arquiva em segundo plano na primeira reprodução. Nas próximas, se o ID
   // já estiver no Telegram, troca a origem pelo gateway autenticado do OVION.
   // Addons/Debrid ficam fora: somente fontes do catálogo próprio entram no arquivo.
+  // Filme aberto agora: a resposta do Telegram que chegar depois de trocar de filme é ignorada.
+  const filmeAbertoRef = useRef(movie?.id);
   useEffect(() => {
+    filmeAbertoRef.current = movie?.id;
     setTelegramArquivo(null);
     telegramConsultaRef.current = '';
   }, [movie?.id]);
@@ -362,7 +365,6 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const chaveConsulta = `${conteudoId}|${urlOrigemAtiva}`;
     if (telegramConsultaRef.current === chaveConsulta) return;
     telegramConsultaRef.current = chaveConsulta;
-    let ativo = true;
     const titulo = movie.type === 'series'
       ? `${movie.seriesName || movie.name} - T${movie.seasonNumber || 0}E${movie.episodeNumber || 0} - ${movie.name}`
       : movie.name;
@@ -374,13 +376,17 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       temporada: movie.seasonNumber || 0,
       episodio: movie.episodeNumber || 0,
     }).then((resultado) => {
-      if (!ativo || !resultado.arquivado || !resultado.playbackUrl) return;
+      // Não dá para descartar a resposta quando o efeito roda de novo: ele roda de novo sempre que a
+      // lista de fontes termina de carregar (ainda com a pergunta no ar), e a mesma pergunta não é
+      // feita outra vez. Descartar aqui fazia o filme já arquivado nunca tocar pelo Telegram.
+      if (filmeAbertoRef.current !== movie.id || !resultado.arquivado || !resultado.playbackUrl) return;
       if (telegramFalhouRef.current.has(movie.id)) return;
       setTelegramArquivo({ movieId: movie.id, url: new URL(resultado.playbackUrl, CONTA_API).toString() });
     }).catch(() => {
       // Telegram opcional: uma indisponibilidade nunca deve impedir a reprodução original.
+      // Deixa perguntar de novo na próxima vez que o efeito rodar.
+      if (telegramConsultaRef.current === chaveConsulta) telegramConsultaRef.current = '';
     });
-    return () => { ativo = false; };
   }, [movie, movie?.id, urlOrigemAtiva, fontes, fonteIdx]);
   // Extensão de captura detectada: muda a dependência do efeito de carga, a
   // limpeza destrói o hls.js e a trava (extensaoBloqueada) não deixa recomeçar.
@@ -562,7 +568,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         canceladoDebrid = true;
       };
     }
-    const url = ehExternaAddon ? urlAtiva : getProxiedUrl(urlAtiva);
+    // O vídeo do Telegram já vem do próprio OVION (com o login no cookie): proxy nenhum no meio.
+    const url = ehExternaAddon || tocandoDoTelegram ? urlAtiva : getProxiedUrl(urlAtiva);
     urlTocandoRef.current = { url, hls: isHls(urlAtiva) };
     let jaTocou = false;
     const inicioCarga = Date.now();

@@ -314,13 +314,14 @@ def telegram_painel(_: Usuario = Depends(admin_atual), db: Session = Depends(obt
 class AjustesTelegram(BaseModel):
     ligado: bool | None = None
     limiteMbps: int | None = Field(default=None, ge=0, le=10_000)
+    soOcioso: bool | None = None
 
 
 @rotas.post("/telegram/ajustes")
 async def telegram_ajustes(d: AjustesTelegram, _: Usuario = Depends(admin_atual),
                      db: Session = Depends(obter_db)) -> dict:
     """Liga/pausa os envios para o Telegram e define a velocidade máxima de envio."""
-    telegram.ajustar(db, ligado=d.ligado, limite=d.limiteMbps)
+    telegram.ajustar(db, ligado=d.ligado, limite=d.limiteMbps, so_ocioso=d.soOcioso)
     return telegram.resumo(db)
 
 

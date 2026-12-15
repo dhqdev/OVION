@@ -172,7 +172,7 @@ export interface TelegramArquivoAdmin {
   tamanhoBytes: number; enviadosBytes: number; erro: string; criadoEm: number; atualizadoEm: number;
 }
 export interface PainelTelegram {
-  configurado: boolean; ligado: boolean; limiteMbps: number; faltando: string[]; concluidos: number; emAndamento: number; falhas: number;
+  configurado: boolean; ligado: boolean; limiteMbps: number; soOcioso: boolean; alguemAssistindo: boolean; faltando: string[]; concluidos: number; emAndamento: number; falhas: number;
   andamento: TelegramArquivoAdmin[]; arquivados: TelegramArquivoAdmin[]; falhados: TelegramArquivoAdmin[];
 }
 
@@ -183,7 +183,7 @@ export const adminApi = {
   telegram: () => chamarConta<PainelTelegram>('GET', '/api/admin/telegram'),
   arquivarTelegram: (d: { conteudoId: string; titulo: string; categoria: string; origemUrl: string; temporada?: number; episodio?: number }) =>
     chamarConta<{ ok: boolean; existente: boolean; item: { id: number; conteudoId: string; status: string } }>('POST', '/api/admin/telegram/arquivar', d),
-  ajustarTelegram: (d: { ligado?: boolean; limiteMbps?: number }) => chamarConta<PainelTelegram>('POST', '/api/admin/telegram/ajustes', d),
+  ajustarTelegram: (d: { ligado?: boolean; limiteMbps?: number; soOcioso?: boolean }) => chamarConta<PainelTelegram>('POST', '/api/admin/telegram/ajustes', d),
   repetirTelegram: (id: number) => chamarConta<{ ok: boolean; status: string }>('POST', `/api/admin/telegram/${id}/retry`),
   monitoramento: () => chamarConta<Monitoramento>('GET', '/api/admin/monitoramento'),
   graficos: (dias = 30) => chamarConta<Graficos>('GET', `/api/admin/graficos${q({ dias })}`),

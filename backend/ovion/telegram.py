@@ -179,27 +179,35 @@ PROGRESSO: dict[int, tuple[int, int]] = {}
 # Ajustes do painel (tabela ajustes): ligar/pausar os envios e a velocidade máxima de envio.
 _CHAVE_LIGADO = "telegram_envio_ligado"
 _CHAVE_LIMITE = "telegram_envio_limite_mbps"
-_AJUSTES: tuple[float, bool, int] = (0.0, True, 0)
+_CHAVE_OCIOSO = "telegram_envio_so_ocioso"
+_AJUSTES: tuple[float, bool, int, bool] = (0.0, True, 0, True)
 _ENVIO_ATUAL: asyncio.Task | None = None
+_VISTO_ASSISTINDO = -1e9  # time.monotonic() da última vez que alguém estava assistindo
+_FOLGA_OCIOSO = float(os.getenv("OVION_TELEGRAM_FOLGA_S", "20"))
+# Recusa passageira da origem (conta IPTV ocupada, limite, servidor engasgado): tenta de novo.
+_RECUSAS_PASSAGEIRAS = {403, 408, 425, 429, 456, 458, 500, 502, 503, 504, 509, 520, 521, 522, 524}
+_ESPERAS_ORIGEM = (5, 15, 30)
 
 
-def _ler_ajustes() -> tuple[bool, int]:
+def _ler_ajustes() -> tuple[bool, int, bool]:
     global _AJUSTES
     if time.time() - _AJUSTES[0] < 5:
-        return _AJUSTES[1], _AJUSTES[2]
+        return _AJUSTES[1], _AJUSTES[2], _AJUSTES[3]
     db = sessao()
     try:
         lig = db.get(Ajuste, _CHAVE_LIGADO)
         lim = db.get(Ajuste, _CHAVE_LIMITE)
+        oci = db.get(Ajuste, _CHAVE_OCIOSO)
         ligado = (lig.valor if lig else "1") != "0"
+        so_ocioso = (oci.valor if oci else "1") != "0"
         try:
             limite = max(0, int(lim.valor)) if lim else 0
         except ValueError:
             limite = 0
     finally:
         db.close()
-    _AJUSTES = (time.time(), ligado, limite)
-    return ligado, limite
+    _AJUSTES = (time.time(), ligado, limite, so_ocioso)
+    return ligado, limite, so_ocioso
 
 
 def envio_ligado() -> bool:
@@ -211,11 +219,29 @@ def limite_mbps() -> int:
     return _ler_ajustes()[1]
 
 
-def ajustar(db, ligado: bool | None = None, limite: int | None = None) -> None:
-    """Muda os ajustes pelo painel. Pausar interrompe o envio em andamento (ele volta para a fila)."""
+def so_quando_ocioso() -> bool:
+    """Enviar só com ninguém assistindo (o padrão): não divide a conta IPTV nem a VM com quem assiste."""
+    return _ler_ajustes()[2]
+
+
+def alguem_assistindo() -> bool:
+    """Algum aparelho avisou nos últimos 75 s que está tocando um vídeo (a trava de telas)."""
+    from .modelos import Reproducao
+    from .servicos import REPRODUCAO_VALE_MS
+    db = sessao()
+    try:
+        return bool(db.scalar(select(func.count()).select_from(Reproducao)
+                              .where(Reproducao.vista_em > agora_ms() - REPRODUCAO_VALE_MS)))
+    finally:
+        db.close()
+
+
+def ajustar(db, ligado: bool | None = None, limite: int | None = None, so_ocioso: bool | None = None) -> None:
+    """Muda os ajustes pelo painel. Desligar interrompe o envio em andamento (ele volta para a fila)."""
     global _AJUSTES
     for chave, valor in ((_CHAVE_LIGADO, None if ligado is None else ("1" if ligado else "0")),
-                         (_CHAVE_LIMITE, None if limite is None else str(max(0, int(limite))))):
+                         (_CHAVE_LIMITE, None if limite is None else str(max(0, int(limite)))),
+                         (_CHAVE_OCIOSO, None if so_ocioso is None else ("1" if so_ocioso else "0"))):
         if valor is None:
             continue
         a = db.get(Ajuste, chave)
@@ -224,7 +250,7 @@ def ajustar(db, ligado: bool | None = None, limite: int | None = None) -> None:
         else:
             db.add(Ajuste(chave=chave, valor=valor))
     db.commit()
-    _AJUSTES = (0.0, True, 0)
+    _AJUSTES = (0.0, True, 0, True)
     if ligado is False:
         if _ENVIO_ATUAL is not None and not _ENVIO_ATUAL.done():
             _ENVIO_ATUAL.cancel()
@@ -244,7 +270,8 @@ async def _origem_final(url: str) -> str:
             raise RuntimeError("A origem precisa ser um endereço http(s) público; endereços internos não são aceitos.")
         if _eh_hls(atual):
             raise RuntimeError("Origem HLS (.m3u8) não é arquivada: o envio direto, sem disco, precisa de um arquivo de vídeo.")
-        async with _cliente().stream("GET", atual, headers=cabecalhos) as resp:
+        resp = await _abrir(atual, cabecalhos, "pedido do vídeo")
+        try:
             if resp.is_redirect:
                 destino = resp.headers.get("location", "").strip()
                 if not destino:
@@ -259,6 +286,8 @@ async def _origem_final(url: str) -> str:
             if "text/" in tipo or "json" in tipo:
                 raise RuntimeError("A origem não retornou um arquivo de vídeo.")
             return atual
+        finally:
+            await resp.aclose()
     raise RuntimeError(f"A origem redirecionou mais de {_MAX_REDIRECIONAMENTOS} vezes.")
 
 
@@ -269,8 +298,41 @@ def _nome_arquivo(titulo: str, url: str) -> str:
     return f"{' '.join(base.split())[:80]}.{ext if ext in ('mp4', 'mkv', 'mov', 'm4v', 'avi', 'webm') else 'mp4'}"
 
 
+class OrigemRecusou(RuntimeError):
+    """A origem recusou mesmo depois de esperar e tentar de novo."""
+
+
+async def _abrir(url: str, cab: dict, descricao: str, timeout: httpx.Timeout | None = None) -> httpx.Response:
+    """Abre o pedido à origem só até os cabeçalhos (o corpo fica para quem chamou ler ou fechar).
+
+    Recusa passageira (403, 429, 5xx, falha de rede) espera e tenta de novo: logo depois de alguém
+    fechar o filme, a conta IPTV ainda conta as conexões dele por alguns segundos.
+    """
+    tentativas = (0, *_ESPERAS_ORIGEM)
+    for i, espera in enumerate(tentativas):
+        if espera:
+            await asyncio.sleep(espera)
+        ultima = i == len(tentativas) - 1
+        try:
+            c = _cliente()
+            r = await c.send(c.build_request("GET", url, headers=cab, timeout=timeout or httpx.Timeout(30, read=180)),
+                             stream=True)
+        except httpx.TransportError as exc:
+            if ultima:
+                raise OrigemRecusou(f"A origem não respondeu ao {descricao} ({exc.__class__.__name__}).") from exc
+            continue
+        if r.status_code not in _RECUSAS_PASSAGEIRAS:
+            return r
+        await r.aclose()
+        if ultima:
+            raise OrigemRecusou(f"A origem recusou o {descricao} (HTTP {r.status_code}) mesmo depois de esperar "
+                                f"{sum(_ESPERAS_ORIGEM)} s. Conta IPTV ocupada (limite de conexões)?")
+    raise AssertionError("inalcançável")
+
+
 async def _tamanho_da_origem(url: str) -> int:
-    async with _cliente().stream("GET", url, headers={"user-agent": _AGENTE, "accept": "*/*", "range": "bytes=0-0"}) as resp:
+    resp = await _abrir(url, {"user-agent": _AGENTE, "accept": "*/*", "range": "bytes=0-0"}, "pedido do tamanho do vídeo")
+    try:
         if resp.status_code >= 400:
             raise RuntimeError(f"A origem respondeu HTTP {resp.status_code}.")
         intervalo = resp.headers.get("content-range", "")
@@ -283,18 +345,25 @@ async def _tamanho_da_origem(url: str) -> int:
             total = int(resp.headers.get("content-length") or 0)
         except ValueError:
             total = 0
-    if resp.status_code == 200 and total > 0:
-        return total
+        if resp.status_code == 200 and total > 0:
+            return total
+    finally:
+        await resp.aclose()  # só os cabeçalhos: o corpo nem é lido
     raise RuntimeError("A origem não informou o tamanho do vídeo; sem ele não dá para enviar sem gravar em disco.")
 
 
 async def _ler_trecho(url: str, inicio: int, fim: int) -> bytes:
     """Os bytes [inicio, fim] da origem (só serve se ela aceitar Range)."""
-    r = await _cliente().get(url, headers={"user-agent": _AGENTE, "accept": "*/*", "range": f"bytes={inicio}-{fim}"},
-                             timeout=httpx.Timeout(30, read=120))
-    if r.status_code != 206:
-        raise mp4_rapido.SemFaststart(f"a origem não aceita leitura por trechos (HTTP {r.status_code})")
-    return r.content
+    resp = await _abrir(url, {"user-agent": _AGENTE, "accept": "*/*", "range": f"bytes={inicio}-{fim}"},
+                        "pedido do índice do vídeo", httpx.Timeout(30, read=120))
+    try:
+        if resp.status_code == 200:
+            raise mp4_rapido.SemFaststart("a origem não aceita leitura por trechos (respondeu o arquivo inteiro)")
+        if resp.status_code != 206:
+            raise RuntimeError(f"A origem respondeu HTTP {resp.status_code} ao pedir o índice do vídeo.")
+        return await resp.aread()
+    finally:
+        await resp.aclose()
 
 
 async def _abrir_trecho(url: str, inicio: int, fim: int):
@@ -303,7 +372,8 @@ async def _abrir_trecho(url: str, inicio: int, fim: int):
     inteiro = inicio == 0
     if not inteiro:
         cab["range"] = f"bytes={inicio}-{fim}"
-    async with _cliente().stream("GET", url, headers=cab, timeout=httpx.Timeout(30, read=180)) as resp:
+    resp = await _abrir(url, cab, "download do vídeo")
+    try:
         if resp.status_code >= 400 or (not inteiro and resp.status_code != 206):
             raise RuntimeError(f"A origem respondeu HTTP {resp.status_code} ao pedir o trecho {inicio}-{fim}.")
         faltam = fim - inicio + 1
@@ -313,6 +383,8 @@ async def _abrir_trecho(url: str, inicio: int, fim: int):
                 return
             faltam -= len(bloco)
             yield bloco
+    finally:
+        await resp.aclose()
 
 
 async def _processar(id_: int) -> None:
@@ -344,7 +416,7 @@ async def _processar(id_: int) -> None:
             plano = mp4_rapido.Plano(total=total, partes=[("src", 0, total - 1)])
         # Miniatura (e as medidas, se o índice não deu): um quadro lido pela rede.
         try:
-            info = await asyncio.wait_for(asyncio.to_thread(telegram_mt.sondar, url, _AGENTE), timeout=90)
+            info = await asyncio.wait_for(asyncio.to_thread(telegram_mt.sondar, url, _AGENTE, total), timeout=120)
         except Exception as exc:  # noqa: BLE001
             log.warning("telegram: sem miniatura para #%s (%s)", id_, exc)
             info = telegram_mt.InfoVideo()
@@ -416,8 +488,18 @@ async def fila() -> None:
                 TelegramArquivo.status == "pendente").order_by(TelegramArquivo.criado_em).limit(1))
         finally:
             db.close()
-        if pendente and configurado() and envio_ligado():
+        ocupado = False
+        if pendente and so_quando_ocioso():
+            global _VISTO_ASSISTINDO
+            assistindo = await asyncio.to_thread(alguem_assistindo)
+            if assistindo:
+                _VISTO_ASSISTINDO = time.monotonic()
+            # Logo depois de fechar o filme, as conexões do aparelho com a origem ainda estão se
+            # encerrando (e conta IPTV recusa a mais): espera um pouco com tudo parado.
+            ocupado = assistindo or time.monotonic() - _VISTO_ASSISTINDO < _FOLGA_OCIOSO
+        if pendente and configurado() and envio_ligado() and not ocupado:
             _ENVIO_ATUAL = asyncio.create_task(_processar(pendente))
+            vigia = asyncio.create_task(_vigiar_quem_assiste(_ENVIO_ATUAL))
             try:
                 await _ENVIO_ATUAL
             except asyncio.CancelledError:
@@ -427,9 +509,20 @@ async def fila() -> None:
                 if tarefa is not None and tarefa.cancelling():
                     raise
             finally:
+                vigia.cancel()
                 _ENVIO_ATUAL = None
         else:
             await asyncio.sleep(5)
+
+
+async def _vigiar_quem_assiste(envio: asyncio.Task) -> None:
+    """Alguém começou a assistir no meio do envio: interrompe (volta para a fila e recomeça depois)."""
+    while not envio.done():
+        await asyncio.sleep(5)
+        if so_quando_ocioso() and await asyncio.to_thread(alguem_assistindo) and not envio.done():
+            log.info("telegram: alguém começou a assistir; o envio para e volta para a fila")
+            envio.cancel()
+            return
 
 
 async def _menu(chat_id: int, texto: str, botoes: list[list[dict]]) -> None:
@@ -537,8 +630,9 @@ def resumo(db) -> dict:
         return saida
 
     c = cfg.config
-    ligado, limite = _ler_ajustes()
-    return {"configurado": configurado(), "ligado": ligado, "limiteMbps": limite,
+    ligado, limite, so_ocioso = _ler_ajustes()
+    return {"configurado": configurado(), "ligado": ligado, "limiteMbps": limite, "soOcioso": so_ocioso,
+            "alguemAssistindo": alguem_assistindo(),
             "faltando": [nome for nome, valor in (
                 ("OVION_TELEGRAM_BOT_TOKEN", c.telegram_bot_token), ("OVION_TELEGRAM_CHANNEL_ID", c.telegram_channel_id),
                 ("OVION_TELEGRAM_API_ID", c.telegram_api_id), ("OVION_TELEGRAM_API_HASH", c.telegram_api_hash)) if not valor],

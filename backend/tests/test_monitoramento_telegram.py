@@ -340,7 +340,7 @@ def test_processar_envia_direto_da_origem_sem_disco(cliente, monkeypatch, tmp_pa
     monkeypatch.setattr(telegram, "_cliente", lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(responder), follow_redirects=False))
     monkeypatch.setattr(telegram, "_url_publica", lambda _url: True)
-    monkeypatch.setattr(telegram_mt, "sondar", lambda url, agente: telegram_mt.InfoVideo(1920, 800, 5400.0, None))
+    monkeypatch.setattr(telegram_mt, "sondar", lambda url, agente, total=0: telegram_mt.InfoVideo(1920, 800, 5400.0, None))
     recebido = {}
 
     async def enviar(leitor, info, legenda, nome):
@@ -549,3 +549,84 @@ def test_faststart_recusa_o_que_nao_e_mp4():
 
     with pytest.raises(mp4_rapido.SemFaststart):
         asyncio.run(mp4_rapido.planejar(ler, len(dados)))
+
+
+def test_envio_espera_ninguem_assistir_e_para_se_alguem_comecar(cliente, monkeypatch):
+    import asyncio
+    from ovion import db, telegram
+    from ovion.modelos import TelegramArquivo
+    assistindo = [True]
+    comecou = []
+    dormir = asyncio.sleep
+
+    async def demorado(id_):
+        comecou.append(id_)
+        await dormir(60)
+
+    monkeypatch.setattr(telegram, "_processar", demorado)
+    monkeypatch.setattr(telegram, "configurado", lambda: True)
+    monkeypatch.setattr(telegram, "alguem_assistindo", lambda: assistindo[0])
+    monkeypatch.setattr(telegram, "_FOLGA_OCIOSO", 0.0)
+    monkeypatch.setattr(telegram.asyncio, "sleep", lambda s: dormir(min(s, 0.02)))
+    sessao = db.sessao()
+    sessao.add(TelegramArquivo(conteudo_id="tmdb:movie:960", titulo="Espera", categoria="Filmes",
+                               origem_url="http://media.example/1.mp4", status="pendente"))
+    sessao.commit()
+    sessao.close()
+
+    async def cenario():
+        fila = asyncio.create_task(telegram.fila())
+        await dormir(0.2)
+        assert comecou == []            # alguém assistindo: nem começa
+        assistindo[0] = False
+        await dormir(0.2)
+        assert len(comecou) == 1        # ninguém assistindo: começa
+        envio = telegram._ENVIO_ATUAL
+        assistindo[0] = True            # alguém começou a assistir no meio do envio
+        await dormir(0.3)
+        assert envio.cancelled()        # o envio para (e volta para a fila)
+        fila.cancel()
+
+    asyncio.run(cenario())
+
+
+def test_origem_ocupada_espera_e_tenta_de_novo(monkeypatch):
+    import asyncio
+    import httpx
+    import pytest
+    from ovion import telegram
+    respostas = [403, 403, 206]
+
+    def responder(pedido):
+        codigo = respostas.pop(0) if respostas else 403
+        if codigo != 206:
+            return httpx.Response(codigo)
+        return httpx.Response(206, headers={"content-range": "bytes 0-0/5000"}, content=b"x")
+
+    cliente_falso = httpx.AsyncClient(transport=httpx.MockTransport(responder))
+    monkeypatch.setattr(telegram, "_cliente", lambda: cliente_falso)
+    monkeypatch.setattr(telegram, "_ESPERAS_ORIGEM", (0, 0, 0))
+    assert asyncio.run(telegram._tamanho_da_origem("http://iptv.example/1.mp4")) == 5000
+    # Recusando sempre: desiste com o motivo verdadeiro (não "largura e altura").
+    respostas.clear()
+    with pytest.raises(telegram.OrigemRecusou, match="HTTP 403"):
+        asyncio.run(telegram._tamanho_da_origem("http://iptv.example/1.mp4"))
+
+
+def test_tamanho_nao_baixa_o_arquivo_quando_a_origem_ignora_range(monkeypatch):
+    import asyncio
+    import httpx
+    from ovion import telegram
+    lidos = []
+
+    async def corpo():
+        for _ in range(100):
+            lidos.append(1)
+            yield b"x" * 1024 * 1024
+
+    def responder(pedido):
+        return httpx.Response(200, headers={"content-length": str(100 * 1024 * 1024)}, content=corpo())
+
+    monkeypatch.setattr(telegram, "_cliente", lambda: httpx.AsyncClient(transport=httpx.MockTransport(responder)))
+    assert asyncio.run(telegram._tamanho_da_origem("http://iptv.example/1.mp4")) == 100 * 1024 * 1024
+    assert len(lidos) <= 1

@@ -36,6 +36,12 @@ normal (api.telegram.org) fica só para o menu do bot (`/start`, `/catalogo`).
    A origem precisa informar `Content-Length`. Limite: 2000 MB por arquivo. HLS (`.m3u8`) não é
    arquivado, porque sem disco não há como saber o tamanho final.
 
+A fila só envia com **ninguém assistindo** (opção do painel, ligada por padrão): espera 20 s depois
+que o último aparelho parou e, se alguém começar a assistir no meio do envio, o envio para e volta
+para a fila. Assim o envio não divide a conta IPTV (limite de conexões) nem a VM com quem assiste.
+Recusas passageiras da origem (403, 429, 5xx) são repetidas depois de 5, 15 e 30 s. A miniatura é
+lida pelo próprio OVION, um trecho por vez, para não abrir conexões em paralelo na conta.
+
 O painel (aba Telegram) tem o botão **Desligar/Ligar Telegram**: desligado, nada vai para o canal,
 nada toca de lá e o bot para; o app usa só as origens. Também tem a velocidade máxima de envio.
 Mostra o progresso de cada envio, os que já estão no canal e os que
