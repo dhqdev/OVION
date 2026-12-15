@@ -247,3 +247,16 @@ def test_arquivo_local_so_dentro_do_volume(monkeypatch, tmp_path):
     fora.write_bytes(b"x")
     with pytest.raises(RuntimeError):
         _arquivo_local(str(fora))
+
+
+def test_erro_do_telegram_mostra_motivo_sem_token(monkeypatch):
+    import httpx
+    import pytest
+    from ovion import config, telegram
+    monkeypatch.setattr(config.config, "telegram_bot_token", "123:SEGREDO")
+    r = httpx.Response(401, json={"ok": False, "error_code": 401, "description": "Unauthorized"},
+                       request=httpx.Request("POST", "http://ovion-telegram:8081/bot123:SEGREDO/sendVideo"))
+    with pytest.raises(RuntimeError) as erro:
+        telegram._resultado(r, "sendVideo")
+    assert "Unauthorized" in str(erro.value) and "SEGREDO" not in str(erro.value)
+    assert telegram._sem_token("url /bot123:SEGREDO/x") == "url /bot<token>/x"

@@ -269,7 +269,7 @@ async def reproduzir(arquivo_id: int, req: Request, db: Session = Depends(obter_
     try:
         caminho = await _garantir_cache(item)
     except Exception as exc:
-        raise Erro(502, f"Não foi possível baixar o arquivo do Telegram: {str(exc)[:180]}", "telegram_indisponivel") from exc
+        raise Erro(502, f"Não foi possível baixar o arquivo do Telegram: {telegram._sem_token(str(exc))[:180]}", "telegram_indisponivel") from exc
 
     tamanho = caminho.stat().st_size
     try:

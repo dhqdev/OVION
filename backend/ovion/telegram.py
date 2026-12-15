@@ -140,15 +140,35 @@ def _eh_hls(url: str) -> bool:
     return urlsplit(url).path.lower().endswith((".m3u8", ".m3u"))
 
 
+def _sem_token(texto: str) -> str:
+    token = cfg.config.telegram_bot_token
+    return texto.replace(token, "<token>") if token else texto
+
+
+def _resultado(r: httpx.Response, metodo: str) -> dict:
+    """Corpo de uma resposta da Bot API, ou um erro com o motivo que o Telegram deu.
+
+    Nunca usa raise_for_status: a mensagem dele traz a URL, e a URL traz o token do bot
+    (que acabaria no painel e no banco).
+    """
+    try:
+        corpo = r.json()
+    except ValueError:
+        corpo = {}
+    if r.is_success and corpo.get("ok"):
+        return corpo.get("result") or {}
+    motivo = str(corpo.get("description") or f"HTTP {r.status_code}")[:300]
+    if r.status_code == 401:
+        motivo += (" — o servidor do Telegram recusou o bot: confira o OVION_TELEGRAM_BOT_TOKEN no @BotFather"
+                   " e o TELEGRAM_API_ID/TELEGRAM_API_HASH do ovion-telegram (veja os logs dele).")
+    raise RuntimeError(f"Telegram {metodo}: {motivo}")
+
+
 async def bot(metodo: str, dados: dict | None = None) -> dict:
     if not cfg.config.telegram_bot_token:
         raise RuntimeError("Configure OVION_TELEGRAM_BOT_TOKEN.")
     r = await _cliente().post(_api(metodo), json=dados or {})
-    r.raise_for_status()
-    corpo = r.json()
-    if not corpo.get("ok"):
-        raise RuntimeError(str(corpo.get("description") or "Telegram recusou a operação")[:300])
-    return corpo.get("result") or {}
+    return _resultado(r, metodo)
 
 
 def _remux_hls(url: str, destino: Path, limite: int) -> int:
@@ -275,11 +295,7 @@ async def _processar(id_: int) -> None:
                 files={"video": (arquivo.name, f, "video/mp4")},
                 timeout=httpx.Timeout(60, read=600),
             )
-        resposta.raise_for_status()
-        corpo = resposta.json()
-        if not corpo.get("ok"):
-            raise RuntimeError(str(corpo.get("description") or "Falha ao enviar para o Telegram")[:300])
-        msg = corpo["result"]
+        msg = _resultado(resposta, "sendVideo")
         video = msg.get("video") or msg.get("document") or {}
         item = db.get(TelegramArquivo, id_)
         item.telegram_file_id = str(video.get("file_id") or "")
@@ -295,7 +311,7 @@ async def _processar(id_: int) -> None:
         item = db.get(TelegramArquivo, id_)
         if item:
             item.status = "falhou"
-            item.erro = str(exc)[:1000]
+            item.erro = _sem_token(str(exc))[:1000]
             item.atualizado_em = agora_ms()
             db.commit()
         log.warning("Falha no arquivamento Telegram #%s: %s", id_, exc)
