@@ -3,8 +3,6 @@ import {
   aoMudarConta, apagarConta, aprovarTv, cadastrar, codigoDoQr, definirSenha, entrarComSenha, estadoConta, pedirCodigo, sair, sincronizar, trocarSenha,
 } from './conta';
 import { EntrarComQrOuEmail } from './EntrarComQr';
-import { ConectarTv } from './ConectarTv';
-import { ehTv } from '../plataforma/tv';
 import './conta.css';
 
 /** ABCD2345 vira ABCD-2345 enquanto digita; o que não é letra ou número some. */
@@ -203,8 +201,7 @@ export function ContaOvion() {
         <strong>{conta.email ?? 'Conta Ovion'}</strong>
         <span>{conta.sincronizando ? 'sincronizando…' : conta.erro ?? haQuanto(conta.sincronizadaEm)}</span>
       </div>
-      {!ehTv() && <ConectarTv />}
-      <div className="ajustes-botoes">
+      <div className="ajustes-botoes conta-acoes">
         <button className="ajustes-botao" disabled={conta.sincronizando} onClick={() => void sincronizar(true)} data-testid="conta-sincronizar">
           Sincronizar agora
         </button>
@@ -215,9 +212,7 @@ export function ContaOvion() {
       {mexendoNaSenha && conta.email && (
         <TrocarSenha aoTerminar={() => setMexendoNaSenha(false)} />
       )}
-
-
-      <div className="ajustes-botoes conta-fim">
+      <div className="ajustes-botoes conta-acoes conta-fim">
         <button className="ajustes-botao" onClick={() => { if (confirm('Sair da conta? Os dados continuam neste navegador.')) void sair(); }} data-testid="conta-sair">
           Sair da conta
         </button>

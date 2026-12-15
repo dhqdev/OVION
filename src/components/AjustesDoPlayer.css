@@ -149,6 +149,34 @@
 .pa-fundo.largo .pa-conteudo { padding: 12px 14px 20px; overflow-y: auto; overscroll-behavior: contain; }
 .pa-conteudo-titulo { margin: 6px 12px 12px; font-size: 1.15rem; font-weight: 700; }
 
+/* Notebook e monitor: o modal cresce com a tela (antes ficava num 760 x 560 fixo). */
+@media (min-width: 1100px) and (min-height: 640px) {
+  html:not(.modo-tv) .pa-fundo.largo .pa-painel { width: min(1080px, 78vw); height: min(720px, 80vh); border-radius: 26px; }
+  html:not(.modo-tv) .pa-fundo.largo .pa-topo { padding: 22px 22px 16px 32px; }
+  html:not(.modo-tv) .pa-topo h3 { font-size: 1.3rem; }
+  html:not(.modo-tv) .pa-voltar, html:not(.modo-tv) .pa-fechar { width: 40px; height: 40px; }
+  html:not(.modo-tv) .pa-voltar svg, html:not(.modo-tv) .pa-fechar svg { width: 20px; height: 20px; }
+  html:not(.modo-tv) .pa-fundo.largo .pa-miolo { grid-template-columns: 340px 1fr; }
+  html:not(.modo-tv) .pa-fundo.largo .pa-secoes { gap: 4px; padding: 16px 14px; }
+  html:not(.modo-tv) .pa-item { gap: 16px; min-height: 68px; padding: 12px 14px; border-radius: 14px; }
+  html:not(.modo-tv) .pa-item-icone { width: 44px; height: 44px; border-radius: 12px; }
+  html:not(.modo-tv) .pa-item-icone svg { width: 22px; height: 22px; }
+  html:not(.modo-tv) .pa-item-texto strong { font-size: 1.08rem; }
+  html:not(.modo-tv) .pa-item-texto small { font-size: 0.9rem; }
+  html:not(.modo-tv) .pa-fundo.largo .pa-conteudo { padding: 20px 26px 28px; }
+  html:not(.modo-tv) .pa-conteudo-titulo { font-size: 1.4rem; margin: 4px 12px 16px; }
+  html:not(.modo-tv) .pa-opcao { min-height: 64px; padding: 12px 14px; border-radius: 14px; }
+  html:not(.modo-tv) .pa-opcao-texto strong { font-size: 1.06rem; }
+  html:not(.modo-tv) .pa-opcao-texto small { font-size: 0.88rem; }
+  html:not(.modo-tv) .pa-marca { width: 24px; height: 24px; }
+  html:not(.modo-tv) .pa-marca svg { width: 15px; height: 15px; }
+  html:not(.modo-tv) .pa-sub { font-size: 0.78rem; margin: 22px 12px 10px; }
+  html:not(.modo-tv) .pa-aviso { font-size: 0.92rem; }
+  html:not(.modo-tv) .pa-chip { height: 42px; padding: 0 18px; font-size: 0.98rem; }
+  html:not(.modo-tv) .pa-passo button { width: 48px; height: 48px; }
+  html:not(.modo-tv) .pa-passo strong { font-size: 1.15rem; }
+}
+
 @keyframes pa-fundo-entra { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pa-sobe { from { transform: translateY(40%); opacity: 0.4; } to { transform: none; opacity: 1; } }
 @keyframes pa-entra-lado { from { transform: translateX(40%); opacity: 0.4; } to { transform: none; opacity: 1; } }

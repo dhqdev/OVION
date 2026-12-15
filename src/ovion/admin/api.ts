@@ -148,6 +148,8 @@ export interface PainelProvedores {
   provedores: ProvedorVideo[];
   servidores: (Saude & { host: string })[];
   omdb: { configurado: boolean; saude: Saude | null };
+  /** Onde assistir no Brasil (TMDB + JustWatch), na ficha de cada título. Servidor antigo não manda. */
+  ondeAssistir?: { configurado: boolean };
   /** Ao vivo e Rádios automáticos (para quem está sem lista). */
   listas: { id: string; nome: string; ligada: boolean; itens: number; atualizadoEm: number | null; saude: Saude | null }[];
 }

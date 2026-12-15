@@ -420,6 +420,8 @@ def test_painel_de_provedores(cliente):  # noqa: F811
     vidapi = next(p for p in r.json()["provedores"] if p["id"] == "vidapi")
     assert vidapi["papel"] == "reserva" and vidapi["controle"] == "auto" and vidapi["regra"]
     assert r.json()["omdb"]["configurado"] is False and r.json()["ligadosNoServidor"] is True
+    from ovion import config as cfg
+    assert r.json()["ondeAssistir"] == {"configurado": bool(cfg.config.tmdb_chaves)}
 
     r = cliente.patch("/api/admin/provedores/warezcdn", headers=h(t),
                       json={"dominios": ["https://warezcdn.novo/", "warezcdn.sbs"], "controle": "desligado"})

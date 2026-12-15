@@ -23,6 +23,7 @@ function deOmdb(o: FichaOmdb, titulo: string, ano: string): Ficha {
     capa: o.poster && o.poster.startsWith('https://') ? o.poster : null,
     fundo: null,
     temporadas: null,
+    ondeAssistir: null,
   };
 }
 

@@ -215,7 +215,8 @@ export const BarraTopo = memo(function BarraTopo({ visible: visibleProp, autoHid
     let quadro = 0;
     const medir = () => {
       quadro = 0;
-      if (el.classList.contains('buscando')) return;
+      // Com a busca aberta, ou ainda encolhendo de volta, o campo largo daria uma medida errada.
+      if (el.classList.contains('buscando') || el.classList.contains('busca-fechando')) return;
       const disponivel = el.clientWidth;
       if (!disponivel) return;
       const antes = el.className;

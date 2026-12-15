@@ -97,14 +97,20 @@ function Legenda({ series, totais, formatar }: { series: Serie[]; totais?: numbe
   );
 }
 
-/** Tabela escondida com os mesmos números, para leitor de tela. */
+/**
+ * Tabela escondida com os mesmos números, para leitor de tela. Fica dentro de uma <div>
+ * escondida: a <table> não aceita altura de 1 px nem corta o que sobra, e cada uma
+ * esticava a página por baixo do painel (ao rolar, a lateral subia e sobrava um vão vazio).
+ */
 function TabelaOculta({ rotulo, pontos, series, formatar }: { rotulo: string; pontos: Ponto[]; series: Serie[]; formatar: (v: number) => string }) {
   return (
-    <table className="adm-so-leitor">
-      <caption>{rotulo}</caption>
-      <thead><tr><th>Dia</th>{series.map((s) => <th key={s.nome}>{s.nome}</th>)}</tr></thead>
-      <tbody>{pontos.map((p) => <tr key={p.dia}><td>{rotuloDia(p.dia, true)}</td>{p.valores.map((v, i) => <td key={i}>{formatar(v)}</td>)}</tr>)}</tbody>
-    </table>
+    <div className="adm-so-leitor">
+      <table>
+        <caption>{rotulo}</caption>
+        <thead><tr><th>Dia</th>{series.map((s) => <th key={s.nome}>{s.nome}</th>)}</tr></thead>
+        <tbody>{pontos.map((p) => <tr key={p.dia}><td>{rotuloDia(p.dia, true)}</td>{p.valores.map((v, i) => <td key={i}>{formatar(v)}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
   );
 }
 

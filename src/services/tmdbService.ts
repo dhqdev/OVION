@@ -11,6 +11,7 @@
  */
 
 import { tmdbFetch } from './tmdbApi';
+import { lerOndeAssistir, type OndeAssistir } from '../utils/ondeAssistir';
 
 // Pelo servidor (/api/tmdb): a chave do TMDB não fica no código do navegador.
 const TMDB_MIN_SCORE = 10;
@@ -282,6 +283,8 @@ export interface Ficha {
   fundo: string | null;
   /** Quantas temporadas a série tem, segundo o TMDB. */
   temporadas: number | null;
+  /** Serviços oficiais do Brasil com o título (dados da JustWatch, pelo TMDB). */
+  ondeAssistir: OndeAssistir | null;
 }
 
 // O que o site lê das respostas do TMDB — só os campos usados.
@@ -317,6 +320,7 @@ interface TmdbDetalhe {
   number_of_seasons?: number;
   content_ratings?: { results?: TmdbPais[] };
   release_dates?: { results?: TmdbPais[] };
+  'watch/providers'?: unknown;
 }
 interface TmdbTrabalho {
   id?: number;
@@ -353,7 +357,8 @@ export function ficha(id: number, serie: boolean): Promise<Ficha | null> {
 
   const promessa = (async (): Promise<Ficha | null> => {
     const tipo = serie ? 'tv' : 'movie';
-    const extras = serie ? 'credits,content_ratings' : 'credits,release_dates';
+    // watch/providers vem no mesmo pedido: onde assistir não custa nada a mais.
+    const extras = serie ? 'credits,content_ratings,watch/providers' : 'credits,release_dates,watch/providers';
     try {
       const resposta = await tmdbFetch(
         `${tipo}/${id}?language=pt-BR` +
@@ -398,6 +403,7 @@ export function ficha(id: number, serie: boolean): Promise<Ficha | null> {
           ? `https://image.tmdb.org/t/p/w1280${json.backdrop_path}`
           : null,
         temporadas: serie ? (json?.number_of_seasons || null) : null,
+        ondeAssistir: lerOndeAssistir(json['watch/providers']),
       };
     } catch {
       return null;

@@ -191,6 +191,8 @@ def ver_provedores(_: Usuario = Depends(super_admin_atual)) -> dict:
         "provedores": [_provedor_json(p.id) for p in sorted(balancer.provedores, key=balancer.ordem)],
         "servidores": [s | {"host": s["chave"].removeprefix("host:")} for s in servidores[:200]],
         "omdb": {"configurado": omdb.configurado(), "saude": meta.json() if meta else None},
+        # Onde assistir (serviços oficiais do Brasil): vem junto da ficha do TMDB, com a mesma chave.
+        "ondeAssistir": {"configurado": bool(cfg.config.tmdb_chaves)},
         "listas": [_lista_json("canais", "Canais abertos (iptv-org)", abertos.canais_abertos,
                                cfg.config.canais_abertos_ligados),
                    _lista_json("radios", "Rádios (Radio Browser)", abertos.radios_abertas, cfg.config.radios_abertas)],

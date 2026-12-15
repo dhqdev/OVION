@@ -62,6 +62,8 @@ interface MoviePlayerProps {
    * lugar a sugestões. `tocar` = "Assistir" da principal; sem, abre a ficha.
    */
   aoSugestao?: (item: ItemPopular, tocar: boolean) => void;
+  /** Entrou ou saiu da imagem sobre imagem (e se o vídeo segue tocando). */
+  aoPip?: (ativo: boolean, tocando: boolean) => void;
 }
 
 /** Só séries lembram a fonte entre episódios; escolha explícita do modal vale primeiro. */
@@ -126,7 +128,7 @@ function pipDisponivel(): boolean {
   return typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture');
 }
 
-export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand, aoSugestao }: MoviePlayerProps) {
+export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand, aoSugestao, aoPip }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -986,10 +988,16 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     return () => EVENTOS_TELA_CHEIA.forEach((e) => document.removeEventListener(e, handleFullscreenChange));
   }, []);
 
-  // Picture-in-Picture
+  // Picture-in-Picture: com a janelinha aberta, o player grande sai da frente (o App esconde ele);
+  // ao sair dela, o App decide se volta (estava tocando) ou fica no quadradinho (pausado).
+  const aoPipRef = useRef(aoPip);
+  useEffect(() => { aoPipRef.current = aoPip; }, [aoPip]);
   useEffect(() => {
     const handlePiPChange = () => {
-      setIsPiP(document.pictureInPictureElement === videoRef.current);
+      const v = videoRef.current;
+      const ativo = !!v && document.pictureInPictureElement === v;
+      setIsPiP(ativo);
+      aoPipRef.current?.(ativo, !!v && !v.paused);
     };
 
     const video = videoRef.current;
@@ -1189,16 +1197,32 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   }, []);
 
   // Callback functions - defined before keyboard shortcuts useEffect
+  /*
+   * Sinal no meio da tela ao pausar, continuar ou pular pelo teclado: aparece e some
+   * sozinho (como nos apps de vídeo). Na TV a pausa já tem a faixa própria (PausaTv).
+   */
+  const [sinal, setSinal] = useState<{ tipo: 'play' | 'pause' | 'volta' | 'avanca'; texto?: string; n: number } | null>(null);
+  const sinalTimer = useRef(0);
+  const mostrarSinal = useCallback((tipo: 'play' | 'pause' | 'volta' | 'avanca', texto?: string) => {
+    if (ehTv()) return;
+    window.clearTimeout(sinalTimer.current);
+    setSinal((s) => ({ tipo, texto, n: (s?.n ?? 0) + 1 }));
+    sinalTimer.current = window.setTimeout(() => setSinal(null), 800);
+  }, []);
+  useEffect(() => () => window.clearTimeout(sinalTimer.current), []);
+
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
 
     if (video.paused) {
       video.play().catch(() => {});
+      mostrarSinal('play');
     } else {
       video.pause();
+      mostrarSinal('pause');
     }
-  }, []);
+  }, [mostrarSinal]);
 
   /*
    * Clique na tela (fora dos botões) pausa e, de novo, retoma. No toque, com os
@@ -1224,6 +1248,34 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     
     posicionar(video, Math.max(0, Math.min(video.duration, video.currentTime + seconds)));
   }, []);
+
+  /*
+   * Computador: as setas do teclado voltam e avançam o tempo escolhido em Ajustes do vídeo >
+   * Avançar e voltar. Não roubam a seta de campo de texto, do volume nem de menu aberto.
+   * (Na TV as setas abrem a trilha de cenas: outro efeito, mais abaixo.)
+   */
+  const skipTimeRef = useRef(skipTime);
+  useEffect(() => { skipTimeRef.current = skipTime; }, [skipTime]);
+  useEffect(() => {
+    if (ehTv() || mini) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const alvo = e.target as HTMLElement | null;
+      if (alvo?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (document.querySelector('.movie-player .cast-modal-overlay, .movie-player .episode-browser-backdrop, .movie-player .pa-fundo')) return;
+      const v = videoRef.current;
+      if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const passo = skipTimeRef.current;
+      seek(e.key === 'ArrowLeft' ? -passo : passo);
+      mostrarSinal(e.key === 'ArrowLeft' ? 'volta' : 'avanca', `${passo} s`);
+    };
+    window.addEventListener('keydown', aoTeclar, true);
+    return () => window.removeEventListener('keydown', aoTeclar, true);
+  }, [mini, seek, mostrarSinal]);
 
   const toggleFullscreen = useCallback(() => {
     const container = containerRef.current;
@@ -1652,8 +1704,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     capa: movie?.origem?.capa || undefined,
     aoTocar: () => { void videoRef.current?.play(); },
     aoPausar: () => videoRef.current?.pause(),
-    aoVoltar: () => seek(-10),
-    aoAvancar: () => seek(10),
+    aoVoltar: () => seek(-skipTime),
+    aoAvancar: () => seek(skipTime),
     aoProximo: nextEpisode ? handleNextEpisode : undefined,
     aoAnterior: previousEpisode ? handlePreviousEpisode : undefined,
   });
@@ -2066,9 +2118,32 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
           className={`movie-video ${classeDoModo(modoTela)}`}
           playsInline
           autoPlay
-          onClick={(e) => e.stopPropagation()}
+          // Tela inteira: o clique no vídeo sobe até a tela e pausa ou retoma (com os controles
+          // escondidos ele caía aqui e parava). No quadradinho e na TV (o OK do Magic Remote já
+          // pausa e ainda gera um clique) continua parado aqui.
+          onClick={mini || ehTv() ? (e) => e.stopPropagation() : undefined}
         />
       </div>
+
+      {sinal && !mini && (
+        <div key={sinal.n} className={`player-sinal ${sinal.tipo}`} aria-hidden="true">
+          <span className="player-sinal-bola">
+            {sinal.tipo === 'pause' && (
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" /><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" /></svg>
+            )}
+            {sinal.tipo === 'play' && (
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.3v13.4a.9.9 0 0 0 1.4.8l10.4-6.7a.9.9 0 0 0 0-1.6L9.4 4.5A.9.9 0 0 0 8 5.3z" /></svg>
+            )}
+            {(sinal.tipo === 'volta' || sinal.tipo === 'avanca') && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                style={sinal.tipo === 'volta' ? { transform: 'scaleX(-1)' } : undefined}>
+                <path d="M5 6l6 6-6 6M12 6l6 6-6 6" />
+              </svg>
+            )}
+          </span>
+          {sinal.texto && <span className="player-sinal-texto">{sinal.texto}</span>}
+        </div>
+      )}
 
       {/* Skip Intro / Recap Button */}
       {showSkipIntro && trechoAtual && !error && (
@@ -2373,7 +2448,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                 e.preventDefault();
                 e.stopPropagation();
-                seek(e.key === 'ArrowLeft' ? -10 : 10);
+                seek(e.key === 'ArrowLeft' ? -skipTime : skipTime);
               }
             }}
             aria-valuemin={0}

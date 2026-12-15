@@ -522,6 +522,13 @@ html[data-upscaling="4k"] video:fullscreen:not([data-nativo="1"]) {
   user-select: none;
   -webkit-user-select: none;
 }
+/* O vídeo está na janelinha do navegador (imagem sobre imagem): o quadradinho some da página,
+   mas o elemento fica (com display: none a janelinha fecharia em alguns navegadores). */
+.movie-mini-player.em-pip {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
 
 .movie-mini-player .movie-player-container {
   flex: 1;

@@ -17,6 +17,7 @@ import { tmdbNoTamanho, type EpisodioTmdb, type Ficha, type Pessoa } from '../se
 import type { ItemPopular } from '../services/populares';
 import { duracaoLegivel, semAno, useSemelhantes } from '../hooks/useSemelhantes';
 import { ehAssistido } from '../services/assistidos';
+import { OndeAssistir } from './OndeAssistir';
 import './FichaTv.css';
 
 /** Cartões montados de cada lado do foco. */
@@ -189,6 +190,7 @@ export function FichaTv(p: {
         {ficha?.generos.length ? <p className="ftv-generos">{ficha.generos.slice(0, 4).join('  ·  ')}</p> : null}
         <p className="ftv-sinopse">{ficha?.sinopse}</p>
         {ficha?.assinatura ? <p className="ftv-creditos">{aberto.serie ? 'Criação' : 'Direção'}: {ficha.assinatura}</p> : null}
+        {ficha?.ondeAssistir ? <OndeAssistir onde={ficha.ondeAssistir} tv /> : null}
         <div className="ftv-botoes">
           <button type="button" className={`ftv-assistir${p.assistir ? '' : ' esperando'}`} data-autofocus onClick={p.aoAssistir} aria-disabled={!p.assistir}>
             {p.assistir ? `▶  ${p.assistir.rotulo}` : p.erro ? 'Indisponível' : 'Carregando…'}

@@ -619,6 +619,56 @@
   opacity: 1;
 }
 
+/* Sinal de pausa, play e pulo do teclado: aparece no meio e some sozinho. */
+.player-sinal {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+  animation: player-sinal-some 0.8s ease forwards;
+}
+.player-sinal.volta { align-items: flex-start; padding-left: 18%; }
+.player-sinal.avanca { align-items: flex-end; padding-right: 18%; }
+.player-sinal-bola {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  animation: player-sinal-cresce 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.player-sinal-bola svg { width: 38px; height: 38px; }
+.player-sinal-texto {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.player-sinal.volta .player-sinal-texto, .player-sinal.avanca .player-sinal-texto { margin: 0 10px; }
+@keyframes player-sinal-some {
+  0%, 55% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes player-sinal-cresce {
+  0% { transform: scale(0.7); }
+  30% { transform: scale(1); }
+  100% { transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-sinal, .player-sinal-bola { animation-duration: 0.01s; animation-delay: 0.6s; }
+}
+
 /* Skip Intro / Recap Container & Button */
 .skip-intro-container {
   position: absolute;

@@ -25,14 +25,16 @@
   border-color: rgba(255, 255, 255, 0.2);
 }
 
-/* Aberta: borda acesa, a lupa na cor do Ovion e o × para fechar. */
+/* Aberta: o campo só clareia um pouco (sem anel nem borda colorida) e ganha o × para fechar. */
 .busca-universal.aberta {
   color: #fff;
-  border-color: rgba(var(--ovion-acento-rgb), 0.7);
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 0 0 4px rgba(var(--ovion-acento-rgb), 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
 }
-.busca-universal.aberta svg { color: var(--ovion-acento); }
+.busca-universal.aberta svg { color: rgba(255, 255, 255, 0.85); }
+.busca-universal.aberta .busca-universal-fechar { animation: busca-x-entra 0.32s 0.12s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes busca-x-entra { from { opacity: 0; transform: scale(0.6); } }
 .busca-universal-fechar {
   flex: none; width: 30px; height: 30px; margin-right: -6px;
   display: grid; place-items: center; border-radius: 50%;
@@ -60,19 +62,25 @@
   .busca-universal.bu-topo kbd { display: none; }
 }
 
-/* Aberta no topo: a barra ocupa a linha toda; logo, abas, rádio, perfil e relógio saem. */
+/* Aberta no topo: fica só a barra de busca, na linha toda; logo, abas, rádio, conversa,
+   perfil e relógio saem. O crescimento é animado no BuscaUniversal (posição e largura). */
 .barra-topo.buscando > .barra-logo,
 .barra-topo.buscando > .barra-abas,
 .barra-topo.buscando .barra-radio,
+.barra-topo.buscando .barra-chat,
 .barra-topo.buscando .barra-perfil,
 .barra-topo.buscando .barra-relogio { display: none; }
 .barra-topo.buscando > .barra-direita { flex: 1; min-width: 0; }
-.barra-topo.buscando .busca-universal-lugar.bu-topo { width: 100%; height: 38px; animation: busca-cresce 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; transform-origin: right center; }
-.barra-topo.buscando .busca-universal.bu-topo { height: 38px; font-size: 0.95rem; padding-left: 14px; }
-@keyframes busca-cresce {
-  from { opacity: 0.6; transform: scaleX(0.4); }
-  to { opacity: 1; transform: none; }
-}
+.barra-topo.buscando .busca-universal-lugar.bu-topo { width: 100%; height: 40px; }
+.barra-topo.buscando .busca-universal.bu-topo { height: 40px; border-radius: 20px; font-size: 0.95rem; padding-left: 14px; }
+/* Fechou: o que tinha saído volta aparecendo, enquanto o campo encolhe. */
+.barra-topo.busca-fechando > .barra-logo,
+.barra-topo.busca-fechando > .barra-abas,
+.barra-topo.busca-fechando .barra-radio,
+.barra-topo.busca-fechando .barra-chat,
+.barra-topo.busca-fechando .barra-perfil,
+.barra-topo.busca-fechando .barra-relogio { animation: busca-volta 0.3s 0.1s ease-out both; }
+@keyframes busca-volta { from { opacity: 0; } }
 
 /* Nas abas do celular: larga. */
 .busca-universal-lugar.bu-tela { margin: 0.4rem 0 1rem; }
@@ -92,6 +100,7 @@
   from { opacity: 0.5; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
+.inicio-topo.buscando .busca-universal-lugar.bu-tela { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
 
 /* O painel de resultados: logo abaixo da barra, por cima da tela. */
 html.busca-aberta, html.busca-aberta body { overflow: hidden; overscroll-behavior: none; }
@@ -108,14 +117,15 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
   animation: busca-painel-entra 0.22s ease-out both;
 }
-.busca-painel-miolo { max-width: 1240px; margin: 0 auto; padding-top: 6px; }
+/* Os resultados usam a largura toda, alinhados com a barra (no notebook sobrava um vão dos lados). */
+.busca-painel-miolo { max-width: none; margin: 0 auto; padding-top: 6px; }
 @keyframes busca-painel-entra {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 /* O conteúdo dos resultados é que desliza; o fundo já entra no lugar. */
-.busca-painel-miolo { animation: busca-miolo-entra 0.24s ease-out both; }
-@keyframes busca-miolo-entra { from { transform: translateY(-6px); } }
+.busca-painel-miolo { animation: busca-miolo-entra 0.42s 0.06s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes busca-miolo-entra { from { opacity: 0; transform: translateY(-10px); } }
 /* O campo e as buscas recentes alinham à esquerda, com as fileiras de resultados. */
 .busca-miolo { max-width: 860px; }
 .modo-tv .busca-miolo { padding-left: 7%; max-width: 1500px; }
@@ -143,7 +153,8 @@ html.busca-aberta .tela-com-barra:has(> .barra-topo.buscando) > :not(.barra-topo
   .busca-painel .tela-miolo { padding-left: 16px; padding-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .busca-painel, .busca-painel-miolo, .barra-topo.buscando .busca-universal-lugar.bu-topo, .inicio-topo.buscando .busca-universal-lugar.bu-tela { animation: none; }
+  .busca-painel, .busca-painel-miolo, .inicio-topo.buscando .busca-universal-lugar.bu-tela,
+  .busca-universal.aberta .busca-universal-fechar, .barra-topo.busca-fechando * { animation: none !important; }
 }
 
 /* O campo da tela /busca. */

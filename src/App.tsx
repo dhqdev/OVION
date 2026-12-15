@@ -696,9 +696,19 @@ function MoviesPage() {
   /** Filme reduzido ao quadradinho flutuante: o catálogo volta a ser usável por trás. */
   const [minimizado, setMinimizado] = useState(false);
   const mini = useArrastavel(minimizado);
+  /*
+   * Imagem sobre imagem: o player grande sai da frente e fica só a janelinha do navegador
+   * (o vídeo continua no mesmo elemento, escondido, senão a janelinha fecha). Ao sair dela:
+   * tocando, volta como estava; pausado (fechou no X), fica o quadradinho para continuar ou fechar.
+   */
+  const [emPip, setEmPip] = useState(false);
+  const pipDaTelaInteira = useRef(false);
+  const minimizadoRef = useRef(minimizado);
+  useEffect(() => { minimizadoRef.current = minimizado; }, [minimizado]);
 
   const handleSelectMovie = useCallback((movie: Movie, info?: SeriesEpisodeInfo | null) => {
     setMinimizado(false);
+    setEmPip(false);
     setSelectedMovie(movie);
     setSeriesInfo(info ?? null);
     // Sem aviso "Assistindo: …": o nome já está no topo do player (david).
@@ -728,6 +738,7 @@ function MoviesPage() {
     setSelectedMovie(null);
     setSeriesInfo(null);
     setMinimizado(false);
+    setEmPip(false);
     abrirSugestaoRef.current?.(item, tocar);
   }, []);
 
@@ -735,6 +746,7 @@ function MoviesPage() {
     setSelectedMovie(null);
     setSeriesInfo(null);
     setMinimizado(false);
+    setEmPip(false);
     if (tocouDeFora) {
       setTocouDeFora(false);
       fecharFichaRef.current?.();
@@ -742,6 +754,15 @@ function MoviesPage() {
   }, [tocouDeFora]);
   const minimizar = useCallback(() => setMinimizado(true), []);
   const expandir = useCallback(() => setMinimizado(false), []);
+  const aoPip = useCallback((ativo: boolean, tocando: boolean) => {
+    setEmPip(ativo);
+    if (ativo) {
+      pipDaTelaInteira.current = !minimizadoRef.current;
+      setMinimizado(true);
+    } else if (tocando && pipDaTelaInteira.current) {
+      setMinimizado(false);
+    }
+  }, []);
   // O voltar do celular reduz o player ao quadradinho e volta à ficha (na TV, fecha).
   // Veio direto de outra tela: não há ficha para onde voltar, então fecha.
   const voltarFecha = ehTv() || tocouDeFora;
@@ -778,7 +799,7 @@ function MoviesPage() {
       {selectedMovie && (
         // Mesmo elemento nos dois modos (só muda a classe): o vídeo não recomeça ao reduzir.
         <div
-          className={minimizado ? 'movie-mini-player' : 'movie-player-overlay'}
+          className={minimizado ? `movie-mini-player${emPip ? ' em-pip' : ''}` : 'movie-player-overlay'}
           style={minimizado ? mini.estilo : undefined}
           {...(minimizado ? mini.eventos : {})}
         >
@@ -799,6 +820,7 @@ function MoviesPage() {
                 onMinimize={voltarFecha ? undefined : minimizar}
                 onExpand={expandir}
                 aoSugestao={aoSugestao}
+                aoPip={aoPip}
               />
             </div>
           </Suspense>

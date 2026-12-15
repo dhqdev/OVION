@@ -106,17 +106,6 @@ export function PrivacidadeEDados({ aviso }: { aviso: (msg: string) => void }) {
 
   return (
     <div className="pd">
-      <section className="pd-resumo">
-        <span className="pd-resumo-icone"><IconeMaterial nome="privacidade" /></span>
-        <div>
-          <h2>Seus dados, sob o seu controle</h2>
-          <p>
-            O Ovion guarda só o necessário para a sua conta funcionar em todos os aparelhos. Não vendemos dados,
-            não mostramos anúncios e não usamos rastreadores de terceiros.
-          </p>
-        </div>
-      </section>
-
       <div className="pd-colunas">
         <section className="ajustes-bloco">
           <h3 className="ajustes-rotulo">Na sua conta</h3>

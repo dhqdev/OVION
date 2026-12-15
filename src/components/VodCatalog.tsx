@@ -97,6 +97,7 @@ import {
 import { recuarUmaTela, useVoltarFecha } from '../hooks/useVoltarFecha';
 import { useFichaDe } from '../hooks/useFichaDe';
 import { TitulosSemelhantes } from './TitulosSemelhantes';
+import { OndeAssistir } from './OndeAssistir';
 import { FichaTv, PessoaTv } from './FichaTv';
 import { httpsFirst } from '../utils/sourceOrder';
 import {
@@ -2893,6 +2894,8 @@ export function VodCatalog({
                       </div>
                     </div>
                   )}
+
+                  {ficha?.ondeAssistir && <OndeAssistir onde={ficha.ondeAssistir} />}
 
                   {/* Elenco com Fotos Redondas */}
                   {ficha?.elenco && ficha.elenco.length > 0 && (

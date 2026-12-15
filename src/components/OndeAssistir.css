@@ -1,0 +1,28 @@
+/* Onde assistir no Brasil (ficha do site e da TV). Margens no lugar de gap: roda também no
+   Chromium 38 das LGs antigas. */
+.onde-assistir { margin: 0 0 1.6rem; }
+.onde-assistir h3 { font-size: 1.15rem; font-weight: 700; margin: 0 0 0.8rem; }
+.onde-grupos { display: flex; flex-wrap: wrap; margin: 0 -1.6rem -0.6rem 0; }
+.onde-grupo { margin: 0 1.6rem 0.6rem 0; }
+.onde-rotulo { display: block; font-size: 0.74rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.55); margin-bottom: 0.45rem; }
+.onde-logos { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.onde-logos li { margin: 0 0.5rem 0.5rem 0; }
+.onde-logos img {
+  display: block; width: 44px; height: 44px; border-radius: 10px; object-fit: cover;
+  background: rgba(255, 255, 255, 0.08); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.onde-logos b {
+  display: block; height: 44px; line-height: 44px; padding: 0 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1); font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+}
+.onde-fonte { margin: 0.35rem 0 0; font-size: 0.74rem; color: rgba(255, 255, 255, 0.45); }
+.onde-fonte a { color: rgba(255, 255, 255, 0.7); }
+
+/* TV: uma linha só, em pixels da área de 1920 x 1080. */
+.onde-assistir.tv { display: flex; align-items: center; margin: 0 0 6px; }
+.onde-assistir.tv .onde-rotulo { margin: 0 16px 0 0; font-size: 18px; letter-spacing: 0.04em; }
+.onde-assistir.tv .onde-logos { flex-wrap: nowrap; }
+.onde-assistir.tv .onde-logos li { margin: 0 12px 0 0; }
+.onde-assistir.tv .onde-logos img { width: 48px; height: 48px; border-radius: 11px; box-shadow: none; }
+.onde-assistir.tv .onde-logos b { height: 48px; line-height: 48px; font-size: 18px; }
+.onde-assistir.tv .onde-fonte { margin: 0 0 0 6px; font-size: 15px; }

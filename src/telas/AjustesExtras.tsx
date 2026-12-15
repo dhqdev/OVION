@@ -53,7 +53,6 @@ export function LegendasAjustes() {
     <div className="legendas-layout">
       <section className="ajustes-bloco legendas-opcoes" id="legendas">
         <h2>Estilo da legenda</h2>
-        <p>As mudanças valem na hora, para tudo o que você assistir neste aparelho.</p>
         {campos.map((campo) => (
           <div key={campo} className="legenda-campo" role="group" aria-labelledby={`legenda-rotulo-${campo}`}>
             <div className="legenda-campo-topo">

@@ -18,6 +18,26 @@ const ResultadosBusca = lazy(() => import('../telas/ResultadosBusca').then((m) =
 /** O que some quando a busca abre: a linha (ou o topo) em que a barra está. */
 const CONTEINER = '.barra-topo, .inicio-topo, .tela-miolo, .tela';
 
+/** Quem pediu menos movimento no sistema não vê o campo crescer. */
+const poucoMovimento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/**
+ * Anima o campo da posição e largura de antes até as de agora (FLIP), com a curva
+ * de mola das folhas do iOS. Só a largura e a posição mudam: o texto e as bordas
+ * arredondadas não esticam (o scaleX antigo deformava os dois).
+ */
+function animarCampo(el: HTMLElement, antes: DOMRect, duracao: number): Animation | null {
+  if (poucoMovimento() || typeof el.animate !== 'function') return null;
+  // Abriu de novo no meio da volta: a animação nova parte de onde o campo está agora.
+  el.getAnimations().forEach((a) => a.cancel());
+  const agora = el.getBoundingClientRect();
+  if (Math.abs(agora.width - antes.width) < 4 || agora.height === 0) return null;
+  return el.animate([
+    { width: `${antes.width}px`, transform: `translateX(${antes.left - agora.left}px)` },
+    { width: `${agora.width}px`, transform: 'translateX(0)' },
+  ], { duration: duracao, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+}
+
 export function BuscaUniversal({ variante = 'tela', texto = 'Buscar filmes, séries, canais…' }: {
   variante?: 'topo' | 'tela'; texto?: string;
 }) {
@@ -37,9 +57,14 @@ export function BuscaUniversal({ variante = 'tela', texto = 'Buscar filmes, sér
   // Abre: esconde o resto da linha e mede onde o painel começa.
   useLayoutEffect(() => {
     if (!aberta) return;
-    const pai = lugar.current?.closest(CONTEINER) ?? null;
+    const el = lugar.current;
+    const pai = el?.closest(CONTEINER) ?? null;
+    const antes = el?.getBoundingClientRect();
+    pai?.classList.remove('busca-fechando');
     pai?.classList.add('buscando');
     document.documentElement.classList.add('busca-aberta');
+    // O campo cresce do lugar onde estava até ocupar a linha (como a busca do Mac e do iPhone).
+    if (el && antes) animarCampo(el, antes, 520);
     // O painel começa logo abaixo do topo fixo (ou da própria barra, numa tela sem topo fixo).
     const caixa = lugar.current?.closest<HTMLElement>('.barra-topo, .inicio-topo') ?? lugar.current;
     const folga = caixa === lugar.current ? 10 : caixa?.classList.contains('barra-topo') ? 8 : 0;
@@ -50,11 +75,23 @@ export function BuscaUniversal({ variante = 'tela', texto = 'Buscar filmes, sér
     medir();
     window.addEventListener('resize', medir);
     return () => {
+      const largo = el?.getBoundingClientRect();
       pai?.classList.remove('buscando');
       document.documentElement.classList.remove('busca-aberta');
       window.removeEventListener('resize', medir);
-      // A barra não se mede com a busca aberta: se o tablet girou nesse meio tempo, mede agora.
-      window.dispatchEvent(new Event('resize'));
+      // Ao fechar, o campo volta encolhendo para o canto e o resto da linha reaparece suave.
+      // A barra não se mede com a busca aberta: se o tablet girou nesse meio tempo, mede agora,
+      // mas só depois da volta (com o campo ainda largo, ela achava que não cabia e encolhia as abas).
+      const volta = el && largo && pai ? animarCampo(el, largo, 380) : null;
+      if (volta && pai) {
+        pai.classList.add('busca-fechando');
+        volta.finished.catch(() => undefined).finally(() => {
+          pai.classList.remove('busca-fechando');
+          window.dispatchEvent(new Event('resize'));
+        });
+      } else {
+        window.dispatchEvent(new Event('resize'));
+      }
     };
   }, [aberta]);
 

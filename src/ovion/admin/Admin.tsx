@@ -1636,6 +1636,21 @@ function Provedores() {
               : 'Sem chave. Para ligar, ponha a chave do OMDb na variável OVION_OMDB_CHAVE do servidor e reinicie.'}
           </p>
         </section>
+        {d.ondeAssistir && (
+          <section className="adm-bloco">
+            <div className="adm-provedor-topo">
+              <h3>Onde assistir (TMDB · JustWatch)</h3>
+              <span className={`adm-selo ${d.ondeAssistir.configurado ? 'verde' : 'cinza'}`}>{d.ondeAssistir.configurado ? 'Em uso' : 'Sem chave'}</span>
+            </div>
+            <p className="adm-fraco">
+              Na ficha de cada filme e série: em quais serviços oficiais do Brasil o título está (assinatura, grátis,
+              aluguel ou compra). Vem no mesmo pedido da ficha do TMDB, sem custo a mais. Não é fonte de vídeo.
+            </p>
+            {!d.ondeAssistir.configurado && (
+              <p className="adm-fraco">Usa a chave do TMDB: ponha na variável OVION_TMDB_CHAVE do servidor e reinicie.</p>
+            )}
+          </section>
+        )}
       </div>
       <h3 className="adm-provedores-titulo">Servidores de vídeo {comProblema.length > 0 && <span className="adm-selo vermelho">{comProblema.length} com problema</span>}</h3>
       <p className="adm-fraco">O que os aparelhos contam ao tocar. Servidor fora vai para o fim da fila de links (não some) até voltar a responder.</p>

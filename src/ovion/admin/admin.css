@@ -1286,7 +1286,10 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 /* ───────────── Painel: destaques, gráficos e listas ───────────── */
 .adm-painel { display: flex; flex-direction: column; gap: 16px; }
 .adm-painel .adm-duas { margin: 0; }
-.adm-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.adm-so-leitor {
+  position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
 
 .adm-avisos-topo { display: flex; flex-wrap: wrap; gap: 10px; }
 .adm-aviso-topo {

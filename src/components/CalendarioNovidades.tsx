@@ -146,14 +146,20 @@ function Cartao({ item, base }: { item: Titulo; base: string }) {
   );
 }
 
-function Lista({ titulo, itens, total, base }: { titulo: string; itens: Titulo[]; total: number; base: string }) {
+/** `limite`: quantos cartões mostrar antes do "Ver todos" (o calendário dentro dos Ajustes não vira uma página sem fim). */
+function Lista({ titulo, itens, total, base, limite }: { titulo: string; itens: Titulo[]; total: number; base: string; limite?: number }) {
+  const [tudo, setTudo] = useState(false);
   if (!total && !itens.length) return null;
   const conta = Math.max(total, itens.length);
+  const cortar = !tudo && limite !== undefined && itens.length > limite;
+  const vistos = cortar ? itens.slice(0, limite) : itens;
   return (
     <section className="nov-secao">
       <h3>{titulo} <span>{conta}</span></h3>
-      <ul className="nov-grade">{itens.map((i) => <Cartao key={`${i.tp}-${i.t}`} item={i} base={base} />)}</ul>
-      {conta > itens.length && <p className="nov-resto">e mais {conta - itens.length}</p>}
+      <ul className="nov-grade">{vistos.map((i) => <Cartao key={`${i.tp}-${i.t}`} item={i} base={base} />)}</ul>
+      {cortar ? (
+        <button type="button" className="ajustes-botao nov-ver-todos" onClick={() => setTudo(true)}>Ver todos os {conta}</button>
+      ) : conta > itens.length && <p className="nov-resto">e mais {conta - itens.length}</p>}
     </section>
   );
 }
@@ -176,7 +182,11 @@ function semanasDoMes(ano: number, mes: number): (Date | null)[][] {
   return semanas;
 }
 
-export function CalendarioNovidades() {
+/**
+ * `focarDia`: com controle ou teclado, o foco vai ao dia escolhido (desligado quando o calendário fica no meio de outra tela).
+ * `limite`: quantos títulos de cada lista aparecem antes do "Ver todos".
+ */
+export function CalendarioNovidades({ focarDia = true, limite }: { focarDia?: boolean; limite?: number } = {}) {
   const { filmes, dados, erro } = useNovidades();
   const dias = useMemo(() => porDia(dados?.rodadas ?? []), [dados]);
   const chaves = useMemo(() => Array.from(dias.keys()).sort(), [dias]);
@@ -192,7 +202,7 @@ export function CalendarioNovidades() {
   // Com controle ou teclado, o foco começa no dia escolhido (não no botão do mês).
   const pronto = Boolean(dados && escolhido);
   useEffect(() => {
-    if (!pronto || window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) return;
+    if (!focarDia || !pronto || window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) return;
     const t = window.setTimeout(() => {
       const ativo = document.activeElement;
       if (ativo && ativo !== document.body && !(ativo as HTMLElement).classList.contains('ajustes-voltar')
@@ -200,7 +210,7 @@ export function CalendarioNovidades() {
       (document.querySelector('.nov-cal-dia.on') as HTMLElement | null)?.focus();
     }, 60);
     return () => window.clearTimeout(t);
-  }, [pronto]);
+  }, [pronto, focarDia]);
 
   if (!filmes) {
     return (
@@ -274,8 +284,8 @@ export function CalendarioNovidades() {
           <p className="nov-cal-resumo">
             {dia.adicionadosTotal} novos · {dia.atualizadosTotal} com episódios novos
           </p>
-          <Lista titulo="Chegaram" itens={dia.adicionados} total={dia.adicionadosTotal} base={dados.capa} />
-          <Lista titulo="Episódios novos" itens={dia.atualizados} total={dia.atualizadosTotal} base={dados.capa} />
+          <Lista key={`a-${dia.chave}`} titulo="Chegaram" itens={dia.adicionados} total={dia.adicionadosTotal} base={dados.capa} limite={limite} />
+          <Lista key={`e-${dia.chave}`} titulo="Episódios novos" itens={dia.atualizados} total={dia.atualizadosTotal} base={dados.capa} limite={limite} />
           {!dia.adicionadosTotal && !dia.atualizadosTotal && <p className="nov-aviso">Nada novo neste dia.</p>}
         </>) : <p className="nov-aviso">Escolha um dia marcado no calendário.</p>}
       </div>

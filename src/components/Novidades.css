@@ -128,3 +128,15 @@
   .nov-cal { width: auto; margin: 0 0 18px; padding: 12px; }
   .nov-cal-cel { height: 42px; margin: 1px; }
 }
+
+/* Dentro dos Ajustes: o calendário numa caixa e a lista do dia ao lado, com "Ver todos". */
+.ajc-novidades .nov-cal-layout { padding: 18px; border-radius: 20px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.07); }
+.ajc-novidades .nov-cal { background: rgba(8, 10, 18, 0.6); }
+.ajc-novidades .nov-grade { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.nov-ver-todos { margin-top: 14px; }
+@media (max-width: 899px) {
+  .ajc-novidades .nov-cal-layout { padding: 12px; border-radius: 16px; }
+  .ajc-novidades .nov-grade { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+}
+.modo-tv .ajc-novidades .nov-cal-layout { padding: 28px; border-radius: 26px; background: #121522; border: 2px solid #23273c; }
+.modo-tv .nov-ver-todos { margin-top: 20px; }

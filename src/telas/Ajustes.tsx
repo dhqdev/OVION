@@ -1,12 +1,11 @@
 /**
- * Ajustes: abre com o cartão de quem está assistindo e os grupos em cartões
- * (ícone, nome, uma linha do que tem dentro e a seta). Cada grupo tem a
- * própria página (/ajustes#grupo).
+ * Ajustes: abre com o cartão de quem está assistindo, os grupos em cartões
+ * separados por assunto (ícone, nome, uma linha do que tem dentro e a seta) e,
+ * no fim, o calendário das novidades. Cada grupo tem a própria página
+ * (/ajustes#grupo), só com o botão de voltar no alto.
  */
-import { Fragment, Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { aoMudarVibracao, ligarVibracao, vibracaoLigada } from '../plataforma/vibrar';
-import { aoMudarSomDaIntro, ligarSomDaIntro, somDaIntroLigado } from '../ovion/intro/som';
 import { BarraTopo } from '../components/BarraTopo';
 import { FormListas } from '../components/FormListas';
 import { AddonsModal } from '../components/AddonsModal';
@@ -30,6 +29,7 @@ import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
 import { ContaOvion, useConta } from '../conta/ContaOvion';
 import { AparelhosDaConta } from '../conta/AparelhosDaConta';
+import { ConectarTv } from '../conta/ConectarTv';
 import { abrirEscolha, sairDoPerfil, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, entrar as entrarNoPerfil, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
@@ -44,9 +44,9 @@ import { ehTv } from '../plataforma/tv';
 import { GradeGeneros } from '../onboarding/GradeGeneros';
 import { definirGostos, useGostos } from '../perfis/gostos';
 
-/** Os gêneros favoritos do perfil em uso: montam as fileiras "Porque você curte ..." do Início. */
 const CalendarioNovidades = lazy(() => import('../components/CalendarioNovidades').then((m) => ({ default: m.CalendarioNovidades })));
 
+/** Os gêneros favoritos do perfil em uso: montam as fileiras "Porque você curte ..." do Início. */
 function GenerosFavoritos({ nome }: { nome: string }) {
   const gostos = useGostos();
   const alternar = (id: string) => definirGostos(gostos.includes(id) ? gostos.filter((x) => x !== id) : [...gostos, id]);
@@ -78,28 +78,36 @@ export function Ajustes() {
   );
 }
 
-type IdGrupo = 'conta' | 'aparelhos' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'novidades' | 'privacidade' | 'mais' | 'parental';
+type IdGrupo = 'conta' | 'aparelhos' | 'assinatura' | 'listas' | 'legendas' | 'perfis' | 'privacidade' | 'parental';
+type IdSecao = 'conta' | 'assistir';
 
-/** Os grupos da tela de Ajustes, na ordem dos cartões. */
-const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; semKids?: boolean; oculto?: boolean }[] = [
-  { id: 'conta', nome: 'Conta Ovion', sobre: 'Perfis, listas e favoritos em todos os aparelhos', icone: 'monitor', semKids: true },
-  { id: 'aparelhos', nome: 'Aparelhos e acessos', sobre: 'Onde a conta está aberta, tirar ou incluir aparelhos e as últimas entradas', icone: 'aparelho', semKids: true },
-  { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', semKids: true },
-  { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas' },
-  { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, episódios novos e estatísticas', icone: 'grupo' },
-  // No meio dos cartões: o calendário com os filmes e séries que chegaram em cada dia.
-  { id: 'novidades', nome: 'Novidades', sobre: 'Calendário dos filmes e séries que chegaram em cada dia', icone: 'calendario', semKids: true },
-  { id: 'privacidade', nome: 'Privacidade e dados', sobre: 'O que guardamos, onde fica e como apagar', icone: 'privacidade' },
-  { id: 'mais', nome: 'Mais', sobre: 'Baixar o app, novidades, ajuda e sobre', icone: 'mais' },
-  { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto, senha e perfis Kids', icone: 'escudo', semKids: true },
+/** Os grupos da tela de Ajustes, na ordem dos cartões, cada um na sua seção. */
+const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; secao: IdSecao; semKids?: boolean; oculto?: boolean }[] = [
+  { id: 'conta', nome: 'Conta Ovion', sobre: 'Entrar, sincronizar, trocar a senha e sair', icone: 'monitor', secao: 'conta', semKids: true },
+  { id: 'aparelhos', nome: 'Aparelhos e acessos', sobre: 'Entrar em outro aparelho pelo QR, onde a conta está aberta e as últimas entradas', icone: 'aparelho', secao: 'conta', semKids: true },
+  { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', secao: 'conta', semKids: true },
+  { id: 'privacidade', nome: 'Privacidade e dados', sobre: 'O que guardamos, onde fica e como apagar', icone: 'privacidade', secao: 'conta' },
+  { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, gêneros favoritos e estatísticas', icone: 'grupo', secao: 'assistir' },
+  { id: 'legendas', nome: 'Legendas', sobre: 'Fonte, tamanho, cor, fundo e posição', icone: 'legendas', secao: 'assistir' },
+  { id: 'parental', nome: 'Controle parental', sobre: 'Conteúdo adulto, senha e perfis Kids', icone: 'escudo', secao: 'assistir', semKids: true },
   // Fora da lista (continua abrindo por /ajustes#listas).
-  { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', oculto: true },
+  { id: 'listas', nome: 'Listas e conteúdo', sobre: 'Endereços, Minhas listas, addons, importar e exportar', icone: 'lista', secao: 'assistir', oculto: true },
 ];
 
-/** Na TV ficam só os ajustes que se usam com o controle: conta, privacidade e "Mais" saem da lista. */
-const FORA_DA_TV = new Set<IdGrupo>(['conta', 'aparelhos', 'privacidade', 'mais']);
-/** Só o dono da conta (perfil principal, logado) cuida dos aparelhos. */
-const SO_DO_DONO = new Set<IdGrupo>(['aparelhos']);
+const SECOES: { id: IdSecao; nome: string }[] = [
+  { id: 'conta', nome: 'Sua conta' },
+  { id: 'assistir', nome: 'Assistir' },
+];
+
+/** Na TV ficam só os ajustes que se usam com o controle: conta, aparelhos e privacidade saem da lista. */
+const FORA_DA_TV = new Set<IdGrupo>(['conta', 'aparelhos', 'privacidade']);
+
+/** Atalhos para outras páginas (fora da TV): ficam na seção "Ajuda e apps". */
+const ATALHOS: { rota: string; titulo: string; sobre: string; icone: NomeIcone }[] = [
+  { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
+  { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' },
+  { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Perguntas frequentes e contato', icone: 'ajuda' },
+];
 
 /** Falar com o suporte: abre o chat por cima (com o número de mensagens novas). */
 function CartaoSuporte() {
@@ -119,6 +127,7 @@ function CartaoSuporte() {
 /** Endereços antigos (#minhas-listas, #addons, #aparencia) caem num grupo que existe. */
 function grupoDoEndereco(hash: string): IdGrupo | null {
   const h = hash.replace('#', '');
+  if (h === 'conectar') return 'aparelhos';
   if (h === 'minhas-listas' || h === 'addons') return 'listas';
   if (h === 'conta-saimo') return 'conta';
   if (h === 'dados') return 'privacidade';
@@ -134,13 +143,6 @@ function voltarAosGrupos(navigate: ReturnType<typeof useNavigate>, de: IdGrupo, 
 
 /** O grupo de onde se saiu por último: o foco volta para ele na lista. */
 let ultimoGrupo: IdGrupo | null = null;
-
-const MAIS: { rota: string; titulo: string; sobre: string; icone: NomeIcone }[] = [
-  { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
-  { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' },
-  { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Perguntas frequentes e contato', icone: 'ajuda' },
-  { rota: '/sobre', titulo: 'Sobre o Ovion', sobre: 'O que é, onde funciona e planos', icone: 'filme' },
-];
 
 function AjustesConteudo() {
   const navigate = useNavigate();
@@ -164,6 +166,11 @@ function AjustesConteudo() {
     if (location.hash === '#addons') {
       document.getElementById('addons')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setAddonsAberto(true);
+    }
+    // O calendário saiu da aba própria e mora no fim dos Ajustes: o endereço antigo rola até ele.
+    if (location.hash === '#novidades') {
+      const t = window.setTimeout(() => document.getElementById('novidades')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      return () => window.clearTimeout(t);
     }
   }, [location.hash]);
 
@@ -222,7 +229,13 @@ function AjustesConteudo() {
 
   const grupoAberto = grupoDoEndereco(location.hash);
   const donoLogado = !!conta.token && ehDono();
-  const g = GRUPOS.find((x) => x.id === grupoAberto && (!x.semKids || !perfil.kids) && (!SO_DO_DONO.has(x.id) || (donoLogado && !ehTv())));
+  const naTv = ehTv();
+  const g = GRUPOS.find((x) => x.id === grupoAberto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
+
+  // A sub-aba abre do alto (a lista, com o calendário no fim, podia estar rolada).
+  useEffect(() => {
+    if (grupoAberto) window.scrollTo(0, 0);
+  }, [grupoAberto]);
 
   // Ao entrar num grupo, o foco vai ao primeiro ajuste dele; ao sair, volta ao grupo na lista.
   useEffect(() => {
@@ -243,9 +256,16 @@ function AjustesConteudo() {
   }, [grupoAberto]);
 
   const abrirGrupo = (id: IdGrupo) => navigate(`/ajustes#${id}`, { state: { deGrupos: true } });
-  const naTv = ehTv();
-  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id))
-    && (!SO_DO_DONO.has(x.id) || donoLogado));
+  const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
+  const primeiro = visiveis[0]?.id;
+  /** A linha de baixo de cada cartão: o que tem dentro, ou o estado quando ajuda mais. */
+  const sobreDe = (x: (typeof GRUPOS)[number]) => {
+    if (x.id === 'conta' && conta.token) return 'Conectada: tudo guardado na sua conta';
+    if (x.id === 'aparelhos' && !donoLogado) return 'Entrar em outro aparelho pelo QR code ou pelo código';
+    if (x.id === 'parental' && !ehDono()) return 'Só o perfil principal gerencia';
+    return x.sobre;
+  };
+  const ajudaEApps = !naTv && !perfil.kids;
 
   return (
     <div className="tela tela-com-barra">
@@ -255,50 +275,89 @@ function AjustesConteudo() {
         {!g && (<>
           <h1 className="tela-titulo ajustes-titulo">Ajustes</h1>
           <CartaoPerfil />
-          <nav className="ajc-grade" aria-label="Grupos de ajustes">
-            {visiveis.map((x, n) => (<Fragment key={x.id}>
-              <button type="button" data-grupo={x.id}
-                className={`ajc-cartao${x.id === 'conta' ? ' destaque' : ''}`}
-                autoFocus={n === 0}
-                onClick={() => abrirGrupo(x.id)}>
-                <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
-                <span className="ajc-texto">
-                  <strong>{x.nome}</strong>
-                  <span>{x.id === 'conta' && conta.token ? 'Conectada: tudo guardado na sua conta'
-                    : x.id === 'parental' && !ehDono() ? 'Só o perfil principal gerencia' : x.sobre}</span>
-                </span>
-                <IconeMaterial nome="seta" className="ajc-seta" />
-              </button>
-              {/* Logo depois da Conta: ler o QR da TV (ou digitar o código) para ela entrar sem controle. */}
-              {x.id === 'conta' && !ehTv() && (
-                <button type="button" className="ajc-cartao" onClick={() => navigate('/conectar')} data-testid="ajustes-entrar-tv">
-                  <span className="ajc-icone"><IconeMaterial nome="qr" /></span>
-                  <span className="ajc-texto">
-                    <strong>Entrar em outro aparelho</strong>
-                    <span>Leia o QR code da TV, do computador ou do tablet, ou digite o código</span>
-                  </span>
-                  <IconeMaterial nome="seta" className="ajc-seta" />
-                </button>
-              )}
-            </Fragment>))}
-            {conta.token && !ehTv() && !perfil.kids && <CartaoSuporte />}
-          </nav>
+          {SECOES.map((secao) => {
+            const daSecao = visiveis.filter((x) => x.secao === secao.id);
+            if (!daSecao.length) return null;
+            return (
+              <section key={secao.id} className="ajc-secao" aria-labelledby={`ajc-secao-${secao.id}`}>
+                <h2 className="ajc-secao-titulo" id={`ajc-secao-${secao.id}`}>{secao.nome}</h2>
+                <nav className="ajc-grade" aria-label={secao.nome}>
+                  {daSecao.map((x) => (
+                    <button key={x.id} type="button" data-grupo={x.id}
+                      className={`ajc-cartao${x.id === 'conta' ? ' destaque' : ''}`}
+                      autoFocus={x.id === primeiro}
+                      onClick={() => abrirGrupo(x.id)}>
+                      <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
+                      <span className="ajc-texto">
+                        <strong>{x.nome}</strong>
+                        <span>{sobreDe(x)}</span>
+                      </span>
+                      <IconeMaterial nome="seta" className="ajc-seta" />
+                    </button>
+                  ))}
+                </nav>
+              </section>
+            );
+          })}
+          {ajudaEApps && (
+            <section className="ajc-secao" aria-labelledby="ajc-secao-ajuda">
+              <h2 className="ajc-secao-titulo" id="ajc-secao-ajuda">Ajuda e apps</h2>
+              <nav className="ajc-grade" aria-label="Ajuda e apps">
+                {conta.token && <CartaoSuporte />}
+                {ATALHOS.map((x) => (
+                  <button key={x.rota} type="button" className="ajc-cartao" onClick={() => navigate(x.rota)}>
+                    <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
+                    <span className="ajc-texto"><strong>{x.titulo}</strong><span>{x.sobre}</span></span>
+                    <IconeMaterial nome="seta" className="ajc-seta" />
+                  </button>
+                ))}
+              </nav>
+            </section>
+          )}
+          {/* O calendário das novidades mora aqui mesmo (antes era uma aba). */}
+          {!perfil.kids && (
+            <section className="ajc-secao ajc-novidades" id="novidades" aria-labelledby="ajc-secao-novidades">
+              <h2 className="ajc-secao-titulo" id="ajc-secao-novidades">Novidades no catálogo</h2>
+              <Suspense fallback={<EsqueletoLinhas linhas={6} rotulo="Carregando as novidades" />}>
+                <CalendarioNovidades focarDia={false} limite={naTv ? 12 : 16} />
+              </Suspense>
+            </section>
+          )}
         </>)}
         {g && (<>
+          {/* Só o voltar no alto: o nome do grupo fica para o leitor de tela. */}
           <div className="ajustes-grupo-topo">
             <button type="button" className="ajustes-voltar" aria-label="Voltar aos ajustes" onClick={() => voltarAosGrupos(navigate, g.id, Boolean((location.state as { deGrupos?: boolean } | null)?.deGrupos))}>
               <IconeMaterial nome="voltar" />
+              <span>Ajustes</span>
             </button>
-            <span className="ajustes-grupo-icone" aria-hidden="true"><IconeMaterial nome={g.icone} /></span>
-            <h1 className="tela-titulo">{g.nome}</h1>
+            <h1 className="ajustes-so-leitor">{g.nome}</h1>
           </div>
           <div className="ajustes-grupo-corpo" data-grupo={g.id}>
           {g.id === 'assinatura' && <PainelAssinatura />}
-          {g.id === 'aparelhos' && (
-            <section className="ajustes-bloco" id="aparelhos">
-              <AparelhosDaConta />
+          {g.id === 'aparelhos' && (<>
+            <section className="ajustes-bloco" id="conectar">
+              {conta.token ? <ConectarTv /> : (
+                <div className="conta-tv-destaque" data-testid="conectar-tv">
+                  <IconeMaterial nome="qr" />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <h3>Entrar em outro aparelho</h3>
+                    <p>Entre na sua Conta Ovion neste aparelho primeiro. Depois é só ler o QR code da TV, do computador ou do tablet.</p>
+                    <div className="conta-linha">
+                      <button type="button" className="ajustes-botao destaque" onClick={() => navigate('/ajustes#conta', { replace: true })}>
+                        Entrar na conta
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
-          )}
+            {donoLogado && (
+              <section className="ajustes-bloco" id="aparelhos">
+                <AparelhosDaConta />
+              </section>
+            )}
+          </>)}
           {g.id === 'conta' && (
             <section className="ajustes-bloco" id="conta">
               <ContaOvion />
@@ -402,63 +461,11 @@ function AjustesConteudo() {
             <NotificacoesAjustes />
             <EstatisticasPessoais />
           </>)}
-          {g.id === 'novidades' && (
-            <Suspense fallback={<EsqueletoLinhas linhas={6} rotulo="Carregando as novidades" />}>
-              <CalendarioNovidades />
-            </Suspense>
-          )}
           {g.id === 'privacidade' && <PrivacidadeEDados aviso={notificar} />}
-          {g.id === 'mais' && (
-            <nav className="ajc-grade ajc-grade-mais" aria-label="Mais opções">
-              {MAIS.map((x) => (
-                <button key={x.rota} type="button" className="ajc-cartao" onClick={() => navigate(x.rota)}>
-                  <span className="ajc-icone"><IconeMaterial nome={x.icone} /></span>
-                  <span className="ajc-texto"><strong>{x.titulo}</strong><span>{x.sobre}</span></span>
-                  <IconeMaterial nome="seta" className="ajc-seta" />
-                </button>
-              ))}
-              {listas.canais && !ehTv() && (
-                <a className="ajc-cartao" href={`${listas.canais}catalogo.txt`} target="_blank" rel="noreferrer noopener">
-                  <span className="ajc-icone"><IconeMaterial nome="lista" /></span>
-                  <span className="ajc-texto"><strong>Lista de canais</strong><span>Todos os canais em texto</span></span>
-                  <IconeMaterial nome="novaAba" className="ajc-seta" />
-                </a>
-              )}
-              {/* A TV não vibra. */}
-              {!ehTv() && <ChaveVibracao />}
-              <ChaveSomDaIntro />
-            </nav>
-          )}
           {g.id === 'parental' && <ControleParental />}
           </div>
         </>)}
       </div>
     </div>
-  );
-}
-
-/** Liga/desliga o som da intro ao entrar no perfil (ovion/intro/som.ts). */
-function ChaveSomDaIntro() {
-  const ligado = useSyncExternalStore(aoMudarSomDaIntro, somDaIntroLigado, () => true);
-  return (
-    <button type="button" className="ajc-cartao" role="switch" aria-checked={ligado}
-      onClick={() => ligarSomDaIntro(!ligado)}>
-      <span className="ajc-icone"><IconeMaterial nome={ligado ? 'volumeUp' : 'volumeOff'} /></span>
-      <span className="ajc-texto"><strong>Som da intro</strong><span>{ligado ? 'Ligado' : 'Desligado'}</span></span>
-      <span className={`ajc-chave ${ligado ? 'on' : ''}`} aria-hidden="true"><i /></span>
-    </button>
-  );
-}
-
-/** Liga/desliga a vibração ao tocar nos botões (plataforma/vibrar.ts). */
-function ChaveVibracao() {
-  const ligada = useSyncExternalStore(aoMudarVibracao, vibracaoLigada, () => true);
-  return (
-    <button type="button" className="ajc-cartao" role="switch" aria-checked={ligada} data-vibrar="nao"
-      onClick={() => ligarVibracao(!ligada)}>
-      <span className="ajc-icone"><IconeMaterial nome="aparelho" /></span>
-      <span className="ajc-texto"><strong>Vibração ao tocar</strong><span>{ligada ? 'Ligada' : 'Desligada'}</span></span>
-      <span className={`ajc-chave ${ligada ? 'on' : ''}`} aria-hidden="true"><i /></span>
-    </button>
   );
 }
