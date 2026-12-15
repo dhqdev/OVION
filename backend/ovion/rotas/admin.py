@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import time
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -230,6 +232,54 @@ def _plano(db: Session, plano_id: int | None) -> Plano | None:
     if p is None:
         raise Erro(404, "Plano não encontrado", "plano")
     return p
+
+
+# ───────────── inteligência e monitoramento ─────────────
+
+_INICIO_PROCESSO = time.monotonic()
+
+
+@rotas.get("/monitoramento")
+def monitoramento(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    """Indicadores operacionais observáveis sem instalar agentes externos."""
+    agora = agora_ms()
+    inicio = agora - 24 * 60 * 60 * 1000
+    t0 = time.perf_counter()
+    db.execute(select(func.count()).select_from(Usuario)).scalar()
+    latencia_db = round((time.perf_counter() - t0) * 1000, 2)
+    online = db.scalar(select(func.count()).select_from(Sessao).where(Sessao.vista_em > agora - 15 * 60_000)) or 0
+    reproduzindo = db.scalar(select(func.count()).select_from(Reproducao).where(Reproducao.vista_em > agora - 75_000)) or 0
+    titulos_ativos = db.execute(
+        select(Reproducao.titulo, func.count().label("quantidade"))
+        .where(Reproducao.vista_em > agora - 75_000, Reproducao.titulo != "")
+        .group_by(Reproducao.titulo).order_by(func.count().desc()).limit(8)
+    ).all()
+    bytes_24h = db.scalar(select(func.coalesce(func.sum(UsoDiario.bytes), 0)).where(UsoDiario.dia >= _dia_local(inicio))) or 0
+    falhas = db.scalar(select(func.count()).select_from(Acesso).where(Acesso.em >= inicio, Acesso.sucesso.is_(False))) or 0
+    disco = shutil.disk_usage("/data" if os.path.isdir("/data") else ".")
+    memoria = {}
+    try:
+        with open("/proc/meminfo", encoding="ascii") as f:
+            for linha in f:
+                chave, valor = linha.split(":", 1)
+                if chave in {"MemTotal", "MemAvailable"}:
+                    memoria[chave] = int(valor.strip().split()[0]) * 1024
+    except (OSError, ValueError):
+        pass
+    memoria_total = memoria.get("MemTotal", 0)
+    memoria_uso = max(0, memoria_total - memoria.get("MemAvailable", memoria_total)) if memoria_total else 0
+    try:
+        carga = [round(x, 2) for x in os.getloadavg()]
+    except (AttributeError, OSError):
+        carga = []
+    return {
+        "coletadoEm": agora, "status": "operacional", "latenciaBancoMs": latencia_db,
+        "sessoesAtivas": online, "reproducoesAtivas": reproduzindo, "titulosAtivos": [{"titulo": x[0], "quantidade": x[1]} for x in titulos_ativos], "trafego24hBytes": int(bytes_24h),
+        "falhasLogin24h": falhas, "uptimeSegundos": int(time.monotonic() - _INICIO_PROCESSO),
+        "cpuCarga": carga, "memoria": {"totalBytes": memoria_total, "usadaBytes": memoria_uso},
+        "disco": {"totalBytes": disco.total, "usadoBytes": disco.used, "livreBytes": disco.free,
+                  "percentual": round(disco.used / disco.total * 100, 1) if disco.total else 0},
+    }
 
 
 # ───────────── painel ─────────────

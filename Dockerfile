@@ -47,7 +47,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FORWARDED_ALLOW_IPS=127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
 WORKDIR /app
 # Node só para a ponte do WhatsApp (o servidor Python sobe ela sozinho; ver backend/ovion/whatsapp.py).
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 postgresql-client && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt

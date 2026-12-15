@@ -160,10 +160,18 @@ const q = (p: Record<string, string | number | boolean | undefined | null>) => {
   return s ? `?${s}` : '';
 };
 
+export interface Monitoramento {
+  coletadoEm: number; status: string; latenciaBancoMs: number; sessoesAtivas: number; reproducoesAtivas: number;
+  trafego24hBytes: number; falhasLogin24h: number; uptimeSegundos: number; cpuCarga: number[]; titulosAtivos: { titulo: string; quantidade: number }[];
+  memoria: { totalBytes: number; usadaBytes: number };
+  disco: { totalBytes: number; usadoBytes: number; livreBytes: number; percentual: number };
+}
+
 export const adminApi = {
   atualizacao: (forcar = false) => chamarConta<Atualizacao>('GET', `/api/admin/atualizacao${q({ forcar: forcar || undefined })}`),
   aplicarAtualizacao: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/atualizacao/aplicar'),
   resumo: () => chamarConta<Resumo>('GET', '/api/admin/resumo'),
+  monitoramento: () => chamarConta<Monitoramento>('GET', '/api/admin/monitoramento'),
   graficos: (dias = 30) => chamarConta<Graficos>('GET', `/api/admin/graficos${q({ dias })}`),
   usuarios: (busca = '', situacao = '') => chamarConta<{ usuarios: Usuario[] }>('GET', `/api/admin/usuarios${q({ q: busca, situacao })}`),
   usuario: (id: number) => chamarConta<{

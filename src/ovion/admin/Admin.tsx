@@ -16,7 +16,7 @@ import { IconePolegar } from '../../components/Avaliar';
 import {
   type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente,
+  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -28,7 +28,7 @@ import { COR, ORDEM_CATEGORIAS } from './cores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores';
+type Aba = 'painel' | 'monitoramento' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -36,6 +36,7 @@ const IC = {
 };
 const Icone = {
   painel: <svg {...IC}><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg>,
+  monitoramento: <svg {...IC}><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>,
   mensagens: <svg {...IC}><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.3 9.3 0 0 1-3.9-.8L3 20.5l1.4-4.3A8 8 0 0 1 3 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z" /></svg>,
   usuarios: <svg {...IC}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>,
   pagamentos: <svg {...IC}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>,
@@ -93,6 +94,7 @@ function Rolagem({ children }: { children: ReactNode }) {
 
 const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: ReactNode }[] = [
   { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
+  { id: 'monitoramento', nome: 'Monitoramento', descricao: 'Saúde e desempenho do servidor', grupo: 'Geral', icone: Icone.monitoramento },
   { id: 'mensagens', nome: 'Mensagens', descricao: 'Chat com os clientes', grupo: 'Clientes', icone: Icone.mensagens },
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
   { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Pix e comprovantes', grupo: 'Clientes', icone: Icone.pagamentos },
@@ -1584,6 +1586,50 @@ function CartaoProvedor({ p, ordem, aoMudar }: { p: ProvedorVideo; ordem: number
   );
 }
 
+function MonitoramentoAdmin() {
+  const [d, setD] = useState<Monitoramento | null>(null);
+  const carregar = useCallback(() => { void tentar(adminApi.monitoramento).then((x) => x && setD(x)); }, []);
+  useEffect(() => { carregar(); const t = window.setInterval(carregar, 30000); return () => window.clearInterval(t); }, [carregar]);
+  if (!d) return <EsqueletoLinhas linhas={7} />;
+  const pctMem = d.memoria.totalBytes ? Math.round(d.memoria.usadaBytes / d.memoria.totalBytes * 100) : 0;
+  return <>
+    <div className="adm-barra"><p className="adm-fraco">Indicadores coletados do processo e do banco OVION. Atualização automática a cada 30 segundos.</p>
+      <button className="adm-secundario" onClick={carregar}>Atualizar agora</button></div>
+    <div className="adm-destaques">
+      <div className="adm-destaque"><span>Banco de dados</span><strong>{d.latenciaBancoMs} ms</strong><small>Consulta simples · saudável</small></div>
+      <div className="adm-destaque"><span>Sessões ativas</span><strong>{d.sessoesAtivas}</strong><small>Atividade nos últimos 15 minutos</small></div>
+      <div className="adm-destaque"><span>Reproduções ativas</span><strong>{d.reproducoesAtivas}</strong><small>Heartbeat nos últimos 75 segundos</small></div>
+      <div className="adm-destaque"><span>Tráfego em 24 horas</span><strong>{tamanho(d.trafego24hBytes)}</strong><small>Registrado pelo OVION</small></div>
+      <div className="adm-destaque"><span>Falhas de login</span><strong>{d.falhasLogin24h}</strong><small>Últimas 24 horas</small></div>
+    </div>
+    <div className="adm-duas" style={{ marginTop: 16 }}>
+      <section className="adm-bloco"><h3>Recursos do servidor</h3>
+        <p className="adm-fraco">Memória utilizada: {tamanho(d.memoria.usadaBytes)} / {d.memoria.totalBytes ? tamanho(d.memoria.totalBytes) : 'indisponível'} ({pctMem}%)</p>
+        <div className="adm-medidor"><i style={{ width: `${pctMem}%` }} /></div>
+        <p className="adm-fraco" style={{ marginTop: 18 }}>Disco: {tamanho(d.disco.usadoBytes)} / {tamanho(d.disco.totalBytes)} ({d.disco.percentual}%)</p>
+        <div className="adm-medidor"><i style={{ width: `${Math.min(100, d.disco.percentual)}%` }} /></div>
+        <p className="adm-fraco" style={{ marginTop: 18 }}>Livre: {tamanho(d.disco.livreBytes)}</p>
+      </section>
+      <section className="adm-bloco"><h3>Processo OVION</h3>
+        <p>Estado: <span className="adm-selo verde">Operacional</span></p>
+        <p className="adm-fraco">Tempo ativo: {duracao(d.uptimeSegundos)}</p>
+        <p className="adm-fraco">Carga do sistema (1, 5 e 15 min): {d.cpuCarga.length ? d.cpuCarga.join(' · ') : 'Não disponível neste sistema'}</p>
+        <p className="adm-fraco">Última coleta: {dataHora(d.coletadoEm)}</p>
+      </section>
+    </div>
+    <section className="adm-bloco" style={{ marginTop: 16 }}>
+      <h3>O que está sendo assistido agora</h3>
+      {d.titulosAtivos.length ? <Rolagem><table className="adm-tabela"><thead><tr><th>Conteúdo</th><th>Reproduções ativas</th></tr></thead>
+        <tbody>{d.titulosAtivos.map((x) => <tr key={x.titulo}><td>{x.titulo}</td><td>{x.quantidade}</td></tr>)}</tbody></table></Rolagem>
+        : <Vazio texto="Nenhuma reprodução ativa identificada neste momento." />}
+    </section>
+    <section className="adm-bloco" style={{ marginTop: 16 }}>
+      <h3>Próximas melhorias operacionais</h3>
+      <p className="adm-fraco">Esta primeira versão mede o processo, disco, memória, banco, sessões, reproduções e tráfego. Métricas de latência de início de vídeo, buffering por dispositivo e alertas externos dependem de instrumentação adicional no player e de um destino de alertas.</p>
+    </section>
+  </>;
+}
+
 function Provedores() {
   const [d, setD] = useState<PainelProvedores | null>(null);
   const carregar = useCallback(() => { void tentar(adminApi.provedores).then((r) => r && setD(r)); }, []);
@@ -2587,6 +2633,7 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
         )}
         <div className="adm-conteudo">
           {rota.aba === 'painel' && <Painel r={resumo} irPara={irPara} />}
+          {rota.aba === 'monitoramento' && <MonitoramentoAdmin />}
           {rota.aba === 'mensagens' && (
             <Mensagens usuario={rota.usuario} aoMudarNaoLidas={setChatNaoLidas}
               abrir={(id) => irPara({ aba: 'mensagens', usuario: id })}
