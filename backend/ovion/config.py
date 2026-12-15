@@ -72,6 +72,15 @@ class Config:
     # Deixa o proxy chamar endereços da rede interna (127.0.0.1, 192.168.x.x...).
     proxy_rede_interna: bool = field(default_factory=lambda: _bool("OVION_PROXY_REDE_INTERNA", False))
 
+
+    # Telegram: arquivo de mídia autorizada.
+    telegram_bot_token: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_BOT_TOKEN", "").strip())
+    telegram_channel_id: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_CHANNEL_ID", "").strip())
+    telegram_local_api: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_API_URL", "https://api.telegram.org").rstrip("/"))
+    telegram_allowed_hosts: list[str] = field(default_factory=lambda: [h.strip().lower() for h in os.getenv("OVION_TELEGRAM_ALLOWED_HOSTS", "").split(",") if h.strip()])
+    telegram_cache_dir: str = field(default_factory=lambda: os.getenv("OVION_TELEGRAM_CACHE_DIR", "/data/cache/telegram"))
+    telegram_cache_max_bytes: int = field(default_factory=lambda: _int("OVION_TELEGRAM_CACHE_MAX_BYTES", 5 * 1024**3))
+
     # Backups locais automáticos (copie os arquivos para fora do servidor para proteção real).
     backup_ativo: bool = field(default_factory=lambda: _bool("OVION_BACKUP_ATIVO", False))
     backup_dir: str = field(default_factory=lambda: os.getenv("OVION_BACKUP_DIR", "/data/backups"))

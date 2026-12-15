@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, atualizacao, backup, db, quadros, uso, whatsapp
+from . import __version__, atualizacao, backup, db, quadros, uso, whatsapp, telegram
 from . import config as cfg
 from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
@@ -22,6 +22,7 @@ from .provedores import omdb
 from .provedores import servidores as servidores_de_video
 from .rotas import acervo, acervo_tv, admin, anuncios, chat, conta, dois_fatores, erros, fontes, pagamentos, proxy, tmdb
 from .rotas import quadros as rotas_quadros
+from .rotas import telegram_media as rotas_telegram_media
 from .rotas import whatsapp as rotas_whatsapp
 from .servicos import (atualizar_planos_padrao, extinguir_papel_admin, garantir_planos_iniciais, garantir_super_admin,
                        limpar_rastros_de_apagados)
@@ -51,18 +52,25 @@ async def ciclo(_: FastAPI):
     gravando = asyncio.create_task(uso.laco_de_gravacao())
     atualizando = asyncio.create_task(atualizacao.laco_automatico())
     sondando = asyncio.create_task(provedores.laco())
+    arquivando = asyncio.create_task(telegram.fila())
+    menu_telegram = asyncio.create_task(telegram.menu_bot()) if cfg.config.telegram_bot_token else None
     backup_automatico = asyncio.create_task(backup.laco()) if cfg.config.backup_ativo else None
     whatsapp.iniciar()
     yield
     gravando.cancel()
     atualizando.cancel()
     sondando.cancel()
+    arquivando.cancel()
+    if menu_telegram:
+        menu_telegram.cancel()
+    await telegram.fechar()
     if backup_automatico:
         backup_automatico.cancel()
     await whatsapp.parar()
     uso.gravar_agora(db.sessao)  # o tráfego somado em memória não se perde ao reiniciar
     provedores.gravar_agora(db.sessao)  # o placar dos servidores também
     await proxy.fechar_cliente()
+    await rotas_telegram_media.fechar()
     await tmdb.fechar_cliente()
     await provedores.balancer.fechar()
     await servidores_de_video.fechar()
@@ -144,6 +152,7 @@ def criar_app() -> FastAPI:
     app.include_router(anuncios.rotas)
     app.include_router(pagamentos.rotas)
     app.include_router(proxy.rotas)
+    app.include_router(rotas_telegram_media.rotas)
     app.include_router(rotas_quadros.rotas)
     app.include_router(tmdb.rotas)
     app.include_router(acervo.rotas)
