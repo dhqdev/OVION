@@ -299,8 +299,9 @@ def telegram_repetir(arquivo_id: int, _: Usuario = Depends(admin_atual),
     item = db.get(TelegramArquivo, arquivo_id)
     if not item:
         raise Erro(404, "Vídeo não encontrado no arquivo.", "telegram_nao_encontrado")
-    if item.status != "falhou":
-        raise Erro(409, "Só é possível repetir itens que falharam.", "telegram_status")
+    # Falhou: tenta de novo. No canal: envia de novo (o antigo sai do canal quando o novo ficar pronto).
+    if item.status not in ("falhou", "concluido"):
+        raise Erro(409, "Este filme já está na fila ou sendo enviado.", "telegram_status")
     item.status, item.erro, item.atualizado_em = "pendente", "", agora_ms()
     db.commit()
     return {"ok": True, "status": item.status}

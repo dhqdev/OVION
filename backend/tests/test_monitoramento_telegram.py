@@ -630,3 +630,98 @@ def test_tamanho_nao_baixa_o_arquivo_quando_a_origem_ignora_range(monkeypatch):
     monkeypatch.setattr(telegram, "_cliente", lambda: httpx.AsyncClient(transport=httpx.MockTransport(responder)))
     assert asyncio.run(telegram._tamanho_da_origem("http://iptv.example/1.mp4")) == 100 * 1024 * 1024
     assert len(lidos) <= 1
+
+
+def test_enviar_de_novo_filme_que_ja_esta_no_canal(cliente):
+    from ovion import db
+    from ovion.modelos import TelegramArquivo
+    token = entrar(cliente, *ADMIN)
+    sessao = db.sessao()
+    item = TelegramArquivo(conteudo_id="tmdb:movie:970", titulo="Distorcido", categoria="Filmes",
+                           origem_url="http://media.example/1.mp4", telegram_file_id="mtproto",
+                           telegram_message_id=5, tamanho_bytes=10, status="concluido")
+    sessao.add(item)
+    sessao.commit()
+    item_id = item.id
+    sessao.close()
+    r = cliente.post(f"/api/admin/telegram/{item_id}/retry", headers=h(token))
+    assert r.status_code == 200 and r.json()["status"] == "pendente"
+    assert cliente.post(f"/api/admin/telegram/{item_id}/retry", headers=h(token)).status_code == 409
+
+
+def test_video_apagado_do_canal_volta_para_a_fila(cliente, monkeypatch):
+    from ovion import db, telegram_mt
+    from ovion.modelos import TelegramArquivo
+
+    async def trecho(message_id, inicio, quantidade):
+        raise telegram_mt.VideoSumiu("O vídeo não está mais no canal do Telegram.")
+        yield b""  # noqa: unreachable
+
+    monkeypatch.setattr(telegram_mt, "trecho", trecho)
+    token = entrar(cliente, *ADMIN)
+    sessao = db.sessao()
+    item = TelegramArquivo(conteudo_id="tmdb:movie:971", titulo="Apagado", categoria="Filmes",
+                           origem_url="http://media.example/1.mp4", telegram_file_id="mtproto",
+                           telegram_message_id=6, tamanho_bytes=10, status="concluido")
+    sessao.add(item)
+    sessao.commit()
+    item_id = item.id
+    sessao.close()
+    r = cliente.get(f"/api/telegram-media/{item_id}", headers={**h(token), "range": "bytes=0-"})
+    assert r.status_code == 404
+    sessao = db.sessao()
+    try:
+        x = sessao.get(TelegramArquivo, item_id)
+        assert x.status == "pendente" and x.telegram_message_id is None
+    finally:
+        sessao.close()
+
+
+def test_reenvio_apaga_o_video_antigo_depois_do_novo(cliente, monkeypatch):
+    import asyncio
+    import httpx
+    from ovion import db, telegram, telegram_mt
+    from ovion.modelos import TelegramArquivo
+    video = b"v" * 100_000
+
+    def responder(pedido):
+        intervalo = pedido.headers.get("range")
+        if intervalo:
+            a, b = (int(x) for x in intervalo.split("=")[1].split("-"))
+            return httpx.Response(206, headers={"content-type": "video/mp4", "content-range": f"bytes {a}-{b}/{len(video)}"},
+                                  content=video[a:b + 1])
+        return httpx.Response(200, headers={"content-type": "video/mp4", "content-length": str(len(video))}, content=video)
+
+    monkeypatch.setattr(telegram, "_cliente", lambda: httpx.AsyncClient(transport=httpx.MockTransport(responder)))
+    monkeypatch.setattr(telegram, "_url_publica", lambda _url: True)
+    monkeypatch.setattr(telegram_mt, "sondar", lambda url, agente, total=0: telegram_mt.InfoVideo(1280, 536, 60.0, None))
+
+    async def enviar(leitor, info, legenda, nome):
+        while await leitor.read(65536):
+            pass
+        return 99, leitor.tamanho
+
+    apagados = []
+
+    async def apagar(mid):
+        apagados.append(mid)
+
+    monkeypatch.setattr(telegram_mt, "enviar", enviar)
+    monkeypatch.setattr(telegram_mt, "apagar", apagar)
+    sessao = db.sessao()
+    item = TelegramArquivo(conteudo_id="tmdb:movie:972", titulo="Reenvio", categoria="Filmes",
+                           origem_url="http://iptv.example/1.mp4", telegram_file_id="mtproto",
+                           telegram_message_id=7, status="pendente")
+    sessao.add(item)
+    sessao.commit()
+    item_id = item.id
+    sessao.close()
+    asyncio.run(telegram._processar(item_id))
+    sessao = db.sessao()
+    try:
+        x = sessao.get(TelegramArquivo, item_id)
+        assert x.status == "concluido", x.erro
+        assert x.telegram_message_id == 99
+    finally:
+        sessao.close()
+    assert apagados == [7]

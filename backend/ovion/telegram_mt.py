@@ -335,6 +335,17 @@ async def enviar(leitor: LeitorDaOrigem, info: InfoVideo, legenda: str, nome: st
 
 # ───────── Reprodução por trechos ─────────
 
+class VideoSumiu(RuntimeError):
+    """A mensagem do vídeo não existe mais no canal (apagada)."""
+
+
+async def apagar(message_id: int) -> None:
+    """Apaga uma mensagem do canal (o vídeo antigo, depois de reenviado). Precisa de permissão de apagar."""
+    c = await cliente()
+    await c.delete_messages(await canal(), [message_id])
+    _documentos.pop(message_id, None)
+
+
 async def documento(message_id: int, renovar: bool = False):
     """A mensagem do vídeo no canal (com a referência do arquivo, que expira de tempos em tempos)."""
     agora = time.time()
@@ -344,7 +355,7 @@ async def documento(message_id: int, renovar: bool = False):
     c = await cliente()
     mensagem = await c.get_messages(await canal(), ids=message_id)
     if not mensagem or not getattr(mensagem, "document", None):
-        raise RuntimeError("O vídeo não está mais no canal do Telegram.")
+        raise VideoSumiu("O vídeo não está mais no canal do Telegram.")
     _documentos[message_id] = (agora, mensagem)
     return mensagem
 

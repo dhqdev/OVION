@@ -1722,12 +1722,14 @@ function TelegramAdmin() {
         {d.arquivados.length === 0 ? <Vazio texto="Nenhum filme no canal ainda." />
           : filtrados.length === 0 ? <Vazio texto="Nenhum filme com esse nome." />
           : <Rolagem><table className="adm-tabela">
-            <thead><tr><th>Filme</th><th>Categoria</th><th>Tamanho</th><th>Enviado em</th></tr></thead>
+            <thead><tr><th>Filme</th><th>Categoria</th><th>Tamanho</th><th>Enviado em</th><th /></tr></thead>
             <tbody>{filtrados.map((x) => <tr key={x.id}>
               <td data-rotulo="Filme"><strong>{nome(x)}</strong>{x.temporada || x.episodio ? <small className="adm-fraco"> T{x.temporada}E{x.episodio}</small> : null}</td>
               <td data-rotulo="Categoria">{x.categoria}</td>
               <td data-rotulo="Tamanho">{tamanho(x.tamanhoBytes)}</td>
               <td data-rotulo="Enviado em">{dataHora(x.atualizadoEm)}</td>
+              <td><button className="adm-secundario" title="Envia de novo (por exemplo, um vídeo que chegou distorcido). O antigo sai do canal quando o novo ficar pronto."
+                onClick={() => void tentar(() => adminApi.repetirTelegram(x.id), 'Filme na fila para enviar de novo').then(carregar)}>Enviar de novo</button></td>
             </tr>)}</tbody>
           </table></Rolagem>}
       </section>

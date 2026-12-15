@@ -146,6 +146,9 @@ async def reproduzir(arquivo_id: int, req: Request, db: Session = Depends(obter_
         try:
             mensagem = await telegram_mt.documento(message_id)
             tamanho = int(mensagem.document.size)
+        except telegram_mt.VideoSumiu as exc:
+            telegram.voltar_para_fila(arquivo_id, "O vídeo foi apagado do canal; enviando de novo.")
+            raise Erro(404, "Vídeo não está mais no canal do Telegram", "telegram_arquivo") from exc
         except Exception as exc:  # noqa: BLE001
             raise Erro(502, f"Não foi possível abrir o vídeo no Telegram: {telegram._sem_token(str(exc))[:180]}",
                        "telegram_indisponivel") from exc
@@ -174,6 +177,10 @@ async def reproduzir(arquivo_id: int, req: Request, db: Session = Depends(obter_
         primeiro = await partes.__anext__()
     except StopAsyncIteration:
         primeiro = b""
+    except telegram_mt.VideoSumiu as exc:
+        # Apagaram o vídeo no canal: o filme volta para a fila e é enviado de novo quando der.
+        telegram.voltar_para_fila(arquivo_id, "O vídeo foi apagado do canal; enviando de novo.")
+        raise Erro(404, "Vídeo não está mais no canal do Telegram", "telegram_arquivo") from exc
     except Exception as exc:  # noqa: BLE001
         raise Erro(502, f"Não foi possível abrir o vídeo no Telegram: {telegram._sem_token(str(exc))[:180]}",
                    "telegram_indisponivel") from exc

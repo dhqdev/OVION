@@ -387,6 +387,25 @@ async def _abrir_trecho(url: str, inicio: int, fim: int):
         await resp.aclose()
 
 
+def voltar_para_fila(id_: int, motivo: str = "", esquecer_mensagem: bool = True) -> None:
+    """O filme volta para a fila (reenviar). Sem mensagem antiga quando ela já sumiu do canal."""
+    db = sessao()
+    try:
+        item = db.get(TelegramArquivo, id_)
+        if item is None:
+            return
+        item.status = "pendente"
+        item.erro = motivo[:1000]
+        if esquecer_mensagem:
+            item.telegram_message_id = None
+            item.telegram_file_id = ""
+        item.atualizado_em = agora_ms()
+        db.commit()
+        log.info("telegram: #%s de volta para a fila (%s)", id_, motivo or "reenviar")
+    finally:
+        db.close()
+
+
 async def _processar(id_: int) -> None:
     """Envia direto da origem para o canal, em pedaços: nada do vídeo é gravado em disco."""
     db = sessao()
@@ -403,6 +422,8 @@ async def _processar(id_: int) -> None:
         if not item:
             return
         titulo = item.titulo
+        # Reenvio: o vídeo antigo fica no canal até o novo ficar pronto, e aí sai.
+        antigo = item.telegram_message_id
         url = await _origem_final(item.origem_url)
         total = await _tamanho_da_origem(url)
         if total > _LIMITE_BYTES:
@@ -443,6 +464,11 @@ async def _processar(id_: int) -> None:
         item.atualizado_em = agora_ms()
         item.erro = ""
         db.commit()
+        if antigo and antigo != message_id:
+            try:
+                await telegram_mt.apagar(antigo)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("telegram: não deu para apagar o vídeo antigo #%s do canal (%s)", antigo, exc)
         log.info("Mídia arquivada no Telegram: %s (%s bytes, %sx%s, %s)", item.conteudo_id, tamanho, info.largura,
                  info.altura, "índice no começo" if plano.reorganizado else "como veio")
     except asyncio.CancelledError:
