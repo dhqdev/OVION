@@ -1656,10 +1656,10 @@ function TelegramAdmin() {
     {!d ? <EsqueletoLinhas linhas={6} /> : <>
       <section className="adm-bloco" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div>
-          <h3 style={{ margin: 0 }}>Envio para o Telegram {d.ligado ? 'ligado' : 'pausado'}</h3>
+          <h3 style={{ margin: 0 }}>Telegram {d.ligado ? 'ligado' : 'desligado'}</h3>
           <p className="adm-fraco" style={{ margin: '4px 0 0' }}>{d.ligado
-            ? 'Filmes novos assistidos entram na fila e vão para o canal.'
-            : 'Nada novo é enviado. O que já está no canal continua tocando de lá.'}</p>
+            ? 'Filmes novos assistidos vão para o canal, e os que já estão lá tocam de lá.'
+            : 'Nada vai para o canal e nada toca de lá: o app usa só as origens (listas e APIs). O bot também fica parado.'}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <label className="adm-fraco" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Velocidade máxima
@@ -1669,27 +1669,27 @@ function TelegramAdmin() {
             </select>
           </label>
           <button className={d.ligado ? 'adm-secundario' : 'adm-primario'} disabled={salvando}
-            onClick={() => void ajustar({ ligado: !d.ligado }, d.ligado ? 'Envios pausados' : 'Envios ligados')}>
-            {d.ligado ? 'Pausar envios' : 'Ligar envios'}</button>
+            onClick={() => void ajustar({ ligado: !d.ligado }, d.ligado ? 'Telegram desligado' : 'Telegram ligado')}>
+            {d.ligado ? 'Desligar Telegram' : 'Ligar Telegram'}</button>
         </div>
       </section>
       <div className="adm-destaques">
-        <div className="adm-destaque"><span>Telegram</span><strong>{!d.configurado ? 'Incompleto' : d.ligado ? 'Ligado' : 'Pausado'}</strong>
-          <small>{!d.configurado ? `Falta ${d.faltando.join(', ')}` : d.ligado ? 'Enviando sozinho' : 'Nada novo vai para o canal'}</small></div>
+        <div className="adm-destaque"><span>Telegram</span><strong>{!d.configurado ? 'Incompleto' : d.ligado ? 'Ligado' : 'Desligado'}</strong>
+          <small>{!d.configurado ? `Falta ${d.faltando.join(', ')}` : d.ligado ? 'Enviando sozinho' : 'Usando só as origens'}</small></div>
         <div className="adm-destaque"><span>No canal</span><strong>{d.concluidos}</strong></div>
         <div className="adm-destaque"><span>Enviando</span><strong>{d.emAndamento}</strong></div>
         <div className="adm-destaque"><span>Falhas</span><strong>{d.falhas}</strong></div>
       </div>
 
       <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Enviando agora</h3>
-        {d.andamento.length === 0 ? <Vazio texto={d.ligado ? 'Nenhum envio em andamento. Assim que alguém assistir um filme novo da lista, ele aparece aqui.' : 'Envios pausados.'} />
+        {d.andamento.length === 0 ? <Vazio texto={d.ligado ? 'Nenhum envio em andamento. Assim que alguém assistir um filme novo da lista, ele aparece aqui.' : 'Telegram desligado.'} />
           : <div className="adm-lista">{d.andamento.map((x) => {
             const pct = x.tamanhoBytes > 0 ? Math.min(100, Math.round((x.enviadosBytes / x.tamanhoBytes) * 100)) : 0;
             const naFila = x.status === 'pendente';
             return <div key={x.id} className="adm-lista-item" style={{ display: 'block' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                 <strong>{nome(x)}{x.temporada || x.episodio ? <small className="adm-fraco"> · T{x.temporada}E{x.episodio}</small> : null}</strong>
-                <small className="adm-fraco">{naFila ? (d.ligado ? 'Na fila' : 'Pausado') : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
+                <small className="adm-fraco">{naFila ? (d.ligado ? 'Na fila' : 'Parado') : x.enviadosBytes > 0 ? `${tamanho(x.enviadosBytes)} de ${tamanho(x.tamanhoBytes)} · ${pct}%` : 'Preparando…'}</small>
               </div>
               <div className="adm-medidor" style={{ marginTop: 8 }}><i style={{ width: `${naFila ? 0 : pct}%` }} /></div>
             </div>;

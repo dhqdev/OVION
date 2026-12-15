@@ -51,10 +51,10 @@ async def resolver(d: ResolverArquivo, req: Request, db: Session = Depends(obter
         raise Erro(402, "No plano grátis este vídeo não abre. Assine para assistir.", "gratis")
     if not telegram.configurado():
         return {"arquivado": False, "enfileirado": False, "motivo": "telegram_desativado"}
+    # Telegram desligado no painel: nada toca de lá e nada novo é salvo; o app usa só as origens.
+    if not telegram.envio_ligado():
+        return {"arquivado": False, "enfileirado": False, "motivo": "telegram_desligado"}
     item = db.scalar(select(TelegramArquivo).where(TelegramArquivo.conteudo_id == d.conteudoId))
-    # Envios pausados no painel: o que já está no canal continua tocando de lá; nada novo entra.
-    if not telegram.envio_ligado() and not (item and item.status == "concluido" and item.telegram_message_id):
-        return {"arquivado": False, "enfileirado": False, "motivo": "envio_pausado"}
     # O índice é consultado primeiro: conteúdo já arquivado não depende mais da origem atual.
     if item and item.status == "concluido" and item.telegram_file_id:
         return {"arquivado": True, "enfileirado": False, "conteudoId": item.conteudo_id,
@@ -132,6 +132,9 @@ async def reproduzir(arquivo_id: int, req: Request, db: Session = Depends(obter_
         raise Erro(402, "Assinatura inativa", "assinatura")
     if not pode_usar_proxy(db, sessao.usuario):
         raise Erro(402, "No plano grátis este vídeo não abre. Assine para assistir.", "gratis")
+    if not telegram.envio_ligado():
+        # Desligado no meio do filme: erro, e o player volta para a origem sozinho.
+        raise Erro(503, "Telegram desligado no painel", "telegram_desligado")
     item = db.get(TelegramArquivo, arquivo_id)
     if not item or item.status != "concluido" or not item.telegram_message_id:
         raise Erro(404, "Vídeo não encontrado no arquivo Telegram", "telegram_arquivo")

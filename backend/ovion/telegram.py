@@ -23,7 +23,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from sqlalchemy import select, func, update
 
-from . import config as cfg, telegram_mt
+from . import config as cfg, mp4_rapido, telegram_mt
 from .db import sessao, agora_ms
 from .modelos import Ajuste, TelegramArquivo
 
@@ -225,8 +225,14 @@ def ajustar(db, ligado: bool | None = None, limite: int | None = None) -> None:
             db.add(Ajuste(chave=chave, valor=valor))
     db.commit()
     _AJUSTES = (0.0, True, 0)
-    if ligado is False and _ENVIO_ATUAL is not None and not _ENVIO_ATUAL.done():
-        _ENVIO_ATUAL.cancel()
+    if ligado is False:
+        if _ENVIO_ATUAL is not None and not _ENVIO_ATUAL.done():
+            _ENVIO_ATUAL.cancel()
+        # Solta a conexão com o Telegram; ela volta sozinha quando ligar de novo.
+        try:
+            asyncio.get_running_loop().create_task(telegram_mt.fechar())
+        except RuntimeError:
+            pass
 
 
 async def _origem_final(url: str) -> str:
@@ -263,6 +269,52 @@ def _nome_arquivo(titulo: str, url: str) -> str:
     return f"{' '.join(base.split())[:80]}.{ext if ext in ('mp4', 'mkv', 'mov', 'm4v', 'avi', 'webm') else 'mp4'}"
 
 
+async def _tamanho_da_origem(url: str) -> int:
+    async with _cliente().stream("GET", url, headers={"user-agent": _AGENTE, "accept": "*/*", "range": "bytes=0-0"}) as resp:
+        if resp.status_code >= 400:
+            raise RuntimeError(f"A origem respondeu HTTP {resp.status_code}.")
+        intervalo = resp.headers.get("content-range", "")
+        if resp.status_code == 206 and "/" in intervalo:
+            try:
+                return int(intervalo.rsplit("/", 1)[1])
+            except ValueError:
+                pass
+        try:
+            total = int(resp.headers.get("content-length") or 0)
+        except ValueError:
+            total = 0
+    if resp.status_code == 200 and total > 0:
+        return total
+    raise RuntimeError("A origem não informou o tamanho do vídeo; sem ele não dá para enviar sem gravar em disco.")
+
+
+async def _ler_trecho(url: str, inicio: int, fim: int) -> bytes:
+    """Os bytes [inicio, fim] da origem (só serve se ela aceitar Range)."""
+    r = await _cliente().get(url, headers={"user-agent": _AGENTE, "accept": "*/*", "range": f"bytes={inicio}-{fim}"},
+                             timeout=httpx.Timeout(30, read=120))
+    if r.status_code != 206:
+        raise mp4_rapido.SemFaststart(f"a origem não aceita leitura por trechos (HTTP {r.status_code})")
+    return r.content
+
+
+async def _abrir_trecho(url: str, inicio: int, fim: int):
+    """Os bytes [inicio, fim] da origem, aos poucos. O arquivo inteiro (0 até o fim) vale sem Range."""
+    cab = {"user-agent": _AGENTE, "accept": "*/*"}
+    inteiro = inicio == 0
+    if not inteiro:
+        cab["range"] = f"bytes={inicio}-{fim}"
+    async with _cliente().stream("GET", url, headers=cab, timeout=httpx.Timeout(30, read=180)) as resp:
+        if resp.status_code >= 400 or (not inteiro and resp.status_code != 206):
+            raise RuntimeError(f"A origem respondeu HTTP {resp.status_code} ao pedir o trecho {inicio}-{fim}.")
+        faltam = fim - inicio + 1
+        async for bloco in resp.aiter_bytes(512 * 1024):
+            if len(bloco) >= faltam:
+                yield bloco[:faltam]
+                return
+            faltam -= len(bloco)
+            yield bloco
+
+
 async def _processar(id_: int) -> None:
     """Envia direto da origem para o canal, em pedaços: nada do vídeo é gravado em disco."""
     db = sessao()
@@ -280,32 +332,37 @@ async def _processar(id_: int) -> None:
             return
         titulo = item.titulo
         url = await _origem_final(item.origem_url)
-        # Só o cabeçalho e um quadro: largura, altura, duração e miniatura (a proporção certa).
+        total = await _tamanho_da_origem(url)
+        if total > _LIMITE_BYTES:
+            raise RuntimeError(f"O vídeo tem {total // 1024**2} MB; o Telegram aceita até {_LIMITE_BYTES // 1024**2} MB por bot.")
+        # MP4: lê só o índice (moov), põe ele no começo (o Telegram toca sem baixar) e tira dele a
+        # largura/altura de exibição e a duração (a proporção certa). Outro formato vai como está.
+        try:
+            plano = await mp4_rapido.planejar(lambda a, b: _ler_trecho(url, a, b), total)
+        except mp4_rapido.SemFaststart as exc:
+            log.info("telegram: #%s vai sem reorganizar (%s)", id_, exc)
+            plano = mp4_rapido.Plano(total=total, partes=[("src", 0, total - 1)])
+        # Miniatura (e as medidas, se o índice não deu): um quadro lido pela rede.
         try:
             info = await asyncio.wait_for(asyncio.to_thread(telegram_mt.sondar, url, _AGENTE), timeout=90)
         except Exception as exc:  # noqa: BLE001
-            log.warning("telegram: não deu para ler o cabeçalho de #%s (%s); vai sem proporção", id_, exc)
+            log.warning("telegram: sem miniatura para #%s (%s)", id_, exc)
             info = telegram_mt.InfoVideo()
-        async with _cliente().stream("GET", url, headers={"user-agent": _AGENTE, "accept": "*/*"},
-                                     timeout=httpx.Timeout(30, read=180)) as resp:
-            if resp.status_code >= 400:
-                raise RuntimeError(f"A origem respondeu HTTP {resp.status_code}.")
-            try:
-                total = int(resp.headers.get("content-length") or 0)
-            except ValueError:
-                total = 0
-            if total <= 0:
-                raise RuntimeError("A origem não informou o tamanho do vídeo; sem ele não dá para enviar sem gravar em disco.")
-            if total > _LIMITE_BYTES:
-                raise RuntimeError(f"O vídeo tem {total // 1024**2} MB; o Telegram aceita até {_LIMITE_BYTES // 1024**2} MB por bot.")
-            item.tamanho_bytes = total
-            item.atualizado_em = agora_ms()
-            db.commit()
-            PROGRESSO[id_] = (0, total)
-            leitor = telegram_mt.LeitorDaOrigem(resp.aiter_bytes(512 * 1024), total,
-                                               lambda lidos: PROGRESSO.__setitem__(id_, (lidos, total)),
-                                               limite=lambda: limite_mbps() * 125_000)
-            message_id, tamanho = await telegram_mt.enviar(leitor, info, titulo, _nome_arquivo(titulo, url))
+        if plano.largura and plano.altura:
+            info.largura, info.altura = plano.largura, plano.altura
+        if plano.duracao:
+            info.duracao = plano.duracao
+        if not (info.largura and info.altura):
+            raise RuntimeError("Não deu para ler a largura e a altura do vídeo; sem elas ele chegaria distorcido no Telegram.")
+        item.tamanho_bytes = total
+        item.atualizado_em = agora_ms()
+        db.commit()
+        PROGRESSO[id_] = (0, total)
+        partes = mp4_rapido.montar(plano, lambda a, b: _abrir_trecho(url, a, b))
+        leitor = telegram_mt.LeitorDaOrigem(partes, total,
+                                           lambda lidos: PROGRESSO.__setitem__(id_, (lidos, total)),
+                                           limite=lambda: limite_mbps() * 125_000)
+        message_id, tamanho = await telegram_mt.enviar(leitor, info, titulo, _nome_arquivo(titulo, url))
         item = db.get(TelegramArquivo, id_)
         item.telegram_file_id = "mtproto"
         item.telegram_message_id = message_id
@@ -314,7 +371,8 @@ async def _processar(id_: int) -> None:
         item.atualizado_em = agora_ms()
         item.erro = ""
         db.commit()
-        log.info("Mídia arquivada no Telegram: %s (%s bytes, %sx%s)", item.conteudo_id, tamanho, info.largura, info.altura)
+        log.info("Mídia arquivada no Telegram: %s (%s bytes, %sx%s, %s)", item.conteudo_id, tamanho, info.largura,
+                 info.altura, "índice no começo" if plano.reorganizado else "como veio")
     except asyncio.CancelledError:
         # Envio pausado pelo painel (ou app desligando): volta para a fila, do começo.
         db.rollback()
@@ -436,6 +494,9 @@ async def menu_bot() -> None:
     if not cfg.config.telegram_bot_token:
         return
     while True:
+        if not envio_ligado():
+            await asyncio.sleep(10)  # Telegram desligado no painel: o bot também fica parado.
+            continue
         try:
             atualizacoes = await bot("getUpdates", {"offset": _OFFSET, "timeout": 25,
                                                      "allowed_updates": ["message", "callback_query"]})

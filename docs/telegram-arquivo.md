@@ -27,11 +27,18 @@ normal (api.telegram.org) fica só para o menu do bot (`/start`, `/catalogo`).
    destino é um IP público, http ou https.
 3. Lê só o cabeçalho do vídeo pela rede (largura, altura, sample aspect ratio, rotação, duração) e
    tira uma miniatura de um quadro, para o Telegram mostrar o vídeo na proporção certa.
-4. Abre o download da origem e repassa cada pedaço de 512 KB direto para o upload do Telegram.
+4. MP4 (`ovion/mp4_rapido.py`): lê pela rede, por trechos, só os cabeçalhos e o índice (`moov`).
+   Se o índice está no fim (o comum em IPTV), ele vai para o começo durante o envio, com os
+   endereços dos pedaços ajustados: o Telegram toca sem baixar o arquivo inteiro. A largura e a
+   altura de exibição (`tkhd`) e a duração (`mvhd`) saem do índice. Sem largura e altura o envio
+   falha, em vez de chegar distorcido. Outros formatos vão como estão.
+5. Abre o download da origem e repassa cada pedaço de 512 KB direto para o upload do Telegram.
    A origem precisa informar `Content-Length`. Limite: 2000 MB por arquivo. HLS (`.m3u8`) não é
    arquivado, porque sem disco não há como saber o tamanho final.
 
-O painel (aba Telegram) mostra o progresso de cada envio, os que já estão no canal e os que
+O painel (aba Telegram) tem o botão **Desligar/Ligar Telegram**: desligado, nada vai para o canal,
+nada toca de lá e o bot para; o app usa só as origens. Também tem a velocidade máxima de envio.
+Mostra o progresso de cada envio, os que já estão no canal e os que
 falharam, com o motivo e o botão para tentar de novo.
 
 ## Reprodução (`ovion/rotas/telegram_media.py`)

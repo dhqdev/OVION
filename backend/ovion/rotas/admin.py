@@ -317,7 +317,7 @@ class AjustesTelegram(BaseModel):
 
 
 @rotas.post("/telegram/ajustes")
-def telegram_ajustes(d: AjustesTelegram, _: Usuario = Depends(admin_atual),
+async def telegram_ajustes(d: AjustesTelegram, _: Usuario = Depends(admin_atual),
                      db: Session = Depends(obter_db)) -> dict:
     """Liga/pausa os envios para o Telegram e define a velocidade máxima de envio."""
     telegram.ajustar(db, ligado=d.ligado, limite=d.limiteMbps)

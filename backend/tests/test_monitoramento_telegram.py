@@ -328,8 +328,12 @@ def test_processar_envia_direto_da_origem_sem_disco(cliente, monkeypatch, tmp_pa
     video = b"v" * (3 * 1024 * 1024 + 7)
 
     def responder(pedido: httpx.Request) -> httpx.Response:
-        if pedido.headers.get("range") == "bytes=0-0":
-            return httpx.Response(206, headers={"content-type": "video/mp4"}, content=b"v")
+        intervalo = pedido.headers.get("range")
+        if intervalo:
+            a, b = (int(x) for x in intervalo.split("=")[1].split("-"))
+            return httpx.Response(206, headers={"content-type": "video/mp4",
+                                                "content-range": f"bytes {a}-{b}/{len(video)}"},
+                                  content=video[a:b + 1])
         return httpx.Response(200, headers={"content-type": "video/mp4", "content-length": str(len(video))},
                               content=video)
 
@@ -388,7 +392,7 @@ def test_pausar_no_painel_para_envios_e_nao_enfileira(cliente, monkeypatch):
     resp = cliente.post("/api/telegram-media/resolve", headers=h(token), json={
         "conteudoId": "tmdb:movie:950", "titulo": "Pausado", "categoria": "Filmes",
         "origemUrl": "http://media.example/1.mp4"})
-    assert resp.json()["motivo"] == "envio_pausado"
+    assert resp.json()["motivo"] == "telegram_desligado"
     r = cliente.post("/api/admin/telegram/ajustes", headers=h(token), json={"ligado": True, "limiteMbps": 0})
     assert r.json()["ligado"] is True and r.json()["limiteMbps"] == 0
 
@@ -466,3 +470,82 @@ def test_pausar_interrompe_o_envio_e_devolve_para_a_fila(cliente, monkeypatch):
     assert sessao.get(TelegramArquivo, item_id).status == "pendente"
     telegram.ajustar(sessao, ligado=True)
     sessao.close()
+
+
+def _mp4_de_teste(caminho, largura=640, altura=272, quadros=50, faststart=False):
+    import av
+    import pytest
+    np = pytest.importorskip("numpy")
+    opcoes = {"movflags": "+faststart"} if faststart else {}
+    with av.open(str(caminho), "w", format="mp4", options=opcoes) as saida:
+        s = saida.add_stream("mpeg4", rate=25)
+        s.codec_context.width, s.codec_context.height, s.codec_context.pix_fmt = largura, altura, "yuv420p"
+        for i in range(quadros):
+            img = np.zeros((altura, largura, 3), dtype=np.uint8)
+            img[:, : (i * 7) % largura] = 200
+            for pacote in s.encode(av.VideoFrame.from_ndarray(img, format="rgb24")):
+                saida.mux(pacote)
+        for pacote in s.encode():
+            saida.mux(pacote)
+    return caminho.read_bytes()
+
+
+def _quadros(caminho):
+    import av
+    with av.open(str(caminho)) as entrada:
+        return [q.to_ndarray(format="gray").sum() for q in entrada.decode(video=0)]
+
+
+def test_faststart_pela_rede_poe_o_moov_no_comeco_sem_mudar_o_video(tmp_path):
+    import asyncio
+    from ovion import mp4_rapido
+    original = _mp4_de_teste(tmp_path / "fim.mp4")
+    assert original.index(b"moov") > original.index(b"mdat")  # o caso de IPTV: índice no fim
+    pedidos = []
+
+    async def ler(a, b):
+        pedidos.append((a, b))
+        return original[a:b + 1]
+
+    async def abrir(a, b):
+        for i in range(a, b + 1, 1000):
+            yield original[i:min(b + 1, i + 1000)]
+
+    async def montar():
+        plano = await mp4_rapido.planejar(ler, len(original))
+        return plano, b"".join([p async for p in mp4_rapido.montar(plano, abrir)])
+
+    plano, saida = asyncio.run(montar())
+    assert plano.reorganizado and len(saida) == len(original)
+    assert saida.index(b"moov") < saida.index(b"mdat")
+    assert (plano.largura, plano.altura) == (640, 272) and 1.5 < plano.duracao < 2.5
+    # Só cabeçalhos e o moov foram lidos por trecho; o filme em si vai pelo abrir().
+    assert sum(b - a + 1 for a, b in pedidos) < 64 * 1024
+    (tmp_path / "comeco.mp4").write_bytes(saida)
+    assert _quadros(tmp_path / "comeco.mp4") == _quadros(tmp_path / "fim.mp4")
+
+
+def test_faststart_mantem_arquivo_que_ja_esta_certo(tmp_path):
+    import asyncio
+    from ovion import mp4_rapido
+    original = _mp4_de_teste(tmp_path / "ok.mp4", 320, 240, faststart=True)
+
+    async def ler(a, b):
+        return original[a:b + 1]
+
+    plano = asyncio.run(mp4_rapido.planejar(ler, len(original)))
+    assert not plano.reorganizado and plano.partes == [("src", 0, len(original) - 1)]
+    assert (plano.largura, plano.altura) == (320, 240)
+
+
+def test_faststart_recusa_o_que_nao_e_mp4():
+    import asyncio
+    import pytest
+    from ovion import mp4_rapido
+    dados = b"\x1aE\xdf\xa3" + b"\x00" * 100  # começo de um MKV
+
+    async def ler(a, b):
+        return dados[a:b + 1]
+
+    with pytest.raises(mp4_rapido.SemFaststart):
+        asyncio.run(mp4_rapido.planejar(ler, len(dados)))
