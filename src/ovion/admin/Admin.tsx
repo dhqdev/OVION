@@ -16,7 +16,7 @@ import { IconePolegar } from '../../components/Avaliar';
 import {
   type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento,
+  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento, type PainelTelegram,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -28,7 +28,7 @@ import { COR, ORDEM_CATEGORIAS } from './cores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'monitoramento' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores';
+type Aba = 'painel' | 'monitoramento' | 'telegram' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -37,6 +37,7 @@ const IC = {
 const Icone = {
   painel: <svg {...IC}><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg>,
   monitoramento: <svg {...IC}><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>,
+  telegram: <svg {...IC}><path d="m21 3-7.2 18-4.1-7.1L3 10.1 21 3Z" /><path d="m9.7 13.9 4.4-4.4" /></svg>,
   mensagens: <svg {...IC}><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.3 9.3 0 0 1-3.9-.8L3 20.5l1.4-4.3A8 8 0 0 1 3 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z" /></svg>,
   usuarios: <svg {...IC}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></svg>,
   pagamentos: <svg {...IC}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>,
@@ -95,6 +96,7 @@ function Rolagem({ children }: { children: ReactNode }) {
 const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: ReactNode }[] = [
   { id: 'painel', nome: 'Painel', descricao: 'Números do negócio', grupo: 'Geral', icone: Icone.painel },
   { id: 'monitoramento', nome: 'Monitoramento', descricao: 'Saúde e desempenho do servidor', grupo: 'Geral', icone: Icone.monitoramento },
+  { id: 'telegram', nome: 'Telegram', descricao: 'Arquivo e catálogo de mídia', grupo: 'Integrações', icone: Icone.telegram },
   { id: 'mensagens', nome: 'Mensagens', descricao: 'Chat com os clientes', grupo: 'Clientes', icone: Icone.mensagens },
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
   { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Pix e comprovantes', grupo: 'Clientes', icone: Icone.pagamentos },
@@ -1630,6 +1632,63 @@ function MonitoramentoAdmin() {
   </>;
 }
 
+
+function TelegramAdmin() {
+  const [d, setD] = useState<PainelTelegram | null>(null);
+  const [conteudoId, setConteudoId] = useState('');
+  const [titulo, setTitulo] = useState('');
+  const [categoria, setCategoria] = useState('Filmes');
+  const [origemUrl, setOrigemUrl] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const carregar = useCallback(() => { void tentar(adminApi.telegram).then((x) => x && setD(x)); }, []);
+  useEffect(() => { carregar(); const t = window.setInterval(carregar, 10000); return () => window.clearInterval(t); }, [carregar]);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault(); setOcupado(true);
+    try {
+      const resultado = await tentar(() => adminApi.arquivarTelegram({ conteudoId, titulo, categoria, origemUrl }), 'Vídeo adicionado à fila de arquivamento');
+      if (resultado) { setConteudoId(''); setTitulo(''); setOrigemUrl(''); carregar(); }
+    } finally { setOcupado(false); }
+  };
+  return <>
+    <div className="adm-barra"><p className="adm-fraco">Arquivo de mídia autorizada no Telegram. Atualização automática da biblioteca.</p>
+      <button className="adm-secundario" onClick={carregar}>Atualizar</button></div>
+    {!d ? <EsqueletoLinhas linhas={6} /> : <>
+      <div className="adm-destaques">
+        <div className="adm-destaque"><span>Configuração</span><strong>{d.configurado ? 'Conectado' : 'Pendente'}</strong><small>{d.botConfigurado ? 'Bot configurado' : 'Falta token'} · {d.canalConfigurado ? 'Canal configurado' : 'Falta canal'}</small></div>
+        <div className="adm-destaque"><span>Arquivados</span><strong>{d.concluidos}</strong></div>
+        <div className="adm-destaque"><span>Na fila</span><strong>{d.pendentes}</strong></div>
+        <div className="adm-destaque"><span>Falhas</span><strong>{d.falhas}</strong></div>
+      </div>
+      {!d.configurado && <section className="adm-bloco" style={{ marginTop: 16 }}>
+        <h3>Configuração necessária</h3>
+        <p className="adm-fraco">Defina OVION_TELEGRAM_BOT_TOKEN, OVION_TELEGRAM_CHANNEL_ID e OVION_TELEGRAM_ALLOWED_HOSTS no ambiente do container. Adicione o bot como administrador do canal com permissão para publicar.</p>
+      </section>}
+      <div className="adm-duas" style={{ marginTop: 16 }}>
+        <section className="adm-bloco"><h3>Adicionar vídeo ao arquivo</h3>
+          <p className="adm-fraco">Use somente URLs HTTPS de conteúdo que você tem autorização para armazenar.</p>
+          <form className="adm-form" onSubmit={enviar}>
+            <Campo rotulo="Identificador único (opcional)"><input maxLength={180} value={conteudoId} onChange={(e) => setConteudoId(e.target.value)} /></Campo>
+            <Campo rotulo="Título"><input required maxLength={300} value={titulo} onChange={(e) => setTitulo(e.target.value)} /></Campo>
+            <Campo rotulo="Categoria"><input required maxLength={80} value={categoria} onChange={(e) => setCategoria(e.target.value)} /></Campo>
+            <Campo rotulo="URL HTTPS do arquivo MP4"><input required type="url" value={origemUrl} onChange={(e) => setOrigemUrl(e.target.value)} placeholder="https://midia.exemplo.com/video.mp4" /></Campo>
+            <div className="adm-acoes"><button className="adm-primario" disabled={ocupado || !d.configurado}>{ocupado ? 'Adicionando…' : 'Adicionar à fila'}</button></div>
+          </form>
+        </section>
+        <section className="adm-bloco"><h3>Bot Telegram</h3>
+          <p className="adm-fraco">Após configurar o bot e iniciar o serviço, envie /start ou /catalogo em uma conversa privada para consultar as categorias e encaminhar os vídeos arquivados.</p>
+          <p className="adm-fraco">Para arquivos acima do limite da Bot API hospedada, configure um Telegram Local Bot API Server.</p>
+        </section>
+      </div>
+      <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Biblioteca recente</h3>
+        {d.itens.length === 0 ? <Vazio texto="Nenhum vídeo cadastrado no arquivo." /> : <Rolagem><table className="adm-tabela">
+          <thead><tr><th>Conteúdo</th><th>Categoria</th><th>Status</th><th>Tamanho</th><th>Atualizado</th><th /></tr></thead>
+          <tbody>{d.itens.map((x) => <tr key={x.id}><td><strong>{x.titulo}</strong><small className="adm-fraco adm-mono">{x.conteudoId}</small>{x.erro && <small className="adm-erro">{x.erro}</small>}</td><td>{x.categoria}</td><td>{x.status}</td><td>{tamanho(x.tamanhoBytes)}</td><td>{dataHora(x.atualizadoEm)}</td><td>{x.status === 'falhou' && <button className="adm-secundario" onClick={() => void tentar(() => adminApi.repetirTelegram(x.id), 'Vídeo recolocado na fila').then(carregar)}>Tentar novamente</button>}</td></tr>)}</tbody>
+        </table></Rolagem>}
+      </section>
+    </>}
+  </>;
+}
+
 function Provedores() {
   const [d, setD] = useState<PainelProvedores | null>(null);
   const carregar = useCallback(() => { void tentar(adminApi.provedores).then((r) => r && setD(r)); }, []);
@@ -2634,6 +2693,7 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
         <div className="adm-conteudo">
           {rota.aba === 'painel' && <Painel r={resumo} irPara={irPara} />}
           {rota.aba === 'monitoramento' && <MonitoramentoAdmin />}
+          {rota.aba === 'telegram' && <TelegramAdmin />}
           {rota.aba === 'mensagens' && (
             <Mensagens usuario={rota.usuario} aoMudarNaoLidas={setChatNaoLidas}
               abrir={(id) => irPara({ aba: 'mensagens', usuario: id })}

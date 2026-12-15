@@ -13,11 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import atualizacao, avisos, chat, pix, uso
+from .. import atualizacao, avisos, chat, pix, uso, telegram
 from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
-from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Pagamento, Plano, Reproducao, Sessao, UsoDiario, Usuario
+from ..modelos import PAPEIS, STATUS_ASSINATURA, Acesso, Assinatura, DadosDaConta, Pagamento, Plano, Reproducao, Sessao, TelegramArquivo, UsoDiario, Usuario
 from ..seguranca import hash_senha, senha_fraca
 from ..servicos import (DIA_MS, REPRODUCAO_VALE_MS, apagar_usuario_e_rastros, aprovar_pagamento, assinatura_json, assinatura_vigente, conta_json, criar_sessao, email_valido, esquecer_aparelhos, liberado,
                         normalizar_email, plano_json, registrar_acesso, ultima_assinatura, valor_da_assinatura)
@@ -112,6 +112,15 @@ class Ajustes(BaseModel):
     diasDeTeste: int | None = Field(default=None, ge=0, le=30)
     mpToken: str | None = Field(default=None, max_length=200)
     mpSegredo: str | None = Field(default=None, max_length=200)
+
+
+class ArquivarTelegram(BaseModel):
+    conteudoId: str | None = Field(default=None, max_length=180)
+    titulo: str = Field(min_length=1, max_length=300)
+    categoria: str = Field(default="Filmes", max_length=80)
+    origemUrl: str = Field(min_length=8, max_length=4000)
+    temporada: int = Field(default=0, ge=0, le=99)
+    episodio: int = Field(default=0, ge=0, le=999)
 
 
 class Recusar(BaseModel):
@@ -280,6 +289,53 @@ def monitoramento(_: Usuario = Depends(admin_atual), db: Session = Depends(obter
         "disco": {"totalBytes": disco.total, "usadoBytes": disco.used, "livreBytes": disco.free,
                   "percentual": round(disco.used / disco.total * 100, 1) if disco.total else 0},
     }
+
+
+
+
+@rotas.post("/telegram/{arquivo_id}/retry")
+def telegram_repetir(arquivo_id: int, _: Usuario = Depends(admin_atual),
+                     db: Session = Depends(obter_db)) -> dict:
+    item = db.get(TelegramArquivo, arquivo_id)
+    if not item:
+        raise Erro(404, "Vídeo não encontrado no arquivo.", "telegram_nao_encontrado")
+    if item.status != "falhou":
+        raise Erro(409, "Só é possível repetir itens que falharam.", "telegram_status")
+    item.status, item.erro, item.atualizado_em = "pendente", "", agora_ms()
+    db.commit()
+    return {"ok": True, "status": item.status}
+
+
+@rotas.get("/telegram")
+def telegram_painel(_: Usuario = Depends(admin_atual), db: Session = Depends(obter_db)) -> dict:
+    return telegram.resumo(db)
+
+
+@rotas.post("/telegram/arquivar")
+def telegram_arquivar(d: ArquivarTelegram, _: Usuario = Depends(admin_atual),
+                      db: Session = Depends(obter_db)) -> dict:
+    if not telegram.configurado():
+        raise Erro(400, "Configure OVION_TELEGRAM_BOT_TOKEN e OVION_TELEGRAM_CHANNEL_ID no servidor.", "telegram_config")
+    from urllib.parse import urlsplit
+    p = urlsplit(d.origemUrl)
+    if p.scheme != "https" or not p.hostname or p.username or p.password:
+        raise Erro(400, "A origem precisa ser uma URL HTTPS pública de um vídeo autorizado.", "origem_url")
+    conteudo_id = telegram.gerar_id_conteudo(d.titulo, d.categoria, d.temporada, d.episodio, d.conteudoId)
+    item = db.scalar(select(TelegramArquivo).where(TelegramArquivo.conteudo_id == conteudo_id))
+    if item and item.status == "concluido":
+        return {"ok": True, "existente": True, "item": {"id": item.id, "conteudoId": item.conteudo_id, "status": item.status}}
+    if item:
+        item.titulo, item.categoria, item.origem_url = d.titulo, d.categoria, d.origemUrl
+        item.temporada, item.episodio = d.temporada, d.episodio
+        item.status, item.erro, item.atualizado_em = "pendente", "", agora_ms()
+    else:
+        item = TelegramArquivo(conteudo_id=conteudo_id, titulo=d.titulo, categoria=d.categoria,
+                               origem_url=d.origemUrl, temporada=d.temporada, episodio=d.episodio,
+                               status="pendente")
+        db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"ok": True, "existente": False, "item": {"id": item.id, "conteudoId": item.conteudo_id, "status": item.status}}
 
 
 # ───────────── painel ─────────────

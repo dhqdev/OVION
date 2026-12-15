@@ -331,3 +331,24 @@ class AnuncioDia(Base):
     completos: Mapped[int] = mapped_column(Integer, default=0)
     cliques: Mapped[int] = mapped_column(Integer, default=0)
     falhas: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TelegramArquivo(Base):
+    """Índice persistente dos vídeos autorizados arquivados no Telegram."""
+    __tablename__ = "telegram_arquivos"
+    __table_args__ = (UniqueConstraint("conteudo_id", name="uq_telegram_conteudo"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conteudo_id: Mapped[str] = mapped_column(String(180), index=True)
+    titulo: Mapped[str] = mapped_column(String(300), default="")
+    categoria: Mapped[str] = mapped_column(String(80), default="Filmes", index=True)
+    temporada: Mapped[int] = mapped_column(Integer, default=0)
+    episodio: Mapped[int] = mapped_column(Integer, default=0)
+    origem_url: Mapped[str] = mapped_column(Text, default="")
+    telegram_file_id: Mapped[str] = mapped_column(String(300), default="")
+    telegram_message_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tamanho_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    status: Mapped[str] = mapped_column(String(24), default="pendente", index=True)
+    erro: Mapped[str] = mapped_column(Text, default="")
+    criado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)
+    atualizado_em: Mapped[int] = mapped_column(BigInteger, default=agora_ms)

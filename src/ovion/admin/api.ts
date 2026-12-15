@@ -167,10 +167,23 @@ export interface Monitoramento {
   disco: { totalBytes: number; usadoBytes: number; livreBytes: number; percentual: number };
 }
 
+export interface TelegramArquivoAdmin {
+  id: number; conteudoId: string; titulo: string; categoria: string; status: string;
+  tamanhoBytes: number; erro: string; telegramMessageId: number | null; atualizadoEm: number;
+}
+export interface PainelTelegram {
+  configurado: boolean; botConfigurado: boolean; canalConfigurado: boolean; dominiosPermitidosConfigurados: boolean; total: number;
+  concluidos: number; pendentes: number; falhas: number; itens: TelegramArquivoAdmin[];
+}
+
 export const adminApi = {
   atualizacao: (forcar = false) => chamarConta<Atualizacao>('GET', `/api/admin/atualizacao${q({ forcar: forcar || undefined })}`),
   aplicarAtualizacao: () => chamarConta<{ ok: boolean }>('POST', '/api/admin/atualizacao/aplicar'),
   resumo: () => chamarConta<Resumo>('GET', '/api/admin/resumo'),
+  telegram: () => chamarConta<PainelTelegram>('GET', '/api/admin/telegram'),
+  arquivarTelegram: (d: { conteudoId: string; titulo: string; categoria: string; origemUrl: string; temporada?: number; episodio?: number }) =>
+    chamarConta<{ ok: boolean; existente: boolean; item: { id: number; conteudoId: string; status: string } }>('POST', '/api/admin/telegram/arquivar', d),
+  repetirTelegram: (id: number) => chamarConta<{ ok: boolean; status: string }>('POST', `/api/admin/telegram/${id}/retry`),
   monitoramento: () => chamarConta<Monitoramento>('GET', '/api/admin/monitoramento'),
   graficos: (dias = 30) => chamarConta<Graficos>('GET', `/api/admin/graficos${q({ dias })}`),
   usuarios: (busca = '', situacao = '') => chamarConta<{ usuarios: Usuario[] }>('GET', `/api/admin/usuarios${q({ q: busca, situacao })}`),
