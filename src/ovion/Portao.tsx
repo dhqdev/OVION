@@ -14,6 +14,8 @@ import { PorQr } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { PagarComPix } from './PagarComPix';
+import { EscolherPlano } from './EscolherPlano';
+import { usePlanosPagos } from './planosPagos';
 import { abrirChat } from '../chat/estado';
 import { buildQrSvg } from '../utils/qrCode';
 import { useAlturaDoTeclado, useCelular } from '../plataforma/teclado';
@@ -121,36 +123,58 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   const a = conta.assinatura;
   const [info, setInfo] = useState<InfoDoServidor | null>(null);
   useEffect(() => { void infoDoServidor().then(setInfo); }, []);
+  const { planos } = usePlanosPagos();
+  // Primeiro os planos do painel em cartões; escolhido um, o Pix desse plano.
+  const [escolhido, setEscolhido] = useState<number | null>(null);
+  const auto = !!info?.pixAutomatico;
+  const como = auto
+    ? 'Escolha um plano e pague com Pix: o acesso libera sozinho assim que o banco confirmar.'
+    : 'Escolha um plano, pague com Pix e anexe o comprovante para liberar.';
   let titulo = 'Seu acesso está bloqueado';
-  let texto = 'Pague com Pix e anexe o comprovante para liberar, ou fale com o suporte pelo chat.';
+  let texto = `${como} Dúvidas? Fale com o suporte pelo chat.`;
   let podePagar = conta.ativo;
   if (!conta.ativo) { titulo = 'Conta suspensa'; texto = 'Esta conta foi suspensa pelo administrador. Fale com o suporte pelo chat para reativar.'; }
-  else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu dia grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para continuar assistindo.`; }
-  else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. Pague com Pix e anexe o comprovante para renovar.`; }
+  else if (a?.teste && a.situacao === 'vencida') { titulo = 'Seu dia grátis acabou'; texto = `O teste terminou em ${dataBr(a.expiraEm)}. ${como}`; }
+  else if (a?.situacao === 'vencida') { titulo = 'Sua assinatura venceu'; texto = `Venceu em ${dataBr(a.expiraEm)}. ${como}`; }
   else if (a?.situacao === 'suspensa') { titulo = 'Assinatura suspensa'; texto = 'Fale com o suporte pelo chat para reativar.'; podePagar = false; }
-  else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = 'Pague com Pix para assinar de novo ou fale com o suporte.'; }
+  else if (a?.situacao === 'cancelada') { titulo = 'Assinatura cancelada'; texto = `Para assinar de novo: ${como.charAt(0).toLowerCase()}${como.slice(1)}`; }
   else if (a?.situacao === 'agendada') { titulo = 'Assinatura agendada'; texto = `Seu acesso começa em ${dataBr(a.inicioEm)}.`; podePagar = false; }
   const comPix = podePagar && !!info?.pix && !conta.peloAdmin;
+  // O admin vendo como o cliente vê os mesmos cartões, sem gerar cobrança.
+  const previa = podePagar && !!info?.pix && !!conta.peloAdmin;
+  const comPlanos = planos.length > 1;
+  const suporte = info && (ehTv() ? (
+    // Na TV não tem chat: o QR abre a conversa no celular (mesma conta).
+    <ChatPeloCelular />
+  ) : (
+    <button type="button" className="ovion-botao ovion-botao-link" onClick={abrirChat}>
+      Falar com o suporte
+    </button>
+  ));
   return (
     <div className="ovion-tela">
-      <div className="ovion-cartao ovion-cartao-assinatura">
+      <div className={`ovion-cartao ovion-cartao-assinatura${((comPix && escolhido === null) || previa) && comPlanos ? ' com-planos' : ''}`}>
         <div className="ovion-assin-info">
           <MarcaOvion tamanho={56} />
           <h1>{titulo}</h1>
           <p className="ovion-sub">{texto}</p>
         </div>
         {comPix ? (
-          <PagarComPix />
-        ) : (
-          info && (ehTv() ? (
-            // Na TV não tem chat: o QR abre a conversa no celular (mesma conta).
-            <ChatPeloCelular />
+          comPlanos && escolhido === null ? (
+            <div className="px">
+              <EscolherPlano planos={planos} atualId={a && !a.teste ? a.plano?.id : null} aoEscolher={(p) => setEscolhido(p.id)} />
+              {!ehTv() && <button type="button" className="px-zap" onClick={abrirChat}>Falar com o suporte</button>}
+            </div>
           ) : (
-            <button type="button" className="ovion-botao ovion-botao-link" onClick={abrirChat}>
-              Falar com o suporte
-            </button>
-          ))
-        )}
+            <PagarComPix key={escolhido ?? 0} planoFixo={escolhido ?? undefined}
+              aoTrocarPlano={comPlanos ? () => setEscolhido(null) : undefined} />
+          )
+        ) : previa && comPlanos ? (
+          <div className="px">
+            <EscolherPlano planos={planos} previa />
+            <p className="pl-previa">Prévia: é isto que o cliente vê. Ao escolher, ele recebe o QR do Pix desse plano.</p>
+          </div>
+        ) : suporte}
         <div className="ovion-assin-rodape">
           <p className="ovion-quem">Conectado como <strong>{conta.email}</strong></p>
           <button className="ovion-link" onClick={aoConferir}>Já fui liberado? Conferir de novo</button>

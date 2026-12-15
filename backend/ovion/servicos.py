@@ -203,15 +203,18 @@ def dar_teste_gratis(db: Session, u: Usuario) -> Assinatura | None:
 DIAS_PARA_RENOVAR = 2
 
 
-def motivo_para_esperar_comprovante(db: Session, u: Usuario, agora: int | None = None) -> str | None:
-    """None se o cliente já pode mandar o comprovante; senão, o porquê. O teste grátis, quem venceu
-    e quem não tem assinatura mandam quando quiserem."""
+def motivo_para_esperar_comprovante(db: Session, u: Usuario, agora: int | None = None,
+                                    plano_id: int | None = None) -> str | None:
+    """None se o cliente já pode mandar o comprovante; senão, o porquê. O teste grátis, quem venceu,
+    quem não tem assinatura e quem está trocando de plano (plano_id diferente do atual) mandam quando quiserem."""
     agora = agora or agora_ms()
     vig = assinatura_vigente(db, u, agora)
     if vig is None or vig.teste:
         return None
     if vig.expira_em is None:
         return "Sua assinatura não vence: não precisa mandar comprovante."
+    if plano_id is not None and vig.plano_id is not None and plano_id != vig.plano_id:
+        return None
     if vig.expira_em - agora > DIAS_PARA_RENOVAR * DIA_MS:
         return (f"Ainda não é hora de renovar: o comprovante pode ser mandado quando faltarem "
                 f"{DIAS_PARA_RENOVAR} dias ou menos para a assinatura vencer.")

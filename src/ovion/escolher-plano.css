@@ -1,0 +1,42 @@
+/* Cartões dos planos (tela de bloqueio e Ajustes › Assinatura › Trocar de plano). */
+.pl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; width: 100%; text-align: left; }
+.pl-cartao {
+  position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 14px; border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: #e6e9f5;
+  animation: pl-entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.pl-cartao:hover { transform: translateY(-2px); border-color: rgba(167, 139, 250, 0.5); }
+.pl-cartao.destaque { border-color: rgba(167, 139, 250, 0.7); background: linear-gradient(160deg, rgba(167, 139, 250, 0.18), rgba(79, 227, 208, 0.06)); }
+.pl-cartao.atual { border-style: dashed; }
+.pl-selo {
+  position: absolute; top: -9px; right: 12px; padding: 2px 9px; border-radius: 999px; font-size: 0.68rem; font-weight: 800;
+  letter-spacing: 0.02em; color: #1b1033; background: linear-gradient(135deg, #c4b5fd, #4fe3d0);
+}
+.pl-selo.atual { left: 12px; right: auto; background: #e6e9f5; }
+.pl-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pl-nome { font-size: 1rem; color: #fff; }
+.pl-dur { font-size: 0.76rem; color: #a3acc8; white-space: nowrap; }
+.pl-preco { display: flex; flex-direction: column; gap: 2px; }
+.pl-preco strong { font-size: 1.45rem; color: #fff; letter-spacing: -0.01em; }
+.pl-preco small { font-size: 0.76rem; color: #86efac; }
+.pl-itens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 0.8rem; color: #b6c0dc; flex: 1; }
+.pl-itens li { display: flex; align-items: center; gap: 6px; }
+.pl-itens li svg { width: 15px; height: 15px; flex: none; opacity: 0.8; }
+.pl-desc { color: #a3acc8; line-height: 1.35; }
+.pl-botao {
+  width: 100%; min-height: 42px; border-radius: 11px; border: 1px solid rgba(167, 139, 250, 0.5);
+  background: rgba(167, 139, 250, 0.1); color: #fff; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+}
+.pl-botao.principal { border: 0; background: var(--ovion-gradiente, linear-gradient(135deg, #a78bfa, #7c3aed)); }
+.pl-botao:disabled { opacity: 0.55; cursor: default; }
+.pl-botao:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pl-previa { margin: 0; font-size: 0.82rem; color: #fde68a; text-align: center; }
+.px-trocar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.86rem; color: #b6c0dc; }
+.px-trocar strong { color: #fff; }
+@keyframes pl-entra { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-cartao { animation: none; transition: none; } }
+.modo-tv .pl-cartao { padding: 22px 18px; }
+.modo-tv .pl-preco strong { font-size: 1.8rem; }
+.modo-tv .pl-botao { min-height: 56px; font-size: 1.1rem; }
+.modo-tv .pl-botao.dpad-focused { outline: 4px solid #4fe3d0; outline-offset: 3px; }

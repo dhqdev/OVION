@@ -328,10 +328,11 @@ async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db
     if s.por_admin_id is not None:
         raise Erro(403, "Entrando como o cliente, não dá para mandar comprovante por ele", "admin")
     u = s.usuario
-    if (espera := motivo_para_esperar_comprovante(db, u)):
-        raise Erro(409, espera, "cedo")
     j = await corpo(req, MAX_COMPROVANTE * 4 // 3 + 64 * 1024)
     p = _plano_para_pagar(db, j.get("planoId"))
+    # Trocar de plano não espera a janela da renovação.
+    if (espera := motivo_para_esperar_comprovante(db, u, plano_id=p.id)):
+        raise Erro(409, espera, "cedo")
     tipo = str(j.get("tipo", "")).lower()
     if tipo == "image/jpg":
         tipo = "image/jpeg"

@@ -63,9 +63,16 @@ async function prepararArquivo(f: File): Promise<{ arquivo: string; tipo: string
   }
 }
 
-export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; aoEnviar?: () => void }) {
+export function PagarComPix({ semContato, aoEnviar, planoFixo, aoTrocarPlano }: {
+  semContato?: boolean;
+  aoEnviar?: () => void;
+  /** O plano já escolhido nos cartões (EscolherPlano): sem a fileira de planos aqui. */
+  planoFixo?: number;
+  /** "Trocar de plano": volta para os cartões. */
+  aoTrocarPlano?: () => void;
+}) {
   const [planos, setPlanos] = useState<PlanoPublico[]>([]);
-  const [planoId, setPlanoId] = useState<number | undefined>();
+  const [planoId, setPlanoId] = useState<number | undefined>(planoFixo);
   const [pix, setPix] = useState<PixGerado | null>(null);
   const [indisponivel, setIndisponivel] = useState('');
   const [pagamentos, setPagamentos] = useState<PagamentoOvion[]>([]);
@@ -194,7 +201,13 @@ export function PagarComPix({ semContato, aoEnviar }: { semContato?: boolean; ao
         <p className="px-texto">{indisponivel}</p>
       ) : (
         <>
-          {planos.length > 1 && (
+          {aoTrocarPlano && pix && (
+            <div className="px-trocar">
+              <span>Plano <strong>{pix.planoNome}</strong></span>
+              <button type="button" className="px-link" onClick={aoTrocarPlano}>Trocar de plano</button>
+            </div>
+          )}
+          {planos.length > 1 && !aoTrocarPlano && (
             <div className="px-planos" role="radiogroup" aria-label="Plano">
               {planos.map((p) => {
                 const marcado = (pix?.planoId ?? planoId) === p.id;

@@ -605,7 +605,10 @@ export interface PagamentoOvion {
  * O servidor confere o mesmo número (DIAS_PARA_RENOVAR em backend/ovion/servicos.py).
  */
 export const DIAS_PARA_RENOVAR = 2;
-export interface PlanoPublico { id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number }
+export interface PlanoPublico {
+  id: number; nome: string; descricao: string; precoCentavos: number; duracaoDias: number;
+  maxAparelhos?: number; maxPerfis?: number;
+}
 
 export async function planosPublicos(): Promise<PlanoPublico[]> {
   const j = await api('GET', '/v1/planos', undefined, null);

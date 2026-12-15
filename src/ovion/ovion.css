@@ -257,3 +257,7 @@
 /* Na TV o QR precisa de altura: a marca grande sai e o título fica menor. */
 .modo-tv .ovion-cartao.ovion-cartao-qr > svg:first-child, .modo-tv .ovion-cartao.ovion-cartao-qr .ovion-nome { display: none; }
 .modo-tv .ovion-cartao.ovion-cartao-qr .ovion-opcoes:empty { display: none; }
+
+/* Com os cartões dos planos, a tela de bloqueio alarga para caberem lado a lado. */
+.ovion-cartao-assinatura.com-planos { max-width: 760px; }
+.modo-tv .ovion-cartao-assinatura.com-planos { max-width: 1560px; }

@@ -14,6 +14,8 @@ import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { abrirEscolha, assinar, ativo, sairDoPerfil, versaoAtual } from '../perfis/perfis';
 import { PagarComPix } from './PagarComPix';
+import { EscolherPlano } from './EscolherPlano';
+import { usePlanosPagos } from './planosPagos';
 import { ehTv } from '../plataforma/tv';
 import { abrirChat } from '../chat/estado';
 import './cartao-assinatura.css';
@@ -279,6 +281,8 @@ export function PainelAssinatura() {
   const { conta, info, carregando, erro, recarregar } = useMinhaConta();
   const [agora, setAgora] = useState(() => Date.now());
   const [vez, setVez] = useState(0);
+  const [trocaPara, setTrocaPara] = useState<number | null>(null);
+  const { planos } = usePlanosPagos();
   const cliente = conta?.papel === 'usuario';
   const pagamentos = useMeusPagamentos(cliente, vez);
   const atualizar = useCallback(() => { setAgora(Date.now()); recarregar(); setVez((n) => n + 1); }, [recarregar]);
@@ -415,6 +419,32 @@ export function PainelAssinatura() {
           ))}
           {envio.tipo === 'sem-vencimento' && <p className="asn-nota">Sua assinatura não vence, então não precisa {auto ? 'pagar' : 'mandar comprovante'}.</p>}
           {envio.tipo === 'indisponivel' && <p className="asn-nota">{envio.texto}</p>}
+        </section>
+      )}
+
+      {/* ── trocar de plano: o cliente sobe (ou muda) de plano sozinho, pagando o Pix do novo ── */}
+      {cliente && conta.ativo && renovacao && planos.length > 1 && (
+        <section className="asn-bloco asn-trocar">
+          <div className="asn-bloco-topo">
+            <span className="asn-bloco-icone"><IconeMaterial nome="estrela" /></span>
+            <div>
+              <h2>Trocar de plano</h2>
+              <p>
+                O novo plano vale na hora em que o Pix {auto ? 'é confirmado' : 'é aprovado'}. Você paga o valor do novo plano e
+                os dias que ainda faltam no atual continuam: os dias do novo entram depois deles.
+              </p>
+            </div>
+          </div>
+          {trocaPara !== null && podePix ? (
+            <div className="asn-pix">
+              <PagarComPix key={trocaPara} planoFixo={trocaPara} aoTrocarPlano={() => setTrocaPara(null)}
+                aoEnviar={() => { setTrocaPara(null); atualizar(); }} />
+            </div>
+          ) : (
+            <EscolherPlano planos={planos} atualId={a?.plano?.id} bloquearAtual rotulo="Mudar para este"
+              previa={!podePix} aoEscolher={(pl) => setTrocaPara(pl.id)} />
+          )}
+          {!podePix && conta.peloAdmin && <p className="asn-nota">Entrando como o cliente: só ele pode pagar a troca.</p>}
         </section>
       )}
 

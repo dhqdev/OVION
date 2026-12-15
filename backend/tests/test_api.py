@@ -776,6 +776,17 @@ def test_pix_comprovante_aprovar_e_recusar(cliente):
     comprovante = {"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}
     cedo = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante)
     assert cedo.status_code == 409 and cedo.json()["erro"] == "cedo"
+    # Trocar de plano (subir para o Anual) não espera a janela: paga o novo e os dias somam.
+    planos = cliente.get("/v1/planos").json()["planos"]
+    anual = next(p for p in planos if p["nome"] == "Anual")
+    troca = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante | {"planoId": anual["id"]})
+    assert troca.status_code == 200, troca.text
+    a = cliente.post(f"/api/admin/pagamentos/{troca.json()['pagamento']['id']}/aprovar", headers=h(t)).json()["assinatura"]
+    assert a["plano"]["nome"] == "Anual" and a["diasRestantes"] == 30 + anual["duracaoDias"]
+    # Já no Anual, o mesmo plano volta a esperar a janela; voltar ao Mensal para o resto do teste.
+    assert cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante | {"planoId": anual["id"]}).status_code == 409
+    mensal = next(p for p in planos if p["nome"] == "Mensal")
+    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"planoId": mensal["id"]})
     perto = int(time.time() * 1000) + 2 * 86_400_000 - 60_000
     cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
     assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 2
@@ -789,7 +800,7 @@ def test_pix_comprovante_aprovar_e_recusar(cliente):
     r = cliente.post(f"/api/admin/pagamentos/{p3}/recusar", headers=h(t), json={"motivo": "Não caiu na conta"})
     assert r.json()["pagamento"]["status"] == "recusado"
     meus = cliente.get("/v1/pagamentos", headers=h(tk)).json()["pagamentos"]
-    assert [m["status"] for m in meus] == ["recusado", "aprovado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
+    assert [m["status"] for m in meus] == ["recusado", "aprovado", "aprovado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
     assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 2
     # Assinatura sem vencimento não precisa de comprovante.
     cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"vitalicia": True})
