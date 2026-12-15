@@ -78,3 +78,56 @@ export function BotaoEstrela({ children, onClick, className = '' }: { children: 
   );
 }
 
+
+/** Esteira de nomes que corre sem parar, com as pontas apagadas (LogoLoop). Para sob o ponteiro. */
+export function Esteira({ itens, segundos = 40, sentido = 'esquerda', rotulo }: {
+  itens: ReactNode[]; segundos?: number; sentido?: 'esquerda' | 'direita'; rotulo?: string;
+}) {
+  return (
+    <div className={`fx-esteira ${sentido}`} style={{ '--fx-dur': `${segundos}s` } as CSSProperties} role={rotulo ? 'list' : undefined} aria-label={rotulo}>
+      <div className="fx-esteira-trilho">
+        {[0, 1].map((copia) => (
+          <ul key={copia} className="fx-esteira-grupo" aria-hidden={copia === 1 || undefined}>
+            {itens.map((item, i) => <li key={i} role={rotulo && copia === 0 ? 'listitem' : undefined}>{item}</li>)}
+          </ul>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Número que sobe de 0 até o valor quando entra na tela (CountUp). */
+export function Contador({ ate, duracao = 1400, prefixo = '', sufixo = '' }: { ate: number; duracao?: number; prefixo?: string; sufixo?: string }) {
+  const [ref, entrou] = useEntrouNaTela<HTMLSpanElement>('0px 0px -8% 0px');
+  const [valor, setValor] = useState(0);
+  useEffect(() => {
+    if (!entrou) return;
+    let parado = false;
+    try { parado = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { /* sem matchMedia */ }
+    const total = parado ? 0 : duracao;
+    let quadro = 0;
+    const inicio = performance.now();
+    const passo = (agora: number) => {
+      const t = total > 0 ? Math.min(1, (agora - inicio) / total) : 1;
+      setValor(Math.round(ate * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [entrou, ate, duracao]);
+  return <span ref={ref} className="fx-contador" aria-label={`${prefixo}${ate}${sufixo}`}><span aria-hidden="true">{prefixo}{valor}{sufixo}</span></span>;
+}
+
+/** Fundo de aurora: manchas de luz que se movem devagar (Aurora). */
+export function Aurora({ className = '' }: { className?: string }) {
+  return (
+    <div className={`fx-aurora ${className}`} aria-hidden="true">
+      <span /><span /><span />
+    </div>
+  );
+}
+
+/** Texto com um brilho que passa de tempos em tempos (ShinyText). */
+export function TextoBrilhante({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <span className={`fx-brilho ${className}`}>{children}</span>;
+}

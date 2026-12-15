@@ -100,6 +100,35 @@
 .lm-rolar span { position: absolute; left: 50%; top: 8px; width: 3px; height: 8px; margin-left: -1.5px; border-radius: 2px; background: #fff; animation: lm-rolar 1.8s ease-in-out infinite; }
 @keyframes lm-rolar { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
 
+/* ── onde assistir: faixas de serviços ── */
+.lm-servicos { position: relative; padding: clamp(70px, 9vw, 120px) 0 clamp(30px, 4vw, 50px); }
+.lm-servicos-texto { max-width: 1100px; margin: 0 auto clamp(36px, 5vw, 56px); padding: 0 20px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.lm-servicos-texto .lm-sub { margin-top: 22px; }
+.lm-servicos-faixas { display: flex; flex-direction: column; gap: clamp(14px, 2vw, 22px); }
+.lm-servicos-faixas .fx-esteira-grupo li { padding: 0 clamp(14px, 2.4vw, 30px); }
+.lm-servico {
+  display: inline-flex; align-items: center; height: clamp(58px, 7vw, 78px); padding: 0 clamp(22px, 3vw, 34px); border-radius: 18px; white-space: nowrap;
+  font-size: clamp(1.25rem, 2.6vw, 1.9rem); font-weight: 750; letter-spacing: -0.035em; color: #767a85;
+  background: rgba(255, 255, 255, 0.025); border: 1px solid var(--linha);
+  transition: color 0.3s, border-color 0.3s, background 0.3s, transform 0.3s cubic-bezier(.2,.7,.2,1), box-shadow 0.3s;
+  cursor: default; user-select: none;
+}
+.lm-servico:hover {
+  color: var(--cor); border-color: color-mix(in srgb, var(--cor) 45%, transparent); transform: translateY(-3px) scale(1.04);
+  background: color-mix(in srgb, var(--cor) 8%, transparent); box-shadow: 0 18px 50px -18px color-mix(in srgb, var(--cor) 60%, transparent);
+}
+.lm .lm-servicos-nota { max-width: 640px; margin: clamp(26px, 4vw, 40px) auto 0; padding: 0 20px; text-align: center; font-size: 12.5px; color: var(--fraco); }
+
+/* ── números ── */
+.lm-numeros { max-width: 1100px; margin: 0 auto; padding: clamp(40px, 6vw, 70px) 20px 0; }
+.lm-numeros ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lm-numeros li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 12px; text-align: center; border-radius: 20px; border: 1px solid var(--linha); background: rgba(255, 255, 255, 0.02); }
+.lm-numeros b {
+  font-size: clamp(2.6rem, 6vw, 4rem); font-weight: 700; letter-spacing: -0.05em; line-height: 1;
+  background: linear-gradient(120deg, #fff 20%, #9fefe4 60%, #a796ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lm-numeros li > span { color: var(--suave); font-size: 14.5px; }
+
 /* ── vitrine: a TV se levanta conforme rola ── */
 .lm-vitrine { --p: 0; position: relative; padding: clamp(60px, 9vw, 120px) 20px clamp(40px, 6vw, 80px); scroll-margin-top: 40px; }
 .lm-vitrine-texto { max-width: 1100px; margin: 0 auto clamp(36px, 6vw, 70px); text-align: center; }
@@ -130,6 +159,12 @@
 .lm-recursos p { color: var(--suave); font-size: 0.98rem; }
 .lm-recursos > li { transition: opacity 0.8s cubic-bezier(.2,.7,.2,1), transform 0.8s cubic-bezier(.2,.7,.2,1), filter 0.8s; }
 .lm-recursos > li:hover h3 { color: var(--acc); }
+.lm-recursos > li { position: relative; isolation: isolate; }
+.lm-recursos > li::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 0.35s;
+  background: radial-gradient(360px circle at var(--hx, 50%) var(--hy, 0%), rgba(79, 227, 208, 0.1), transparent 60%);
+}
+.lm-recursos > li:hover::before { opacity: 1; }
 .lm-recursos h3 { transition: color 0.25s; }
 
 /* aparelhos */
@@ -166,10 +201,6 @@
 
 /* ── final ── */
 .lm-final { position: relative; text-align: center; padding: clamp(90px, 13vw, 180px) 20px; overflow: hidden; }
-.lm-final::before {
-  content: ''; position: absolute; left: 50%; bottom: -40%; width: min(1100px, 140vw); aspect-ratio: 1; transform: translateX(-50%); z-index: -1;
-  background: radial-gradient(closest-side, rgba(124, 92, 255, 0.3), rgba(79, 227, 208, 0.1) 55%, transparent 75%);
-}
 .lm-final { isolation: isolate; }
 .lm-final .lm-sub { margin: 26px auto 34px; }
 
@@ -178,6 +209,7 @@
 /* ── tablet ── */
 @media (max-width: 900px) {
   .lm-recursos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lm-numeros ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lm-recursos > li:not(:nth-child(3n + 1)) { padding-left: 0; border-left: 0; }
   .lm-recursos > li:nth-child(2n) { padding-left: 24px; border-left: 1px solid var(--linha); }
   .lm-recursos > li { padding-right: 24px; }
@@ -203,6 +235,9 @@
   .lm .ta-pontos button { padding: 8px 12px; font-size: 12.5px; }
   .lm-rolar { display: none; }
   .lm-gigante { font-size: clamp(2.4rem, 12vw, 3.6rem); }
+  .lm-servico { border-radius: 14px; }
+  .lm-numeros li { padding: 20px 10px; }
+  .lm-numeros li > span { font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
