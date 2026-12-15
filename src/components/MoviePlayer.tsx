@@ -330,7 +330,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   // Resolvido sem fonte nenhuma: nada a tocar (o aviso já está na tela).
   const semFonte = resolvidas?.movie === movie && resolvidas!.sources.length === 0;
   const urlOrigemAtiva = semFonte ? '' : (fontes[fonteIdx]?.url ?? movie?.url ?? '');
-  const urlAtiva = telegramArquivo?.movieId === movie?.id ? telegramArquivo.url : urlOrigemAtiva;
+  const urlAtiva = telegramArquivo && telegramArquivo.movieId === movie?.id ? telegramArquivo.url : urlOrigemAtiva;
 
   // Arquiva em segundo plano na primeira reprodução. Nas próximas, se o ID
   // já estiver no Telegram, troca a origem pelo gateway autenticado do OVION.
