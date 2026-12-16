@@ -959,7 +959,7 @@ function AppLayout() {
     </>
   );
   return <>{protegido ? <Portao>{conteudo}</Portao> : conteudo}<FaixaVendoComo /><AvisoServicos /><PreviaCartao /><IntroAoEntrar naTelaDoApp={ehTelaDoApp(location.pathname)} />
-    {/* Chat com o suporte: por cima de tudo (também na tela de bloqueio, para pedir ajuda ou mandar o comprovante). */}
+    {/* Chat com o suporte: por cima de tudo (também na tela de bloqueio, para pedir ajuda). */}
     {!semMoldura && protegido && <RaizChat />}</>;
 }
 

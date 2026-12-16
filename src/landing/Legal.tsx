@@ -82,7 +82,7 @@ export function Privacidade() {
           <ul>
             <li><strong>Cadastro</strong>: e-mail, nome e a senha, que é guardada apenas como um resumo criptográfico (hash) e nunca em texto. Usamos o e-mail para entrar, para enviar códigos de verificação e para avisos sobre a conta;</li>
             <li><strong>Assinatura</strong>: o plano (grátis ou pago), as datas de início e de vencimento, o valor combinado, as telas e os perfis extras;</li>
-            <li><strong>Pagamentos</strong>: o plano escolhido, o valor, a data e a situação de cada Pix. Quando o Pix é processado pelo <strong>Mercado Pago</strong>, guardamos também o número da cobrança; no Pix conferido pela equipe, o comprovante que você enviar. Nós não recebemos dados de cartão nem a senha do seu banco;</li>
+            <li><strong>Pagamentos</strong>: o plano escolhido, o valor, a data e a situação de cada Pix. O Pix é processado pelo <strong>Mercado Pago</strong>, e guardamos também o número da cobrança. Nós não recebemos dados de cartão nem a senha do seu banco;</li>
             <li><strong>Dados sincronizados</strong>: os perfis, os favoritos, o ponto em que você parou de assistir, as listas que você adicionou por link e os addons e serviços Debrid que você configurou (com as chaves de acesso que você informar), para que apareçam iguais em todos os seus aparelhos;</li>
             <li><strong>Aparelhos conectados</strong>: para cada sessão, o nome do aparelho, o endereço IP, o navegador ou sistema e quando ela foi usada pela última vez. É assim que o limite de telas do plano funciona e que acessos estranhos podem ser identificados;</li>
             <li><strong>O que está tocando agora</strong>: o título e o perfil de cada tela em reprodução, só enquanto ela está ativa, para respeitar o limite de telas simultâneas;</li>
@@ -287,7 +287,7 @@ export function Termos() {
         <>
           <p>Quando estiver disponível, o <strong>plano grátis</strong> permite usar o Ovion com <strong>intervalos comerciais</strong> durante a reprodução e com menos telas e perfis. Os <strong>planos pagos</strong> não têm anúncios e liberam mais telas e perfis.</p>
           <p>O valor dos planos pagos remunera o <strong>aplicativo, o servidor da Conta Ovion e o suporte</strong>. Ele não inclui nenhum canal, filme, série, lista ou assinatura de terceiros.</p>
-          <p>O pagamento é feito por Pix. Quando o Pix é gerado pelo Mercado Pago, a confirmação é automática; nos demais casos, a equipe confere o comprovante enviado. O plano vale pelo período contratado e não renova sozinho. Podemos mudar valores e condições, e a mudança vale para as contratações seguintes.</p>
+          <p>O pagamento é feito por Pix, gerado pelo Mercado Pago, e a confirmação é automática. O plano vale pelo período contratado e não renova sozinho. Podemos mudar valores e condições, e a mudança vale para as contratações seguintes.</p>
           <p>Você pode desistir da contratação em até 7 dias, como prevê o Código de Defesa do Consumidor, pedindo o reembolso por <Contato />.</p>
         </>
       ) },

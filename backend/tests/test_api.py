@@ -707,6 +707,27 @@ def test_tmdb_troca_de_chave_quando_uma_cai(cliente, monkeypatch):
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 100
 
 
+def comprovante_antigo(email: str, plano: str = "Mensal", mensagem: str = "") -> int:
+    """Um comprovante do Pix manual que ficou esperando de antes do desligamento: o app não aceita
+    mais comprovante novo, mas o super admin ainda aprova ou recusa os que já estavam lá."""
+    from sqlalchemy import select
+
+    from ovion import db as banco
+    from ovion.modelos import Pagamento, Plano, Usuario
+    s = banco.sessao()
+    try:
+        u = s.scalars(select(Usuario).where(Usuario.email == email)).one()
+        p = s.scalars(select(Plano).where(Plano.nome == plano)).one()
+        pag = Pagamento(usuario_id=u.id, plano_id=p.id, valor_centavos=p.preco_centavos, dias=p.duracao_dias or 30,
+                        status="enviado", txid=f"OVION{u.id}", comprovante=PNG, comprovante_tipo="image/png",
+                        comprovante_nome="pix.png", mensagem=mensagem, criado_em=int(time.time() * 1000))
+        s.add(pag)
+        s.commit()
+        return pag.id
+    finally:
+        s.close()
+
+
 def test_crc_do_br_code_do_manual():
     from ovion import pix
     exemplo = ("00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR"
@@ -739,29 +760,22 @@ def test_cadastro_ganha_1_dia_e_quem_ficou_sem_ganha_ao_abrir(cliente):
     config.recarregar()
 
 
-def test_pix_comprovante_aprovar_e_recusar(cliente):
+def test_so_pix_do_mercado_pago_e_comprovantes_antigos(cliente):
     import base64
     t = entrar(cliente, *ADMIN)
     r = cliente.post("/v1/senha/cadastrar", json={"email": "paga@ex.com", "senha": "SenhaBoa123", "nome": "Paga"})
     tk = r.json()["token"]
-    # Sem configurar, o Pix não sai.
-    assert cliente.get("/v1/pix", headers=h(tk)).status_code == 503
-    r = cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "(19) 91234-5678"})
-    assert r.status_code == 200 and r.json()["ajustes"]["pixChave"] == "+5519912345678"
-    assert cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "cpf", "pixChave": "123"}).status_code == 400
+    # O Pix manual (chave do admin + comprovante) foi desligado: mesmo com a chave salva, só o Mercado Pago cobra.
     cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "19912345678",
                                                           "pixNome": "David", "pixCidade": "Campinas"})
-    assert cliente.get("/v1/info").json()["pix"] is True
-    px = cliente.get("/v1/pix", headers=h(tk)).json()
-    assert px["valorCentavos"] == 990 and px["copiaECola"].startswith("000201") and px["planoNome"] == "Mensal"
+    assert cliente.get("/v1/info").json()["pix"] is False
+    assert cliente.get("/v1/pix", headers=h(tk)).status_code == 503
+    novo = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()})
+    assert novo.status_code == 410 and novo.json()["erro"] == "comprovante"
     # Cliente comum não vê o painel.
     assert cliente.get("/api/admin/pagamentos", headers=h(tk)).status_code == 403
-    ruim = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(b"<svg>").decode()})
-    assert ruim.status_code == 400
-    env = cliente.post("/v1/pagamentos", headers=h(tk), json={"planoId": px["planoId"], "tipo": "image/png",
-                                                              "nome": "pix.png", "arquivo": base64.b64encode(PNG).decode()})
-    assert env.status_code == 200, env.text
-    pid = env.json()["pagamento"]["id"]
+    # Um comprovante que já estava esperando ainda aparece e pode ser aprovado.
+    pid = comprovante_antigo("paga@ex.com")
     assert cliente.get("/api/admin/resumo", headers=h(t)).json()["pagamentosPendentes"] == 1
     lista = cliente.get("/api/admin/pagamentos?status=enviado", headers=h(t)).json()["pagamentos"]
     assert [p["id"] for p in lista] == [pid] and lista[0]["email"] == "paga@ex.com"
@@ -772,39 +786,13 @@ def test_pix_comprovante_aprovar_e_recusar(cliente):
     conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
     assert conta["liberado"] and conta["assinatura"]["id"] == a["id"]
     assert cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).status_code == 409
-    # Com 30 dias pela frente ainda não dá para renovar: o envio abre quando faltam 2 dias ou menos.
-    comprovante = {"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}
-    cedo = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante)
-    assert cedo.status_code == 409 and cedo.json()["erro"] == "cedo"
-    # Trocar de plano (subir para o Anual) não espera a janela: paga o novo e os dias somam.
-    planos = cliente.get("/v1/planos").json()["planos"]
-    anual = next(p for p in planos if p["nome"] == "Anual")
-    troca = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante | {"planoId": anual["id"]})
-    assert troca.status_code == 200, troca.text
-    a = cliente.post(f"/api/admin/pagamentos/{troca.json()['pagamento']['id']}/aprovar", headers=h(t)).json()["assinatura"]
-    assert a["plano"]["nome"] == "Anual" and a["diasRestantes"] == 30 + anual["duracaoDias"]
-    # Já no Anual, o mesmo plano volta a esperar a janela; voltar ao Mensal para o resto do teste.
-    assert cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante | {"planoId": anual["id"]}).status_code == 409
-    mensal = next(p for p in planos if p["nome"] == "Mensal")
-    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"planoId": mensal["id"]})
-    perto = int(time.time() * 1000) + 2 * 86_400_000 - 60_000
-    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
-    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 2
-    # Segundo mês: soma mais 30 dias ao vencimento (não perde os 2 que faltavam); um recusado não muda nada.
-    p2 = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).json()["pagamento"]["id"]
-    cliente.post(f"/api/admin/pagamentos/{p2}/aprovar", headers=h(t))
-    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 32
-    assert cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).status_code == 409
-    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
-    p3 = cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).json()["pagamento"]["id"]
-    r = cliente.post(f"/api/admin/pagamentos/{p3}/recusar", headers=h(t), json={"motivo": "Não caiu na conta"})
+    # Recusar um antigo não muda os dias.
+    p2 = comprovante_antigo("paga@ex.com")
+    r = cliente.post(f"/api/admin/pagamentos/{p2}/recusar", headers=h(t), json={"motivo": "Não caiu na conta"})
     assert r.json()["pagamento"]["status"] == "recusado"
     meus = cliente.get("/v1/pagamentos", headers=h(tk)).json()["pagamentos"]
-    assert [m["status"] for m in meus] == ["recusado", "aprovado", "aprovado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
-    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 2
-    # Assinatura sem vencimento não precisa de comprovante.
-    cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"vitalicia": True})
-    assert cliente.post("/v1/pagamentos", headers=h(tk), json=comprovante).status_code == 409
+    assert [m["status"] for m in meus] == ["recusado", "aprovado"] and meus[0]["motivo"] == "Não caiu na conta"
+    assert cliente.get("/v1/eu", headers=h(tk)).json()["conta"]["assinatura"]["diasRestantes"] == 30
 
 
 def test_apagar_super_admin_criado(cliente):
@@ -819,14 +807,13 @@ def test_apagar_super_admin_criado(cliente):
 
 
 def test_pix_no_teste_conta_do_pagamento_sem_somar_os_dias_gratis(cliente):
-    import base64
     t = entrar(cliente, *ADMIN)
     cliente.put("/api/admin/ajustes", headers=h(t), json={"diasDeTeste": 2, "pixTipo": "telefone", "pixChave": "19912345678",
                                                           "pixNome": "David", "pixCidade": "Campinas"})
     r = cliente.post("/v1/senha/cadastrar", json={"email": "teste2@ex.com", "senha": "SenhaBoa123", "nome": "Dois Dias"})
     tk = r.json()["token"]
     assert r.json()["conta"]["assinatura"]["diasRestantes"] == 2
-    pid = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    pid = comprovante_antigo("teste2@ex.com")
     a = cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).json()["assinatura"]
     assert a["diasRestantes"] == 30 and not a["teste"]
     conta = cliente.get("/v1/eu", headers=h(tk)).json()["conta"]
@@ -834,26 +821,17 @@ def test_pix_no_teste_conta_do_pagamento_sem_somar_os_dias_gratis(cliente):
 
 
 def test_pix_de_outro_plano_troca_o_plano_e_soma_os_dias_dele(cliente):
-    import base64
     t = entrar(cliente, *ADMIN)
-    cliente.put("/api/admin/ajustes", headers=h(t), json={"pixTipo": "telefone", "pixChave": "19912345678",
-                                                          "pixNome": "David", "pixCidade": "Campinas"})
     planos = {p["nome"]: p for p in cliente.get("/api/admin/planos", headers=h(t)).json()["planos"]}
-    tk = cliente.post("/v1/senha/cadastrar", json={"email": "troca@ex.com", "senha": "SenhaBoa123", "nome": "Troca"}).json()["token"]
-    png = base64.b64encode(PNG).decode()
-    for nome, dias in (("Mensal", 30), ("Trimestral", 90), ("Anual", 365)):
-        px = cliente.get(f"/v1/pix?planoId={planos[nome]['id']}", headers=h(tk)).json()
-        assert px["dias"] == dias and px["valorCentavos"] == planos[nome]["precoCentavos"]
-    pid = cliente.post("/v1/pagamentos", headers=h(tk), json={"planoId": planos["Mensal"]["id"], "tipo": "image/png",
-                                                             "arquivo": png}).json()["pagamento"]["id"]
+    cliente.post("/v1/senha/cadastrar", json={"email": "troca@ex.com", "senha": "SenhaBoa123", "nome": "Troca"})
+    pid = comprovante_antigo("troca@ex.com", "Mensal")
     a = cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(t)).json()["assinatura"]
     assert a["diasRestantes"] == 30 and a["plano"]["nome"] == "Mensal"
     perto = int(time.time() * 1000) + 2 * 86_400_000 - 60_000
     cliente.patch(f"/api/admin/assinaturas/{a['id']}", headers=h(t), json={"expiraEm": perto})
     # Na renovação pagou o Anual: a assinatura vira Anual, com o valor dele, e ganha 365 dias.
-    env = cliente.post("/v1/pagamentos", headers=h(tk), json={"planoId": planos["Anual"]["id"], "tipo": "image/png", "arquivo": png})
-    assert env.json()["pagamento"]["dias"] == 365
-    a2 = cliente.post(f"/api/admin/pagamentos/{env.json()['pagamento']['id']}/aprovar", headers=h(t)).json()["assinatura"]
+    pid2 = comprovante_antigo("troca@ex.com", "Anual")
+    a2 = cliente.post(f"/api/admin/pagamentos/{pid2}/aprovar", headers=h(t)).json()["assinatura"]
     assert a2["id"] == a["id"] and a2["diasRestantes"] == 367
     assert a2["plano"]["nome"] == "Anual" and a2["valorCentavos"] == planos["Anual"]["precoCentavos"]
 
@@ -887,8 +865,6 @@ def test_limpeza_de_usuarios_apagados_antes(cliente):
 
 
 def test_whatsapp_comandos_e_painel(cliente):
-    import base64
-
     from ovion import db as banco
     from ovion import whatsapp
     t = entrar(cliente, *ADMIN)
@@ -903,7 +879,7 @@ def test_whatsapp_comandos_e_painel(cliente):
     assert cliente.get("/api/admin/whatsapp", headers=h(tk)).status_code == 403
     # A volta da ponte exige o token da subida.
     assert cliente.post("/api/whatsapp/interno/mensagem", json={"texto": "pendentes", "chatProprio": True}).status_code == 401
-    pid = cliente.post("/v1/pagamentos", headers=h(tk), json={"tipo": "image/png", "arquivo": base64.b64encode(PNG).decode()}).json()["pagamento"]["id"]
+    pid = comprovante_antigo("zap@ex.com")
 
     s = banco.sessao()
     try:

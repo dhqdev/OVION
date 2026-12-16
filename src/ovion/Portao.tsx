@@ -127,7 +127,8 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
   const { planos } = usePlanosPagos();
   // Primeiro os planos do painel em cartões; escolhido um, o Pix desse plano.
   const [escolhido, setEscolhido] = useState<number | null>(null);
-  const auto = !!info?.pixAutomatico;
+  // Só o Pix do Mercado Pago (confirma sozinho): o Pix manual com comprovante foi desligado.
+  const auto = true;
   const como = auto
     ? 'Escolha um plano e pague com Pix: o acesso libera sozinho assim que o banco confirmar.'
     : 'Escolha um plano, pague com Pix e anexe o comprovante para liberar.';
@@ -310,7 +311,7 @@ function CadastroEmPassos({ info, aoVoltarParaEntrar }: { info: InfoDoServidor; 
             <span className="ovion-recurso-icone"><IconeMaterial nome="estrela" /></span>
             <span>
               <strong>{dias} {dias === 1 ? 'dia grátis' : 'dias grátis'} para testar</strong>
-              <small>Depois, pague o Pix e anexe o comprovante pelo app.</small>
+              <small>Depois, pague com Pix pelo app: o acesso libera sozinho.</small>
             </span>
           </div>
         </div>

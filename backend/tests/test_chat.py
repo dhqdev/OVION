@@ -1,8 +1,6 @@
 """Chat do cliente com o suporte."""
 from __future__ import annotations
 
-import base64
-
 from test_api import ADMIN, PNG, cliente, entrar, h  # noqa: F401  (fixture)
 
 
@@ -98,24 +96,15 @@ def test_apagar_e_entrar_como_nao_manda(cliente):
     assert cliente.post("/v1/chat/mensagens", headers=h(tc), json={"texto": "oi"}).status_code == 403
 
 
-def test_comprovante_aparece_no_chat_e_decisao_avisa(cliente):
+def test_decisao_de_comprovante_antigo_avisa_no_chat(cliente):
+    from test_api import comprovante_antigo
     adm = entrar(cliente, *ADMIN)
-    cliente.put("/api/admin/ajustes", headers=h(adm), json={"pixTipo": "email", "pixChave": "pix@ex.com",
-                                                          "pixNome": "Fulano", "pixCidade": "Campinas"})
     tk, uid = _cadastrar(cliente)
-    r = cliente.post("/v1/pagamentos", headers=h(tk), json={"arquivo": base64.b64encode(PNG).decode(), "tipo": "image/png",
-                                                           "nome": "comp.png", "mensagem": "Paguei"})
-    assert r.status_code == 200, r.text
-    pid = r.json()["pagamento"]["id"]
-    msgs = cliente.get("/v1/chat", headers=h(tk)).json()["mensagens"]
-    assert msgs[-1]["pagamento"]["id"] == pid and msgs[-1]["pagamento"]["status"] == "enviado" and msgs[-1]["texto"] == "Paguei"
+    pid = comprovante_antigo("chat@ex.com", mensagem="Paguei")
     assert cliente.get(f"/v1/pagamentos/{pid}/comprovante", headers=h(tk)).content == PNG
-    conv = cliente.get("/api/admin/chat/conversas", headers=h(adm)).json()["conversas"][0]
-    assert conv["comprovantePendente"] and conv["previa"] == "Paguei"
     cliente.post(f"/api/admin/pagamentos/{pid}/aprovar", headers=h(adm))
     msgs = cliente.get("/v1/chat", headers=h(tk)).json()["mensagens"]
     assert msgs[-1]["de"] == "sistema" and "aprovado" in msgs[-1]["texto"]
-    assert msgs[-2]["pagamento"]["status"] == "aprovado"
 
 
 def test_apagar_cliente_leva_o_chat(cliente):

@@ -4,7 +4,6 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { buildQrSvg } from '../../utils/qrCode';
 import { EVENTO_CHAT, minhaConta, sair, type ContaOvion } from '../../conta/conta';
 import { Mensagens } from './Mensagens';
 import { useConta } from '../../conta/ContaOvion';
@@ -99,7 +98,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'telegram', nome: 'Telegram', descricao: 'Arquivo e catálogo de mídia', grupo: 'Integrações', icone: Icone.telegram },
   { id: 'mensagens', nome: 'Mensagens', descricao: 'Chat com os clientes', grupo: 'Clientes', icone: Icone.mensagens },
   { id: 'usuarios', nome: 'Usuários', descricao: 'Contas e assinaturas', grupo: 'Clientes', icone: Icone.usuarios },
-  { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Pix e comprovantes', grupo: 'Clientes', icone: Icone.pagamentos },
+  { id: 'pagamentos', nome: 'Pagamentos', descricao: 'Mercado Pago e recebimentos', grupo: 'Clientes', icone: Icone.pagamentos },
   { id: 'planos', nome: 'Planos', descricao: 'Preços e telas', grupo: 'Clientes', icone: Icone.planos },
   { id: 'anuncios', nome: 'Anúncios', descricao: 'Plano grátis e intervalos', grupo: 'Clientes', icone: Icone.anuncios },
   { id: 'curtidas', nome: 'Curtidas', descricao: 'O que os clientes avaliaram', grupo: 'Clientes', icone: Icone.curtidas },
@@ -1184,10 +1183,6 @@ function EditarPlano({ plano, aoFechar, aoSalvar }: { plano: Plano | null; aoFec
 
 /* ───────────── pagamentos (Pix) ───────────── */
 
-const TIPOS_CHAVE: [AjustesPix['pixTipo'], string][] = [
-  ['telefone', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória'],
-];
-
 type AbaPagamentos = 'calendario' | 'config';
 
 /** Pagamentos: tudo num calendário (com as etiquetas de cada Pix/vencimento e Aprovar/Recusar ali) + uma aba de configuração. */
@@ -1216,9 +1211,9 @@ function Pagamentos({ inicial, aoMudar, abrirCliente, aoTrocar }: {
 
   return (
     <>
-      {ajustes && !ajustes.pixPronto && !ajustes.mercadoPago && status !== 'config' && (
+      {ajustes && !ajustes.mercadoPago && status !== 'config' && (
         <div className="adm-aviso-pix">
-          <span>O Pix ainda não está configurado: os clientes não conseguem gerar o pagamento.</span>
+          <span>O Mercado Pago ainda não está configurado: os clientes não conseguem pagar.</span>
           <button className="adm-primario" onClick={() => setStatus('config')}>Configurar</button>
         </div>
       )}
@@ -1300,58 +1295,29 @@ function RecusarPagamento({ p, aoFechar, aoRecusar }: { p: Pagamento; aoFechar: 
   );
 }
 
+/** Configuração de Pagamentos: só o Mercado Pago recebe (o Pix manual com comprovante foi desligado). */
 function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: AjustesPix) => void }) {
-  const [f, setF] = useState({
-    pixTipo: (ajustes.pixTipo || 'telefone') as AjustesPix['pixTipo'], pixChave: ajustes.pixChave, pixNome: ajustes.pixNome, pixCidade: ajustes.pixCidade,
-    // O número do WhatsApp não aparece mais para o cliente (o contato é o chat do app): salvar apaga o antigo.
-    whatsapp: '', diasDeTeste: String(ajustes.diasDeTeste),
-  });
-  const qr = useMemo(() => (ajustes.exemplo ? buildQrSvg(ajustes.exemplo, 180) : ''), [ajustes.exemplo]);
+  const [dias, setDias] = useState(String(ajustes.diasDeTeste));
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await tentar(() => adminApi.salvarAjustes({ ...f, pixTipo: f.pixTipo as AjustesPix['pixTipo'], diasDeTeste: Number(f.diasDeTeste) || 0 }), 'Configurações salvas');
+    const r = await tentar(() => adminApi.salvarAjustes({ diasDeTeste: Number(dias) || 0 }), 'Configurações salvas');
     if (r) aoSalvar(r.ajustes);
   };
   return (
     <div className="adm-duas">
-      <section className="adm-bloco">
-        <h3>Recebimento por Pix</h3>
-        <p className="adm-fraco">O cliente gera o Pix com o valor do plano, paga no banco dele e anexa o comprovante. O dinheiro cai direto na sua chave; você aprova aqui.</p>
-        <form className="adm-form" onSubmit={enviar}>
-          <div className="adm-linha">
-            <Campo rotulo="Tipo da chave">
-              <select value={f.pixTipo} onChange={(e) => setF({ ...f, pixTipo: e.target.value as AjustesPix['pixTipo'] })}>
-                {TIPOS_CHAVE.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
-              </select>
-            </Campo>
-            <Campo rotulo="Chave Pix"><input required value={f.pixChave} onChange={(e) => setF({ ...f, pixChave: e.target.value })} /></Campo>
-          </div>
-          <div className="adm-linha">
-            <Campo rotulo="Nome de quem recebe"><input required maxLength={60} value={f.pixNome} onChange={(e) => setF({ ...f, pixNome: e.target.value })} /></Campo>
-            <Campo rotulo="Cidade"><input maxLength={40} value={f.pixCidade} placeholder="Ex.: Campinas" onChange={(e) => setF({ ...f, pixCidade: e.target.value })} /></Campo>
-          </div>
-          <div className="adm-linha">
-            <Campo rotulo="Dias grátis no cadastro (0 = nenhum)"><input type="number" min={0} max={30} value={f.diasDeTeste} onChange={(e) => setF({ ...f, diasDeTeste: e.target.value })} /></Campo>
-          </div>
-          <div className="adm-acoes"><button className="adm-primario">Salvar</button></div>
-        </form>
-      </section>
       <PixAutomatico ajustes={ajustes} aoSalvar={aoSalvar} />
       <section className="adm-bloco">
-        <h3>Teste antes de usar</h3>
-        {ajustes.exemplo ? (
-          <div className="adm-pix-teste">
-            <div className="adm-pix-qr" dangerouslySetInnerHTML={{ __html: qr }} />
-            <p className="adm-fraco">Este é um Pix de <strong>R$ 1,00</strong> para a sua chave. Leia com o app do banco e confira se aparece o seu nome antes de pagar (não precisa pagar).</p>
-            <textarea readOnly rows={3} value={ajustes.exemplo} onFocus={(e) => e.currentTarget.select()} />
-          </div>
-        ) : <Vazio texto="Salve a chave e o nome para ver um Pix de teste." />}
+        <h3>Teste grátis</h3>
+        <form className="adm-form" onSubmit={enviar}>
+          <Campo rotulo="Dias grátis no cadastro (0 = nenhum)"><input type="number" min={0} max={30} value={dias} onChange={(e) => setDias(e.target.value)} /></Campo>
+          <div className="adm-acoes"><button className="adm-primario">Salvar</button></div>
+        </form>
       </section>
     </div>
   );
 }
 
-/** Pix automático pelo Mercado Pago: o banco confirma e o acesso libera sem comprovante. */
+/** Pagamento pelo Mercado Pago (Pix): o banco confirma e o acesso libera sozinho. É a única forma de pagar. */
 function PixAutomatico({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: AjustesPix) => void }) {
   const [token, setToken] = useState('');
   const [segredo, setSegredo] = useState('');
@@ -1365,17 +1331,17 @@ function PixAutomatico({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (
     if (r) { aoSalvar(r.ajustes); setToken(''); setSegredo(''); }
   };
   const desligar = async () => {
-    if (!(await confirmar('Desligar o Pix automático?', 'Os clientes voltam a pagar pelo Pix da sua chave e mandar o comprovante.', { ok: 'Desligar', perigo: true }))) return;
-    const r = await tentar(() => adminApi.salvarAjustes({ mpToken: '', mpSegredo: '' }), 'Pix automático desligado');
+    if (!(await confirmar('Desligar o Mercado Pago?', 'É a única forma de pagamento: sem ele, os clientes não conseguem pagar.', { ok: 'Desligar', perigo: true }))) return;
+    const r = await tentar(() => adminApi.salvarAjustes({ mpToken: '', mpSegredo: '' }), 'Mercado Pago desligado');
     if (r) aoSalvar(r.ajustes);
   };
   return (
     <section className="adm-bloco">
-      <h3>Pix automático (Mercado Pago)</h3>
+      <h3>Pagamento pelo Mercado Pago</h3>
       <p className="adm-fraco">
         {ajustes.mercadoPago
-          ? <>Ligado (token terminando em <code>{ajustes.mpTokenFim}</code>{ajustes.mpSegredoSalvo ? ', aviso assinado' : ''}). Cada Pix vira uma cobrança no Mercado Pago; quando cai, o acesso libera sozinho, sem comprovante.</>
-          : <>Desligado. No Mercado Pago, abra Suas integrações, crie uma aplicação e copie o <b>Access Token de produção</b>. Cole aqui: cada Pix passa a se confirmar sozinho, sem comprovante.</>}
+          ? <>Ligado (token terminando em <code>{ajustes.mpTokenFim}</code>{ajustes.mpSegredoSalvo ? ', aviso assinado' : ''}). É a única forma de pagamento: cada Pix vira uma cobrança no Mercado Pago e, quando cai, o acesso libera sozinho.</>
+          : <>Desligado. No Mercado Pago, abra Suas integrações, crie uma aplicação e copie o <b>Access Token de produção</b>. Cole aqui. Sem ele, os clientes não conseguem pagar: o Pix manual com comprovante foi desligado.</>}
       </p>
       <form className="adm-form" onSubmit={enviar}>
         <Campo rotulo={ajustes.mercadoPago ? 'Trocar o Access Token' : 'Access Token (APP_USR-…)'}>

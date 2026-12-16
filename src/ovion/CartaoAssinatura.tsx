@@ -302,7 +302,8 @@ export function PainelAssinatura() {
   const diasRestantes = a?.vigente ? a.diasRestantes : 0;
   const nomeDoPlano = !cliente ? 'Administrador' : a?.teste ? 'Teste grátis' : a?.plano?.nome ?? (a ? 'Personalizada' : 'Sem assinatura');
   const podePix = cliente && conta.ativo && !!info?.pix && !conta.peloAdmin;
-  const auto = !!info?.pixAutomatico;
+  // Só o Pix do Mercado Pago (confirma sozinho): o Pix manual com comprovante foi desligado.
+  const auto = true;
   const renovacao = !!a && a.vigente && !a.teste;
 
   return (

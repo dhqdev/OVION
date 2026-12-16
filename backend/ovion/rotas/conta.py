@@ -5,8 +5,6 @@ servidor do Ovion e amarrado às assinaturas.
 """
 from __future__ import annotations
 
-import base64
-import binascii
 import json
 import logging
 import smtplib
@@ -23,13 +21,13 @@ from .. import config as cfg
 from ..db import agora_ms, obter_db, sessao as abrir_sessao
 from ..deps import COOKIE, Erro, agente_do_pedido, ip_do_pedido, sessao_atual, token_do_pedido, usuario_atual
 from ..juntar import juntar
-from .. import anuncios, avisos, chat, comandos, mercadopago, pix, whatsapp
+from .. import anuncios, avisos, comandos, mercadopago, pix, whatsapp
 from ..modelos import Acesso, CodigoEmail, DadosDaConta, Pagamento, Plano, PedidoTv, Reproducao, Sessao, Usuario
 from ..seguranca import (codigo_email, codigo_tv, conferir_senha, hash_senha, hash_token, limite_aprovar_tv, limite_login,
                          limite_por_email, limite_tv,
                          novo_token, senha_fraca)
 from ..servicos import (REPRODUCAO_VALE_MS, TelaRecusada, apagar_usuario_e_rastros, aprovar_pagamento, conta_json, criar_sessao, dar_teste_gratis,
-                        email_valido, esquecer_aparelhos, liberado, max_aparelhos, max_perfis, motivo_para_esperar_comprovante, normalizar_email, registrar_acesso, reservar_tela,
+                        email_valido, esquecer_aparelhos, liberado, max_aparelhos, max_perfis, normalizar_email, registrar_acesso, reservar_tela,
                         sessao_do_token, soltar_tela)
 
 log = logging.getLogger("ovion")
@@ -84,7 +82,8 @@ def info(db: Session = Depends(obter_db)) -> dict:
     # Sem telefone do administrador à mostra: o cliente fala com o suporte pelo chat do app.
     return {"nome": "Ovion", "cadastroAberto": c.cadastro_aberto, "codigoPorEmail": c.tem_smtp or c.dev,
             "diasDeTeste": pix.dias_de_teste(db), "contato": c.contato, "chat": True,
-            "pix": pix.pix_configurado(aj) or bool(aj["mp_token"]), "pixAutomatico": bool(aj["mp_token"]),
+            # Só o Pix do Mercado Pago: o Pix manual (chave + comprovante) foi desligado.
+            "pix": bool(aj["mp_token"]), "pixAutomatico": bool(aj["mp_token"]),
             "planoGratis": anuncios.gratis_ligado(db)}
 
 
@@ -197,8 +196,6 @@ def apagar_conta(s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_
 # ───────────── pagamento por Pix ─────────────
 
 # Comprovante: foto (o app reduz antes de mandar) ou PDF do banco.
-MAX_COMPROVANTE = 4 * 1024 * 1024
-TIPOS_COMPROVANTE = {"image/jpeg": b"\xff\xd8", "image/png": b"\x89PNG", "image/webp": b"RIFF", "application/pdf": b"%PDF"}
 
 
 def _plano_para_pagar(db: Session, plano_id: Any) -> Plano:
@@ -223,19 +220,13 @@ def pagamento_json(p: Pagamento) -> dict:
 @rotas.get("/pix")
 def gerar_pix(req: Request, planoId: int | None = None, u: Usuario = Depends(usuario_atual),
               db: Session = Depends(obter_db)) -> dict:
-    """O Pix do plano escolhido, com o valor certo. Com o Mercado Pago configurado, é uma cobrança
-    que se confirma sozinha (automatico: true); sem ele, o copia e cola estático e o comprovante."""
+    """O Pix do plano escolhido, com o valor certo: uma cobrança do Mercado Pago que se confirma
+    sozinha. O Pix manual (chave do admin + comprovante) não existe mais."""
     aj = pix.ler_ajustes(db)
     p = _plano_para_pagar(db, planoId)
-    if aj["mp_token"]:
-        return _pix_automatico(req, db, u, p, aj)
-    if not pix.pix_configurado(aj):
-        raise Erro(503, "O pagamento por Pix ainda não foi configurado. Fale com o administrador.", "pix")
-    txid = f"OVION{u.id}"
-    return {"planoId": p.id, "planoNome": p.nome, "dias": p.duracao_dias or 30, "valorCentavos": p.preco_centavos,
-            "copiaECola": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], p.preco_centavos, txid),
-            "recebedor": aj["pix_nome"], "chave": aj["pix_chave"], "tipoChave": aj["pix_tipo"], "txid": txid,
-            "automatico": False}
+    if not aj["mp_token"]:
+        raise Erro(503, "O pagamento ainda não foi configurado. Fale com o suporte.", "pix")
+    return _pix_automatico(req, db, u, p, aj)
 
 
 def _pix_automatico(req: Request, db: Session, u: Usuario, p: Plano, aj: dict[str, str]) -> dict:
@@ -323,50 +314,9 @@ def meu_comprovante(pid: int, u: Usuario = Depends(usuario_atual), db: Session =
 
 
 @rotas.post("/pagamentos")
-async def mandar_comprovante(req: Request, s: Sessao = Depends(sessao_atual), db: Session = Depends(obter_db)) -> dict:
-    """O cliente pagou o Pix e manda o comprovante; o super admin aprova ou recusa no painel."""
-    if s.por_admin_id is not None:
-        raise Erro(403, "Entrando como o cliente, não dá para mandar comprovante por ele", "admin")
-    u = s.usuario
-    j = await corpo(req, MAX_COMPROVANTE * 4 // 3 + 64 * 1024)
-    p = _plano_para_pagar(db, j.get("planoId"))
-    # Trocar de plano não espera a janela da renovação.
-    if (espera := motivo_para_esperar_comprovante(db, u, plano_id=p.id)):
-        raise Erro(409, espera, "cedo")
-    tipo = str(j.get("tipo", "")).lower()
-    if tipo == "image/jpg":
-        tipo = "image/jpeg"
-    if tipo not in TIPOS_COMPROVANTE:
-        raise Erro(400, "Mande uma foto (JPG, PNG) ou o PDF do comprovante", "tipo")
-    try:
-        arquivo = base64.b64decode(str(j.get("arquivo", "")).split(",")[-1], validate=True)
-    except (binascii.Error, ValueError):
-        raise Erro(400, "Não consegui ler o arquivo", "arquivo")
-    if not arquivo:
-        raise Erro(400, "Anexe o comprovante", "arquivo")
-    if len(arquivo) > MAX_COMPROVANTE:
-        raise Erro(413, "Arquivo grande demais (máximo 4 MB)", "tamanho")
-    if not arquivo.startswith(TIPOS_COMPROVANTE[tipo]):
-        raise Erro(400, "O arquivo não parece uma foto ou PDF", "tipo")
-    if db.scalar(select(func.count()).select_from(Pagamento).where(
-            Pagamento.usuario_id == u.id, Pagamento.criado_em > agora_ms() - 86_400_000)) >= 10:
-        raise Erro(429, "Muitos comprovantes hoje. Fale com o administrador.", "limite")
-    # Um comprovante esperando por vez: mandar outro troca o anterior.
-    pend = db.scalars(select(Pagamento).where(Pagamento.usuario_id == u.id, Pagamento.status == "enviado")).first()
-    if pend is None:
-        pend = Pagamento(usuario_id=u.id)
-        db.add(pend)
-    pend.plano_id, pend.valor_centavos, pend.dias = p.id, p.preco_centavos, p.duracao_dias or 30
-    pend.txid = f"OVION{u.id}"
-    pend.comprovante, pend.comprovante_tipo = arquivo, tipo
-    pend.comprovante_nome = str(j.get("nome", ""))[:120]
-    pend.mensagem = str(j.get("mensagem", ""))[:500]
-    pend.criado_em = agora_ms()
-    db.commit()
-    log.info("Comprovante de Pix recebido: %s (%s)", u.email, p.nome)
-    whatsapp.avisar_comprovante(pend.id)
-    chat.comprovante_enviado(db, pend, pend.mensagem)
-    return {"pagamento": pagamento_json(pend)}
+def mandar_comprovante() -> dict:
+    """Desligado: o pagamento é só pelo Pix do Mercado Pago, que confirma sozinho (sem comprovante)."""
+    raise Erro(410, "Não recebemos mais comprovante: gere o Pix no app e pague, que o acesso libera sozinho.", "comprovante")
 
 
 # ───────────── dados sincronizados ─────────────
