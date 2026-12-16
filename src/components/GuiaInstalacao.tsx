@@ -48,30 +48,30 @@ function montarGuia(tv: TvInstalavel, ip: string): Guia {
   if (tv === 'tvbox') {
     return {
       tempo: 'Uns 5 minutos, tudo pelo controle.',
-      porque: 'O Ovion não está na loja de apps. O jeito de instalar é baixar o arquivo do app (APK) direto do site do Ovion, com o app Downloader.',
+      porque: 'O Ovion não está na loja de apps da TV. Por isso, você baixa o arquivo de instalação do app (chamado APK) direto do site do Ovion, usando um app grátis chamado Downloader.',
       antes: ['A TV Box, Fire TV Stick ou TV com Android ligada na internet', 'O controle remoto'],
       passos: [
         {
           titulo: 'Instale o Downloader',
-          texto: 'Na loja do aparelho (Google Play na Android TV e Google TV, Amazon Appstore no Fire TV), procure “Downloader” (ícone laranja) e instale.',
+          texto: 'Abra a loja de apps do aparelho (Google Play na Android TV e Google TV; no Fire TV, a lupa de busca da tela inicial), procure “Downloader” (ícone laranja) e instale.',
           porque: 'O Downloader é um navegador simples que baixa e instala arquivos de app pelo controle remoto.',
         },
         {
           titulo: 'Libere a instalação pelo Downloader',
-          texto: 'Fire TV: Configurações › Minha Fire TV › Opções do desenvolvedor › Instalar apps desconhecidos › Downloader: Ativado. Se não aparecer “Opções do desenvolvedor”, vá em Minha Fire TV › Sobre e clique 7 vezes no nome do aparelho. Android TV e Google TV: Configurações › Apps › Segurança e restrições › Fontes desconhecidas › Downloader. O caminho muda um pouco de aparelho para aparelho.',
+          texto: 'Fire TV Stick: Configurações › Minha Fire TV › Opções do desenvolvedor › Instalar apps desconhecidos › Downloader: Ativado. Se não aparecer “Opções do desenvolvedor”, vá em Minha Fire TV › Sobre, aperte OK 7 vezes seguidas no nome do aparelho (a primeira linha) e volte. Na TV com Fire TV embutido, o caminho começa em Configurações › Dispositivo e software. Google TV e Android TV: primeiro, em Configurações › Sistema › Sobre, aperte OK 7 vezes seguidas na linha do build do Android TV OS, até aparecer que você agora é desenvolvedor; depois vá em Configurações › Apps › Segurança e restrições › Fontes desconhecidas e ative o Downloader. Os nomes mudam um pouco de aparelho para aparelho.',
           porque: 'Por segurança, o Android só instala apps de fora da loja pelos apps que você liberar.',
           seDerErro: 'Não achou o menu? Siga para o próximo passo: em muitos aparelhos o próprio Downloader pede essa permissão na hora de instalar. Aceite e volte.',
         },
         {
           titulo: 'Baixe o Ovion',
-          texto: 'Abra o Downloader, clique na caixa de endereço e digite exatamente:',
+          texto: 'Abra o Downloader (se ele pedir permissão para arquivos, aperte Permitir). Na tela inicial dele há uma caixa para o endereço: selecione com as setas, aperte OK, digite exatamente o endereço abaixo com o teclado da tela e aperte Go:',
           comandos: [{ linha: `${host}/apps/OvionTV.apk` }],
           confere: 'O download começa sozinho e, no fim, abre a tela de instalação do Ovion.',
           seDerErro: 'Se abrir uma página em vez de baixar, confira o endereço letra por letra, sem espaço, com o “apps/OvionTV.apk” no fim.',
         },
         {
           titulo: 'Instale e abra',
-          texto: 'Clique em Instalar e depois em Abrir. No fim, o Downloader oferece apagar o arquivo baixado: pode apagar, o Ovion continua instalado.',
+          texto: 'Aperte OK em Instalar e, no fim, em Abrir. Depois o Downloader oferece apagar o arquivo baixado: pode apagar (Delete), o Ovion continua instalado.',
           confere: 'O Ovion aparece na lista de apps (no Fire TV: Apps › Seus apps). Ele se atualiza sozinho, sem reinstalar.',
           seDerErro: '“App não instalado”: já existe um Ovion antigo no aparelho. Desinstale o antigo e instale de novo.',
         },
@@ -103,7 +103,7 @@ function montarGuia(tv: TvInstalavel, ip: string): Guia {
         },
         {
           titulo: 'Ligue o modo desenvolvedor na TV',
-          texto: 'Na TV, abra a LG Content Store, procure “Developer Mode” e instale. Abra o app, entre com a conta do passo 1 e ligue “Dev Mode Status”: a TV reinicia sozinha. Quando ela voltar, abra o Developer Mode de novo e ligue “Key Server”.',
+          texto: 'Na TV, abra a loja de apps da LG (LG Apps; nas TVs mais antigas, LG Content Store), procure “Developer Mode” e instale. Abra o app, entre com a conta do passo 1 e ligue “Dev Mode Status”: a TV reinicia sozinha. Quando ela voltar, abra o Developer Mode de novo e ligue “Key Server”.',
           confere: 'A tela do Developer Mode mostra IP Address, Passphrase e Remain Session. Deixe essa tela aberta: você vai precisar do IP e da Passphrase.',
         },
         {
@@ -175,7 +175,7 @@ function montarGuia(tv: TvInstalavel, ip: string): Guia {
         },
         {
           titulo: 'Mantenha o modo desenvolvedor ativo',
-          texto: 'O modo desenvolvedor da LG vale por até 1000 horas (cerca de 40 dias); o tempo que falta aparece em “Remain Session”. Antes de acabar, abra o app Developer Mode na TV e aperte “Extend”. O Key Server pode ficar desligado depois de instalar.',
+          texto: 'O modo desenvolvedor da LG vale por até 1000 horas (cerca de 40 dias); o tempo que falta aparece em “Remain Session”. Antes de acabar, abra o app Developer Mode na TV e aperte “Extend”, com a TV na internet. Depois que acaba, não dá mais para estender. O Key Server pode ficar desligado depois de instalar.',
           porque: 'Se o modo desenvolvedor vencer, a TV apaga o Ovion. Aí é preciso ligar de novo (passo 2) e repetir os passos 8 a 10.',
         },
       ],
@@ -210,7 +210,7 @@ function montarGuia(tv: TvInstalavel, ip: string): Guia {
       },
       {
         titulo: 'Ligue o modo desenvolvedor na TV',
-        texto: 'Na TV, abra Apps. Com essa tela aberta, digite 1 2 3 4 5 no controle (no controle sem números, use o botão 123 para abrir o teclado da tela). Na janela que abrir, ligue “Developer mode”, digite o IP do computador (passo 1) em “Host PC IP” e confirme. Depois reinicie a TV: desligue, tire da tomada por 30 segundos e ligue de novo.',
+        texto: 'Na TV, abra Apps (nas TVs mais novas, entre também nas configurações de Apps, a engrenagem no canto da tela). Com essa tela aberta, digite 1 2 3 4 5 no controle (no controle sem números, use o botão 123 para abrir o teclado da tela). Na janela que abrir, ligue “Developer mode”, digite o IP do computador (passo 1) em “Host PC IP” e confirme. Depois reinicie a TV: desligue, tire da tomada por 30 segundos e ligue de novo.',
         confere: 'Ao abrir Apps de novo, aparece “Developer Mode” no alto da tela.',
       },
       {

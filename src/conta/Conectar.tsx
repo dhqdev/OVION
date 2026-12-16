@@ -9,7 +9,7 @@ import './conta.css';
  * /conectar?c=ABCD2345: aonde leva o QR da TV. Com o app Ovion no celular, o
  * link abre o app; sem o app, abre aqui. Logado: um toque aprova a TV. Sem
  * conta: entra com o e-mail aqui mesmo e aprova em seguida. Sem código no
- * endereço (veio de Ajustes > Entrar em outro aparelho): lê o QR com a câmera ou digita.
+ * endereço (veio de Ajustes > Aparelhos e acessos): lê o QR com a câmera ou digita.
  */
 export default function Conectar() {
   const [busca] = useSearchParams();

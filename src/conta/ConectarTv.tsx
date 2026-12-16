@@ -1,7 +1,7 @@
 /**
  * Entrar numa TV (ou outro aparelho) com a conta deste celular/computador: ler o
  * QR que aparece na TV com a câmera, ou digitar o código. Fica em /conectar e em
- * Ajustes > Conta Ovion.
+ * Ajustes > Aparelhos e acessos.
  *
  * O leitor usa o BarcodeDetector do navegador (Chrome/Android) e, onde ele não existe
  * (iPhone, Firefox), o jsQR, que só é baixado nessa hora. Sem câmera na página, a própria
