@@ -128,6 +128,13 @@ function pipDisponivel(): boolean {
   return typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture');
 }
 
+/** Celular e tablet: tela de toque, sem mouse. */
+const CONSULTA_TOQUE = '(hover: none) and (pointer: coarse)';
+function telaDeToque(): boolean {
+  return typeof window !== 'undefined' && !ehTv() && typeof window.matchMedia === 'function'
+    && window.matchMedia(CONSULTA_TOQUE).matches;
+}
+
 export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo, onEpisodeChange, mini = false, onMinimize, onExpand, aoSugestao, aoPip }: MoviePlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -208,6 +215,18 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     return saved ? parseInt(saved) : 10;
   });
   const [brightness, setBrightness] = useState(100);
+  /*
+   * Celular e tablet (toque): toque duplo nas laterais volta ou avança o tempo de Ajustes do
+   * vídeo > Avançar e voltar; voltar, play/pausa e avançar ficam no meio da tela, e saem da barra de baixo.
+   */
+  const [modoToque, setModoToque] = useState(telaDeToque);
+  useEffect(() => {
+    if (ehTv() || typeof window.matchMedia !== 'function') return;
+    const consulta = window.matchMedia(CONSULTA_TOQUE);
+    const mudar = () => setModoToque(telaDeToque());
+    consulta.addEventListener?.('change', mudar);
+    return () => consulta.removeEventListener?.('change', mudar);
+  }, []);
   const [upscaling, setUpscaling] = useLocalStorage<ModoUpscaling>(CHAVE_UPSCALING, 'off');
 
   useEffect(() => {
@@ -1285,14 +1304,15 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     const video = videoRef.current;
     if (!video) return;
 
+    // No toque, o play/pausa já mora no meio da tela: sem o sinal por cima dele.
     if (video.paused) {
       video.play().catch(() => {});
-      mostrarSinal('play');
+      if (!modoToque) mostrarSinal('play');
     } else {
       video.pause();
-      mostrarSinal('pause');
+      if (!modoToque) mostrarSinal('pause');
     }
-  }, [mostrarSinal]);
+  }, [mostrarSinal, modoToque]);
 
   /*
    * Clique na tela (fora dos botões) pausa e, de novo, retoma. No toque, com os
@@ -1302,15 +1322,12 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   const controlesVisiveisRef = useRef(showControls);
   useEffect(() => { controlesVisiveisRef.current = showControls; }, [showControls]);
   const toqueSoMostraRef = useRef(false);
+  /** Onde e com o quê (dedo, mouse, caneta) a tela foi apertada por último. */
+  const apertoRef = useRef<{ x: number; tipo: string }>({ x: 0, tipo: 'mouse' });
   const aoApertarTela = useCallback((e: React.PointerEvent) => {
     toqueSoMostraRef.current = e.pointerType === 'touch' && !controlesVisiveisRef.current;
+    apertoRef.current = { x: e.clientX, tipo: e.pointerType };
   }, []);
-  const aoClicarTela = useCallback(() => {
-    if (mini) { onExpand?.(); return; }
-    if (toqueSoMostraRef.current) { toqueSoMostraRef.current = false; return; }
-    if (error) return;
-    togglePlay();
-  }, [mini, onExpand, error, togglePlay]);
 
   const seek = useCallback((seconds: number) => {
     const video = videoRef.current;
@@ -1319,13 +1336,81 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     posicionar(video, Math.max(0, Math.min(video.duration, video.currentTime + seconds)));
   }, []);
 
+  const skipTimeRef = useRef(skipTime);
+  useEffect(() => { skipTimeRef.current = skipTime; }, [skipTime]);
+
+  const esconderControles = useCallback(() => {
+    if (segurandoBarraRef.current) return;
+    if (controlsTimeoutRef.current) { clearTimeout(controlsTimeoutRef.current); controlsTimeoutRef.current = null; }
+    setShowControls(false);
+  }, []);
+
+  /*
+   * Toque na tela (celular e tablet), como nos apps de streaming:
+   * - um toque mostra ou esconde os controles (o play/pausa fica no meio da tela);
+   * - dois toques rápidos no lado esquerdo voltam, no direito avançam o tempo escolhido.
+   *   Continuar tocando no mesmo lado soma mais (10 s, 20 s, 30 s…).
+   * Nas laterais o toque único espera um instante para saber se vem o segundo.
+   */
+  const toquesRef = useRef<{ lado: 'esq' | 'dir' | 'meio'; quando: number; serie: boolean; total: number; escondidos: boolean } | null>(null);
+  const toqueUnicoTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(toqueUnicoTimer.current), []);
+  const aoTocarTela = useCallback(() => {
+    const caixa = containerRef.current?.getBoundingClientRect();
+    if (!caixa || caixa.width <= 0) return;
+    const fracao = (apertoRef.current.x - caixa.left) / caixa.width;
+    const lado = fracao < 0.4 ? 'esq' : fracao > 0.6 ? 'dir' : 'meio';
+    const agora = performance.now();
+    const antes = toquesRef.current;
+    const estavamEscondidos = toqueSoMostraRef.current;
+    toqueSoMostraRef.current = false;
+    const v = videoRef.current;
+    const podePular = lado !== 'meio' && !error && !!v && Number.isFinite(v.duration) && v.duration > 0;
+
+    if (podePular && antes && antes.lado === lado && agora - antes.quando < (antes.serie ? 700 : 320)) {
+      window.clearTimeout(toqueUnicoTimer.current);
+      const passo = skipTimeRef.current;
+      const total = (antes.serie ? antes.total : 0) + passo;
+      toquesRef.current = { lado, quando: agora, serie: true, total, escondidos: antes.escondidos };
+      seek(lado === 'esq' ? -passo : passo);
+      mostrarSinal(lado === 'esq' ? 'volta' : 'avanca', `${total} s`);
+      navigator.vibrate?.(10);
+      // Estava assistindo sem controles: o pulo não deixa os controles na frente do filme.
+      if (antes.escondidos) esconderControles();
+      return;
+    }
+
+    toquesRef.current = { lado, quando: agora, serie: false, total: 0, escondidos: estavamEscondidos };
+    window.clearTimeout(toqueUnicoTimer.current);
+    // O toque que só mostrou os controles não faz mais nada; com eles à vista, esconde.
+    const umToque = () => { if (!estavamEscondidos) esconderControles(); };
+    if (podePular) toqueUnicoTimer.current = window.setTimeout(umToque, 320);
+    else umToque();
+  }, [error, seek, mostrarSinal, esconderControles]);
+
+  /*
+   * Com os controles escondidos, o toque já os mostra no touchstart e o clique cai no botão que
+   * apareceu embaixo do dedo. Esse primeiro toque só mostra: não aperta o botão do meio.
+   */
+  const toqueSoMostrou = useCallback(() => {
+    if (!toqueSoMostraRef.current) return false;
+    toqueSoMostraRef.current = false;
+    return true;
+  }, []);
+
+  const aoClicarTela = useCallback(() => {
+    if (mini) { onExpand?.(); return; }
+    if (modoToque && apertoRef.current.tipo === 'touch') { aoTocarTela(); return; }
+    if (toqueSoMostraRef.current) { toqueSoMostraRef.current = false; return; }
+    if (error) return;
+    togglePlay();
+  }, [mini, onExpand, error, togglePlay, modoToque, aoTocarTela]);
+
   /*
    * Computador: as setas do teclado voltam e avançam o tempo escolhido em Ajustes do vídeo >
    * Avançar e voltar. Não roubam a seta de campo de texto, do volume nem de menu aberto.
    * (Na TV as setas abrem a trilha de cenas: outro efeito, mais abaixo.)
    */
-  const skipTimeRef = useRef(skipTime);
-  useEffect(() => { skipTimeRef.current = skipTime; }, [skipTime]);
   useEffect(() => {
     if (ehTv() || mini) return;
     const aoTeclar = (e: KeyboardEvent) => {
@@ -2008,6 +2093,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
     window.getSelection()?.removeAllRanges();
     setArrasteDedo(e.pointerType !== 'mouse');
     setArrastando(true);
+    // Celular: um toquezinho avisa que a barra foi pega.
+    if (e.pointerType === 'touch') navigator.vibrate?.(8);
     // Com prévia, o filme só pula ao soltar; sem ela (TV), segue o dedo como antes.
     if (comPrevia) mostrarPrevia(e.clientX);
     else irPara(e.clientX);
@@ -2141,7 +2228,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
   return (
     <div 
       ref={containerRef}
-      className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}${mini ? ' mini' : ''}${mostrarFim ? ' com-fim' : ''}`}
+      className={`movie-player ${isFullscreen ? 'fullscreen' : ''} ${showControls || isLoading || error ? '' : 'hide-cursor'}${mini ? ' mini' : ''}${mostrarFim ? ' com-fim' : ''}${modoToque ? ' toque' : ''}${arrastando && arrasteDedo ? ' segurando-barra' : ''}`}
       onPointerDownCapture={aoApertarTela}
       onClick={aoClicarTela}
     >
@@ -2500,6 +2587,45 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
         </div>
 
 
+        {/* Celular e tablet: voltar, play/pausa e avançar no meio da tela (como nos apps de streaming). */}
+        {modoToque && !barraTv && !error && !mini && (
+          <div className="controles-centro">
+            <button
+              className="centro-btn"
+              onClick={(e) => { e.stopPropagation(); if (toqueSoMostrou()) return; seek(-skipTime); }}
+              aria-label={`Voltar ${skipTime} segundos`}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+                <path d="M4.5 3.8v3.4h3.4" />
+                <text x="12" y="15" fontSize="6.5" fill="currentColor" stroke="none" textAnchor="middle" fontWeight="600">{skipTime}</text>
+              </svg>
+            </button>
+            <button
+              className={`centro-btn centro-play${isLoading ? ' carregando' : ''}`}
+              onClick={(e) => { e.stopPropagation(); if (toqueSoMostrou()) return; togglePlay(); }}
+              aria-label={isPlaying ? 'Pausar' : 'Reproduzir'}
+            >
+              {isPlaying ? (
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1" /><rect x="14" y="4.5" width="4" height="15" rx="1" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1a.9.9 0 0 0-1.4.8z" /></svg>
+              )}
+            </button>
+            <button
+              className="centro-btn"
+              onClick={(e) => { e.stopPropagation(); if (toqueSoMostrou()) return; seek(skipTime); }}
+              aria-label={`Avançar ${skipTime} segundos`}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+                <path d="M19.5 3.8v3.4h-3.4" />
+                <text x="12" y="15" fontSize="6.5" fill="currentColor" stroke="none" textAnchor="middle" fontWeight="600">{skipTime}</text>
+              </svg>
+            </button>
+          </div>
+        )}
+
         {/* Bottom bar */}
         <div className="controls-bottom" onClick={(e) => e.stopPropagation()}>
           {/* Progress bar */}
@@ -2545,7 +2671,15 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                   <canvas ref={previaCanvasRef} className="progress-previa-canvas" width={320} height={180} />
                   <span className="progress-previa-girando" />
                 </div>
-                <span className="progress-previa-tempo">{formatTime(previa?.tempo ?? 0)}</span>
+                <span className="progress-previa-tempo">
+                  {formatTime(previa?.tempo ?? 0)}
+                  {/* Segurando a barra: quanto vai andar para frente ou para trás. */}
+                  {arrastando && previa && Math.abs(previa.tempo - currentTime) >= 1 && (
+                    <small className="progress-previa-diferenca">
+                      {previa.tempo >= currentTime ? '+' : '−'}{formatTime(Math.abs(previa.tempo - currentTime))}
+                    </small>
+                  )}
+                </span>
               </div>
             )}
             <div className="progress-buffered" style={{ width: `${buffered}%` }} />
@@ -2581,6 +2715,8 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
               </button>
 
               {!barraTv && (<>
+              {/* Voltar e avançar: no celular e no tablet ficam no meio da tela. */}
+              {!modoToque && (<>
               {/* Rewind */}
               <button 
                 className="control-btn" 
@@ -2622,6 +2758,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
                   <text x="12" y="15" fontSize="6.5" fill="currentColor" stroke="none" textAnchor="middle" fontWeight="600">{skipTime}</text>
                 </svg>
               </button>
+              </>)}
 
               {/* Volume */}
               <div className="volume-control">

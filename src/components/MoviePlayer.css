@@ -1816,3 +1816,129 @@
   .controls-top .back-btn { width: 46px; height: 46px; }
   .controls-top .back-btn svg { width: 28px; height: 28px; }
 }
+
+/* ========================================
+   Celular e tablet (toque): controles no meio da tela, toque duplo nas
+   laterais e barra de tempo fácil de segurar e arrastar.
+   ======================================== */
+.movie-player.toque .player-controls.visible {
+  /* Escurece o filme por igual para os ícones do meio se lerem em qualquer cena. */
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.6) 0%, transparent 28%, transparent 66%, rgba(0, 0, 0, 0.75) 100%),
+    rgba(0, 0, 0, 0.38);
+}
+
+.controles-centro {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(36px, 13vw, 150px);
+  /* O vazio entre os botões é da tela (um toque esconde os controles). */
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.centro-btn {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.centro-btn svg { width: 50px; height: 50px; }
+.centro-btn:active { transform: scale(0.88); background: rgba(255, 255, 255, 0.12); }
+/* Controles escondidos: os botões do meio não podem pegar o toque (ele é da tela). */
+.player-controls:not(.visible) .centro-btn { pointer-events: none; }
+
+.centro-btn.centro-play { width: 84px; height: 84px; }
+.centro-btn.centro-play svg { width: 60px; height: 60px; }
+/* Carregando: o cubo de carregamento ocupa o meio; o play some, os pulos ficam. */
+.centro-btn.centro-play.carregando { opacity: 0; pointer-events: none; }
+
+/* Tablet: tudo um pouco maior. */
+@media (min-width: 700px) and (min-height: 500px) {
+  .centro-btn { width: 80px; height: 80px; }
+  .centro-btn svg { width: 64px; height: 64px; }
+  .centro-btn.centro-play { width: 104px; height: 104px; }
+  .centro-btn.centro-play svg { width: 74px; height: 74px; }
+}
+
+/* Celular deitado (pouca altura): um pouco menor para não encostar no título e na barra. */
+@media (max-height: 420px) {
+  .centro-btn { width: 56px; height: 56px; }
+  .centro-btn svg { width: 40px; height: 40px; }
+  .centro-btn.centro-play { width: 72px; height: 72px; }
+  .centro-btn.centro-play svg { width: 52px; height: 52px; }
+}
+
+/* Toque duplo nas laterais: o sinal de pulo fica maior e mais perto da borda. */
+.movie-player.toque .player-sinal.volta { padding-left: 12%; }
+.movie-player.toque .player-sinal.avanca { padding-right: 12%; }
+.movie-player.toque .player-sinal.volta::before,
+.movie-player.toque .player-sinal.avanca::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  background: rgba(255, 255, 255, 0.1);
+  z-index: -1;
+}
+.movie-player.toque .player-sinal.volta::before { left: 0; border-radius: 0 50% 50% 0 / 0 50% 50% 0; }
+.movie-player.toque .player-sinal.avanca::before { right: 0; border-radius: 50% 0 0 50% / 50% 0 0 50%; }
+.movie-player.toque .player-sinal { z-index: 12; }
+
+/* Barra de tempo no toque: bolinha sempre à vista e área de pegar bem maior. */
+.movie-player.toque .progress-container {
+  height: 5px;
+  margin-bottom: 14px;
+}
+.movie-player.toque .progress-container::before { top: -22px; bottom: -14px; }
+.movie-player.toque .progress-thumb {
+  opacity: 1;
+  width: 16px;
+  height: 16px;
+  background: var(--player-accent, #e50914);
+  transition: width 0.12s ease, height 0.12s ease, box-shadow 0.12s ease;
+}
+.movie-player.toque .progress-container.arrastando { height: 7px; }
+.movie-player.toque .progress-container.arrastando .progress-thumb {
+  width: 26px;
+  height: 26px;
+  box-shadow: 0 0 0 10px rgba(229, 9, 20, 0.25), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* Segurando a barra com o dedo: some o resto, ficam só a barra e a prévia (como no exemplo). */
+.movie-player.segurando-barra .controls-top,
+.movie-player.segurando-barra .controles-centro,
+.movie-player.segurando-barra .controls-row,
+.movie-player.segurando-barra .skip-intro-container,
+.movie-player.segurando-barra .player-sinal {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.movie-player.segurando-barra .player-controls.visible {
+  background: linear-gradient(to bottom, transparent 45%, rgba(0, 0, 0, 0.8) 100%);
+}
+
+/* Quanto vai andar (+1:20 / −0:45) ao lado do tempo da prévia. */
+.progress-previa-diferenca {
+  margin-left: 8px;
+  font-size: 0.78em;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+.movie-player.toque .progress-previa-tempo { font-size: 1rem; padding: 4px 12px; }
