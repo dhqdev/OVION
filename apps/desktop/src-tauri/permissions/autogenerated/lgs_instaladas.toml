@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lgs-instaladas"
+description = "Enables the lgs_instaladas command without any pre-configured scope."
+commands.allow = ["lgs_instaladas"]
+
+[[permission]]
+identifier = "deny-lgs-instaladas"
+description = "Denies the lgs_instaladas command without any pre-configured scope."
+commands.deny = ["lgs_instaladas"]

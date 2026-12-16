@@ -1,7 +1,7 @@
 """SEO das páginas públicas.
 
 O site é um app de uma página só: sem isto, toda URL respondia o mesmo <title>, a mesma
-descrição e um canonical apontando para "/", e o Google tratava /app, /sobre e /na-tv como
+descrição e um canonical apontando para "/", e o Google tratava /app e /sobre como
 cópias da página inicial. Aqui cada página pública ganha título, descrição e canonical
 próprios já no HTML, as telas do app (que pedem login) vão com noindex, e o sitemap sai
 do servidor com a data do build.
@@ -21,11 +21,10 @@ PUBLICAS: dict[str, tuple[str, str, str, str]] = {
     "/": ("Ovion — player de TV ao vivo, filmes e séries para as suas listas",
           "Player leve para as suas listas M3U na Smart TV LG e Samsung, Android TV, TV Box, celular e computador. "
           "Grátis com anúncios ou sem anúncios na assinatura.", "1.0", "weekly"),
-    "/app": ("Baixar o Ovion — Smart TV, Android TV, TV Box, celular e PC",
-             "Baixe o Ovion para Smart TV LG (webOS), Samsung (Tizen), Android TV, TV Box, celular Android, Windows, Mac e Linux.",
+    "/app": ("Baixar o Ovion e instalar na TV — LG, Samsung, Android TV, TV Box, celular e PC",
+             "Passo a passo para pôr o Ovion na Smart TV LG e Samsung, Android TV, Fire TV, TV Box, celular, iPhone, "
+             "Windows, Mac e Linux, e entrar na TV pelo QR code sem digitar senha.",
              "0.9", "weekly"),
-    "/na-tv": ("Como instalar o Ovion na TV — LG, Samsung, Android TV e TV Box",
-               "Passo a passo para instalar e entrar no Ovion na sua TV, com o QR code e sem digitar senha.", "0.8", "monthly"),
     "/sobre": ("Sobre o Ovion — o player que roda até em TV antiga",
                "O que o Ovion faz, em quais aparelhos funciona e quanto custa.", "0.7", "monthly"),
     "/suporte": ("Suporte do Ovion", "Dúvidas sobre conta, assinatura, pagamento por Pix e instalação do Ovion.", "0.6", "monthly"),

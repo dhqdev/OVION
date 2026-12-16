@@ -393,7 +393,8 @@ a imagem nova, que os servidores enxergam pelo aviso de atualização do painel.
 Todos os apps abrem o próprio Ovion (o mesmo site do notebook). Nas TVs o site liga o modo TV
 sozinho (`src/plataforma/tv.ts`): escala de TV (1920 x 1080 lógicos) e navegação pelo controle
 remoto. Como o código vem do servidor, cada atualização do site chega aos apps sem reinstalar.
-O site serve os arquivos em `/apps/`, e a página Baixar o app (`/app`) aponta para eles.
+O site serve os arquivos em `/apps/`, e a página `/app` (Ajustes › Aparelhos e apps) aponta para eles:
+TV, celular, computador e Conectar (QR e aparelhos da conta) numa página só (`src/components/Aparelhos.tsx`).
 
 | App | Pasta | Arquivo |
 |---|---|---|
@@ -412,6 +413,10 @@ O site serve os arquivos em `/apps/`, e a página Baixar o app (`/app`) aponta p
   certificado da TV (Tizen Studio).
 - **Computador**: janela Tauri que abre `/home`. Montado pelo `atualizar.yml` (Windows, Mac e Linux)
   quando `apps/desktop/` muda; os arquivos ficam na release `apps-desktop`, de onde vão para a imagem.
+  O menu **TV › Ovion na TV** (`apps/desktop/entrada/tvs.html`) acha as TVs da rede: abre o Ovion na
+  Samsung e na LG e **instala o `OvionTV-LG.ipk` na LG** com o modo desenvolvedor ligado (Key Server +
+  Passphrase, SSH na porta 9922, `src-tauri/src/lg.rs`). Ao abrir, o app renova o modo desenvolvedor
+  das LGs em que instalou, para a TV não apagar o Ovion depois de 40 dias.
 
 `bash scripts/montar_apps.sh` monta os de TV e Android (o APK precisa de JDK 17 e do Android SDK;
 `OVION_SEM_APK=1` pula). No GitHub, o `atualizar.yml` monta tudo antes da imagem.

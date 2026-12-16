@@ -37,7 +37,7 @@ const tr = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap
 
 // As mesmas abas da barra de baixo do celular (NavegacaoMobile), na mesma ordem:
 // quem troca do celular para o notebook acha tudo no mesmo lugar. Buscar fica
-// como barra à direita (BuscaUniversal); Baixar o app, em Ajustes > Mais.
+// como barra à direita (BuscaUniversal); os apps e a TV, em Ajustes > Aparelhos e apps.
 const ENGRENAGEM = (
   <svg viewBox="0 0 24 24" {...tr}>
     <circle cx="12" cy="12" r="3" />

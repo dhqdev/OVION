@@ -28,8 +28,6 @@ import { EsqueletoLinhas } from '../components/Esqueleto';
 import { IconeMaterial, type NomeIcone } from '../components/IconeMaterial';
 import { MinhasListas } from './MinhasListas';
 import { ContaOvion, useConta } from '../conta/ContaOvion';
-import { AparelhosDaConta } from '../conta/AparelhosDaConta';
-import { ConectarTv } from '../conta/ConectarTv';
 import { abrirEscolha, sairDoPerfil, assinar as assinarPerfis, ativo as perfilAtivo, definirPerguntar, entrar as entrarNoPerfil, perfis as listaPerfis, perguntarAoAbrir, versaoAtual as versaoPerfis } from '../perfis/perfis';
 import { Avatar } from '../perfis/EscolhaPerfil';
 import { ControleParental } from '../perfis/ControleParental';
@@ -84,7 +82,8 @@ type IdSecao = 'conta' | 'assistir';
 /** Os grupos da tela de Ajustes, na ordem dos cartões, cada um na sua seção. */
 const GRUPOS: { id: IdGrupo; nome: string; sobre: string; icone: NomeIcone; secao: IdSecao; semKids?: boolean; oculto?: boolean }[] = [
   { id: 'conta', nome: 'Conta Ovion', sobre: 'Entrar, sincronizar, trocar a senha e sair', icone: 'monitor', secao: 'conta', semKids: true },
-  { id: 'aparelhos', nome: 'Aparelhos e acessos', sobre: 'Entrar em outro aparelho pelo QR, onde a conta está aberta e as últimas entradas', icone: 'aparelho', secao: 'conta', semKids: true },
+  // Abre a página /app (TV, celular, computador e Conectar numa página só), não um grupo daqui.
+  { id: 'aparelhos', nome: 'Aparelhos e apps', sobre: 'Pôr o Ovion na TV, no celular e no computador, entrar pelo QR e ver onde a conta está aberta', icone: 'aparelho', secao: 'conta', semKids: true },
   { id: 'assinatura', nome: 'Assinatura', sobre: 'Plano, vencimento, telas e renovação', icone: 'cartao', secao: 'conta', semKids: true },
   { id: 'privacidade', nome: 'Privacidade e dados', sobre: 'O que guardamos, onde fica e como apagar', icone: 'privacidade', secao: 'conta' },
   { id: 'perfis', nome: 'Perfis', sobre: 'Trocar e criar perfis, gêneros favoritos e estatísticas', icone: 'grupo', secao: 'assistir' },
@@ -102,10 +101,8 @@ const SECOES: { id: IdSecao; nome: string }[] = [
 /** Na TV ficam só os ajustes que se usam com o controle: conta, aparelhos e privacidade saem da lista. */
 const FORA_DA_TV = new Set<IdGrupo>(['conta', 'aparelhos', 'privacidade']);
 
-/** Atalhos para outras páginas (fora da TV): ficam na seção "Ajuda e apps". */
+/** Atalhos para outras páginas (fora da TV): ficam na seção "Ajuda". Os apps e a TV ficam em Aparelhos e apps. */
 const ATALHOS: { rota: string; titulo: string; sobre: string; icone: NomeIcone }[] = [
-  { rota: '/app', titulo: 'Baixar o app', sobre: 'TV Box, Smart TVs, celular e PC/Mac', icone: 'aparelho' },
-  { rota: '/na-tv', titulo: 'Assistir na TV', sobre: 'Passo a passo para instalar e entrar na TV', icone: 'tv' },
   { rota: '/suporte', titulo: 'Ajuda e suporte', sobre: 'Perguntas frequentes e contato', icone: 'ajuda' },
 ];
 
@@ -230,7 +227,11 @@ function AjustesConteudo() {
   const grupoAberto = grupoDoEndereco(location.hash);
   const donoLogado = !!conta.token && ehDono();
   const naTv = ehTv();
-  const g = GRUPOS.find((x) => x.id === grupoAberto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
+  const g = GRUPOS.find((x) => x.id === grupoAberto && x.id !== 'aparelhos' && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
+  // Endereços antigos (#aparelhos, #conectar): o grupo virou a página /app, na aba Conectar.
+  useEffect(() => {
+    if (grupoAberto === 'aparelhos' && !naTv && !perfil.kids) navigate('/app?onde=conta', { replace: true });
+  }, [grupoAberto, naTv, perfil.kids, navigate]);
 
   // A sub-aba abre do alto (a lista, com o calendário no fim, podia estar rolada).
   useEffect(() => {
@@ -255,13 +256,17 @@ function AjustesConteudo() {
     return () => window.clearTimeout(t);
   }, [grupoAberto]);
 
-  const abrirGrupo = (id: IdGrupo) => navigate(`/ajustes#${id}`, { state: { deGrupos: true } });
+  const abrirGrupo = (id: IdGrupo) => {
+    // Com a conta aberta, o que mais se faz daqui é conectar a TV pelo QR; sem conta, instalar.
+    if (id === 'aparelhos') navigate(conta.token ? '/app?onde=conta' : '/app');
+    else navigate(`/ajustes#${id}`, { state: { deGrupos: true } });
+  };
   const visiveis = GRUPOS.filter((x) => !x.oculto && (!x.semKids || !perfil.kids) && !(naTv && FORA_DA_TV.has(x.id)));
   const primeiro = visiveis[0]?.id;
   /** A linha de baixo de cada cartão: o que tem dentro, ou o estado quando ajuda mais. */
   const sobreDe = (x: (typeof GRUPOS)[number]) => {
     if (x.id === 'conta' && conta.token) return 'Conectada: tudo guardado na sua conta';
-    if (x.id === 'aparelhos' && !donoLogado) return 'Entrar em outro aparelho pelo QR code ou pelo código';
+    if (x.id === 'aparelhos' && !donoLogado) return 'Pôr o Ovion na TV, no celular e no computador e entrar pelo QR';
     if (x.id === 'parental' && !ehDono()) return 'Só o perfil principal gerencia';
     return x.sobre;
   };
@@ -301,8 +306,8 @@ function AjustesConteudo() {
           })}
           {ajudaEApps && (
             <section className="ajc-secao" aria-labelledby="ajc-secao-ajuda">
-              <h2 className="ajc-secao-titulo" id="ajc-secao-ajuda">Ajuda e apps</h2>
-              <nav className="ajc-grade" aria-label="Ajuda e apps">
+              <h2 className="ajc-secao-titulo" id="ajc-secao-ajuda">Ajuda</h2>
+              <nav className="ajc-grade" aria-label="Ajuda">
                 {conta.token && <CartaoSuporte />}
                 {ATALHOS.map((x) => (
                   <button key={x.rota} type="button" className="ajc-cartao" onClick={() => navigate(x.rota)}>
@@ -335,29 +340,6 @@ function AjustesConteudo() {
           </div>
           <div className="ajustes-grupo-corpo" data-grupo={g.id}>
           {g.id === 'assinatura' && <PainelAssinatura />}
-          {g.id === 'aparelhos' && (<>
-            <section className="ajustes-bloco" id="conectar">
-              {conta.token ? <ConectarTv /> : (
-                <div className="conta-tv-destaque" data-testid="conectar-tv">
-                  <IconeMaterial nome="qr" />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <h3>Entrar em outro aparelho</h3>
-                    <p>Entre na sua Conta Ovion neste aparelho primeiro. Depois é só ler o QR code da TV, do computador ou do tablet.</p>
-                    <div className="conta-linha">
-                      <button type="button" className="ajustes-botao destaque" onClick={() => navigate('/ajustes#conta', { replace: true })}>
-                        Entrar na conta
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </section>
-            {donoLogado && (
-              <section className="ajustes-bloco" id="aparelhos">
-                <AparelhosDaConta />
-              </section>
-            )}
-          </>)}
           {g.id === 'conta' && (
             <section className="ajustes-bloco" id="conta">
               <ContaOvion />

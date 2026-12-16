@@ -1,7 +1,7 @@
 /**
  * Entrar numa TV (ou outro aparelho) com a conta deste celular/computador: ler o
  * QR que aparece na TV com a câmera, ou digitar o código. Fica em /conectar e em
- * Ajustes > Aparelhos e acessos.
+ * /app?onde=conta (Ajustes > Aparelhos e apps > Conectar), e no passo da TV em /app.
  *
  * O leitor usa o BarcodeDetector do navegador (Chrome/Android) e, onde ele não existe
  * (iPhone, Firefox), o jsQR, que só é baixado nessa hora. Sem câmera na página, a própria

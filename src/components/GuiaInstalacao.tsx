@@ -4,7 +4,7 @@ import './GuiaInstalacao.css';
 /**
  * Passo a passo completo para instalar o app Ovion numa TV (TV Box, Samsung e LG).
  *
- * Usado nas duas páginas que falam de instalar na TV: /app (download) e /na-tv (guia).
+ * Usado na página /app (Aparelhos.tsx), na aba TV.
  * Cada passo diz o que fazer, por que, o comando pronto para copiar (com o IP da TV já
  * preenchido, quando a pessoa digita) e como saber se deu certo. Os comandos foram
  * conferidos numa instalação real: os erros mais comuns têm a saída escrita no passo.

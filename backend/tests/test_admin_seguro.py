@@ -426,9 +426,12 @@ def test_seo_por_pagina(tmp_path, monkeypatch):
         '<link rel="canonical" href="https://ovion.tekvosoft.com/" /><title>Ovion</title></head><body></body></html>')
     with _app(tmp_path, OVION_ADMIN_2FA="0", OVION_STATIC_DIR=str(dist), OVION_URL_PUBLICA="") as c:
         r = c.get("/app")
-        assert "<title>Baixar o Ovion" in r.text and 'href="https://ovion.tekvosoft.com/app"' in r.text
+        assert "<title>Baixar o Ovion e instalar na TV" in r.text and 'href="https://ovion.tekvosoft.com/app"' in r.text
         assert 'content="velha"' not in r.text and "x-robots-tag" not in r.headers
         assert c.get("/home").headers["x-robots-tag"].startswith("noindex")
         sm = c.get("/sitemap.xml").text
-        assert "<loc>https://ovion.tekvosoft.com/na-tv</loc>" in sm and "/home" not in sm
+        assert "<loc>https://ovion.tekvosoft.com/app</loc>" in sm and "/home" not in sm and "/na-tv" not in sm
+        # O guia antigo da TV virou a aba TV de /app.
+        r = c.get("/na-tv", follow_redirects=False)
+        assert r.status_code == 301 and r.headers["location"] == "/app?onde=tv"
         assert "Sitemap: https://ovion.tekvosoft.com/sitemap.xml" in c.get("/robots.txt").text

@@ -1,0 +1,144 @@
+/* /app: TV, celular, computador e Conectar numa página só (Aparelhos.tsx).
+   Usa a base da página de download (AppDownload.css) e do guia da TV (GuiaTv.css). */
+
+/* Abas de escolha: 4 lado a lado no computador e no tablet deitado, 2 × 2 no celular e no tablet em pé. */
+.download-tabs.aparelhos-abas { row-gap: 18px; margin-top: 12px; margin-bottom: 18px; }
+.download-tabs.aparelhos-abas-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.download-tabs.aparelhos-abas-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.download-tabs.aparelhos-abas-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.aparelhos-abas .download-tab { min-width: 0; justify-content: flex-start; text-align: center; }
+.aparelhos-abas .download-tab-label { line-height: 1.2; }
+.aparelhos-aba-sobre {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+.download-tab.active .aparelhos-aba-sobre { color: rgba(255, 255, 255, 0.8); }
+
+/* Texto dos passos: parágrafos, links e endereços para digitar. */
+.aparelhos-pagina .install-steps li > div { flex: 1; min-width: 0; }
+.aparelhos-texto-passo {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.aparelhos-texto-passo p { margin: 0 0 8px; }
+.aparelhos-texto-passo p:last-child { margin-bottom: 0; }
+.aparelhos-pagina .install-steps code,
+.aparelhos-pagina .requirements code,
+.aparelhos-pc-longe code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 6px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.aparelhos-pagina .install-steps a,
+.aparelhos-outros a,
+.aparelhos-pagina .download-short a { color: #4fe3d0; font-weight: 600; }
+
+/* Os quatro passos do modo desenvolvedor da LG, dentro do passo 2. */
+.aparelhos-sublista {
+  margin: 4px 0 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 8px;
+  list-style: decimal;
+}
+.aparelhos-pagina .install-steps .aparelhos-sublista li { display: list-item; padding-left: 2px; }
+.aparelhos-sublista li::marker { color: #c4b5fd; font-weight: 700; }
+
+/* O botão do app do computador dentro dos passos da TV. */
+.aparelhos-pc { margin-top: 10px; }
+.aparelhos-pc .download-button { max-width: 440px; }
+.aparelhos-pc-longe {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.aparelhos-pc-longe p { margin: 0; }
+.aparelhos-outros { margin: 8px 0 0; color: rgba(255, 255, 255, 0.55); font-size: 0.85rem; }
+.aparelhos-pc-longe .aparelhos-outros { margin-top: 8px; }
+.aparelhos-ok { color: #4ade80; font-weight: 600; }
+.aparelhos-espaco { margin-top: 12px; }
+button.download-button.aparelhos-espaco { max-width: 440px; }
+
+/* Conectar: QR e aparelhos da conta. */
+.aparelhos-titulo-conta { margin: 0 0 4px; font-size: 1.35rem; font-weight: 700; }
+.aparelhos-sub { margin: 0 0 16px; color: rgba(255, 255, 255, 0.6); font-size: 0.92rem; line-height: 1.5; }
+.aparelhos-conta .conta-caixa > h3:first-child { margin-top: 8px; }
+
+/* Botões das contas: Ajustes.css não carrega nesta página. */
+.aparelhos-pagina .ajustes-botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.aparelhos-pagina .ajustes-botao {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 18px;
+  border-radius: 14px; font: inherit; font-size: 0.88rem; font-weight: 600; line-height: 1.2; color: inherit; cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: background 0.15s, border-color 0.15s;
+}
+.aparelhos-pagina .ajustes-botao:disabled { opacity: 0.55; cursor: default; }
+.aparelhos-pagina .ajustes-botao:hover { background: rgba(255, 255, 255, 0.15); }
+.aparelhos-pagina .ajustes-botao.destaque { border-color: rgba(167, 139, 250, 0.6); background: rgba(139, 92, 246, 0.2); }
+.aparelhos-pagina .ajustes-botao.perigo { color: #fecaca; border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.12); }
+.aparelhos-pagina .ajustes-botao.perigo:hover { background: rgba(248, 113, 113, 0.22); }
+
+/* App do computador antigo: pede para atualizar. */
+.aparelhos-atualizar { margin-top: 24px; text-align: center; }
+.aparelhos-atualizar h1 { margin: 0 0 8px; font-size: 1.5rem; }
+.aparelhos-atualizar > p { margin: 0 0 16px; color: rgba(255, 255, 255, 0.65); }
+.aparelhos-atualizar .aparelhos-pc .download-button { margin-inline: auto; }
+
+/* TV: o foco do controle aparece nas abas e nos botões. */
+.aparelhos-pagina .download-tab.dpad-focused,
+.aparelhos-pagina .download-button.dpad-focused,
+.aparelhos-pagina .back-link.dpad-focused { outline: 3px solid #4fe3d0; outline-offset: 3px; }
+
+/* Tablet em pé e celular deitado. */
+@media (max-width: 760px) {
+  .download-tabs.aparelhos-abas-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .download-tabs.aparelhos-abas-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .aparelhos-pagina .download-hero { margin-bottom: 20px; }
+}
+
+/* Celular. */
+@media (max-width: 640px) {
+  .aparelhos-pagina { padding-inline: 12px; }
+  .aparelhos-pagina .download-hero h1 { font-size: 1.9rem; }
+  .aparelhos-pagina .download-hero > p { font-size: 0.98rem; }
+  .download-tabs.aparelhos-abas { gap: 8px; row-gap: 16px; }
+  .aparelhos-abas .download-tab { padding: 14px 6px 12px; gap: 6px; }
+  .aparelhos-abas .download-tab-icon svg { width: 26px; height: 26px; }
+  .aparelhos-aba-sobre { font-size: 0.72rem; }
+  .aparelhos-pagina .download-card-top { gap: 12px; margin-bottom: 16px; }
+  .aparelhos-pagina .download-card-icon { width: 46px; height: 46px; border-radius: 12px; }
+  .aparelhos-pagina .download-card-icon svg { width: 24px; height: 24px; }
+  .aparelhos-pagina .download-card-top h2 { font-size: 1.15rem; }
+  .aparelhos-pagina .download-button { font-size: 1rem; padding: 14px 16px; }
+  .aparelhos-pagina .install-steps li { gap: 10px; }
+  .aparelhos-pagina .guia-tv-avancado > :not(summary) { margin-left: 12px; margin-right: 12px; }
+  .aparelhos-pagina .guia-tv-avancado > summary { padding: 12px 14px; }
+  .aparelhos-pagina .guia-tv-dica { text-align: left; }
+  .aparelhos-pagina .conta-tv-destaque { padding: 12px; gap: 10px; }
+  .aparelhos-pagina .conta-tv-destaque > svg { width: 28px; height: 28px; }
+  .aparelhos-pagina .aparelhos-item { flex-wrap: wrap; }
+}
+
+/* Celular pequeno: a descrição das abas sai, o nome basta. */
+@media (max-width: 360px) {
+  .aparelhos-aba-sobre { display: none; }
+  .download-tabs.aparelhos-abas-3 .download-tab-label { font-size: 0.82rem; }
+}
+
+/* Etapa 2 da TV com a conta aberta: o leitor do QR ali mesmo. */
+.aparelhos-conectar-aqui { margin-top: 16px; }
+.aparelhos-conectar-aqui .conta-tv-destaque { margin: 0; }
+
+/* Celular e tablet em pé: a barra de baixo do app fica por cima do fim da página. */
+@media (max-width: 768px), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .aparelhos-pagina .download-main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}

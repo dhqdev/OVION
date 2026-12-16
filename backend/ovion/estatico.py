@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from . import config as cfg
 from . import seo
@@ -125,6 +125,12 @@ def montar(app: FastAPI, pasta: str) -> None:
             return Response(gz, media_type="text/html; charset=utf-8",  # type: ignore[arg-type]
                             headers=cabecalhos | {"content-encoding": "gzip"})
         return HTMLResponse(corpo, headers=cabecalhos)
+
+    @app.get("/na-tv", include_in_schema=False)
+    def guia_da_tv_antigo() -> Response:
+        # O guia da TV virou a aba TV de /app (TV, celular, computador e Conectar numa página
+        # só): links antigos e o Google seguem para lá.
+        return RedirectResponse("/app?onde=tv", status_code=301)
 
     @app.get("/sitemap.xml", include_in_schema=False)
     def mapa_do_site() -> Response:

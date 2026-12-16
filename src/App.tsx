@@ -71,8 +71,8 @@ const ProgramGuide = lazy(() => import('./components/ProgramGuide').then(m => ({
 const VodCatalog = lazy(() => import('./components/VodCatalog').then(m => ({ default: m.VodCatalog })));
 const StreamTester = lazy(() => import('./components/StreamTester').then(m => ({ default: m.StreamTester })));
 const Conectar = lazy(() => import('./conta/Conectar'));
-const GuiaTv = lazy(() => import('./components/GuiaTv').then(m => ({ default: m.GuiaTv })));
-const AppDownload = lazy(() => import('./components/AppDownload').then(m => ({ default: m.AppDownload })));
+const Aparelhos = lazy(() => import('./components/Aparelhos').then(m => ({ default: m.Aparelhos })));
+const AbrirOvionNaTv = lazy(() => import('./components/Aparelhos').then(m => ({ default: m.AbrirOvionNaTv })));
 const AdminOvion = lazy(() => import('./ovion/admin/Admin'));
 // Páginas do site (apresentação e textos legais): fora do código de abertura, que a TV antiga
 // lê inteiro a cada abertura. Quem abre o app nunca passa por elas.
@@ -850,8 +850,7 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/home': 'Início · Ovion',
   '/tv': 'TV ao Vivo · Ovion',
   '/movies': 'Filmes, Séries, Animes e Doramas · Ovion',
-  '/app': 'Baixar Aplicativo Ovion (TV Box, Samsung, LG, Android, Windows, Mac e Linux)',
-  '/na-tv': 'Como assistir o Ovion na TV · Ovion',
+  '/app': 'Baixar o Ovion e instalar na TV (LG, Samsung, TV Box, celular e computador) · Ovion',
   '/radios': 'Rádios ao Vivo · Ovion',
   '/busca': 'Buscar Canais, Filmes e Séries · Ovion',
   '/favoritos': 'Favoritos · Ovion',
@@ -920,14 +919,17 @@ function AppLayout() {
       <Route path="/tv" element={<TVPage key={chave} />} />
       <Route path="/tv/:slug" element={<TVPage key={chave} />} />
             <Route path="/movies" element={<MoviesPage key={chave} />} />
+      {/* TV, celular, computador e Conectar numa página só (era /app, /na-tv e Ajustes › Aparelhos e acessos). */}
       <Route path="/app" element={
         <Suspense fallback={<LoadingFallback />}>
-          <AppDownload />
+          <Aparelhos />
         </Suspense>
       } />
-      <Route path="/na-tv" element={
+      <Route path="/na-tv" element={<Navigate to="/app?onde=tv" replace />} />
+      {/* O app do computador segura este endereço e abre a janela da TV; num app antigo, pede para atualizar. */}
+      <Route path="/abrir-ovion-na-tv" element={
         <Suspense fallback={<LoadingFallback />}>
-          <GuiaTv />
+          <AbrirOvionNaTv />
         </Suspense>
       } />
       {/* O que cada rodada da atualização trouxe. Sem link em lugar nenhum. */}

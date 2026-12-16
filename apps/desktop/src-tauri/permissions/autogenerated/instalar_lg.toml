@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-instalar-lg"
+description = "Enables the instalar_lg command without any pre-configured scope."
+commands.allow = ["instalar_lg"]
+
+[[permission]]
+identifier = "deny-instalar-lg"
+description = "Denies the instalar_lg command without any pre-configured scope."
+commands.deny = ["instalar_lg"]

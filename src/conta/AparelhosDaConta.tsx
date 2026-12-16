@@ -1,5 +1,5 @@
 /**
- * Ajustes > Aparelhos e acessos (celular e computador, só o perfil principal):
+ * /app?onde=conta, Ajustes > Aparelhos e apps > Conectar (celular e computador, só o perfil principal):
  * onde a conta está aberta, o que cada aparelho assiste agora, tirar um
  * aparelho da conta e as últimas tentativas de entrar. Incluir um aparelho é
  * pelo QR da TV ("Entrar em outro aparelho"); o plano diz quantos cabem.
