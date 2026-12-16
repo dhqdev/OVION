@@ -663,7 +663,10 @@ def resumo(db) -> dict:
                 ("OVION_TELEGRAM_BOT_TOKEN", c.telegram_bot_token), ("OVION_TELEGRAM_CHANNEL_ID", c.telegram_channel_id),
                 ("OVION_TELEGRAM_API_ID", c.telegram_api_id), ("OVION_TELEGRAM_API_HASH", c.telegram_api_hash)) if not valor],
             "concluidos": contar("concluido"), "emAndamento": contar("pendente", "baixando", "enviando"),
+            "naFila": contar("pendente"), "enviandoAgora": contar("baixando", "enviando"),
             "falhas": contar("falhou"),
+            "bytesNoCanal": int(db.scalar(select(func.coalesce(func.sum(TelegramArquivo.tamanho_bytes), 0))
+                                          .where(TelegramArquivo.status == "concluido")) or 0),
             "andamento": lista(("enviando", "baixando", "pendente"), 50),
             "arquivados": lista(("concluido",), 200),
             "falhados": lista(("falhou",), 50)}

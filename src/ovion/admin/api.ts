@@ -173,6 +173,7 @@ export interface TelegramArquivoAdmin {
 }
 export interface PainelTelegram {
   configurado: boolean; ligado: boolean; limiteMbps: number; soOcioso: boolean; alguemAssistindo: boolean; faltando: string[]; concluidos: number; emAndamento: number; falhas: number;
+  naFila?: number; enviandoAgora?: number; bytesNoCanal?: number;
   andamento: TelegramArquivoAdmin[]; arquivados: TelegramArquivoAdmin[]; falhados: TelegramArquivoAdmin[];
 }
 

@@ -1599,6 +1599,40 @@ function MonitoramentoAdmin() {
 }
 
 
+/** Um cartão por situação (no canal, na fila, enviando, com erro) com o nome dos filmes de cada uma. */
+function QuadroTelegram({ d }: { d: PainelTelegram }) {
+  const fila = d.andamento.filter((x) => x.status === 'pendente');
+  const enviando = d.andamento.filter((x) => x.status !== 'pendente');
+  const rotulo = (x: TelegramArquivoAdmin) => `${x.titulo}${x.temporada || x.episodio ? ` T${x.temporada}E${x.episodio}` : ''}`;
+  const ir = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const cartoes: { chave: string; cor: string; nome: string; total: number; legenda: string; itens: TelegramArquivoAdmin[]; vazio: string; alvo: string; extra?: (x: TelegramArquivoAdmin) => string }[] = [
+    { chave: 'canal', cor: 'verde', nome: 'No canal', total: d.concluidos, alvo: 'tg-canal',
+      legenda: d.bytesNoCanal ? `${tamanho(d.bytesNoCanal)} guardados` : 'Tocam direto do Telegram',
+      itens: d.arquivados, vazio: 'Nenhum filme no canal ainda.', extra: (x) => tamanho(x.tamanhoBytes) },
+    { chave: 'fila', cor: 'amarelo', nome: 'Na fila', total: d.naFila ?? fila.length, alvo: 'tg-andamento',
+      legenda: !d.ligado ? 'Parado: Telegram desligado' : d.soOcioso && d.alguemAssistindo ? 'Esperando ninguém assistir' : 'Esperando a vez',
+      itens: fila, vazio: 'Ninguém na fila.' },
+    { chave: 'enviando', cor: 'azul', nome: 'Enviando agora', total: d.enviandoAgora ?? enviando.length, alvo: 'tg-andamento',
+      legenda: d.limiteMbps ? `Até ${d.limiteMbps} Mbps` : 'Sem limite de velocidade',
+      itens: enviando, vazio: 'Nada sendo enviado.',
+      extra: (x) => (x.tamanhoBytes > 0 && x.enviadosBytes > 0 ? `${Math.min(100, Math.round((x.enviadosBytes / x.tamanhoBytes) * 100))}%` : 'preparando') },
+    { chave: 'erro', cor: 'vermelho', nome: 'Com erro', total: d.falhas, alvo: 'tg-falhas',
+      legenda: d.falhas ? 'Não foram para o canal' : 'Tudo certo',
+      itens: d.falhados, vazio: 'Nenhum erro.' },
+  ];
+  return <div className="adm-tg-quadro">
+    {cartoes.map((c) => <button key={c.chave} type="button" className={`adm-tg-cartao ${c.cor}`}
+      onClick={() => c.total > 0 && ir(c.alvo)} title={c.total > 0 ? 'Ver a lista completa' : undefined}>
+      <span className="adm-tg-topo"><i />{c.nome}</span>
+      <strong>{c.total}</strong>
+      <small>{c.legenda}</small>
+      {c.itens.length === 0 ? <em className="adm-tg-vazio">{c.vazio}</em>
+        : <ul>{c.itens.slice(0, 6).map((x) => <li key={x.id}><span>{rotulo(x)}</span>{c.extra && <b>{c.extra(x)}</b>}</li>)}
+          {c.total > 6 && <li className="adm-tg-mais">e mais {c.total - 6}</li>}</ul>}
+    </button>)}
+  </div>;
+}
+
 function TelegramAdmin() {
   const [d, setD] = useState<PainelTelegram | null>(null);
   const [busca, setBusca] = useState('');
@@ -1645,15 +1679,10 @@ function TelegramAdmin() {
             {d.ligado ? 'Desligar Telegram' : 'Ligar Telegram'}</button>
         </div>
       </section>
-      <div className="adm-destaques">
-        <div className="adm-destaque"><span>Telegram</span><strong>{!d.configurado ? 'Incompleto' : d.ligado ? 'Ligado' : 'Desligado'}</strong>
-          <small>{!d.configurado ? `Falta ${d.faltando.join(', ')}` : d.ligado ? 'Enviando sozinho' : 'Usando só as origens'}</small></div>
-        <div className="adm-destaque"><span>No canal</span><strong>{d.concluidos}</strong></div>
-        <div className="adm-destaque"><span>Enviando</span><strong>{d.emAndamento}</strong></div>
-        <div className="adm-destaque"><span>Falhas</span><strong>{d.falhas}</strong></div>
-      </div>
+      {!d.configurado && <p className="adm-alerta" style={{ margin: '0 0 12px' }}>Telegram incompleto: falta {d.faltando.join(', ')}.</p>}
+      <QuadroTelegram d={d} />
 
-      <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Enviando agora</h3>
+      <section id="tg-andamento" className="adm-bloco" style={{ marginTop: 16 }}><h3>Enviando agora</h3>
         {d.andamento.length === 0 ? <Vazio texto={d.ligado ? 'Nenhum envio em andamento. Assim que alguém assistir um filme novo da lista, ele aparece aqui.' : 'Telegram desligado.'} />
           : <div className="adm-lista">{d.andamento.map((x) => {
             const pct = x.tamanhoBytes > 0 ? Math.min(100, Math.round((x.enviadosBytes / x.tamanhoBytes) * 100)) : 0;
@@ -1668,7 +1697,7 @@ function TelegramAdmin() {
           })}</div>}
       </section>
 
-      {d.falhados.length > 0 && <section className="adm-bloco" style={{ marginTop: 16 }}><h3>Falharam</h3>
+      {d.falhados.length > 0 && <section id="tg-falhas" className="adm-bloco" style={{ marginTop: 16 }}><h3>Falharam</h3>
         <Rolagem><table className="adm-tabela">
           <thead><tr><th>Filme</th><th>Motivo</th><th>Quando</th><th /></tr></thead>
           <tbody>{d.falhados.map((x) => <tr key={x.id}>
@@ -1680,7 +1709,7 @@ function TelegramAdmin() {
         </table></Rolagem>
       </section>}
 
-      <section className="adm-bloco" style={{ marginTop: 16 }}>
+      <section id="tg-canal" className="adm-bloco" style={{ marginTop: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h3>No canal</h3>
           {d.arquivados.length > 0 && <input className="adm-busca" placeholder="Buscar filme" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ maxWidth: 280 }} />}

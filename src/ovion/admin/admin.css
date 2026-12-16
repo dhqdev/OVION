@@ -1423,3 +1423,30 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
   .adm-ao-vivo i.vivo { animation: none; }
   .adm-destaque:hover { transform: none; }
 }
+
+/* Telegram: um cartão por situação, com os filmes de cada uma. */
+.adm-tg-quadro { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.adm-tg-cartao {
+  --cor: 148, 163, 184;
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; text-align: left; font: inherit; color: inherit;
+  border: 1px solid rgba(var(--cor), 0.28); border-radius: 16px; cursor: pointer;
+  background: radial-gradient(120% 80% at 0% 0%, rgba(var(--cor), 0.13), transparent 60%), var(--adm-painel);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.adm-tg-cartao:hover { border-color: rgba(var(--cor), 0.6); transform: translateY(-1px); }
+.adm-tg-cartao.verde { --cor: 74, 222, 128; }
+.adm-tg-cartao.amarelo { --cor: 251, 191, 36; }
+.adm-tg-cartao.azul { --cor: 96, 165, 250; }
+.adm-tg-cartao.vermelho { --cor: 248, 113, 113; }
+.adm-tg-topo { display: flex; align-items: center; gap: 8px; color: rgb(var(--cor)); font-size: 13px; font-weight: 600; }
+.adm-tg-topo i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--cor)); box-shadow: 0 0 0 3px rgba(var(--cor), 0.2); }
+.adm-tg-cartao strong { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.adm-tg-cartao small { color: var(--adm-fraco); font-size: 12px; }
+.adm-tg-cartao ul { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--adm-borda); display: flex; flex-direction: column; gap: 6px; }
+.adm-tg-cartao li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; min-width: 0; }
+.adm-tg-cartao li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-tg-cartao li b { flex: none; color: var(--adm-fraco); font-weight: 500; font-variant-numeric: tabular-nums; }
+.adm-tg-cartao li.adm-tg-mais { color: rgb(var(--cor)); font-weight: 600; }
+.adm-tg-vazio { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--adm-borda); color: var(--adm-fraco); font-size: 13px; font-style: normal; }
+@media (max-width: 1100px) { .adm-tg-quadro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .adm-tg-quadro { grid-template-columns: 1fr; } }
