@@ -13,6 +13,7 @@
 import { marcarOnboarding } from '../onboarding/estado';
 import { MAX_PERFIS, definirLimitePerfis, idadeMaxDe, mesclarPerfis, PRINCIPAL, perfis, removidos, type Perfil } from '../perfis/perfis';
 import { conferirResposta, servicoFalhou } from '../plataforma/statusServicos';
+import { apagarDadosDaConta, apagarListasDaConta, congelarArmazenamento, donoDosDados, ehDeOutraConta, marcarDono } from './dadosLocais';
 
 /** Endereço do servidor. Em teste: VITE_CONTA_API=http://127.0.0.1:8787 no `vite`. */
 const DO_BUILD = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_CONTA_API;
@@ -71,19 +72,52 @@ let estado: EstadoConta = { token: null, email: null, sincronizadaEm: 0, erro: n
 const ouvintes = new Set<(e: EstadoConta) => void>();
 let adaptador: Adaptador | null = null;
 
+/** O token que está guardado no navegador (undefined = não deu para ler). */
+function tokenGuardado(): string | null | undefined {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE) || 'null');
+    return v?.token ? String(v.token) : null;
+  } catch { return undefined; }
+}
+
 function lerSessao(): void {
   try {
     const v = JSON.parse(localStorage.getItem(CHAVE) || 'null');
     if (v?.token) estado = { ...estado, token: v.token, email: v.email ?? null, sincronizadaEm: Number(v.sincronizadaEm) || 0 };
   } catch { /* sem sessão */ }
+  // Aparelho que já estava logado antes de anotarmos o dono: os dados daqui são desta conta.
+  if (estado.token && estado.email && !donoDosDados()) marcarDono(estado.email);
 }
 lerSessao();
+
+/** A sessão desta página foi gravada no navegador (sem isso, não há o que comparar entre abas). */
+let sessaoGravada = tokenGuardado() !== undefined;
 
 function gravarSessao(): void {
   try {
     if (!estado.token) localStorage.removeItem(CHAVE);
     else localStorage.setItem(CHAVE, JSON.stringify({ token: estado.token, email: estado.email, sincronizadaEm: estado.sincronizadaEm }));
-  } catch { /* armazenamento bloqueado: vale só nesta visita */ }
+    sessaoGravada = true;
+  } catch { sessaoGravada = false; /* armazenamento bloqueado: vale só nesta visita */ }
+}
+
+/** Trocando de conta nesta página: nada sincroniza até recarregar. */
+let trocandoDeConta = false;
+let recarregando: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Outra aba deste navegador trocou de conta (entrou com outra, saiu, ou o super admin
+ * usou "Entrar como")? O armazenamento é um só para todas as abas: esta aba, com a
+ * conta velha na memória, mandaria os perfis e o histórico da outra conta para a sua.
+ * Então não manda nada e recarrega, já com a conta que está valendo.
+ */
+function sessaoConfere(): boolean {
+  if (trocandoDeConta) return false;
+  if (!sessaoGravada) return true;
+  const guardado = tokenGuardado();
+  if (guardado === undefined || guardado === estado.token) return true;
+  if (!recarregando) recarregando = setTimeout(() => location.reload(), 300);
+  return false;
 }
 
 export function estadoConta(): EstadoConta { return estado; }
@@ -115,7 +149,7 @@ async function api(metodo: string, rota: string, corpo?: unknown, token: string 
   }
   conferirResposta('conta', r);
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && token) {
+  if (r.status === 401 && token && token === estado.token && sessaoConfere()) {
     // Sessão encerrada em outro lugar (sair de todos, conta apagada).
     mudar({ token: null, email: null, sincronizadaEm: 0 });
     gravarSessao();
@@ -165,8 +199,21 @@ export async function trocarSenha(senhaAtual: string, senhaNova: string): Promis
 function entrou(token: string, email: string | null): void {
   ultimoEnviado = '';
   versaoRemota = 0;
-  mudar({ token, email, erro: null });
+  // Os dados deste aparelho são de outra conta: começa do zero antes de sincronizar,
+  // senão os perfis e o histórico de quem usava antes iam para esta conta.
+  const outraConta = ehDeOutraConta(email);
+  if (outraConta) { trocandoDeConta = true; apagarDadosDaConta(); }
+  // Grava antes de avisar as telas: a conferência entre abas compara com o que está guardado.
+  estado = { ...estado, token, email, erro: null, sincronizadaEm: 0 };
   gravarSessao();
+  marcarDono(email);
+  if (outraConta) {
+    congelarArmazenamento();
+    mudar({});
+    void apagarListasDaConta().finally(() => location.reload());
+    return;
+  }
+  mudar({});
   void sincronizar(true);
 }
 
@@ -336,7 +383,7 @@ let versaoRemota = 0;
  */
 export function sincronizar(forcar = false): Promise<void> {
   const a = adaptador;
-  if (!estado.token || !a) return Promise.resolve();
+  if (!estado.token || !a || !sessaoConfere()) return Promise.resolve();
   if (emCurso) return emCurso;
   emCurso = (async () => {
     mudar({ sincronizando: true });
@@ -347,6 +394,8 @@ export function sincronizar(forcar = false): Promise<void> {
         ? await api('PUT', '/v1/dados', { dados: pacote })
         // Sem mudança aqui: o servidor só manda o pacote se a conta mudou desde a última vez.
         : await api('GET', `/v1/dados${versaoRemota ? `?desde=${versaoRemota}` : ''}`);
+      // Outra aba trocou de conta enquanto esperava: o pacote desta conta não entra no armazenamento dela.
+      if (!sessaoConfere()) return;
       if (remoto?.dados) aplicarPacote(a, remoto.dados);
       if (Number(remoto?.atualizadoEm) > 0) versaoRemota = Number(remoto.atualizadoEm);
       // O servidor já tem tudo o que ficou aqui depois de juntar: só manda de novo se mudar.
@@ -372,7 +421,7 @@ const INTERVALO_MINIMO = 2_000;
 /** Fechou ou escondeu a aba com mudança ainda não enviada: manda já (keepalive sobrevive ao fechar). */
 function enviarAoSair(): void {
   const a = adaptador;
-  if (!estado.token || !a || emCurso) return;
+  if (!estado.token || !a || emCurso || !sessaoConfere()) return;
   try {
     const pacote = montarPacote(a);
     const texto = JSON.stringify(pacote);
@@ -538,6 +587,8 @@ export function iniciarConta(a: Adaptador): void {
   window.addEventListener('focus', voltou);
   window.addEventListener('online', voltou);
   window.addEventListener('pagehide', enviarAoSair);
+  // Outra aba entrou, saiu ou trocou de conta: esta recarrega (sessaoConfere) em vez de misturar.
+  window.addEventListener('storage', (e) => { if (e.key === CHAVE || e.key === null) sessaoConfere(); });
   setInterval(() => {
     if (document.visibilityState === 'hidden') return;
     void sincronizarSeVelho(aoVivoConectado ? PERIODICO_AO_VIVO : PERIODICO - 1000);
@@ -656,6 +707,10 @@ export async function infoDoServidor(): Promise<InfoDoServidor> {
 export function trocarParaSessao(token: string, email: string): void {
   ultimoEnviado = '';
   versaoRemota = 0;
-  mudar({ token, email, sincronizadaEm: 0, erro: null });
+  // A página vai para /home já com a conta do cliente: até lá, nada sincroniza daqui.
+  trocandoDeConta = true;
+  estado = { ...estado, token, email, sincronizadaEm: 0, erro: null };
   gravarSessao();
+  marcarDono(email);
+  mudar({});
 }

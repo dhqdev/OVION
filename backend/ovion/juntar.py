@@ -12,6 +12,9 @@ from typing import Any
 
 _CHAVES_ID = ("id", "url", "chave", "key", "slug", "nome", "link", "titulo")
 _CHAVES_TEMPO = ("em", "atualizadoEm", "updatedAt", "ts", "t", "quando", "data", "removidoEm")
+# Campos que, faltando na versão mais nova de um item, foram tirados de propósito (o PIN e o
+# Kids de um perfil). Sem isso a união guardava o PIN velho e "Tirar PIN" voltava sozinho.
+_SOMEM_SE_FALTAM = ("codigo", "kids", "idadeMax")
 
 
 def _id(item: Any) -> str:
@@ -68,7 +71,12 @@ def _juntar_listas(antiga: list, nova: list, profundidade: int) -> list:
             # O mesmo item dos dois lados: os campos do mais novo valem e as listas de dentro
             # se juntam. Antes, um perfil editado em outro aparelho (`em` maior) apagava o
             # "onde parou" e os favoritos que este aparelho acabou de mandar.
-            por_id[k] = juntar(y, x, profundidade + 1) if _tempo(x) > _tempo(y) else juntar(x, y, profundidade + 1)
+            velho, novo = (y, x) if _tempo(x) > _tempo(y) else (x, y)
+            junto = juntar(velho, novo, profundidade + 1)
+            for campo in _SOMEM_SE_FALTAM:
+                if campo not in novo:
+                    junto.pop(campo, None)
+            por_id[k] = junto
         elif _tempo(x) > _tempo(y):
             por_id[k] = x
     return [por_id[k] for k in ordem]

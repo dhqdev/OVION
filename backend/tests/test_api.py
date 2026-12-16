@@ -996,3 +996,17 @@ def test_graficos_do_painel(cliente):
     assert g["porPlano"] == [{"nome": plano["nome"], "quantidade": 1}]
     tok = r.json()["token"]
     assert cliente.get("/api/admin/graficos", headers=h(tok)).status_code == 403
+
+
+def test_tirar_pin_do_perfil_vale_em_todos_os_aparelhos(cliente):
+    """O PIN tirado num aparelho (perfil mais novo, sem `codigo`) não volta pela união com o pacote velho."""
+    tok = cliente.post("/v1/senha/cadastrar", json={"email": "pin@exemplo.com", "senha": "senha-boa-6"}).json()["token"]
+    com_pin = {"t": "dados", "perfis": [{"id": "principal", "nome": "Eu", "em": 10, "codigo": "a" * 64,
+                                         "progresso": [{"id": "f1", "em": 5}]}]}
+    sem_pin = {"t": "dados", "perfis": [{"id": "principal", "nome": "Eu", "em": 20, "progresso": [{"id": "f2", "em": 6}]}]}
+    cliente.put("/v1/dados", headers=h(tok), json={"dados": com_pin})
+    perfil = cliente.put("/v1/dados", headers=h(tok), json={"dados": sem_pin}).json()["dados"]["perfis"][0]
+    assert "codigo" not in perfil and {x["id"] for x in perfil["progresso"]} == {"f1", "f2"}
+    # Um aparelho atrasado (perfil com `em` menor e o PIN velho) não traz o PIN de volta.
+    perfil = cliente.put("/v1/dados", headers=h(tok), json={"dados": com_pin}).json()["dados"]["perfis"][0]
+    assert "codigo" not in perfil and perfil["em"] == 20

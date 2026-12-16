@@ -5,10 +5,11 @@
  */
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
-  cadastrar, definirSenha, entrarComSenha, ErroConta, EVENTO_CONTA_MUDOU, infoDoServidor, minhaConta, pedirCodigo, sair,
+  cadastrar, definirSenha, entrarComSenha, ErroConta, EVENTO_CONTA_MUDOU, infoDoServidor, minhaConta, pedirCodigo,
   type ContaOvion, type InfoDoServidor,
 } from '../conta/conta';
 import { useConta } from '../conta/ContaOvion';
+import { sairOuVoltar } from './entrarComo';
 import { ehTv } from '../plataforma/tv';
 import { PorQr } from '../conta/EntrarComQr';
 import { MarcaOvion } from './Logo';
@@ -111,7 +112,7 @@ export function Portao({ children }: { children: ReactNode }) {
           <h1>Sem conexão</h1>
           <p className="ovion-sub">{erro || 'Não consegui falar com o servidor do Ovion.'}</p>
           <button className="ovion-botao" onClick={deNovo}>Tentar de novo</button>
-          <button className="ovion-link" onClick={() => void sair()}>Sair da conta</button>
+          <button className="ovion-link" onClick={() => void sairOuVoltar()}>Sair da conta</button>
         </div>
       </div>
     );
@@ -178,7 +179,7 @@ function TelaAssinatura({ conta, aoConferir }: { conta: ContaOvion; aoConferir: 
         <div className="ovion-assin-rodape">
           <p className="ovion-quem">Conectado como <strong>{conta.email}</strong></p>
           <button className="ovion-link" onClick={aoConferir}>Já fui liberado? Conferir de novo</button>
-          <button className="ovion-link" onClick={() => void sair()}>Sair e entrar com outra conta</button>
+          <button className="ovion-link" onClick={() => void sairOuVoltar()}>Sair e entrar com outra conta</button>
         </div>
       </div>
     </div>

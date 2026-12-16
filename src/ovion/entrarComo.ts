@@ -8,6 +8,7 @@
  * volta inteira e as listas baixadas enquanto isso são apagadas.
  */
 import { sair, trocarParaSessao } from '../conta/conta';
+import { congelarArmazenamento } from '../conta/dadosLocais';
 
 const MARCA = 'ovion-vendo-como';
 const BANCO_COPIA = 'ovion-admin-volta';
@@ -91,6 +92,8 @@ export async function entrarComo(token: string, email: string, admin: string): P
   localStorage.clear();
   localStorage.setItem(MARCA, JSON.stringify({ email, admin, em: Date.now() } satisfies VendoComo));
   trocarParaSessao(token, email);
+  // O que ainda está na memória desta página é do admin: não pode ser gravado por cima.
+  congelarArmazenamento();
   location.assign('/home');
 }
 
@@ -115,5 +118,12 @@ export async function voltarAoAdmin(): Promise<void> {
       await new Promise<void>((ok) => { t.oncomplete = () => ok(); t.onerror = () => ok(); });
     } finally { db2.close(); }
   }
+  // O que ainda está na memória desta página é do cliente: não pode ser gravado por cima do admin.
+  congelarArmazenamento();
   location.assign('/admin');
+}
+
+/** "Sair da conta" enquanto vê a conta de um cliente é voltar ao admin (senão os dados dele ficavam aqui). */
+export function sairOuVoltar(): Promise<void> {
+  return vendoComo() ? voltarAoAdmin() : sair();
 }

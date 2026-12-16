@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  aoMudarConta, apagarConta, aprovarTv, cadastrar, codigoDoQr, definirSenha, entrarComSenha, estadoConta, pedirCodigo, sair, sincronizar, trocarSenha,
+  aoMudarConta, apagarConta, aprovarTv, cadastrar, codigoDoQr, definirSenha, entrarComSenha, estadoConta, pedirCodigo, sincronizar, trocarSenha,
 } from './conta';
 import { EntrarComQrOuEmail } from './EntrarComQr';
+import { sairOuVoltar } from '../ovion/entrarComo';
 import './conta.css';
 
 /** ABCD2345 vira ABCD-2345 enquanto digita; o que não é letra ou número some. */
@@ -213,7 +214,7 @@ export function ContaOvion() {
         <TrocarSenha aoTerminar={() => setMexendoNaSenha(false)} />
       )}
       <div className="ajustes-botoes conta-acoes conta-fim">
-        <button className="ajustes-botao" onClick={() => { if (confirm('Sair da conta? Os dados continuam neste navegador.')) void sair(); }} data-testid="conta-sair">
+        <button className="ajustes-botao" onClick={() => { if (confirm('Sair da conta? Os dados continuam neste navegador.')) void sairOuVoltar(); }} data-testid="conta-sair">
           Sair da conta
         </button>
         <button className="ajustes-botao perigo" onClick={() => {
