@@ -103,8 +103,13 @@ export interface AjustesPix {
   pixTipo: '' | 'cpf' | 'cnpj' | 'telefone' | 'email' | 'aleatoria'; pixChave: string; pixNome: string; pixCidade: string;
   whatsapp: string; diasDeTeste: number; pixPronto: boolean; exemplo: string;
   /** Pix automático (Mercado Pago): ligado, os 6 últimos caracteres do token e se o segredo do webhook está salvo. */
-  mercadoPago?: boolean; mpTokenFim?: string; mpSegredoSalvo?: boolean;
+  mercadoPago?: boolean; mpTokenFim?: string; mpTokenInicio?: string; mpSegredoSalvo?: boolean;
+  /** Última conferência do token no Mercado Pago: de quem é a conta, quando (ms) e o erro, se houve. */
+  mpConta?: string; mpConferidoEm?: number | null; mpErro?: string; mpPublicKey?: boolean; mpTeste?: boolean;
 }
+
+/** Cobrança Pix de R$ 1,00 que o super admin gera para testar o Mercado Pago. */
+export interface PixTeste { id: string; copiaECola: string; expiraEm: number; qrBase64: string; link: string }
 
 /** WhatsApp do super admin (Baileys): conexão pelo QR code e avisos. */
 export interface WhatsApp {
@@ -212,6 +217,9 @@ export const adminApi = {
   curtidas: () => chamarConta<CurtidasResumo>('GET', '/api/admin/curtidas'),
   ajustes: () => chamarConta<{ ajustes: AjustesPix }>('GET', '/api/admin/ajustes'),
   salvarAjustes: (d: Partial<AjustesPix> & { mpToken?: string; mpSegredo?: string }) => chamarConta<{ ajustes: AjustesPix }>('PUT', '/api/admin/ajustes', d),
+  testarMercadoPago: () => chamarConta<{ ajustes: AjustesPix }>('POST', '/api/admin/ajustes/mercadopago/testar'),
+  pixTeste: () => chamarConta<{ pix: PixTeste }>('POST', '/api/admin/ajustes/mercadopago/pix-teste'),
+  situacaoPixTeste: (id: string) => chamarConta<{ status: string }>('GET', `/api/admin/ajustes/mercadopago/pix-teste/${encodeURIComponent(id)}`),
   pagamentos: (status = '', usuarioId?: number) => chamarConta<{ pagamentos: Pagamento[] }>('GET', `/api/admin/pagamentos${q({ status, usuarioId })}`),
   aprovarPagamento: (id: number) => chamarConta<{ pagamento: Pagamento; assinatura: Assinatura }>('POST', `/api/admin/pagamentos/${id}/aprovar`),
   recusarPagamento: (id: number, motivo: string) => chamarConta<{ pagamento: Pagamento }>('POST', `/api/admin/pagamentos/${id}/recusar`, { motivo }),

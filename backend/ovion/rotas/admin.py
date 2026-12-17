@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import atualizacao, avisos, chat, pix, uso, telegram
+from .. import atualizacao, avisos, chat, mercadopago, pix, uso, telegram
 from .. import config as cfg
 from ..db import agora_ms, obter_db
 from ..deps import Erro, admin_atual, agente_do_pedido, ip_do_pedido, super_admin_atual
@@ -924,7 +924,12 @@ def _ajustes_json(db: Session) -> dict:
             "whatsapp": aj["whatsapp"], "diasDeTeste": pix.dias_de_teste(db), "pixPronto": pix.pix_configurado(aj),
             # Pix automático: o token nunca volta inteiro para o navegador, só o fim dele.
             "mercadoPago": bool(aj["mp_token"]), "mpTokenFim": aj["mp_token"][-6:] if aj["mp_token"] else "",
+            "mpTokenInicio": aj["mp_token"].split("-", 1)[0] + "-" if aj["mp_token"] else "",
             "mpSegredoSalvo": bool(aj["mp_segredo"]),
+            # Resultado da última conferência no Mercado Pago (vazio = nunca conferido).
+            "mpConta": aj["mp_conta"], "mpConferidoEm": int(aj["mp_conferido_em"]) if aj["mp_conferido_em"].isdigit() else None,
+            "mpErro": aj["mp_erro"], "mpPublicKey": mercadopago.parece_public_key(aj["mp_token"]),
+            "mpTeste": aj["mp_token"].startswith("TEST-"),
             # Exemplo do copia e cola com R$ 1,00 para o super admin testar no app do banco.
             "exemplo": pix.copia_e_cola(aj["pix_chave"], aj["pix_nome"], aj["pix_cidade"], 100, "TESTEOVION")
             if pix.pix_configurado(aj) else ""}
@@ -959,11 +964,70 @@ def salvar_ajustes(d: Ajustes, _: Usuario = Depends(super_admin_atual), db: Sess
         token = d.mpToken.strip()
         if token and not token.startswith(("APP_USR-", "TEST-")):
             raise Erro(400, "O Access Token do Mercado Pago começa com APP_USR-", "mercadopago")
+        if token and mercadopago.parece_public_key(token):
+            raise Erro(400, "Isso é a Public Key, não o Access Token. No Mercado Pago, em Credenciais de produção, "
+                            "copie o campo Access Token (é bem mais comprido, com números no começo).", "mercadopago")
         novos["mp_token"] = token
+        novos.update(_conferir_mp(token) if token else {"mp_conta": "", "mp_conferido_em": "", "mp_erro": ""})
     if d.mpSegredo is not None:
         novos["mp_segredo"] = d.mpSegredo.strip()
     pix.gravar_ajustes(db, novos)
     return {"ajustes": _ajustes_json(db)}
+
+
+def _conferir_mp(token: str) -> dict[str, str]:
+    """Confere o token no Mercado Pago. Token recusado não é salvo; sem resposta, salva e guarda o aviso."""
+    try:
+        conta = mercadopago.conferir_token(token)
+    except mercadopago.TokenRecusado as e:
+        raise Erro(400, str(e), "mercadopago") from e
+    except mercadopago.FalhaMercadoPago:
+        return {"mp_conta": "", "mp_conferido_em": "",
+                "mp_erro": "Salvo, mas não deu para falar com o Mercado Pago agora. Use Testar conexão daqui a pouco."}
+    nome = " · ".join(x for x in (conta["apelido"], conta["email"]) if x) or f"conta {conta['id']}"
+    return {"mp_conta": nome, "mp_conferido_em": str(agora_ms()), "mp_erro": ""}
+
+
+@rotas.post("/ajustes/mercadopago/testar")
+def testar_mercado_pago(_: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    """Confere de novo o token salvo e guarda o resultado (erro inclusive, para a tela mostrar)."""
+    token = pix.ler_ajustes(db)["mp_token"]
+    if not token:
+        raise Erro(400, "O Mercado Pago está desligado", "mercadopago")
+    if mercadopago.parece_public_key(token):
+        novos = {"mp_conta": "", "mp_conferido_em": "", "mp_erro": "O que está salvo é a Public Key, não o Access Token."}
+    else:
+        try:
+            novos = _conferir_mp(token)
+        except Erro as e:
+            novos = {"mp_conta": "", "mp_conferido_em": "", "mp_erro": e.detail["mensagem"]}
+    pix.gravar_ajustes(db, novos)
+    return {"ajustes": _ajustes_json(db)}
+
+
+@rotas.post("/ajustes/mercadopago/pix-teste")
+def pix_de_teste(quem: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    """Cobrança Pix real de R$ 1,00 para o super admin testar o caminho inteiro. Não libera dias para ninguém."""
+    token = pix.ler_ajustes(db)["mp_token"]
+    if not token:
+        raise Erro(400, "Ligue o Mercado Pago primeiro", "mercadopago")
+    try:
+        c = mercadopago.criar_pix(token, 100, "Ovion teste R$ 1,00", quem.email, f"ovion-teste-{agora_ms()}", None)
+    except mercadopago.FalhaMercadoPago as e:
+        raise Erro(502, str(e), "mercadopago") from e
+    return {"pix": c}
+
+
+@rotas.get("/ajustes/mercadopago/pix-teste/{pid}")
+def situacao_pix_de_teste(pid: str, _: Usuario = Depends(super_admin_atual), db: Session = Depends(obter_db)) -> dict:
+    token = pix.ler_ajustes(db)["mp_token"]
+    try:
+        p = mercadopago.consultar(token, pid)
+    except mercadopago.FalhaMercadoPago as e:
+        raise Erro(502, str(e), "mercadopago") from e
+    if not p["referencia"].startswith("ovion-teste-"):
+        raise Erro(404, "Não é um Pix de teste", "mercadopago")
+    return {"status": p["status"]}
 
 
 def _pagamento_adm(p: Pagamento) -> dict:

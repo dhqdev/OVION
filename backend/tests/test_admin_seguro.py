@@ -369,10 +369,13 @@ def test_pix_automatico_mercado_pago(cliente, monkeypatch):
 
     monkeypatch.setattr(mercadopago, "criar_pix", criar_pix)
     monkeypatch.setattr(mercadopago, "consultar", lambda token, pid: criadas[pid])
+    monkeypatch.setattr(mercadopago, "conferir_token", lambda t: {"id": "1", "apelido": "LOJA", "email": "loja@x.com", "teste": False})
     adm = entrar(cliente, *ADMIN)
     assert cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "senha"}).status_code == 400
     r = cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-teste", "mpSegredo": "seg"})
-    assert r.status_code == 200 and r.json()["ajustes"]["mercadoPago"] is True and "APP_USR" not in r.text
+    assert r.status_code == 200 and r.json()["ajustes"]["mercadoPago"] is True and "APP_USR-teste" not in r.text
+    aj = r.json()["ajustes"]
+    assert aj["mpConta"] == "LOJA · loja@x.com" and aj["mpConferidoEm"] and not aj["mpErro"] and not aj["mpPublicKey"]
     tok = cliente.post("/v1/senha/cadastrar", json={"email": "duda@exemplo.com", "senha": "senha-boa-1"}).json()["token"]
     pix = cliente.get("/v1/pix", headers=h(tok)).json()
     assert pix["automatico"] is True and pix["copiaECola"] == "000201...pix"
@@ -399,12 +402,50 @@ def test_pix_automatico_valor_errado_nao_libera(cliente, monkeypatch):
     from ovion import mercadopago
     monkeypatch.setattr(mercadopago, "criar_pix", lambda *a: {"id": "999", "copiaECola": "x", "expiraEm": int(time.time() * 1000) + 1800_000})
     monkeypatch.setattr(mercadopago, "consultar", lambda t, pid: {"status": "approved", "referencia": "ovion-1", "valorCentavos": 1})
+    monkeypatch.setattr(mercadopago, "conferir_token", lambda t: {"id": "1", "apelido": "", "email": "", "teste": False})
     adm = entrar(cliente, *ADMIN)
     cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-teste"})
     tok = cliente.post("/v1/senha/cadastrar", json={"email": "eva@exemplo.com", "senha": "senha-boa-1"}).json()["token"]
     pid = cliente.get("/v1/pix", headers=h(tok)).json()["pagamentoId"]
     sit = cliente.get(f"/v1/pix/{pid}/situacao", headers=h(tok)).json()
     assert sit["pagamento"]["status"] == "recusado" and sit["liberado"] is False
+
+
+def test_mercado_pago_confere_token_e_pega_public_key(cliente, monkeypatch):
+    from ovion import mercadopago
+    adm = entrar(cliente, *ADMIN)
+    # A Public Key também começa com APP_USR-, mas é um UUID curto: recusa sem nem perguntar ao Mercado Pago.
+    monkeypatch.setattr(mercadopago, "conferir_token", lambda t: (_ for _ in ()).throw(AssertionError("não devia chamar")))
+    r = cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-1b2c3d4e-aaaa-bbbb-cccc-0517dc9e5ac0"})
+    assert r.status_code == 400 and "Public Key" in r.text
+    # Token que o Mercado Pago recusa não é salvo.
+
+    def recusa(t):
+        raise mercadopago.TokenRecusado("não aceitou")
+    monkeypatch.setattr(mercadopago, "conferir_token", recusa)
+    assert cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-123-456-abc-789"}).status_code == 400
+    assert cliente.get("/api/admin/ajustes", headers=h(adm)).json()["ajustes"]["mercadoPago"] is False
+    # Sem resposta do Mercado Pago: salva, mas avisa que não conferiu.
+
+    def fora(t):
+        raise mercadopago.FalhaMercadoPago("sem rede")
+    monkeypatch.setattr(mercadopago, "conferir_token", fora)
+    aj = cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": "APP_USR-123-456-abc-789"}).json()["ajustes"]
+    assert aj["mercadoPago"] is True and aj["mpErro"] and aj["mpConferidoEm"] is None
+    # Testar conexão de novo, agora com o Mercado Pago respondendo.
+    monkeypatch.setattr(mercadopago, "conferir_token", lambda t: {"id": "9", "apelido": "LOJA", "email": "", "teste": False})
+    aj = cliente.post("/api/admin/ajustes/mercadopago/testar", headers=h(adm)).json()["ajustes"]
+    assert aj["mpConta"] == "LOJA" and not aj["mpErro"] and aj["mpConferidoEm"]
+    # Pix de teste de R$ 1,00.
+    monkeypatch.setattr(mercadopago, "criar_pix", lambda tok, valor, desc, email, ref, notif: {
+        "id": "77", "copiaECola": "000201", "expiraEm": 1, "qrBase64": "abc", "link": "https://mp/77"} if valor == 100 and ref.startswith("ovion-teste-") else None)
+    p = cliente.post("/api/admin/ajustes/mercadopago/pix-teste", headers=h(adm)).json()["pix"]
+    assert p["link"] == "https://mp/77"
+    monkeypatch.setattr(mercadopago, "consultar", lambda t, pid: {"status": "approved", "referencia": "ovion-teste-1", "valorCentavos": 100})
+    assert cliente.get("/api/admin/ajustes/mercadopago/pix-teste/77", headers=h(adm)).json()["status"] == "approved"
+    # Desligar limpa a conferência.
+    aj = cliente.put("/api/admin/ajustes", headers=h(adm), json={"mpToken": ""}).json()["ajustes"]
+    assert aj["mercadoPago"] is False and not aj["mpConta"]
 
 
 def test_assinatura_do_aviso_mercado_pago():

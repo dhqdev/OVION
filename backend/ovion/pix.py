@@ -33,6 +33,10 @@ PADROES = {
     # Pix automático pelo Mercado Pago: o banco confirma o pagamento e o acesso libera sozinho.
     "mp_token": "",    # Access Token de produção (Suas integrações > Credenciais)
     "mp_segredo": "",  # assinatura secreta dos webhooks (Suas integrações > Webhooks)
+    # Última conferência do token no Mercado Pago (GET /users/me): de quem é a conta, quando e o erro, se houve.
+    "mp_conta": "",
+    "mp_conferido_em": "",
+    "mp_erro": "",
 }
 
 

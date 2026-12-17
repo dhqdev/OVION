@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -27,6 +28,40 @@ VALIDADE_MIN = 30
 
 class FalhaMercadoPago(Exception):
     pass
+
+
+class TokenRecusado(FalhaMercadoPago):
+    """O Mercado Pago respondeu e disse que o token não vale (diferente de ficar sem resposta)."""
+
+
+# A Public Key também começa com APP_USR- (ou TEST-), mas é só um UUID: APP_USR-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
+# O Access Token é bem mais comprido (APP_USR-<números>-<data>-<hex>-<números>).
+_PUBLIC_KEY = re.compile(r"^(APP_USR|TEST)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def parece_public_key(token: str) -> bool:
+    return bool(_PUBLIC_KEY.match((token or "").strip()))
+
+
+def conferir_token(token: str) -> dict:
+    """Pergunta ao Mercado Pago de quem é o token (GET /users/me).
+
+    Devolve {id, apelido, email, teste}. TokenRecusado se o Mercado Pago não aceitar;
+    FalhaMercadoPago se não deu para falar com ele.
+    """
+    try:
+        with _cliente(token) as c:
+            r = c.get("/users/me")
+    except httpx.HTTPError as e:
+        raise FalhaMercadoPago(f"Mercado Pago sem resposta: {e}") from e
+    if r.status_code in (400, 401, 403, 404):
+        raise TokenRecusado("O Mercado Pago não aceitou este Access Token. Copie de novo o Access Token de produção "
+                            "em Suas integrações > sua aplicação > Credenciais de produção.")
+    if r.status_code >= 400:
+        raise FalhaMercadoPago(f"Mercado Pago respondeu {r.status_code}")
+    j = r.json()
+    return {"id": str(j.get("id") or ""), "apelido": str(j.get("nickname") or ""), "email": str(j.get("email") or ""),
+            "teste": token.startswith("TEST-")}
 
 
 def _cliente(token: str) -> httpx.Client:
@@ -59,7 +94,8 @@ def criar_pix(token: str, valor_centavos: int, descricao: str, email: str, refer
     dados = (j.get("point_of_interaction") or {}).get("transaction_data") or {}
     if not dados.get("qr_code"):
         raise FalhaMercadoPago("O Mercado Pago não devolveu o código Pix")
-    return {"id": str(j.get("id")), "copiaECola": dados["qr_code"], "expiraEm": int(expira.timestamp() * 1000)}
+    return {"id": str(j.get("id")), "copiaECola": dados["qr_code"], "expiraEm": int(expira.timestamp() * 1000),
+            "qrBase64": str(dados.get("qr_code_base64") or ""), "link": str(dados.get("ticket_url") or "")}
 
 
 def consultar(token: str, pagamento_id: str) -> dict:

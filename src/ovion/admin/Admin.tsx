@@ -15,7 +15,7 @@ import { IconePolegar } from '../../components/Avaliar';
 import {
   type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
-  type Acesso, type AjustesPix, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento, type PainelTelegram, type TelegramArquivoAdmin,
+  type Acesso, type AjustesPix, type PixTeste, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento, type PainelTelegram, type TelegramArquivoAdmin,
 } from './api';
 import './admin.css';
 import stackPortainer from '../../../deploy/portainer-stack.yml?raw';
@@ -1321,42 +1321,127 @@ function ConfigPix({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: A
 function PixAutomatico({ ajustes, aoSalvar }: { ajustes: AjustesPix; aoSalvar: (a: AjustesPix) => void }) {
   const [token, setToken] = useState('');
   const [segredo, setSegredo] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [trocando, setTrocando] = useState(false);
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     const corpo: { mpToken?: string; mpSegredo?: string } = {};
     if (token.trim()) corpo.mpToken = token.trim();
     if (segredo.trim()) corpo.mpSegredo = segredo.trim();
     if (!corpo.mpToken && !corpo.mpSegredo) return;
-    const r = await tentar(() => adminApi.salvarAjustes(corpo), 'Mercado Pago salvo');
-    if (r) { aoSalvar(r.ajustes); setToken(''); setSegredo(''); }
+    setOcupado(true);
+    const r = await tentar(() => adminApi.salvarAjustes(corpo), corpo.mpToken ? 'Access Token conferido e salvo' : 'Assinatura salva');
+    setOcupado(false);
+    if (r) { aoSalvar(r.ajustes); setToken(''); setSegredo(''); setTrocando(false); }
+  };
+  const testar = async () => {
+    setOcupado(true);
+    const r = await tentar(adminApi.testarMercadoPago);
+    setOcupado(false);
+    if (r) aoSalvar(r.ajustes);
   };
   const desligar = async () => {
     if (!(await confirmar('Desligar o Mercado Pago?', 'É a única forma de pagamento: sem ele, os clientes não conseguem pagar.', { ok: 'Desligar', perigo: true }))) return;
     const r = await tentar(() => adminApi.salvarAjustes({ mpToken: '', mpSegredo: '' }), 'Mercado Pago desligado');
     if (r) aoSalvar(r.ajustes);
   };
+  const ligado = !!ajustes.mercadoPago;
+  const problema = ajustes.mpPublicKey ? 'O que está salvo é a Public Key, não o Access Token. Os clientes não vão conseguir pagar até trocar.' : ajustes.mpErro;
+  const validado = ligado && !problema && !!ajustes.mpConferidoEm;
+  const selo = !ligado ? <span className="adm-selo cinza">Desligado</span>
+    : problema ? <span className="adm-selo vermelho">Com problema</span>
+      : validado ? <span className="adm-selo verde">✓ Configurado e validado</span>
+        : <span className="adm-selo amarelo">Salvo, ainda não conferido</span>;
+  const mostrarCampos = !ligado || trocando || !!ajustes.mpPublicKey;
   return (
     <section className="adm-bloco">
       <h3>Pagamento pelo Mercado Pago</h3>
-      <p className="adm-fraco">
-        {ajustes.mercadoPago
-          ? <>Ligado (token terminando em <code>{ajustes.mpTokenFim}</code>{ajustes.mpSegredoSalvo ? ', aviso assinado' : ''}). É a única forma de pagamento: cada Pix vira uma cobrança no Mercado Pago e, quando cai, o acesso libera sozinho.</>
-          : <>Desligado. No Mercado Pago, abra Suas integrações, crie uma aplicação e copie o <b>Access Token de produção</b>. Cole aqui. Sem ele, os clientes não conseguem pagar: o Pix manual com comprovante foi desligado.</>}
-      </p>
-      <form className="adm-form" onSubmit={enviar}>
-        <Campo rotulo={ajustes.mercadoPago ? 'Trocar o Access Token' : 'Access Token (APP_USR-…)'}>
-          <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="APP_USR-…" />
-        </Campo>
-        <Campo rotulo="Assinatura secreta do webhook (opcional)">
-          <input type="password" autoComplete="off" value={segredo} onChange={(e) => setSegredo(e.target.value)} />
-        </Campo>
-        <p className="adm-fraco">Webhook no Mercado Pago (evento Pagamentos): <code>{location.origin.replace(/\/\/admin-/, '//')}/api/pagamentos/mercadopago</code>. Sem ele funciona também: o app pergunta ao banco enquanto mostra o QR.</p>
+      <p className="adm-mp-estado">{selo}{ajustes.mpTeste && <span className="adm-selo azul">Modo teste (TEST-)</span>}</p>
+      {ligado ? (
+        <dl className="adm-mp-dados">
+          <dt>Access Token</dt><dd><code>{ajustes.mpTokenInicio || 'APP_USR-'}••••••••{ajustes.mpTokenFim}</code></dd>
+          {ajustes.mpConta && <><dt>Conta</dt><dd>{ajustes.mpConta}</dd></>}
+          {ajustes.mpConferidoEm && <><dt>Conferido em</dt><dd>{new Date(ajustes.mpConferidoEm).toLocaleString('pt-BR')}</dd></>}
+          <dt>Aviso (webhook)</dt><dd>{ajustes.mpSegredoSalvo ? 'Assinatura secreta salva' : 'Sem assinatura secreta (opcional)'}</dd>
+        </dl>
+      ) : (
+        <p className="adm-fraco">No Mercado Pago, abra Suas integrações, crie uma aplicação e, em <b>Credenciais de produção</b>, copie o <b>Access Token</b> (não a Public Key). Cole aqui. Sem ele, os clientes não conseguem pagar.</p>
+      )}
+      {problema && <p className="adm-mp-erro" role="alert">{problema}</p>}
+      {validado && <p className="adm-fraco">Cada Pix vira uma cobrança no Mercado Pago e, quando cai, o acesso libera sozinho.</p>}
+      {ligado && !mostrarCampos && (
         <div className="adm-acoes">
-          <button className="adm-primario">Salvar</button>
-          {ajustes.mercadoPago && <button type="button" className="adm-secundario" onClick={() => void desligar()}>Desligar</button>}
+          <button type="button" className="adm-secundario" disabled={ocupado} onClick={() => void testar()}>{ocupado ? 'Conferindo…' : 'Testar conexão'}</button>
+          <button type="button" className="adm-secundario" onClick={() => setTrocando(true)}>Trocar chaves</button>
+          <button type="button" className="adm-secundario" onClick={() => void desligar()}>Desligar</button>
         </div>
-      </form>
+      )}
+      {mostrarCampos && (
+        <form className="adm-form" onSubmit={enviar}>
+          <Campo rotulo={ligado ? 'Novo Access Token (deixe vazio para manter)' : 'Access Token de produção'}>
+            <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="APP_USR-1234567890123456-…" />
+          </Campo>
+          <Campo rotulo={ajustes.mpSegredoSalvo ? 'Nova assinatura secreta do webhook (deixe vazio para manter)' : 'Assinatura secreta do webhook (opcional)'}>
+            <input type="password" autoComplete="off" value={segredo} onChange={(e) => setSegredo(e.target.value)} />
+          </Campo>
+          <p className="adm-fraco">Ao salvar, o token é conferido direto no Mercado Pago. Webhook (evento Pagamentos): <code>{location.origin.replace(/\/\/admin-/, '//')}/api/pagamentos/mercadopago</code>. Sem ele funciona também: o app pergunta ao banco enquanto mostra o QR.</p>
+          <div className="adm-acoes">
+            <button className="adm-primario" disabled={ocupado}>{ocupado ? 'Conferindo no Mercado Pago…' : 'Salvar e conferir'}</button>
+            {ligado && trocando && <button type="button" className="adm-secundario" onClick={() => { setTrocando(false); setToken(''); setSegredo(''); }}>Cancelar</button>}
+            {ligado && !trocando && <button type="button" className="adm-secundario" onClick={() => void desligar()}>Desligar</button>}
+          </div>
+        </form>
+      )}
+      {ligado && !ajustes.mpPublicKey && <PixDeTeste />}
     </section>
+  );
+}
+
+const NOME_STATUS_MP: Record<string, string> = {
+  pending: 'Esperando o pagamento…', in_process: 'Em análise…', approved: '✓ Pago! O Mercado Pago está funcionando.',
+  rejected: 'Recusado pelo banco', cancelled: 'Cancelado / venceu', expired: 'Venceu',
+};
+
+/** Pix real de R$ 1,00 para conferir o caminho inteiro: gera, mostra o QR e o link e acompanha até cair. */
+function PixDeTeste() {
+  const [pix, setPix] = useState<PixTeste | null>(null);
+  const [status, setStatus] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const gerar = async () => {
+    setOcupado(true);
+    const r = await tentar(adminApi.pixTeste);
+    setOcupado(false);
+    if (r) { setPix(r.pix); setStatus('pending'); }
+  };
+  const esperando = !!pix && ['pending', 'in_process'].includes(status);
+  useEffect(() => {
+    if (!pix || !esperando) return;
+    const t = setInterval(() => { void adminApi.situacaoPixTeste(pix.id).then((r) => setStatus(r.status)).catch(() => {}); }, 4000);
+    return () => clearInterval(t);
+  }, [pix, esperando]);
+  const copiar = () => { if (pix) void navigator.clipboard?.writeText(pix.copiaECola).then(() => avisar('Código copiado')); };
+  return (
+    <div className="adm-mp-teste">
+      <h4>Testar com R$ 1,00</h4>
+      {!pix ? (
+        <>
+          <p className="adm-fraco">Gera um Pix de verdade de R$ 1,00 na sua conta do Mercado Pago. Pague com outro banco (o Mercado Pago não deixa pagar a própria conta) e veja confirmar aqui.</p>
+          <div className="adm-acoes"><button type="button" className="adm-secundario" disabled={ocupado} onClick={() => void gerar()}>{ocupado ? 'Gerando…' : 'Gerar Pix de teste'}</button></div>
+        </>
+      ) : (
+        <div className="adm-mp-teste-pix">
+          {pix.qrBase64 && <img src={`data:image/png;base64,${pix.qrBase64}`} alt="QR code do Pix de teste" width={180} height={180} />}
+          <div>
+            <p className={`adm-selo ${status === 'approved' ? 'verde' : esperando ? 'amarelo' : 'vermelho'}`}>{NOME_STATUS_MP[status] ?? status}</p>
+            {pix.link && <p><a href={pix.link} target="_blank" rel="noreferrer">Abrir o link de pagamento</a></p>}
+            <div className="adm-acoes">
+              <button type="button" className="adm-secundario" onClick={copiar}>Copiar Pix copia e cola</button>
+              <button type="button" className="adm-secundario" onClick={() => { setPix(null); setStatus(''); }}>{esperando ? 'Cancelar' : 'Fechar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
