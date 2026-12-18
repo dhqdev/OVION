@@ -290,3 +290,53 @@
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+/* StremThru Wrap integration */
+.addons-stremthru {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 18px;
+  border: 1px solid var(--borda, rgba(255,255,255,.14));
+  border-radius: 12px;
+  background: var(--fundo-card, rgba(255,255,255,.035));
+}
+.addons-stremthru-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.addons-stremthru-heading strong { font-size: 1rem; }
+.addons-stremthru-heading .addons-nota { margin: 5px 0 0; }
+.addons-stremthru-tag {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: .72rem;
+  background: rgba(59,130,246,.14);
+}
+.addons-stremthru-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: .86rem;
+  font-weight: 600;
+}
+.addons-stremthru-actions { display: flex; }
+.addons-stremthru-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+  font-size: .84rem;
+  line-height: 1.45;
+  color: var(--texto-secundario, inherit);
+}
+.addons-stremthru-footnote {
+  margin: 0;
+  font-size: .76rem;
+  line-height: 1.45;
+  opacity: .75;
+}

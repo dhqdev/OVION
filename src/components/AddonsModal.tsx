@@ -25,6 +25,7 @@ import {
   type DebridProviderId,
 } from '../services/debrid';
 import { normalizeManifestResources } from '../utils/addonProtocol';
+import { StremThruPanel } from './StremThruPanel';
 import './AddonsModal.css';
 
 type Aba = 'addons' | 'debrid' | 'connect';
@@ -267,6 +268,8 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
 
           {aba === 'addons' && (
             <>
+              <StremThruPanel />
+
               <p className="addons-nota">
                 Cole a URL de um manifesto Stremio (<code>https://.../manifest.json</code> ou{' '}
                 <code>stremio://...</code>). As chamadas são feitas diretamente do seu aparelho para o
