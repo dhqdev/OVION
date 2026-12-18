@@ -22,6 +22,37 @@ export { DEBRID_PROVIDERS, CORS_DEBRID_MESSAGE } from '../utils/debridProtocol';
 export type { DebridAccountConfig, DebridProviderId, DebridAccountCheckResult, DebridResolveResult };
 
 const EVENTO_DEBRID = 'saimo-debrid-mudou';
+const CHAVE_DEBRID_ADDON = 'ovion_debrid_por_addon_v1';
+type AddonDebridMap = Record<string, DebridProviderId>;
+
+function lerSelecoesAddon(): AddonDebridMap {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CHAVE_DEBRID_ADDON) : null;
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as AddonDebridMap : {};
+  } catch {
+    return {};
+  }
+}
+
+let selecoesAddon: AddonDebridMap = lerSelecoesAddon();
+
+export function getAddonDebridProvider(addonId: string): DebridProviderId | null {
+  return selecoesAddon[addonId] || null;
+}
+
+export function setAddonDebridProvider(addonId: string, provider: DebridProviderId | null): void {
+  if (!addonId) return;
+  const next = { ...selecoesAddon };
+  if (provider) next[addonId] = provider;
+  else delete next[addonId];
+  selecoesAddon = next;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(CHAVE_DEBRID_ADDON, JSON.stringify(next));
+  } catch { /* configuração permanece em memória */ }
+  CACHE_RESOLVIDOS.clear();
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(EVENTO_DEBRID));
+}
 const CACHE_RESOLVIDOS = new Map<string, string>();
 let snapshotCache: DebridAccountConfig[] = lerDoStorage();
 
@@ -98,14 +129,23 @@ export async function resolveDebridStream(
   fileIdx?: number,
   sources?: string[],
   displayName?: string,
+  addonId?: string,
 ): Promise<DebridResolveResult> {
-  const key = (infoHash || '').trim().toLowerCase() + ':' + (typeof fileIdx === 'number' ? fileIdx : 'auto');
+  const provider = addonId ? getAddonDebridProvider(addonId) : null;
+  const key = (infoHash || '').trim().toLowerCase() + ':' + (typeof fileIdx === 'number' ? fileIdx : 'auto') + ':' + (provider || 'global');
   const cached = CACHE_RESOLVIDOS.get(key);
   if (cached) {
     return { ok: true, url: cached };
   }
 
-  const res = await resolveTorrentAcrossDebrid(snapshotCache, infoHash, fileIdx, sources, displayName);
+  const contasAtivas = snapshotCache.filter((a) => a.enabled && Boolean(a.apiKey && a.apiKey.trim()));
+  const contas = provider
+    ? contasAtivas.filter((a) => a.provider === provider)
+    : contasAtivas;
+  if (provider && contas.length === 0) {
+    return { ok: false, error: 'A conta Debrid selecionada para este addon não está cadastrada ou está desativada.' };
+  }
+  const res = await resolveTorrentAcrossDebrid(contas, infoHash, fileIdx, sources, displayName);
   if (res.ok && res.url) {
     CACHE_RESOLVIDOS.set(key, res.url);
   }
