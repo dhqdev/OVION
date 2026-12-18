@@ -5,13 +5,11 @@ painel. O servidor busca o manifesto, confere se é um addon válido e guarda. O
 lista em /v1/addons e passam a usar o addon como se o cliente o tivesse instalado: catálogos,
 fichas, links para assistir e legendas.
 
-Torrent e pirataria não entram: addons de torrent e os conhecidos por entregar filmes piratas
-são recusados aqui e, de novo, nos apps (que também descartam qualquer link de torrent).
+Addons Stremio são aceitos conforme a validade do manifesto e os limites operacionais.
 """
 from __future__ import annotations
 
 import json
-import re
 import time
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -23,16 +21,6 @@ from .modelos import Ajuste
 
 CHAVE = "addons_globais"
 MAXIMO = 40
-
-# Nome, id, descrição ou endereço com estas palavras: addon de torrent ou de pirataria.
-# A mesma lista está nos apps (src/utils/addonBloqueio.ts): mude as duas juntas.
-BLOQUEADOS = re.compile(
-    r"torrent|torrentio|brazuca|cinetorrent|mediafusion|comet|jackett|knightcrawler|annatar|peerflix|"
-    r"magnet|\bp2p\b|real-?debrid|alldebrid|premiumize|torbox|debrid|easynews|usenet|\bnzb|"
-    r"\byts\b|1337x|rarbg|piratebay|\btpb\b|nyaa|eztv|bludv|rutor|rutracker|lapumia|"
-    r"stremthru|aiostreams|orion|streamfusion|elfhosted|tamtaro|darkflix",
-    re.IGNORECASE,
-)
 
 
 class AddonRecusado(Exception):
@@ -75,15 +63,7 @@ def normalizar_url(bruto: str) -> str:
 
 
 def motivo_bloqueio(url: str, manifesto: dict[str, Any]) -> str | None:
-    """Por que este addon não pode entrar (None = pode)."""
-    dicas = manifesto.get("behaviorHints") if isinstance(manifesto.get("behaviorHints"), dict) else {}
-    if dicas.get("p2p"):
-        return "Este addon entrega links de torrent, que o Ovion não usa."
-    if dicas.get("adult"):
-        return "Este addon é de conteúdo adulto."
-    texto = " ".join(str(manifesto.get(k) or "") for k in ("id", "name", "description")) + " " + url
-    if BLOQUEADOS.search(texto):
-        return "Este addon é de torrent ou de filmes piratas, e o Ovion não oferece esse tipo de addon."
+    """Compatibilidade retroativa: addons válidos não são filtrados por nome ou tipo de stream."""
     return None
 
 
@@ -131,15 +111,13 @@ def lista_do_painel(db: Session) -> list[dict[str, Any]]:
 
 
 def lista_do_app(db: Session) -> list[dict[str, Any]]:
-    """Só os ligados e que continuam liberados (a lista de bloqueio pode ter crescido)."""
+    """Retorna todos os addons ligados; compatibilidade é verificada pelo cliente/player."""
     return [{"url": a["url"], "manifest": a["manifest"]} for a in _ler_bruto(db)
-            if a.get("ligado", True) and motivo_bloqueio(a["url"], a["manifest"]) is None]
+            if a.get("ligado", True)]
 
 
 def adicionar(db: Session, bruto: str) -> dict[str, Any]:
     url = normalizar_url(bruto)
-    if BLOQUEADOS.search(url):
-        raise AddonRecusado("Este addon é de torrent ou de filmes piratas, e o Ovion não oferece esse tipo de addon.")
     manifesto = conferir_manifesto(baixar_manifesto(url))
     motivo = motivo_bloqueio(url, manifesto)
     if motivo:

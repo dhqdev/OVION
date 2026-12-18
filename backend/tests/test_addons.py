@@ -1,4 +1,4 @@
-"""Addons do super admin: colocar, bloquear torrent/pirataria e entregar aos apps."""
+"""Addons do super admin: aceitar manifestos válidos e entregar aos apps."""
 from __future__ import annotations
 
 import pytest
@@ -48,12 +48,16 @@ def test_super_admin_coloca_liga_e_tira(cliente, manifestos):
     assert r.json()["addons"] == []
 
 
-@pytest.mark.parametrize("url", ["https://torrentio.strem.fun/manifest.json", "https://outro.exemplo.com/abc/manifest.json"])
-def test_torrent_e_pirataria_sao_recusados(cliente, manifestos, url):
+@pytest.mark.parametrize("url,addon_id", [
+    ("https://torrentio.strem.fun/manifest.json", "com.stremio.torrentio.addon"),
+    ("https://outro.exemplo.com/abc/manifest.json", "org.qualquer"),
+])
+def test_addons_p2p_sao_aceitos_quando_manifesto_e_valido(cliente, manifestos, url, addon_id):
     t = h(entrar(cliente, *ADMIN))
     r = cliente.post("/api/admin/addons", json={"url": url}, headers=t)
-    assert r.status_code == 400
-    assert cliente.get("/api/admin/addons", headers=t).json()["addons"] == []
+    assert r.status_code == 200, r.text
+    assert any(a["id"] == addon_id for a in r.json()["addons"])
+    assert any(x["manifest"]["id"] == addon_id for x in cliente.get("/v1/addons", headers=t).json()["addons"])
 
 
 def test_manifesto_invalido_e_link_errado(cliente, manifestos):

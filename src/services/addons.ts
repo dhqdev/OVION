@@ -59,7 +59,7 @@ import {
   type TmdbDiscoveryRail,
 } from '../utils/addonClient';
 import { hasEnabledDebrid, refreshDebridFromStorage } from './debrid';
-import { addonBloqueado, streamDeTorrent } from '../utils/addonBloqueio';
+import { addonBloqueado } from '../utils/addonBloqueio';
 
 export type {
   AddonRecord,
@@ -205,8 +205,8 @@ export function getAddonsDoAdmin(): AddonRecord[] {
 let ativosCache: { kids: boolean; meus: AddonRecord[]; admin: AddonRecord[]; lista: AddonRecord[] } | null = null;
 
 /**
- * Os addons em uso: os do super admin e os que a pessoa ligou, sem repetir e sem os de
- * torrent/pirataria. Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
+ * Os addons em uso: os do super admin e os que a pessoa ligou, sem repetir.
+ * Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
  */
 export function getEnabledAddons(): AddonRecord[] {
   const kids = ehKids();
@@ -346,8 +346,8 @@ export function mapAddonStreamsToMovieSources(entries: AddonStreamEntry[]): Movi
     const s = entry.stream;
     if (!s) continue;
     if (fonteAdulta(s)) continue;
-    // Torrent e pirataria ficam fora do Ovion (src/utils/addonBloqueio.ts).
-    if (streamDeTorrent(s) || addonBloqueado(entry.addon)) continue;
+    // Fontes P2P são convertidas para URL pendente e resolvidas pela integração Debrid.
+    if (addonBloqueado(entry.addon)) continue;
 
     const url = s.url && s.url.trim() ? s.url.trim() : s.infoHash ? makeDebridPendingUrl(s.infoHash, s.fileIdx) : '';
     if (!url) continue;

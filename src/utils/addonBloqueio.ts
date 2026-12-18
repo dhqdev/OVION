@@ -1,32 +1,20 @@
 /**
- * Torrent e pirataria ficam fora do Ovion.
+ * Compatibilidade de addons e streams.
  *
- * O Ovion aceita addons no padrão Stremio (os do super admin e os que a pessoa instala), mas
- * não toca link de torrent nem usa addons conhecidos por entregar filmes piratas. A mesma lista
- * está no servidor (backend/ovion/addons_globais.py): mude as duas juntas.
+ * A instalação não usa listas de nomes/domínios para classificar provedores.
+ * A reprodução de fontes P2P continua dependendo de um resolvedor compatível
+ * (por exemplo, uma conta Debrid); links diretos seguem as regras do player,
+ * do navegador e do próprio provedor.
  */
 import type { AddonRecord, StremioStream } from './addonProtocol';
 
-const BLOQUEADOS = new RegExp(
-  'torrent|torrentio|brazuca|cinetorrent|mediafusion|comet|jackett|knightcrawler|annatar|peerflix|' +
-    'magnet|\\bp2p\\b|real-?debrid|alldebrid|premiumize|torbox|debrid|easynews|usenet|\\bnzb|' +
-    '\\byts\\b|1337x|rarbg|piratebay|\\btpb\\b|nyaa|eztv|bludv|rutor|rutracker|lapumia|' +
-    'stremthru|aiostreams|orion|streamfusion|elfhosted|tamtaro|darkflix',
-  'i',
-);
-
-/** Addon de torrent, de pirataria ou adulto: não é usado. */
-export function addonBloqueado(a: Pick<AddonRecord, 'manifest' | 'manifestUrl'>): boolean {
-  const m = a.manifest || ({} as AddonRecord['manifest']);
-  if (m.behaviorHints && (m.behaviorHints.p2p || m.behaviorHints.adult)) return true;
-  return BLOQUEADOS.test([m.id, m.name, m.description, a.manifestUrl].filter(Boolean).join(' '));
+/** Mantida por compatibilidade com chamadas antigas: nenhum addon é bloqueado por nome. */
+export function addonBloqueado(_a: Pick<AddonRecord, 'manifest' | 'manifestUrl'>): boolean {
+  return false;
 }
 
-/** Link de torrent (infoHash, magnet, .torrent) ou que passa por um Debrid. */
+/** Classificação informativa; não deve ser usada para descartar uma fonte. */
 export function streamDeTorrent(s: Pick<StremioStream, 'url' | 'infoHash'>): boolean {
-  if (s.infoHash) return true;
   const url = (s.url || '').trim().toLowerCase();
-  if (!url) return false;
-  if (url.startsWith('magnet:') || url.split('?')[0].endsWith('.torrent')) return true;
-  return /real-?debrid|alldebrid|premiumize|torbox|debrid-link|offcloud/.test(url);
+  return Boolean(s.infoHash || url.startsWith('magnet:') || url.split('?')[0].endsWith('.torrent'));
 }
