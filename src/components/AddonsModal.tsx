@@ -20,6 +20,8 @@ import {
   saveDebridAccount,
   testDebridAccount,
   useDebridAccounts,
+  getAddonDebridProvider,
+  setAddonDebridProvider,
   type DebridProviderId,
 } from '../services/debrid';
 import { normalizeManifestResources } from '../utils/addonProtocol';
@@ -327,6 +329,20 @@ export function AddonsModal({ aberta, aoFechar, abaInicial = 'addons' }: Props) 
                             </span>
                           )}
                         </div>
+
+                        <label className="addons-nota">
+                          Conta Debrid para este addon
+                          <select
+                            className="addons-input"
+                            value={getAddonDebridProvider(addon.id) || ''}
+                            onChange={(e) => setAddonDebridProvider(addon.id, (e.target.value || null) as DebridProviderId | null)}
+                          >
+                            <option value="">Usar configuração global (todas as contas ativas)</option>
+                            {DEBRID_PROVIDERS.filter((prov) => debridAccounts.some((a) => a.provider === prov.id && a.enabled && a.apiKey)).map((prov) => (
+                              <option key={prov.id} value={prov.id}>{prov.name}</option>
+                            ))}
+                          </select>
+                        </label>
 
                         <div className="addons-acoes">
                           <button
