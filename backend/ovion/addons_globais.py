@@ -5,8 +5,7 @@ painel. O servidor busca o manifesto, confere se é um addon válido e guarda. O
 lista em /v1/addons e passam a usar o addon como se o cliente o tivesse instalado: catálogos,
 fichas, links para assistir e legendas.
 
-Torrent e pirataria não entram: addons de torrent e os conhecidos por entregar filmes piratas
-são recusados aqui e, de novo, nos apps (que também descartam qualquer link de torrent).
+Addons Stremio são aceitos conforme a validade do manifesto e os limites operacionais.
 """
 from __future__ import annotations
 
