@@ -68,6 +68,8 @@ export interface AddonRecord {
   enabled: boolean;
   addedAt: number;
   order: number;
+  /** Ligado pelo super admin para todos os clientes (não sincroniza nem aparece em Ajustes). */
+  doAdmin?: boolean;
 }
 
 export interface StremioSubtitle {

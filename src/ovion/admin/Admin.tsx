@@ -13,7 +13,7 @@ import { entrarComo } from '../entrarComo';
 import { avatarUrl } from '../../perfis/perfis';
 import { IconePolegar } from '../../components/Avaliar';
 import {
-  type RespErros, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
+  type RespErros, type AddonDoAdmin, type PainelAnuncios, type AjustesAnuncios, type AparelhoLembrado, type Estado2fa,
   adminApi, baixarComprovante, data, dataHora, deInputData, DIA, duracao, paraInputData, reais, tamanho,
   type Acesso, type AjustesPix, type PixTeste, type ControleProvedor, type PainelProvedores, type ProvedorVideo, type Saude, type ConfigWhatsApp, type WhatsApp, type Pagamento, type Assinatura, type Atualizacao, type Curtida, type CurtidasResumo, type CurtidasTitulo, type NotaCurtida, type PerfilCliente, type Plano, type Resumo, type Graficos, type DiaPainel, type Sessao, type Usuario, type UsoCliente, type Monitoramento, type PainelTelegram, type TelegramArquivoAdmin,
 } from './api';
@@ -27,7 +27,7 @@ import { COR, ORDEM_CATEGORIAS } from './cores';
 
 const VerPdf = lazy(() => import('./VerPdf'));
 
-type Aba = 'painel' | 'monitoramento' | 'telegram' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores';
+type Aba = 'painel' | 'monitoramento' | 'telegram' | 'mensagens' | 'usuarios' | 'pagamentos' | 'planos' | 'curtidas' | 'acessos' | 'erros' | 'anuncios' | 'whatsapp' | 'provedores' | 'addons';
 
 const IC = {
   width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9,
@@ -46,6 +46,7 @@ const Icone = {
   whatsapp: <svg {...IC}><path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z" /><path d="M9 9.2c0 3 2.6 5.8 5.8 5.8l1.2-1.4-2-1-1 .8a4.5 4.5 0 0 1-2.4-2.4l.8-1-1-2z" /></svg>,
   provedores: <svg {...IC}><rect x="3" y="4" width="18" height="6" rx="2" /><rect x="3" y="14" width="18" height="6" rx="2" /><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" /></svg>,
   anuncios: <svg {...IC}><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>,
+  addons: <svg {...IC}><path d="M9 4.5a2 2 0 1 1 4 0V6h3.5A1.5 1.5 0 0 1 18 7.5V11h1.5a2 2 0 1 1 0 4H18v3.5a1.5 1.5 0 0 1-1.5 1.5H13v-1.5a2 2 0 1 0-4 0V20H5.5A1.5 1.5 0 0 1 4 18.5V15h1.5a2 2 0 1 0 0-4H4V7.5A1.5 1.5 0 0 1 5.5 6H9Z" /></svg>,
   erros: <svg {...IC}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>,
   mais: <svg {...IC}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>,
   app: <svg {...IC}><rect x="2" y="4" width="20" height="14" rx="2.5" /><path d="m10 8.5 4.5 2.5-4.5 2.5z" /><path d="M8 21h8" /></svg>,
@@ -106,6 +107,7 @@ const ABAS: { id: Aba; nome: string; descricao: string; grupo: string; icone: Re
   { id: 'erros', nome: 'Erros', descricao: 'Falhas nas TVs e no app', grupo: 'Segurança', icone: Icone.erros },
   { id: 'whatsapp', nome: 'WhatsApp', descricao: 'Avisos e liberar pelo celular', grupo: 'Integrações', icone: Icone.whatsapp },
   { id: 'provedores', nome: 'Provedores', descricao: 'Fontes de vídeo e servidores', grupo: 'Integrações', icone: Icone.provedores },
+  { id: 'addons', nome: 'Addons', descricao: 'Complementos no padrão Stremio', grupo: 'Integrações', icone: Icone.addons },
 ];
 const CHAVE_MENU = 'ovion-admin-menu-recolhido';
 const GRUPOS = [...new Set(ABAS.map((a) => a.grupo))];
@@ -2108,6 +2110,88 @@ function Anuncios() {
   );
 }
 
+/* ───────────── addons (padrão Stremio) ───────────── */
+
+const NOME_RECURSO: Record<string, string> = {
+  catalog: 'Fileiras de títulos', meta: 'Fichas', stream: 'Links para assistir', subtitles: 'Legendas',
+  addon_catalog: 'Lista de addons', player: 'Avisos do player', library: 'Avisos da lista',
+};
+
+function Addons() {
+  const [lista, setLista] = useState<AddonDoAdmin[] | null>(null);
+  const [url, setUrl] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const carregar = useCallback(() => { void tentar(adminApi.addons).then((r) => r && setLista(r.addons)); }, []);
+  useEffect(carregar, [carregar]);
+  if (!lista) return <EsqueletoLinhas linhas={4} />;
+  const colocar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!url.trim() || enviando) return;
+    setEnviando(true);
+    const r = await tentar(() => adminApi.colocarAddon(url.trim()), 'Addon ligado para os clientes');
+    setEnviando(false);
+    if (r) { setLista(r.addons); setUrl(''); }
+  };
+  const ligar = async (a: AddonDoAdmin) => {
+    const r = await tentar(() => adminApi.mudarAddon(a.id, { ligado: !a.ligado }), a.ligado ? 'Addon desligado' : 'Addon ligado');
+    if (r) setLista(r.addons);
+  };
+  const mover = async (a: AddonDoAdmin, posicao: number) => {
+    const r = await tentar(() => adminApi.mudarAddon(a.id, { posicao }));
+    if (r) setLista(r.addons);
+  };
+  const tirar = async (a: AddonDoAdmin) => {
+    if (!(await confirmar(`Remover ${a.nome}?`, 'Os clientes deixam de ver o que ele oferece.', { ok: 'Remover', perigo: true }))) return;
+    const r = await tentar(() => adminApi.tirarAddon(a.id), 'Addon removido');
+    if (r) setLista(r.addons);
+  };
+  return (
+    <div className="adm-duas">
+      <section className="adm-bloco">
+        <h3>Colocar um addon</h3>
+        <p className="adm-fraco">
+          Cole o link do addon (o que termina em <code>manifest.json</code>, ou começa com <code>stremio://</code>).
+          Ele passa a valer para todos os clientes, nos apps e no site: fileiras, fichas, links para assistir e legendas.
+          Se o addon tem página de configuração, configure lá e cole o link que ela gerar.
+        </p>
+        <form className="adm-form" onSubmit={(e) => void colocar(e)}>
+          <Campo rotulo="Link do addon"><input type="url" inputMode="url" placeholder="https://…/manifest.json" value={url} onChange={(e) => setUrl(e.target.value)} /></Campo>
+          <div className="adm-acoes"><button className="adm-primario" disabled={enviando || !url.trim()}>{enviando ? 'Conferindo…' : 'Colocar'}</button></div>
+        </form>
+        <p className="adm-fraco">Addons de torrent e de filmes piratas não são aceitos, e links de torrent não tocam no Ovion. O perfil Kids não usa addons.</p>
+      </section>
+      <section className="adm-bloco">
+        <h3>Ligados para os clientes</h3>
+        {lista.length === 0 ? <Vazio texto="Nenhum addon ainda." /> : (
+          <ul className="adm-addons">
+            {lista.map((a, i) => (
+              <li key={a.id} className={a.ligado ? '' : 'desligado'}>
+                <div className="adm-addon-topo">
+                  {a.logo ? <img src={a.logo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /> : <span className="adm-addon-sem-logo">{Icone.addons}</span>}
+                  <div>
+                    <strong>{a.nome}</strong> <small className="adm-fraco">v{a.versao}</small>
+                    {!a.ligado && <span className="adm-selo cinza">Desligado</span>}
+                    {a.descricao && <p className="adm-fraco">{a.descricao}</p>}
+                    <p className="adm-addon-recursos">
+                      {a.recursos.map((r) => <span key={r} className="adm-selo">{NOME_RECURSO[r] ?? r}</span>)}
+                    </p>
+                  </div>
+                </div>
+                <div className="adm-acoes">
+                  {i > 0 && <button className="adm-secundario" onClick={() => void mover(a, i - 1)} aria-label="Subir">↑</button>}
+                  {i < lista.length - 1 && <button className="adm-secundario" onClick={() => void mover(a, i + 1)} aria-label="Descer">↓</button>}
+                  <button className="adm-secundario" onClick={() => void ligar(a)}>{a.ligado ? 'Desligar' : 'Ligar'}</button>
+                  <button className="adm-perigo" onClick={() => void tirar(a)}>Remover</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 /* ───────────── erros dos aparelhos ───────────── */
 
 const NOME_TIPO_ERRO: Record<string, string> = { js: 'JavaScript', promessa: 'Promessa', player: 'Player', servidor: 'Servidor', outro: 'Outro' };
@@ -2841,6 +2925,7 @@ function PainelAdmin({ eu }: { eu: ContaOvion }) {
           {rota.aba === 'anuncios' && <Anuncios />}
           {rota.aba === 'whatsapp' && <WhatsAppAdmin />}
           {rota.aba === 'provedores' && <Provedores />}
+          {rota.aba === 'addons' && <Addons />}
         </div>
       </main>
 

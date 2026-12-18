@@ -233,6 +233,10 @@ export const adminApi = {
     chamarConta<{ provedor: ProvedorVideo }>('PATCH', `/api/admin/provedores/${encodeURIComponent(id)}`, d),
   testarProvedor: (id: string) => chamarConta<{ provedor: ProvedorVideo }>('POST', `/api/admin/provedores/${encodeURIComponent(id)}/testar`),
   religarServidor: (host: string) => chamarConta<{ ok: boolean }>('POST', '/api/admin/provedores/servidores/religar', { host }),
+  addons: () => chamarConta<{ addons: AddonDoAdmin[] }>('GET', '/api/admin/addons'),
+  colocarAddon: (url: string) => chamarConta<{ addons: AddonDoAdmin[] }>('POST', '/api/admin/addons', { url }),
+  mudarAddon: (id: string, d: { ligado?: boolean; posicao?: number }) => chamarConta<{ addons: AddonDoAdmin[] }>('PUT', '/api/admin/addons', { id, ...d }),
+  tirarAddon: (id: string) => chamarConta<{ addons: AddonDoAdmin[] }>('POST', '/api/admin/addons/remover', { id }),
   anuncios: () => chamarConta<PainelAnuncios>('GET', '/api/admin/anuncios'),
   salvarAnuncios: (d: Partial<AjustesAnuncios>) => chamarConta<PainelAnuncios>('PUT', '/api/admin/anuncios', d),
   erros: (dias = 7) => chamarConta<RespErros>('GET', `/api/admin/erros${q({ dias })}`),
@@ -246,6 +250,12 @@ export const adminApi = {
   esquecerAparelhos2fa: () => chamarConta<Estado2fa>('DELETE', '/api/admin/2fa/aparelhos'),
   acessos: (falhas = false) => chamarConta<{ acessos: Acesso[] }>('GET', `/api/admin/acessos${q({ falhas: falhas || undefined })}`),
 };
+
+/** Addon no padrão Stremio ligado para todos os clientes (aba Addons). */
+export interface AddonDoAdmin {
+  id: string; url: string; ligado: boolean; criadoEm: number | null; nome: string; versao: string; descricao: string;
+  logo: string; tipos: string[]; recursos: string[]; catalogos: number;
+}
 
 /** Plano grátis com anúncios (aba Anúncios). */
 export interface AjustesAnuncios {

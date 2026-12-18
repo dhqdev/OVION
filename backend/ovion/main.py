@@ -20,7 +20,7 @@ from .protecao import Protecao, SoNoEnderecoDoAdmin
 from .provedores import balancer as provedores
 from .provedores import omdb
 from .provedores import servidores as servidores_de_video
-from .rotas import acervo, acervo_tv, admin, anuncios, chat, conta, dois_fatores, erros, fontes, pagamentos, proxy, tmdb
+from .rotas import acervo, acervo_tv, addons, admin, anuncios, chat, conta, dois_fatores, erros, fontes, pagamentos, proxy, tmdb
 from .rotas import quadros as rotas_quadros
 from .rotas import telegram_media as rotas_telegram_media
 from .rotas import whatsapp as rotas_whatsapp
@@ -153,6 +153,7 @@ def criar_app() -> FastAPI:
     app.include_router(chat.rotas)
     app.include_router(erros.rotas)
     app.include_router(anuncios.rotas)
+    app.include_router(addons.rotas)
     app.include_router(pagamentos.rotas)
     app.include_router(proxy.rotas)
     app.include_router(rotas_telegram_media.rotas)

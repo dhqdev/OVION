@@ -43,6 +43,8 @@ import {
   searchTmdbMulti,
   useAddons,
   useTemAddons,
+  useTemCatalogoDoAdmin,
+  addonsParaBusca,
   type AddonItemDestaque,
 } from '../services/addons';
 import {
@@ -706,6 +708,7 @@ export function VodCatalog({
   // Carregamento principal (catálogo Ovion + listas M3U + trilhos de Addons / TMDB Discovery)
   const addons = useAddons();
   const temAddons = useTemAddons();
+  const temCatalogoAdmin = useTemCatalogoDoAdmin();
   const temListaFilmes = temLinkFilmes || temVodListas;
   const soParceiro = !temListaFilmes && !temAddons && reservasPermitidas();
 
@@ -735,7 +738,7 @@ export function VodCatalog({
       try {
         const [destaquesDoLink, addonRails, tmdbRails] = await Promise.all([
           temListaFilmes ? destaques().catch(() => [] as FilaDestaque[]) : Promise.resolve([] as FilaDestaque[]),
-          temAddons ? loadAddonCatalogRails(6).catch(() => []) : Promise.resolve([]),
+          temAddons || temCatalogoAdmin ? loadAddonCatalogRails(6).catch(() => []) : Promise.resolve([]),
           !temListaFilmes && temAddons ? discoverTmdbPopular().catch(() => [])
             // Sem lista nem addon: as fileiras do TMDB, só com o que o player parceiro tem.
             : soParceiro ? discoverTmdbPopular().then((rs) => Promise.all(rs.map(async (r) => ({ ...r, items: await soNoParceiro(r.items) }))))
@@ -826,7 +829,7 @@ export function VodCatalog({
       ativo = false;
       clearTimeout(timerBusca);
     };
-  }, [tvLeve, soFicha, temListaFilmes, chaveCacheVod, temAddons, soParceiro, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
+  }, [tvLeve, soFicha, temListaFilmes, chaveCacheVod, temAddons, temCatalogoAdmin, soParceiro, addons, setFilasDestaque, setGeneros, setGavetas, setTodosFilmes, setTodasSeries, setAnimesColecao, setDoramasColecao, setCategoriasMapa]);
 
   // TV: a coleção da seção chega quando a seção abre (ver acima). Uma vez por coleção.
   const colecoesPedidas = useRef(new Set<string>());
@@ -1640,7 +1643,7 @@ export function VodCatalog({
         const out: Array<Achado & { capa?: string; tmdbId?: number; imdbId?: string; addonMetaId?: string }> = [...(res || [])];
         if (temAddons) {
           const [addonMetas, tmdbItems] = await Promise.all([
-            searchAddonsCatalogs(addons.filter((a) => a.enabled), termo).catch(() => []),
+            searchAddonsCatalogs(addonsParaBusca(addons), termo).catch(() => []),
             searchTmdbMulti(termo).catch(() => []),
           ]);
           if (!vivo) return;

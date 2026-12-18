@@ -1463,3 +1463,16 @@ button.adm-kpi.clicavel:hover { border-color: rgba(79, 227, 208, 0.4); }
 .adm-mp-teste-pix { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .adm-mp-teste-pix img { background: #fff; padding: 8px; border-radius: 10px; image-rendering: pixelated; }
 .adm-mp-teste-pix .adm-selo { margin: 0 0 8px; }
+
+/* Addons (padrão Stremio) */
+.adm-addons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.adm-addons > li { padding: 12px 14px; border: 1px solid var(--adm-borda); border-radius: 12px; background: rgba(255, 255, 255, 0.02); display: flex; flex-direction: column; gap: 10px; }
+.adm-addons > li.desligado { opacity: 0.6; }
+.adm-addon-topo { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.adm-addon-topo > div { min-width: 0; }
+.adm-addon-topo img, .adm-addon-sem-logo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; object-fit: contain; background: rgba(255, 255, 255, 0.05); display: grid; place-items: center; }
+.adm-addon-topo p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.adm-addon-recursos { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-addon-recursos .adm-selo { margin-left: 0; background: rgba(167, 139, 250, 0.14); color: #c4b5fd; }
+.adm-addons .adm-acoes { margin-top: 0; }
+.adm-bloco > p.adm-fraco + .adm-form { margin-top: 14px; }

@@ -19,6 +19,7 @@ import {
   searchTmdbMulti,
   useAddons,
   useTemAddons,
+  addonsParaBusca,
 } from '../services/addons';
 import {
   buscar, capaDaFicha, colecao, generos as lerGeneros, notaBusca, semAno,
@@ -124,7 +125,7 @@ export function ResultadosBusca({ termo, aoTrocarTermo, aoEscolher }: {
           : Promise.resolve([] as ItemDestaque[]);
         const addonProm = temAddons
           ? Promise.all([
-              searchAddonsCatalogs(addons.filter((a) => a.enabled), t).catch(() => []),
+              searchAddonsCatalogs(addonsParaBusca(addons), t).catch(() => []),
               searchTmdbMulti(t).catch(() => []),
             ])
           : soParceiro

@@ -23,6 +23,8 @@ export interface AddonItemDestaque extends ItemDestaque {
 import {
   SAIMO_ADDONS_KEY,
   addonSupportsResource,
+  normalizeAddonUrl,
+  parseStremioManifest,
   formatAddonStreamLabel,
   inspectAddonStreamWebCompat,
   type AddonRecord,
@@ -57,6 +59,7 @@ import {
   type TmdbDiscoveryRail,
 } from '../utils/addonClient';
 import { hasEnabledDebrid, refreshDebridFromStorage } from './debrid';
+import { addonBloqueado, streamDeTorrent } from '../utils/addonBloqueio';
 
 export type {
   AddonRecord,
@@ -105,13 +108,143 @@ export function getAddons(): AddonRecord[] {
   return snapshotAddons;
 }
 
-// Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
+/* ───────────── addons do super admin ─────────────
+ * O super admin liga addons no painel (aba Addons) e todos os clientes passam a usá-los:
+ * fontes, legendas, fichas, busca e fileiras de catálogo. Eles somam aos que a pessoa
+ * instalou, ficam guardados neste aparelho (para abrir sem esperar) e não sincronizam.
+ */
+const CHAVE_ADMIN = 'ovion-addons-admin-v1';
+const RENOVAR_ADMIN_MS = 15 * 60_000;
+let addonsDoAdmin: AddonRecord[] = lerAdminDoCache();
+let adminPedidoEm = 0;
+
+function montarDoAdmin(lista: unknown): AddonRecord[] {
+  if (!Array.isArray(lista)) return [];
+  const out: AddonRecord[] = [];
+  lista.forEach((bruto, i) => {
+    const item = bruto as { url?: unknown; manifest?: unknown } | null;
+    if (!item || typeof item.url !== 'string') return;
+    const norm = normalizeAddonUrl(item.url);
+    const parsed = parseStremioManifest(item.manifest);
+    if (!norm.ok || !norm.baseUrl || !norm.manifestUrl || !parsed.ok || !parsed.manifest) return;
+    out.push({
+      id: 'ovion-admin:' + parsed.manifest.id,
+      baseUrl: norm.baseUrl,
+      manifestUrl: norm.manifestUrl,
+      queryString: norm.queryString || '',
+      manifest: parsed.manifest,
+      enabled: true,
+      addedAt: 0,
+      order: i,
+      doAdmin: true,
+    });
+  });
+  return out;
+}
+
+function lerAdminDoCache(): AddonRecord[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CHAVE_ADMIN) : null;
+    return raw ? montarDoAdmin(JSON.parse(raw)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function trocarAddonsDoAdmin(lista: unknown): void {
+  const novos = montarDoAdmin(lista);
+  const antes = JSON.stringify(addonsDoAdmin.map((a) => [a.manifestUrl, a.manifest.version]));
+  const depois = JSON.stringify(novos.map((a) => [a.manifestUrl, a.manifest.version]));
+  try {
+    if (novos.length) localStorage.setItem(CHAVE_ADMIN, JSON.stringify(lista));
+    else localStorage.removeItem(CHAVE_ADMIN);
+  } catch { /* sem espaço: fica só na memória */ }
+  if (antes === depois) return;
+  addonsDoAdmin = novos;
+  emitirMudancaAddons();
+}
+
+/** Pede ao servidor os addons do super admin (no máximo a cada 15 min, salvo `forcar`). */
+export async function atualizarAddonsDoAdmin(forcar = false): Promise<void> {
+  if (!forcar && Date.now() - adminPedidoEm < RENOVAR_ADMIN_MS) return;
+  adminPedidoEm = Date.now();
+  try {
+    const { chamarConta, estadoConta } = await import('../conta/conta');
+    if (!estadoConta().token) { trocarAddonsDoAdmin([]); return; }
+    const r = await chamarConta<{ addons?: unknown }>('GET', '/v1/addons');
+    trocarAddonsDoAdmin(r && r.addons);
+  } catch {
+    /* servidor fora do ar: continua com os guardados */
+  }
+}
+
+let adminIniciado = false;
+/** Começa a acompanhar os addons do super admin (chamado uma vez pelo App). */
+export function iniciarAddonsDoAdmin(): void {
+  if (adminIniciado || typeof window === 'undefined') return;
+  adminIniciado = true;
+  void atualizarAddonsDoAdmin(true);
+  void import('../conta/conta').then(({ aoMudarConta }) => {
+    let tokenAntes: string | null | undefined;
+    aoMudarConta((e) => {
+      const token = e.token;
+      if (token === tokenAntes) return;
+      tokenAntes = token;
+      void atualizarAddonsDoAdmin(true);
+    });
+  }).catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void atualizarAddonsDoAdmin();
+  });
+}
+
+export function getAddonsDoAdmin(): AddonRecord[] {
+  return addonsDoAdmin;
+}
+
+let ativosCache: { kids: boolean; meus: AddonRecord[]; admin: AddonRecord[]; lista: AddonRecord[] } | null = null;
+
+/**
+ * Os addons em uso: os do super admin e os que a pessoa ligou, sem repetir e sem os de
+ * torrent/pirataria. Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
+ */
 export function getEnabledAddons(): AddonRecord[] {
-  return ehKids() ? [] : snapshotAddons.filter((a) => a.enabled);
+  const kids = ehKids();
+  if (ativosCache && ativosCache.kids === kids && ativosCache.meus === snapshotAddons && ativosCache.admin === addonsDoAdmin) {
+    return ativosCache.lista;
+  }
+  const lista: AddonRecord[] = [];
+  if (!kids) {
+    const vistos = new Set<string>();
+    for (const a of [...addonsDoAdmin, ...snapshotAddons.filter((x) => x.enabled)]) {
+      const chave = a.manifest.id + '|' + a.baseUrl;
+      if (vistos.has(chave) || addonBloqueado(a)) continue;
+      vistos.add(chave);
+      lista.push(a);
+    }
+  }
+  ativosCache = { kids, meus: snapshotAddons, admin: addonsDoAdmin, lista };
+  return lista;
 }
 
 export function hasEnabledStreamAddons(): boolean {
-  return !ehKids() && snapshotAddons.some((a) => a.enabled && addonSupportsResource(a, 'stream'));
+  return getEnabledAddons().some((a) => addonSupportsResource(a, 'stream'));
+}
+
+/** Há addon do super admin com fileiras de catálogo (somam às do Ovion). */
+export function useTemCatalogoDoAdmin(): boolean {
+  return useSyncExternalStore(aoMudarAddons, temCatalogoDoAdmin, temCatalogoDoAdmin);
+}
+function temCatalogoDoAdmin(): boolean {
+  return !ehKids() && addonsDoAdmin.some((a) => !addonBloqueado(a) && addonSupportsResource(a, 'catalog') && (a.manifest.catalogs || []).length > 0);
+}
+
+/** Para a busca: os addons ligados que sabem procurar. */
+export function addonsParaBusca(meus: AddonRecord[]): AddonRecord[] {
+  if (ehKids()) return [];
+  const ids = new Set(meus.filter((a) => a.enabled).map((a) => a.manifest.id + '|' + a.baseUrl));
+  return [...meus.filter((a) => a.enabled), ...addonsDoAdmin.filter((a) => !ids.has(a.manifest.id + '|' + a.baseUrl))]
+    .filter((a) => !addonBloqueado(a));
 }
 
 export function aoMudarAddons(cb: () => void): () => void {
@@ -134,9 +267,10 @@ export function useAddons(): AddonRecord[] {
   return useSyncExternalStore(aoMudarAddons, getAddons, getAddons);
 }
 
+/** A pessoa instalou e ligou algum addon (os do super admin não contam: eles só somam). */
 export function useTemAddons(): boolean {
   const addons = useAddons();
-  return !ehKids() && addons.some((a) => a.enabled);
+  return !ehKids() && addons.some((a) => a.enabled && !addonBloqueado(a));
 }
 
 export async function installAddonFromUrl(rawUrl: string): Promise<AddonInstallResult> {
@@ -212,6 +346,8 @@ export function mapAddonStreamsToMovieSources(entries: AddonStreamEntry[]): Movi
     const s = entry.stream;
     if (!s) continue;
     if (fonteAdulta(s)) continue;
+    // Torrent e pirataria ficam fora do Ovion (src/utils/addonBloqueio.ts).
+    if (streamDeTorrent(s) || addonBloqueado(entry.addon)) continue;
 
     const url = s.url && s.url.trim() ? s.url.trim() : s.infoHash ? makeDebridPendingUrl(s.infoHash, s.fileIdx) : '';
     if (!url) continue;

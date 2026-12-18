@@ -21,7 +21,7 @@ import { useArrastavel } from './hooks/useArrastavel';
 import { ehTv } from './plataforma/tv';
 import { useCanais } from './hooks/useCanais';
 import { useListas } from './services/listas';
-import { useTemAddons } from './services/addons';
+import { iniciarAddonsDoAdmin, useTemAddons } from './services/addons';
 import { reservasPermitidas } from './services/balancer';
 import { automaticasPermitidas } from './services/automaticas';
 import { useTemMinhasListas } from './hooks/useTemMinhasListas';
@@ -1005,6 +1005,8 @@ if (noSite && window.location.hash.startsWith('#/')) {
 const Roteador = noSite ? BrowserRouter : HashRouter;
 
 function App() {
+  // Addons que o super admin ligou para todos (aba Addons do painel).
+  useEffect(() => { iniciarAddonsDoAdmin(); }, []);
   useEffect(() => {
     const syncUpscaling = () => {
       try {
