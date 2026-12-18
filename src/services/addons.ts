@@ -467,30 +467,48 @@ export function metaPreviewToItemDestaque(meta: StremioMetaPreview, addonId?: st
   };
 }
 
-/** Carrega trilhos dos catálogos declarados pelos addons instalados (`resource: catalog`). */
+/**
+ * Carrega trilhos dos catálogos declarados pelos addons instalados (`resource: catalog`).
+ * Os catálogos são escolhidos em rodízio entre os addons (um de cada, depois o segundo de
+ * cada...), para um addon com muitos catálogos (Cinemeta, TMDB) não ocupar todas as fileiras.
+ */
 export async function loadAddonCatalogRails(
-  maxCatalogs = 6,
+  maxCatalogs = 16,
 ): Promise<Array<{ id: string; titulo: string; itens: AddonItemDestaque[]; type: string }>> {
   const addons = getEnabledAddons();
-  const requests: Array<{ addon: AddonRecord; type: string; id: string; titulo: string }> = [];
+  const porAddon: Array<Array<{ addon: AddonRecord; type: string; id: string; titulo: string }>> = [];
 
   for (let i = 0; i < addons.length; i++) {
     const a = addons[i];
     if (!addonSupportsResource(a, 'catalog')) continue;
+    const fila: Array<{ addon: AddonRecord; type: string; id: string; titulo: string }> = [];
     const catalogs = a.manifest.catalogs || [];
     for (let c = 0; c < catalogs.length; c++) {
       const cat = catalogs[c];
+      if (!cat || !cat.type || !cat.id) continue;
       const hasRequiredExtra = Array.isArray(cat.extra) && cat.extra.some((ex) => Boolean(ex && ex.isRequired));
       if (hasRequiredExtra) continue;
-      requests.push({
+      fila.push({
         addon: a,
         type: cat.type,
         id: cat.id,
         titulo: (a.manifest.name ? a.manifest.name + ' · ' : '') + (cat.name || cat.id),
       });
-      if (requests.length >= maxCatalogs) break;
     }
-    if (requests.length >= maxCatalogs) break;
+    if (fila.length) porAddon.push(fila);
+  }
+
+  const requests: Array<{ addon: AddonRecord; type: string; id: string; titulo: string }> = [];
+  for (let rodada = 0; requests.length < maxCatalogs; rodada++) {
+    let algum = false;
+    for (const fila of porAddon) {
+      if (rodada < fila.length) {
+        algum = true;
+        requests.push(fila[rodada]);
+        if (requests.length >= maxCatalogs) break;
+      }
+    }
+    if (!algum) break;
   }
 
   if (requests.length === 0) return [];

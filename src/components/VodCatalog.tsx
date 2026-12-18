@@ -738,7 +738,7 @@ export function VodCatalog({
       try {
         const [destaquesDoLink, addonRails, tmdbRails] = await Promise.all([
           temListaFilmes ? destaques().catch(() => [] as FilaDestaque[]) : Promise.resolve([] as FilaDestaque[]),
-          temAddons || temCatalogoAdmin ? loadAddonCatalogRails(6).catch(() => []) : Promise.resolve([]),
+          temAddons || temCatalogoAdmin ? loadAddonCatalogRails(16).catch(() => []) : Promise.resolve([]),
           !temListaFilmes && temAddons ? discoverTmdbPopular().catch(() => [])
             // Sem lista nem addon: as fileiras do TMDB, só com o que o player parceiro tem.
             : soParceiro ? discoverTmdbPopular().then((rs) => Promise.all(rs.map(async (r) => ({ ...r, items: await soNoParceiro(r.items) }))))

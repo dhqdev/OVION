@@ -752,20 +752,33 @@ export async function searchAddonsCatalogs(
 ): Promise<StremioMetaPreview[]> {
   const q = (query || '').trim();
   if (q.length < 2) return [];
-  const tasks: Promise<StremioMetaPreview[]>[] = [];
-
+  // Rodízio entre os addons: o primeiro catálogo de busca de cada um, depois o segundo...
+  const porAddon: Array<Array<{ addon: AddonRecord; type: string; id: string }>> = [];
   for (let i = 0; i < addons.length; i++) {
     const addon = addons[i];
     if (!addon.enabled || !addonSupportsResource(addon, 'catalog')) continue;
+    const fila: Array<{ addon: AddonRecord; type: string; id: string }> = [];
     const catalogs = addon.manifest.catalogs || [];
     for (let c = 0; c < catalogs.length; c++) {
       const cat = catalogs[c];
+      if (!cat || !cat.type || !cat.id) continue;
       const supportsSearch = Array.isArray(cat.extra) && cat.extra.some((ex) => ex && ex.name === 'search');
-      if (!supportsSearch) continue;
-      tasks.push(fetchAddonCatalog(addon, cat.type, cat.id, { search: q }));
-      if (tasks.length >= 6) break;
+      if (supportsSearch) fila.push({ addon, type: cat.type, id: cat.id });
     }
-    if (tasks.length >= 6) break;
+    if (fila.length) porAddon.push(fila);
+  }
+  const MAX_BUSCAS = 12;
+  const tasks: Promise<StremioMetaPreview[]>[] = [];
+  for (let rodada = 0; tasks.length < MAX_BUSCAS; rodada++) {
+    let algum = false;
+    for (const fila of porAddon) {
+      if (rodada >= fila.length) continue;
+      algum = true;
+      const r = fila[rodada];
+      tasks.push(fetchAddonCatalog(r.addon, r.type, r.id, { search: q }));
+      if (tasks.length >= MAX_BUSCAS) break;
+    }
+    if (!algum) break;
   }
 
   if (tasks.length === 0) return [];
