@@ -574,7 +574,7 @@ export const MoviePlayer = memo(function MoviePlayer({ movie, onBack, seriesInfo
       setIsLoading(true);
       setError(null);
       let canceladoDebrid = false;
-      void resolveDebridStream(fonteObj.infoHash, fonteObj.fileIdx, fonteObj.trackers, movie.name).then((res) => {
+      void resolveDebridStream(fonteObj.infoHash, fonteObj.fileIdx, fonteObj.trackers, movie.name, fonteObj.addonId).then((res) => {
         if (canceladoDebrid) return;
         if (!res.ok || !res.url) {
           setIsLoading(false);
