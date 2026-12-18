@@ -205,8 +205,8 @@ export function getAddonsDoAdmin(): AddonRecord[] {
 let ativosCache: { kids: boolean; meus: AddonRecord[]; admin: AddonRecord[]; lista: AddonRecord[] } | null = null;
 
 /**
- * Os addons em uso: os do super admin e os que a pessoa ligou, sem repetir e sem os de
- * torrent/pirataria. Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
+ * Os addons em uso: os do super admin e os que a pessoa ligou, sem repetir.
+ * Perfil Kids: addons não têm classificação indicativa, então ficam desligados lá.
  */
 export function getEnabledAddons(): AddonRecord[] {
   const kids = ehKids();
