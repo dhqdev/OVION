@@ -1,4 +1,4 @@
-"""Addons do super admin: colocar, bloquear torrent/pirataria e entregar aos apps."""
+"""Addons do super admin: aceitar manifestos válidos e entregar aos apps."""
 from __future__ import annotations
 
 import pytest
